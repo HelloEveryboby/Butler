@@ -24,22 +24,6 @@
 
 ---
 
-## 🎨 极客空间：2x2 玻璃拟态（Glassmorphism）三维立体矩阵
-
-Butler UI 3.0 彻底颠覆了传统的单维网页导航，引入了 **$2 \times 2$ 多维空间矩阵**。用户可以通过 `Ctrl + 方向键` 在四个象限间流畅滑转，实现生产力与视觉审美的极致统一：
-
-| **(0, 0) 智能对话与多模态排障** | **(1, 0) DAG 可视化任务流水线** |
-| :---: | :---: |
-| <img src="assets/ui_2_0/matrix_chat.png" width="100%" alt="Smart Chat"/> | <img src="assets/ui_2_0/matrix_dag.png" width="100%" alt="DAG Pipeline"/> |
-| 支持“截图即排障”，激光扫描分析 Error 关键字并提供一键修复方案。 | 采用发光实体连接线与弹簧物理反馈，拖拽即可构建复杂的自动化 DAG 流。 |
-| **(0, 1) 全局可观测时光机** | **(1, 1) 模块化技能与文件仓** |
-| <img src="assets/ui_2_0/matrix_timemachine.png" width="100%" alt="Time Machine"/> | <img src="assets/ui_2_0/matrix_terminal.png" width="100%" alt="Skills and Terminal"/> |
-| 影音级状态回溯，通过时间轴滑块重现系统历史快照，报错状态全局视觉高亮。 | One Folder = One Skill 的抽屉式管理，集成高性能终端与备忘录透明叠加层。 |
-
-*注：前端包含 Alt+Space 快捷浮窗（`flash_input.html`）唤醒特效，支持智能输入联想建议与极速命令提交，赋予您操作系统的极致掌控力。*
-
----
-
 ## ⚡ 杀手级特性（Killer Features）与痛点重塑
 
 ### 1. One Folder = One Skill（极简热插拔插件系统）
@@ -155,7 +139,6 @@ Butler UI 3.0 彻底颠覆了传统的单维网页导航，引入了 **$2 \times
 │   └── butler_app.py         # 系统主启动入口
 ├── package/                  # 模块化独立通用包分类 (安全/文档/算法/网络)
 ├── skills/                   # One Folder = One Skill 热插拔技能目录
-├── frontend/                 # 2x2 玻璃拟态现代 Web UI (HTML/CSS/JS/webview)
 ├── bin/                      # 一键式跨平台快捷启动脚本 (.sh / .bat)
 └── docs/                     # 深度文档与技术 Wiki
 ```
