@@ -2,6 +2,12 @@
  * Butler Features Hub Component in TypeScript
  */
 
+import {
+  decryptApiPayload,
+  encryptApiPayload,
+  localE2EConfig,
+} from '../security/e2e';
+
 interface ProjectItem {
   id: string;
   name: string;
@@ -738,7 +744,24 @@ class FeaturesHub {
   }
 
   private async _callBackend(module: string, action: string, params: Record<string, any> = {}): Promise<any> {
+    const e2e = localE2EConfig();
     try {
+      if (e2e) {
+        const envelope = await encryptApiPayload(params, e2e.token, 'rest');
+        const response = await fetch(`/api/e2e/exec/${module}/${action}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${e2e.token}`,
+          },
+          body: JSON.stringify(envelope),
+        });
+        if (response.ok) {
+          return await decryptApiPayload(await response.json(), e2e.token, 'rest', e2e.ttl);
+        }
+        return null;
+      }
+
       const response = await fetch(`/api/features/${module}/${action}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

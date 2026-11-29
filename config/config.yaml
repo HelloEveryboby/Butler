@@ -135,9 +135,32 @@ dream:
   dream_every: 1  # 每隔多少个在线轮次触发一次做梦
   seed: 0
 
+# REST API 安全网关
+api_gateway:
+  host: "${BUTLER_API_HOST:-127.0.0.1}"
+  port: ${BUTLER_API_PORT:-5001}
+  use_ssl: true
+  # 自定义证书；留空则自动生成自签名证书
+  ssl_certfile: ""
+  ssl_keyfile: ""
+  # 允许跨域访问的前端地址（生产环境请收紧）
+  cors_origins:
+    - "http://localhost:3000"
+    - "http://127.0.0.1:3000"
+    - "https://localhost:3000"
+    - "https://127.0.0.1:3000"
+  # 应用层端到端加密（AES-256-GCM；密钥由 API Bearer token 派生）
+  e2e_enabled: true
+  e2e_ttl_seconds: 300
+  max_body_mb: 16
+
 runner_server:
-  host: "127.0.0.1"
-  port: 8000
+  host: "${BUTLER_RUNNER_HOST:-127.0.0.1}"
+  port: ${BUTLER_RUNNER_PORT:-8000}
+  use_ssl: true
+  # Butler ↔ Runner 消息级端到端加密（AES-256-GCM）
+  e2e_enabled: true
+  max_message_mb: 2
   token: "YOUR_RUNNER_SERVER_TOKEN_HERE"
 
 # 自动资源下载与更新配置

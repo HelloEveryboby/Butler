@@ -22,8 +22,8 @@ def run_cli():
 
     # 1. start
     start_parser = subparsers.add_parser("start", help="启动 Butler 核心运行时服务及 REST API 高安全网关")
-    start_parser.add_argument("--port", type=int, default=5001, help="API 网关绑定的端口（默认为 5001）")
-    start_parser.add_argument("--host", default="0.0.0.0", help="绑定的主机地址（默认为 0.0.0.0）")
+    start_parser.add_argument("--port", type=int, default=None, help="API 网关绑定的端口（默认读取 api_gateway.port）")
+    start_parser.add_argument("--host", default=None, help="绑定的主机地址（默认读取 api_gateway.host）")
 
     # 2. package
     package_parser = subparsers.add_parser("package", help="管理扩展的 AI 技能和数字员工包")
@@ -52,8 +52,14 @@ def run_cli():
     args = parser.parse_args()
 
     if args.command == "start":
-        print(f"🚀 正在拉起并初始化 Butler v2.0 Alpha 核心运行时，绑定地址: {args.host}:{args.port}...")
-        runtime = ButlerRuntime(host=args.host, port=args.port)
+        from package.core_utils.config_loader import config_loader
+
+        gateway = config_loader.get("api_gateway", {}) or {}
+        host = args.host or gateway.get("host") or "127.0.0.1"
+        port = int(args.port or gateway.get("port") or 5001)
+        print(f"🚀 正在拉起并初始化 Butler v2.0 Alpha 核心运行时，绑定地址: {host}:{port}...")
+        runtime = ButlerRuntime(host=host, port=port,
+                                use_ssl=bool(gateway.get("use_ssl", True)))
         try:
             runtime.start()
         except KeyboardInterrupt:

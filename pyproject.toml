@@ -42,6 +42,7 @@ dependencies = [
     "python-pptx",
     "pypdf",
     "pdfplumber",
+    "cryptography>=42",
     "ebooklib",
     "rtf-converter",
     "reportlab",
@@ -96,6 +97,7 @@ office = [
     "python-pptx",
     "pypdf",
     "pdfplumber",
+    "cryptography>=42",
     "ebooklib",
     "rtf-converter",
     "reportlab"
@@ -131,7 +133,8 @@ network = [
     "websockets"
 ]
 security = [
-    "pycryptodome"
+    "pycryptodome",
+    "cryptography>=42"
 ]
 all = [
     "Flask",
@@ -163,6 +166,7 @@ all = [
     "python-pptx",
     "pypdf",
     "pdfplumber",
+    "cryptography>=42",
     "ebooklib",
     "rtf-converter",
     "reportlab",

@@ -243,6 +243,10 @@ class InterpreterConfig(BaseModel):
 class RunnerServerConfig(BaseModel):
     host: str = "127.0.0.1"
     port: int = 8000
+    use_ssl: bool = True
+    # 消息级端到端加密（AES-256-GCM，密钥由 runner token 派生）
+    e2e_enabled: bool = True
+    max_message_mb: int = 2
     # 不再提供占位符默认值，token 必须显式配置
     token: str | None = None
 
@@ -272,6 +276,20 @@ class ApiGatewayConfig(BaseModel):
     host: str = "127.0.0.1"
     port: int = 5001
     use_ssl: bool = True
+    ssl_certfile: str | None = None
+    ssl_keyfile: str | None = None
+    cors_origins: list[str] = Field(
+        default_factory=lambda: [
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+            "https://localhost:3000",
+            "https://127.0.0.1:3000",
+        ]
+    )
+    # 端到端加密（客户端 ↔ API 进程，AES-256-GCM）
+    e2e_enabled: bool = True
+    e2e_ttl_seconds: int = 300
+    max_body_mb: int = 16
 
     def get_token(self, vault=None) -> str:
         """从 SecretVault 或环境变量获取 API Gateway token。"""
@@ -367,12 +385,26 @@ def load_config_from_env() -> ButlerConfig:
         config.runner_server.host = host
     if port := os.getenv("BUTLER_RUNNER_PORT"):
         config.runner_server.port = int(port)
+    if use_ssl := os.getenv("BUTLER_RUNNER_USE_SSL"):
+        config.runner_server.use_ssl = use_ssl.strip().lower() in ("1", "true", "yes", "on")
+    if e2e := os.getenv("BUTLER_RUNNER_E2E"):
+        config.runner_server.e2e_enabled = e2e.strip().lower() in ("1", "true", "yes", "on")
 
     # API Gateway
     if host := os.getenv("BUTLER_API_HOST"):
         config.api_gateway.host = host
     if port := os.getenv("BUTLER_API_PORT"):
         config.api_gateway.port = int(port)
+    if use_ssl := os.getenv("BUTLER_API_USE_SSL"):
+        config.api_gateway.use_ssl = use_ssl.strip().lower() in ("1", "true", "yes", "on")
+    if origins := os.getenv("BUTLER_API_CORS_ORIGINS"):
+        config.api_gateway.cors_origins = [
+            item.strip() for item in origins.split(",") if item.strip()
+        ]
+    if e2e := os.getenv("BUTLER_API_E2E"):
+        config.api_gateway.e2e_enabled = e2e.strip().lower() in ("1", "true", "yes", "on")
+    if ttl := os.getenv("BUTLER_API_E2E_TTL"):
+        config.api_gateway.e2e_ttl_seconds = max(1, int(ttl))
 
     # Voice
     if mode := os.getenv("BUTLER_VOICE_MODE"):

@@ -67,6 +67,7 @@ Butler UI 3.0 彻底颠覆了传统的单维网页导航，引入了 **$2 \times
 * 💎 **解决**：
   * **做梦引擎 (Dream Engine) `[Experimental]`**：在深夜或系统闲置时，Butler 会自动感知系统负载，在后台将过去 3 天的冗余交互日志通过 LLM 进行深度提炼和修剪，将碎片日志升级为结构化的事实记忆，并持久化于 `MEMORY.md`。
   * **Dream-RSI 递归自我改进 `[Runnable]`**：把每次发现任务的结构化历史（发现树）当作**回放模拟器**，在闲置时"做梦"——零执行成本地回放成百上千个替代探索策略；先 `plan_grid` 规划"分支数 × 细化数"，再按 beta 扫描与 Pareto 目标（AUC − λ·并行惩罚）选出不退化的改进策略，写回 `data/dream/policy.json` 供下一轮重部署。只改进探索策略，底层 discovery agent / evaluator 保持不变。详见 [docs/DREAM.md](./docs/DREAM.md)。
+  * **API 安全网关与端到端加密 `[Runnable]`**：`api_gateway` 配置 host/port/TLS/CORS/token；敏感调用走 `/api/e2e/*` 的 AES-256-GCM 应用层信封；Runner WebSocket 同样支持消息级 E2E。详见 [docs/API_GATEWAY.md](./docs/API_GATEWAY.md) 与 [docs/RUNNER_E2E.md](./docs/RUNNER_E2E.md)。
   * **自愈系统 (Self-Healing) `[Experimental]`**：在任何执行链条中发生异常（如端口占用、API 报错、命令超时等），AI 驱动的自愈模块会自动捕捉错误日志，调用 LLM 制定修复或降级重试方案并自主执行，实现无人工干预的自给自足。
 
 ---

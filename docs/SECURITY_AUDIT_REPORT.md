@@ -1,6 +1,6 @@
 # Butler 系统安全审计与成熟度评估报告
 
-**评估基准时间**: 2026年7月12日 (最新更新于: 2026-07-12 06:50:58)
+**评估基准时间**: 2026年11月29日 (最新更新于: 2026-11-29 11:00:00)
 **审计范围**: REST API 网关、RunnerServer 通信、LLM NLU 边界、执行层沙箱、静态代码审计及凭据控制
 **系统安全评级**: **B+ (已加固升级)**
 
@@ -19,7 +19,7 @@
 | 依赖安全 (Dependency Safety) | 90% | 90% (动态自检 requirements.txt & 漏洞隔离) |
 | 代码沙箱 (Code Sandbox) | 85% | 85% (AST 静态双层阻断，安全执行沙箱加固) |
 | AI 安全 (AI Security) | 95% | 95% (NLUService 双向拦截边界及 JSON 嵌套脚本防御机制) |
-| 网络安全 (Network Security) | 95% | 95% (5001 HTTPS 强制 Bearer Token, 8000 WSS 双端加密, DOS 速率限制) |
+| 网络安全 (Network Security) | 98% | 98% (5001 HTTPS + 应用层 E2E, 8000 WSS + 消息级 E2E, DOS 速率限制) |
 | 权限控制 (Access Control) | 90% | 90% (SecretVault AEAD 密钥体系与 Bearer 严格认证) |
 
 ---
@@ -27,14 +27,16 @@
 ## 二、 关键服务加固自检结果
 
 ### 📡 1. 网络与 Rest API 层 (Port 5001)
-* **API 传输加密**: 🟢 已启用 (HTTPS / TLS-RSA-4096 自签名证书)
-* **认证与授权**: 🟢 已启用 (Bearer Token 认证，密钥持久化存储于 SecretVault AEAD AES-256-GCM 库)
-* **CORS 白名单**: 🟢 已配置 (限制本地 3000 端口及指定受信域跨域访问)
+* **API 传输加密**: 🟢 已启用 (HTTPS / TLS-RSA-4096 自签名证书，支持 `api_gateway.*` 配置)
+* **应用层 E2E**: 🟢 已启用 (`/api/e2e/*`，AES-256-GCM 信封，密钥由 Bearer token 派生)
+* **认证与授权**: 🟢 已启用 (Bearer Token 认证，恒定时间比较；密钥持久化于 SecretVault AES-256-GCM 库)
+* **CORS 白名单**: 🟢 已配置 (由 `api_gateway.cors_origins` 控制，默认仅本地 3000 端口)
 * **安全响应保护头**: 🟢 已启用 (X-Frame-Options: DENY, CSP, X-Content-Type-Options: nosniff, X-XSS-Protection: 1; mode=block)
 
 ### 🔌 2. RunnerServer WebSocket 端口 (Port 8000)
-* **通信协议**: 🟢 已启用 (WSS / Secure WebSocket)
-* **握手鉴权**: 🟢 已启用 (强制握手 Bearer Token 校验，由 SecretVault 动态生成)
+* **通信协议**: 🟢 已启用 (WSS / Secure WebSocket，支持 `runner_server.use_ssl` 配置)
+* **消息级 E2E**: 🟢 已启用 (AES-256-GCM 信封，`runner_server.e2e_enabled` 控制)
+* **握手鉴权**: 🟢 已启用 (强制握手 HMAC-SHA256 校验，由 SecretVault 动态生成)
 * **防 DOS 限制**: 🟢 已启用 (Per-IP 滑动窗口流量速率限制 & 2MB 连接大小上限过滤)
 
 ### 🤖 3. LLM NLU 防御边界 (NLUService)

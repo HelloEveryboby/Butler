@@ -160,10 +160,16 @@ def _launch_headless(port: int = 5001, host: str = "0.0.0.0"):
         time.sleep(1)
 
 
-def _launch_api(port: int = 5001, host: str = "0.0.0.0"):
+def _launch_api(port: int = None, host: str = None):
     """启动 FastAPI REST 网关服务 (原 start 子命令)."""
+    from package.core_utils.config_loader import config_loader
     from butler.core.runtime import ButlerRuntime
-    runtime = ButlerRuntime(host=host, port=port)
+
+    gateway = config_loader.get("api_gateway", {}) or {}
+    host = host or gateway.get("host") or "127.0.0.1"
+    port = int(port or gateway.get("port") or 5001)
+    use_ssl = gateway.get("use_ssl", True)
+    runtime = ButlerRuntime(host=host, port=port, use_ssl=bool(use_ssl))
     try:
         runtime.start()
     except KeyboardInterrupt:
@@ -336,8 +342,8 @@ def _launch_dsh(rest: list):
 # ────────────────────────────────────────────────────────────
 
 def _extract_host_port(args: list) -> tuple:
-    """从参数列表提取 --host / --port (默认 0.0.0.0:5001)."""
-    port, host = 5001, "0.0.0.0"
+    """从参数列表提取 --host / --port；缺省时由 api_gateway 配置决定。"""
+    port, host = None, None
     i = 0
     while i < len(args):
         if args[i] == "--port" and i + 1 < len(args):

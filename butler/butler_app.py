@@ -157,22 +157,42 @@ class Butler:
         self.secret_vault = _resolve_secret_vault()
 
         # Initialize Runner Server (security: token via bootstrap helper)
-        runner_config = self.config.get("runner_server", {})
+        runner_config = self.config.get("runner_server", {}) or {}
         runner_token = get_secure_runner_token(self.secret_vault)
+        runner_use_ssl = os.environ.get("BUTLER_RUNNER_USE_SSL")
+        runner_use_ssl = (
+            runner_use_ssl.lower() in ("1", "true", "yes", "on")
+            if runner_use_ssl is not None else bool(runner_config.get("use_ssl", True))
+        )
+        runner_e2e = os.environ.get("BUTLER_RUNNER_E2E")
+        runner_e2e = (
+            runner_e2e.lower() in ("1", "true", "yes", "on")
+            if runner_e2e is not None else bool(runner_config.get("e2e_enabled", True))
+        )
         self.runner_server = RunnerServer(
-            host=runner_config.get("host", "127.0.0.1"),
-            port=runner_config.get("port", 8000),
-            token=runner_token
+            host=os.environ.get("BUTLER_RUNNER_HOST") or runner_config.get("host", "127.0.0.1"),
+            port=int(os.environ.get("BUTLER_RUNNER_PORT") or runner_config.get("port", 8000)),
+            token=runner_token,
+            use_ssl=runner_use_ssl,
+            e2e_enabled=runner_e2e,
+            max_message_mb=runner_config.get("max_message_mb", 2),
         )
         self.runner_server.register_event_callback(self._on_runner_event)
         self.runner_server.start()
 
-        # Initialize REST API Secure Gateway (security: bind localhost by default)
+        # Initialize REST API Secure Gateway (config.yaml -> api_gateway)
         from butler.core.api import start_api_server_thread
+        gateway_config = self.config.get("api_gateway", {}) or {}
+        api_host = os.environ.get("BUTLER_API_HOST") or gateway_config.get("host") or "127.0.0.1"
+        api_port = int(os.environ.get("BUTLER_API_PORT")
+                       or gateway_config.get("port") or 5001)
+        api_use_ssl = gateway_config.get("use_ssl", True)
+        if os.environ.get("BUTLER_API_USE_SSL") is not None:
+            api_use_ssl = os.environ["BUTLER_API_USE_SSL"].lower() in ("1", "true", "yes", "on")
         self.api_server_thread = start_api_server_thread(
-            host=os.environ.get("BUTLER_API_HOST", "127.0.0.1"),
-            port=int(os.environ.get("BUTLER_API_PORT", 5001)),
-            use_ssl=True
+            host=api_host,
+            port=api_port,
+            use_ssl=bool(api_use_ssl),
         )
 
         # Initialize Encryption Suite

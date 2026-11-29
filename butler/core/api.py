@@ -1,15 +1,27 @@
+import hmac
 import logging
+import os
 import threading
+from typing import Any, Dict, Optional
+
 import uvicorn
-from fastapi import FastAPI, Depends, HTTPException, Security, status
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
+from butler.core.e2e_crypto import (
+    E2EError,
+    decrypt_payload,
+    encrypt_payload,
+    envelope_key_id,
+    is_envelope,
+)
 from butler.core.secret_vault import secret_vault
 from butler.core.sensing_api import sensing_api
 from butler.core.sec_utils.certs import generate_self_signed_cert
+from package.core_utils.config_loader import config_loader
 
 logger = logging.getLogger("APIGateway")
 
@@ -22,19 +34,27 @@ app = FastAPI(
 # 1. Bearer Token Authentication Scheme
 security_scheme = HTTPBearer()
 
-def verify_api_token(credentials: HTTPAuthorizationCredentials = Depends(security_scheme)):
-    """Verifies the REST API Bearer token against the value stored in SecretVault."""
-    token = credentials.credentials
+def _expected_api_token() -> Optional[str]:
+    """从 SecretVault / 环境变量读取 API Bearer token。"""
     try:
-        expected_token = secret_vault.get_secret("rest_api_bearer_token")
-    except Exception as e:
-        logger.error(f"Error reading token from SecretVault: {e}")
+        token = secret_vault.get_secret("rest_api_bearer_token")
+    except Exception:
+        token = None
+    return token or os.getenv("BUTLER_API_TOKEN") or None
+
+
+def verify_api_token(credentials: HTTPAuthorizationCredentials = Depends(security_scheme)):
+    """Verifies the REST API Bearer token against SecretVault or env."""
+    token = credentials.credentials
+    expected_token = _expected_api_token()
+    if not expected_token:
+        logger.error("REST API token is not configured (SecretVault / BUTLER_API_TOKEN).")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Vault not initialized or inaccessible."
+            detail="API token is not configured."
         )
 
-    if not expected_token or token != expected_token:
+    if not hmac.compare_digest(str(token), str(expected_token)):
         logger.warning("Unauthorized REST API request attempted.")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -43,17 +63,59 @@ def verify_api_token(credentials: HTTPAuthorizationCredentials = Depends(securit
         )
     return token
 
-# 2. CORS Whitelist Mapping
-origins = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "https://localhost:3000",
-    "https://127.0.0.1:3000",
-]
+# 2. Gateway configuration (config.yaml -> api_gateway, env vars override)
+def _as_bool(value: Any, default: bool = False) -> bool:
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return default
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+def load_gateway_settings() -> Dict[str, Any]:
+    """读取 api_gateway 配置，失败时回退到安全默认值。"""
+    raw: Dict[str, Any] = {}
+    try:
+        loaded = config_loader.get("api_gateway", {}) or {}
+        if isinstance(loaded, dict):
+            raw = dict(loaded)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("读取 api_gateway 配置失败，使用默认值: %s", e)
+
+    cors = raw.get("cors_origins") or [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "https://localhost:3000",
+        "https://127.0.0.1:3000",
+    ]
+    if isinstance(cors, str):
+        cors = [item.strip() for item in cors.split(",") if item.strip()]
+
+    return {
+        "host": os.getenv("BUTLER_API_HOST") or raw.get("host") or "127.0.0.1",
+        "port": int(os.getenv("BUTLER_API_PORT") or raw.get("port") or 5001),
+        "use_ssl": _as_bool(
+            os.getenv("BUTLER_API_USE_SSL"), _as_bool(raw.get("use_ssl"), True)
+        ),
+        "ssl_certfile": raw.get("ssl_certfile") or None,
+        "ssl_keyfile": raw.get("ssl_keyfile") or None,
+        "cors_origins": list(cors),
+        "e2e_enabled": _as_bool(
+            os.getenv("BUTLER_API_E2E"), _as_bool(raw.get("e2e_enabled"), True)
+        ),
+        "e2e_ttl_seconds": max(1, int(os.getenv("BUTLER_API_E2E_TTL")
+                                     or raw.get("e2e_ttl_seconds") or 300)),
+        "max_body_mb": max(1, int(raw.get("max_body_mb") or 16)),
+    }
+
+
+GATEWAY_SETTINGS = load_gateway_settings()
+E2E_ENABLED = bool(GATEWAY_SETTINGS["e2e_enabled"])
+E2E_TTL_SECONDS = int(GATEWAY_SETTINGS["e2e_ttl_seconds"])
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=list(GATEWAY_SETTINGS["cors_origins"]),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -70,6 +132,35 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 app.add_middleware(SecurityHeadersMiddleware)
+
+
+class BodySizeLimitMiddleware(BaseHTTPMiddleware):
+    """按 Content-Length 拒绝超大请求体（配置项 max_body_mb）。"""
+
+    def __init__(self, app, max_bytes: int):
+        super().__init__(app)
+        self.max_bytes = max(1, int(max_bytes))
+
+    async def dispatch(self, request, call_next):
+        length = request.headers.get("content-length")
+        if length:
+            try:
+                too_large = int(length) > self.max_bytes
+            except ValueError:
+                too_large = False
+            if too_large:
+                return Response(
+                    content='{"detail":"request body too large"}',
+                    status_code=413,
+                    media_type="application/json",
+                )
+        return await call_next(request)
+
+
+app.add_middleware(
+    BodySizeLimitMiddleware,
+    max_bytes=int(GATEWAY_SETTINGS["max_body_mb"]) * 1024 * 1024,
+)
 
 # 4. REST API Routes
 
@@ -156,18 +247,10 @@ def post_sensor_data(data: dict, token: str = Depends(verify_api_token)):
         )
 
 # 5. Features API Routes
-@app.post("/api/features/{module}/{action}")
-def features_api(module: str, action: str, payload: dict = None):
-    """
-    功能中心统一 API 端点。
 
-    支持的模块：
-    - git: status, diff, commit, push, pr, branches, checkout, stage
-    - session: modes, create, switch
-    - project: list, add, remove, switch
-    - worktree: list, create, prune
-    - computer: screenshot, click, type, test_gui
-    """
+
+def _dispatch_feature(module: str, action: str, payload: Optional[dict] = None):
+    """按模块分发功能调用；REST 与 E2E 端点共用。"""
     payload = payload or {}
     handlers = {
         "git": _handle_git_feature,
@@ -181,16 +264,78 @@ def features_api(module: str, action: str, payload: dict = None):
         "cmd": _handle_cmd_feature,
         "dsh": _handle_dsh_feature,
     }
-
     handler = handlers.get(module)
     if not handler:
         raise HTTPException(status_code=404, detail=f"未知模块: {module}")
 
     try:
         return handler(action, payload)
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Features API 错误 [{module}/{action}]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+def _encrypted_response(payload: Any, secret: str) -> Dict[str, Any]:
+    return encrypt_payload(payload, secret, context="rest", ttl=E2E_TTL_SECONDS)
+
+
+@app.get("/api/e2e/info")
+def e2e_info(token: str = Depends(verify_api_token)):
+    """返回 E2E 能力与当前 token 的 key id（不泄露 token）。"""
+    if not E2E_ENABLED:
+        raise HTTPException(status_code=404, detail="E2E is disabled")
+    return {
+        "enabled": True,
+        "version": 1,
+        "alg": "AES-256-GCM",
+        "ttl_seconds": E2E_TTL_SECONDS,
+        "key_id": envelope_key_id(token),
+    }
+
+
+@app.post("/api/e2e/exec/{module}/{action}")
+def e2e_exec(module: str, action: str, envelope: dict,
+             token: str = Depends(verify_api_token)):
+    """端到端加密的功能调用：请求/响应均为 AES-256-GCM 信封。"""
+    if not E2E_ENABLED:
+        raise HTTPException(status_code=404, detail="E2E is disabled")
+    if not is_envelope(envelope):
+        raise HTTPException(status_code=400, detail="请求不是有效的 E2E 信封")
+
+    try:
+        payload = decrypt_payload(envelope, token, context="rest",
+                                  ttl=E2E_TTL_SECONDS)
+    except E2EError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="E2E 载荷必须是 JSON 对象")
+
+    try:
+        result = _dispatch_feature(module, action, payload)
+    except HTTPException as e:
+        result = {"error": e.detail, "status": e.status_code}
+    except Exception as e:  # noqa: BLE001
+        result = {"error": str(e), "status": 500}
+
+    return _encrypted_response(result, token)
+
+
+@app.post("/api/features/{module}/{action}")
+def features_api(module: str, action: str, payload: dict = None):
+    """
+    功能中心统一 API 端点（明文 HTTP；需要端到端加密请用 /api/e2e/exec/...）。
+
+    支持的模块：
+    - git: status, diff, commit, push, pr, branches, checkout, stage
+    - session: modes, create, switch
+    - project: list, add, remove, switch
+    - worktree: list, create, prune
+    - computer: screenshot, click, type, test_gui
+    """
+    return _dispatch_feature(module, action, payload)
 
 
 def _handle_git_feature(action: str, payload: dict) -> dict:
@@ -481,15 +626,27 @@ def _handle_dsh_feature(action: str, payload: dict) -> dict:
     raise ValueError(f"未知插件动作: {action}")
 
 
-def run_api_server(host: str = "0.0.0.0", port: int = 5001, use_ssl: bool = True):
-    """Launches the FastAPI Gateway using uvicorn."""
+def run_api_server(host: Optional[str] = None, port: Optional[int] = None,
+                   use_ssl: Optional[bool] = None):
+    """Launches the FastAPI Gateway using uvicorn and api_gateway config."""
+    settings = load_gateway_settings()
+    host = host or settings["host"]
+    port = int(port or settings["port"])
+    if use_ssl is None:
+        use_ssl = bool(settings["use_ssl"])
+
     ssl_cert, ssl_key = None, None
-    if use_ssl:
+    certfile = settings.get("ssl_certfile")
+    keyfile = settings.get("ssl_keyfile")
+    if use_ssl and certfile and keyfile and os.path.exists(certfile) and os.path.exists(keyfile):
+        ssl_cert, ssl_key = certfile, keyfile
+        logger.info("Using configured API SSL certificates: %s", certfile)
+    elif use_ssl:
         try:
             ssl_cert, ssl_key = generate_self_signed_cert()
-            logger.info(f"Using SSL certificates from: {ssl_cert}")
-        except Exception as e:
-            logger.error(f"Failed to generate self-signed cert for API server fallback: {e}")
+            logger.info("Using generated self-signed API certificate: %s", ssl_cert)
+        except Exception as e:  # noqa: BLE001
+            logger.error("Failed to generate self-signed cert: %s", e)
             use_ssl = False
 
     config_kwargs = {
@@ -504,9 +661,18 @@ def run_api_server(host: str = "0.0.0.0", port: int = 5001, use_ssl: bool = True
 
     uvicorn.run(**config_kwargs)
 
-def start_api_server_thread(host: str = "0.0.0.0", port: int = 5001, use_ssl: bool = True) -> threading.Thread:
+
+def start_api_server_thread(host: Optional[str] = None, port: Optional[int] = None,
+                            use_ssl: Optional[bool] = None) -> threading.Thread:
     """Starts the REST API Server in a daemon background thread."""
-    t = threading.Thread(target=run_api_server, args=(host, port, use_ssl), daemon=True)
+    settings = load_gateway_settings()
+    host = host or settings["host"]
+    port = int(port or settings["port"])
+    if use_ssl is None:
+        use_ssl = bool(settings["use_ssl"])
+    t = threading.Thread(target=run_api_server, args=(host, port, use_ssl),
+                         daemon=True)
     t.start()
-    logger.info(f"Secure REST API server thread launched on {host}:{port}")
+    logger.info("Secure REST API server thread launched on %s:%s (ssl=%s, e2e=%s)",
+                host, port, use_ssl, settings["e2e_enabled"])
     return t

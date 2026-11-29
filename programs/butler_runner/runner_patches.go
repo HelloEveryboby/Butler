@@ -145,9 +145,7 @@ func sendBatch(conn *websocket.Conn, lines []StreamLine, skillID string) {
 		Token:    *authToken,
 	}
 
-	writeMu.Lock()
-	defer writeMu.Unlock()
-	conn.WriteJSON(msg)
+	writeJSON(conn, msg)
 }
 
 // ============================================================
@@ -173,9 +171,7 @@ func initModules() {
 				RunnerID: *runnerID,
 				Token:    *authToken,
 			}
-			writeMu.Lock()
-			procMgr.conn.WriteJSON(msg)
-			writeMu.Unlock()
+			writeJSON(procMgr.conn, msg)
 		}
 	})
 
@@ -283,9 +279,7 @@ func pushShellOutput(c *websocket.Conn, sessionID string) {
 			Token:     *authToken,
 			RequestID: sessionID,
 		}
-		writeMu.Lock()
-		c.WriteJSON(msg)
-		writeMu.Unlock()
+		writeJSON(c, msg)
 	}
 }
 

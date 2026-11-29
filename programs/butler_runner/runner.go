@@ -137,6 +137,7 @@ var (
 	serverURL    = flag.String("server", "ws://localhost:8000/ws/butler", "Butler server WebSocket URL")
 	authToken    = flag.String("token", "", "Authentication token (REQUIRED)")
 	runnerID     = flag.String("id", "default_runner", "Unique ID for this runner")
+	e2eEnabled   = flag.Bool("e2e", true, "Enable message-level E2E encryption (AES-256-GCM)")
 	isSleeping   = false
 	mu           sync.Mutex
 	writeMu      sync.Mutex
@@ -346,6 +347,11 @@ func main() {
 
 	fmt.Printf("🚀 Butler-Runner Pro [%s] 启动中...\n", *runnerID)
 	fmt.Printf("🔗 连接至: %s\n", *serverURL)
+	if *e2eEnabled {
+		fmt.Println("🔐 消息级 E2E 加密: 已启用 (AES-256-GCM)")
+	} else {
+		fmt.Println("⚠️ 消息级 E2E 加密: 已关闭（仅限兼容/排障）")
+	}
 
 	snapshotEngine.Start()
 
@@ -383,10 +389,7 @@ func connect() error {
 		Data:     envInfo,
 		Sig:      computeSig("register", "", ""),
 	}
-	writeMu.Lock()
-	err = c.WriteJSON(regMsg)
-	writeMu.Unlock()
-	if err != nil {
+	if err := writeJSON(c, regMsg); err != nil {
 		return err
 	}
 
@@ -401,20 +404,28 @@ func connect() error {
 				RunnerID: *runnerID,
 				Sig:      computeSig("ping", "", ""),
 			}
-			writeMu.Lock()
-			err := conn.WriteJSON(hb)
-			writeMu.Unlock()
-			if err != nil {
+			if err := writeJSON(conn, hb); err != nil {
 				return
 			}
 		}
 	}(c)
 
 	for {
-		_, message, err := c.ReadMessage()
+		_, rawMessage, err := c.ReadMessage()
 		if err != nil {
 			log.Printf("❌ 读取消息失败: %v", err)
 			return err
+		}
+
+		// E2E 入站：先解包得到内层业务消息，绝不把密文当明文处理。
+		message := rawMessage
+		if *e2eEnabled {
+			inner, err := e2eOpen(rawMessage)
+			if err != nil {
+				log.Printf("⚠️ E2E 解密失败，忽略消息: %v", err)
+				continue
+			}
+			message = inner
 		}
 
 		var msg Message
@@ -475,9 +486,7 @@ func connect() error {
 				Token:    *authToken,
 				Sig:      computeSig("metrics", "", ""),
 			}
-			writeMu.Lock()
-			c.WriteJSON(metricsMsg)
-			writeMu.Unlock()
+			writeJSON(c, metricsMsg)
 		}()
 	}
 }
@@ -1038,6 +1047,29 @@ func downloadFile(url string, filepath string) error {
 	return err
 }
 
+// writeJSON 统一出站写入口：E2E 开启时封装为 {"type":"enc","e2e":<信封>}，
+// 关闭时写明文 JSON。注册、心跳、metrics、命令响应、事件推送都必须走这里。
+func writeJSON(c *websocket.Conn, payload interface{}) error {
+	var data []byte
+	if *e2eEnabled {
+		sealed, err := e2eSeal(payload)
+		if err != nil {
+			return err
+		}
+		data = sealed
+	} else {
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			return err
+		}
+		data = raw
+	}
+
+	writeMu.Lock()
+	defer writeMu.Unlock()
+	return c.WriteMessage(websocket.TextMessage, data)
+}
+
 func sendResp(c *websocket.Conn, status string, data interface{}, errMsg string) {
 	resp := Response{
 		Status:   status,
@@ -1046,9 +1078,7 @@ func sendResp(c *websocket.Conn, status string, data interface{}, errMsg string)
 		RunnerID: *runnerID,
 		Sig:      computeSig("", "", ""),
 	}
-	writeMu.Lock()
-	defer writeMu.Unlock()
-	if err := c.WriteJSON(resp); err != nil {
+	if err := writeJSON(c, resp); err != nil {
 		log.Printf("⚠️ 发送响应失败: %v", err)
 	}
 }
@@ -1062,9 +1092,7 @@ func sendRespWithID(c *websocket.Conn, status string, data interface{}, errMsg s
 		RequestID: requestID,
 		Sig:       computeSig("", requestID, ""),
 	}
-	writeMu.Lock()
-	defer writeMu.Unlock()
-	if err := c.WriteJSON(resp); err != nil {
+	if err := writeJSON(c, resp); err != nil {
 		log.Printf("⚠️ 发送响应失败: %v", err)
 	}
 }

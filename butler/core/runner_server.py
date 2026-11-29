@@ -14,6 +14,13 @@ except ImportError:
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
+def _e2e_crypto():
+    """延迟导入共享 E2E 模块，避免 cryptography 缺失时影响非加密场景。"""
+    from butler.core import e2e_crypto
+
+    return e2e_crypto
+
+
 class RunnerInfo:
     """
     用于追踪已连接 Runner 状态的数据类
@@ -44,10 +51,26 @@ class RunnerServer:
     By default, it binds to 127.0.0.1 for security.
     """
 
-    def __init__(self, host: str = "127.0.0.1", port: int = 8000, token: str = None):
+    def __init__(
+        self,
+        host: str = "127.0.0.1",
+        port: int = 8000,
+        token: str = None,
+        use_ssl: bool = True,
+        e2e_enabled: bool = True,
+        max_message_mb: int = 2,
+        ssl_certfile: Optional[str] = None,
+        ssl_keyfile: Optional[str] = None,
+    ):
         self.host = host
         self.port = port
         self.token = token
+        self.use_ssl = bool(use_ssl)
+        # 消息级端到端加密：密钥由当前 runner token 派生，context="runner"
+        self.e2e_enabled = bool(e2e_enabled)
+        self.max_message_mb = max(1, int(max_message_mb if max_message_mb is not None else 2))
+        self.ssl_certfile = ssl_certfile
+        self.ssl_keyfile = ssl_keyfile
         self.logger = logging.getLogger("RunnerServer")
 
         # 核心数据结构重构：存储 RunnerInfo 实例
@@ -97,6 +120,60 @@ class RunnerServer:
         expected_sig = self._calculate_signature(data, token)
         return hmac.compare_digest(expected_sig, received_sig)
 
+    def _get_active_token(self) -> Optional[str]:
+        """获取当前有效 runner token（SecretVault 优先，回退到初始化 token）。"""
+        from butler.core.secret_vault import secret_vault
+
+        try:
+            return secret_vault.get_secret("runner_token") or self.token
+        except Exception:
+            return self.token
+
+    def _encode_outbound(self, payload: Dict[str, Any], token: Optional[str]) -> str:
+        """序列化出站消息；E2E 开启时统一包成 {"type":"enc","e2e":<信封>}。"""
+        if not self.e2e_enabled:
+            return json.dumps(payload)
+
+        if not token:
+            raise ValueError("E2E 已启用但当前 runner token 为空，拒绝发送明文")
+        crypto = _e2e_crypto()
+        envelope = crypto.encrypt_payload(payload, token, context="runner")
+        return json.dumps({"type": "enc", "e2e": envelope})
+
+    def _decode_inbound(self, data: Any, token: Optional[str]) -> Dict[str, Any]:
+        """入站消息解包：E2E 信封用当前 token 解密，返回内层业务消息。
+
+        - E2E 开启：必须是合法信封，明文一律拒绝（防止降级攻击）；
+        - E2E 关闭：仅接受明文，收到密文时拒绝而不是当作明文处理。
+        """
+        if not isinstance(data, dict):
+            raise ValueError("消息必须是 JSON 对象")
+
+        wrapped = data.get("type") == "enc" or "e2e" in data
+        if not wrapped:
+            if self.e2e_enabled:
+                raise ValueError("E2E 已启用，拒绝未加密的入站消息")
+            return data
+
+        if not self.e2e_enabled:
+            raise ValueError("收到 E2E 加密消息，但服务端 e2e_enabled=False")
+
+        envelope = data.get("e2e") if data.get("type") == "enc" else data
+        if not isinstance(envelope, dict):
+            raise ValueError("E2E 信封格式无效")
+        if not token:
+            raise ValueError("E2E 解密失败：当前 runner token 为空")
+
+        crypto = _e2e_crypto()
+        plain = crypto.decrypt_payload(envelope, token, context="runner")
+        if not isinstance(plain, dict):
+            raise ValueError("E2E 内层消息不是 JSON 对象")
+        return plain
+
+    async def _send_json(self, websocket, payload: Dict[str, Any], token: Optional[str]):
+        """统一的出站发送入口：按 e2e_enabled 决定封装后发送。"""
+        await websocket.send(self._encode_outbound(payload, token))
+
     def register_event_callback(self, callback: Callable[[str, Dict[str, Any]], None]):
         """Registers a callback for messages from runners (e.g., screenshots)."""
         self._event_callbacks.append(callback)
@@ -110,30 +187,40 @@ class RunnerServer:
             async for message in websocket:
                 now = time.time()
 
-                # 滑动窗口限流 (1s)
-                self._request_counts[ip] = [t for t in self._request_counts.get(ip, []) if now - t < 1.0]
-                if len(self._request_counts[ip]) > 50:
-                    self.logger.warning(f"Rate limit exceeded for IP: {ip}. Dropping request.")
-                    await websocket.send(json.dumps({"status": "error", "error": "Rate limit exceeded"}))
-                    continue
-                self._request_counts[ip].append(now)
-
                 try:
                     data = json.loads(message)
                 except json.JSONDecodeError:
                     continue
 
+                # 获取最新 Token (SecretVault 优先)；E2E 解密与 HMAC 校验共用
+                expected_token = self._get_active_token()
+
+                # 0. E2E 解包：密文必须先解密为内层业务消息，绝不把密文当明文继续处理
+                try:
+                    data = self._decode_inbound(data, expected_token)
+                except Exception as e:
+                    self.logger.warning(f"Rejected E2E message from {ip}: {e}")
+                    try:
+                        await self._send_json(
+                            websocket, {"status": "error", "error": "E2E decryption failed"}, expected_token
+                        )
+                    except Exception as send_err:
+                        self.logger.error(f"Failed to send E2E error response: {send_err}")
+                    continue
+
+                # 滑动窗口限流 (1s)
+                self._request_counts[ip] = [t for t in self._request_counts.get(ip, []) if now - t < 1.0]
+                if len(self._request_counts[ip]) > 50:
+                    self.logger.warning(f"Rate limit exceeded for IP: {ip}. Dropping request.")
+                    await self._send_json(
+                        websocket, {"status": "error", "error": "Rate limit exceeded"}, expected_token
+                    )
+                    continue
+                self._request_counts[ip].append(now)
+
                 msg_type = data.get("type")
                 received_sig = data.get("sig")  # v2 协议签名[cite: 1]
                 msg_runner_id = data.get("runner_id", "anonymous")
-
-                # 获取最新 Token (SecretVault 优先)
-                from butler.core.secret_vault import secret_vault
-
-                try:
-                    expected_token = secret_vault.get_secret("runner_token") or self.token
-                except Exception:
-                    expected_token = self.token
 
                 # 1. 拦截不安全的弱密钥配置
                 if not self._verify_token_strength(expected_token):
@@ -146,7 +233,12 @@ class RunnerServer:
                 # 2. 验证 HMAC-SHA256 签名 (代替明文 Token 校验)[cite: 1]
                 if not self._verify_signature(data, received_sig, expected_token):
                     self.logger.warning(f"Unauthorized connection signature from {websocket.remote_address}[cite: 1]")
-                    await websocket.send(json.dumps({"status": "error", "error": "Unauthorized signature"}))
+                    try:
+                        await self._send_json(
+                            websocket, {"status": "error", "error": "Unauthorized signature"}, expected_token
+                        )
+                    except Exception:
+                        pass
                     await websocket.close(1008, "Invalid HMAC Signature")
                     return
 
@@ -161,7 +253,7 @@ class RunnerServer:
                     resp = {"status": "ok", "data": f"Registered as {runner_id}"}
                     # 将响应签名发回 Go 端（可选，增强 Go 端对服务端的信任）
                     resp["sig"] = self._calculate_signature(resp, expected_token)
-                    await websocket.send(json.dumps(resp))
+                    await self._send_json(websocket, resp, expected_token)
                     continue
 
                 # 更新最后活跃时间（心跳追踪）
@@ -218,19 +310,18 @@ class RunnerServer:
         if not self.runners:
             return
 
-        from butler.core.secret_vault import secret_vault
-
-        try:
-            expected_token = secret_vault.get_secret("runner_token") or self.token
-        except Exception:
-            expected_token = self.token
+        expected_token = self._get_active_token()
 
         msg_dict = {"type": "metrics", "data": stats}
         # 如果是安全 Token，附加消息签名[cite: 1]
         if self._verify_token_strength(expected_token):
             msg_dict["sig"] = self._calculate_signature(msg_dict, expected_token)
 
-        msg = json.dumps(msg_dict)
+        try:
+            msg = self._encode_outbound(msg_dict, expected_token)
+        except Exception as e:
+            self.logger.error(f"Failed to encode metrics broadcast: {e}")
+            return
         await asyncio.gather(*(info.websocket.send(msg) for info in self.runners.values()), return_exceptions=True)
 
     def broadcast_metrics(self, stats: Dict[str, Any]):
@@ -268,23 +359,32 @@ class RunnerServer:
             # Setup SSL/TLS context for secure WSS connection[cite: 1]
             import ssl
 
-            from butler.core.sec_utils.certs import generate_self_signed_cert
-
             ssl_context = None
-            try:
-                ssl_cert, ssl_key = generate_self_signed_cert()
-                ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-                ssl_context.load_cert_chain(ssl_cert, ssl_key)
-                self.logger.info("RunnerServer starting with SSL (wss://) enabled.[cite: 1]")
-            except Exception as e:
-                self.logger.error(f"Failed to load SSL context for RunnerServer, falling back to plain ws: {e}")
+            if self.use_ssl:
+                try:
+                    if self.ssl_certfile and self.ssl_keyfile:
+                        ssl_cert, ssl_key = self.ssl_certfile, self.ssl_keyfile
+                    elif self.ssl_certfile or self.ssl_keyfile:
+                        raise ValueError("ssl_certfile 与 ssl_keyfile 必须同时配置")
+                    else:
+                        from butler.core.sec_utils.certs import generate_self_signed_cert
+
+                        ssl_cert, ssl_key = generate_self_signed_cert()
+                    ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                    ssl_context.load_cert_chain(ssl_cert, ssl_key)
+                    self.logger.info("RunnerServer starting with SSL (wss://) enabled.[cite: 1]")
+                except Exception as e:
+                    self.logger.error(f"Failed to load SSL context for RunnerServer, falling back to plain ws: {e}")
+                    ssl_context = None
+            else:
+                self.logger.info("RunnerServer starting without SSL (ws://) because use_ssl=False.")
 
             async with websockets.serve(
                 self._handler,
                 self.host,
                 self.port,
                 ssl=ssl_context,
-                max_size=2 * 1024 * 1024,  # 2MB limit
+                max_size=self.max_message_mb * 1024 * 1024,
             ):
                 await asyncio.Future()  # run forever
 
@@ -313,16 +413,16 @@ class RunnerServer:
             msg["request_id"] = request_id
 
         # 动态获取 Token 并为命令计算签名[cite: 1]
-        from butler.core.secret_vault import secret_vault
-
-        try:
-            expected_token = secret_vault.get_secret("runner_token") or self.token
-        except Exception:
-            expected_token = self.token
+        expected_token = self._get_active_token()
 
         msg["sig"] = self._calculate_signature(msg, expected_token)
 
-        future = asyncio.run_coroutine_threadsafe(websocket.send(json.dumps(msg)), self._loop)
+        try:
+            outbound = self._encode_outbound(msg, expected_token)
+        except Exception as e:
+            return False, str(e)
+
+        future = asyncio.run_coroutine_threadsafe(websocket.send(outbound), self._loop)
         try:
             future.result(timeout=5)
             return True, "Command sent"
@@ -343,12 +443,7 @@ class RunnerServer:
         msg = {"type": cmd_type, "payload": payload, "request_id": request_id}
 
         # 计算并填充签名[cite: 1]
-        from butler.core.secret_vault import secret_vault
-
-        try:
-            expected_token = secret_vault.get_secret("runner_token") or self.token
-        except Exception:
-            expected_token = self.token
+        expected_token = self._get_active_token()
         msg["sig"] = self._calculate_signature(msg, expected_token)
 
         # Create future to wait for response
@@ -356,7 +451,7 @@ class RunnerServer:
         self._pending_requests[request_id] = future
 
         try:
-            await websocket.send(json.dumps(msg))
+            await websocket.send(self._encode_outbound(msg, expected_token))
             result = await asyncio.wait_for(future, timeout=timeout)
             return result
         except asyncio.TimeoutError:
@@ -420,10 +515,28 @@ class RunnerServer:
 _global_server: Optional[RunnerServer] = None
 
 
-def init_runner_server(host: str = "127.0.0.1", port: int = 8000, token: str = None) -> RunnerServer:
+def init_runner_server(
+    host: str = "127.0.0.1",
+    port: int = 8000,
+    token: str = None,
+    use_ssl: bool = True,
+    e2e_enabled: bool = True,
+    max_message_mb: int = 2,
+    ssl_certfile: Optional[str] = None,
+    ssl_keyfile: Optional[str] = None,
+) -> RunnerServer:
     """初始化并配置全局 RunnerServer 实例[cite: 1]"""
     global _global_server
-    _global_server = RunnerServer(host=host, port=port, token=token)
+    _global_server = RunnerServer(
+        host=host,
+        port=port,
+        token=token,
+        use_ssl=use_ssl,
+        e2e_enabled=e2e_enabled,
+        max_message_mb=max_message_mb,
+        ssl_certfile=ssl_certfile,
+        ssl_keyfile=ssl_keyfile,
+    )
     return _global_server
 
 

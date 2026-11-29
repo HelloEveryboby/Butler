@@ -29,6 +29,7 @@ baidu-aip
 pvrecorder
 pyautogui
 pycryptodome
+cryptography>=42  # API / Runner 应用层端到端加密
 pydantic  # 配置模型 (butler/core/config_model.py) 必需
 pygame
 pypinyin

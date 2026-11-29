@@ -21,11 +21,13 @@ class ButlerRuntime:
     Butler v2.0 Alpha 的核心运行时协调器（Runtime Coordinator）。
     负责统一初始化数据库表迁移、技能包加载、长期/短期记忆加载、后台调度、并开启 REST API 网关。
     """
-    def __init__(self, db_path: str = None, host: str = "0.0.0.0", port: int = 5001):
+    def __init__(self, db_path: str = None, host: str = "0.0.0.0", port: int = 5001,
+                 use_ssl: bool = True):
         self.lifecycle = SystemLifecycle()
         self.scheduler = BackgroundScheduler()
         self.host = host
         self.port = port
+        self.use_ssl = use_ssl
         self.db_path = db_path
 
         self.loader: Optional[PackageLoader] = None
@@ -112,6 +114,8 @@ class ButlerRuntime:
         if not API_TOKEN or API_TOKEN == "BUTLER_TOKEN_PLACEHOLDER":
             import secrets as _secrets
             API_TOKEN = _secrets.token_hex(32)
+            # 让挂载的 butler.core.api 使用同一 token，避免两个网关鉴权不一致。
+            os.environ.setdefault("BUTLER_API_TOKEN", API_TOKEN)
             logger.warning("[Security] BUTLER_API_TOKEN 未配置，已自动生成临时 token。"
                            "建议设置环境变量 BUTLER_API_TOKEN 或通过 SecretVault 持久化。")
 
@@ -161,5 +165,61 @@ class ButlerRuntime:
         def list_tasks(authenticated: bool = Depends(verify_token)):
             return runtime_instance.agent.list_tasks()
 
-        logger.info(f"正在启动 API Gateway 高性能网关，监听地址: http://{self.host}:{self.port}")
-        uvicorn.run(app, host=self.host, port=self.port, log_level="warning")
+        # 应用层端到端加密（与 butler.core.api 共用 e2e_crypto）
+        try:
+            from butler.core.e2e_crypto import (
+                E2EError, decrypt_payload, encrypt_payload, envelope_key_id,
+            )
+
+            @app.get("/api/e2e/info")
+            def runtime_e2e_info(authenticated: bool = Depends(verify_token)):
+                return {
+                    "enabled": True,
+                    "version": 1,
+                    "alg": "AES-256-GCM",
+                    "ttl_seconds": 300,
+                    "key_id": envelope_key_id(API_TOKEN),
+                }
+
+            @app.post("/api/e2e/task")
+            def runtime_e2e_task(envelope: Dict[str, Any],
+                                 authenticated: bool = Depends(verify_token)):
+                try:
+                    payload = decrypt_payload(envelope, API_TOKEN, context="rest")
+                except E2EError as exc:
+                    raise HTTPException(status_code=400, detail=str(exc))
+                task_input = payload.get("task") if isinstance(payload, dict) else None
+                if not task_input:
+                    return encrypt_payload({"error": "缺少 task"}, API_TOKEN)
+                task_id = f"task_{os.urandom(4).hex()}"
+
+                def run():
+                    try:
+                        runtime_instance.agent.run_task(task_input)
+                    except Exception as ex:  # noqa: BLE001
+                        logger.error(f"异步执行 E2E API 任务时抛出错误: {ex}")
+
+                threading.Thread(target=run, daemon=True).start()
+                return encrypt_payload({"id": task_id, "status": "running"}, API_TOKEN)
+
+            # 把 butler.core.api 的完整功能/加密端点挂到同一端口，
+            # 同时保留 runtime 自己的 /api/task、/api/packages、/api/tasks。
+            from butler.core.api import app as core_api_app
+
+            app.mount("/", core_api_app)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"核心 API/E2E 端点挂载失败（不影响基础运行时 API）: {exc}")
+
+        ssl_kwargs = {}
+        if self.use_ssl:
+            try:
+                from butler.core.sec_utils.certs import generate_self_signed_cert
+
+                cert, key = generate_self_signed_cert()
+                ssl_kwargs = {"ssl_certfile": str(cert), "ssl_keyfile": str(key)}
+            except Exception as e:  # noqa: BLE001
+                logger.warning(f"API TLS 证书生成失败，将使用 HTTP: {e}")
+        scheme = "https" if ssl_kwargs else "http"
+        logger.info(f"正在启动 API Gateway 高性能网关，监听地址: {scheme}://{self.host}:{self.port}")
+        uvicorn.run(app, host=self.host, port=self.port, log_level="warning",
+                    **ssl_kwargs)
