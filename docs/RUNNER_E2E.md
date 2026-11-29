@@ -123,6 +123,10 @@ RunnerServer(
 | `e2e_enabled=true` | 旧客户端 / `-e2e=false` | 服务端拒绝明文 → 无法注册 |
 | `e2e_enabled=false` | `-e2e=true` | 服务端拒绝密文 → 无法注册 |
 
+> 说明：`programs/butler_runner/mobile/`（gomobile 版移动 Runner）仍使用更早的
+> 协议（无 HMAC `sig`、无 E2E 信封），在本服务端 v2 协议下本就无法通过认证，
+> 本次未做适配；如要恢复移动 Runner，需要先补齐 HMAC 签名与 E2E 封装。
+
 因此**两端必须同步切换**。回滚步骤：
 
 1. 修改 `config/config.yaml`：`runner_server.e2e_enabled: false`
@@ -145,8 +149,20 @@ python3 -m pytest tests/unit/test_runner_e2e.py -q -p no:asyncio -p no:cacheprov
 入站明文（开启时）与密文（关闭时）拒绝、handler 级注册/心跳/签名失败路径、
 构造参数默认值。
 
+真实 WebSocket 冒烟（本地手工执行，未入库为自动化用例；依赖 `websockets`
+与 `cryptography`）：
+
+- `ws://` + E2E：加密注册与加密响应、加密心跳、服务端 `send_command`
+  加密下发、客户端明文入站被拒绝（返回加密 error）、错误密钥被拒绝、
+  断连清理注册信息；
+- `ws://` + `e2e_enabled=false`：明文注册透传，密文入站被拒绝；
+- `max_message_mb=1`：超限帧被 `websockets` 以 1009 关闭；
+- `wss://` + 显式 `ssl_certfile`/`ssl_keyfile` + E2E：TLS 上完成加密注册。
+
 Go 兼容性验证：当前仓库 `programs/butler_runner/go.mod` 声明 `go 1.25.0`，
-而本机工具链为 Go 1.22，无法直接 `go build` 整个 Runner 包。已采用的替代验证：
+而本机工具链为 Go 1.22，无法直接 `go build` 整个 Runner 包（
+`GOTOOLCHAIN=auto` 需在线下载 go1.25 工具链；本机到 `proxy.golang.org` /
+`goproxy.cn` 的连接被中断，无法完成下载）。已采用的替代验证：
 
 - `gofmt` 解析检查（无语法错误）；
 - 将 `e2e.go` 原样复制到临时 Go 1.22 模块（仅标准库）编译通过，
