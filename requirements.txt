@@ -1,5 +1,7 @@
 ebooklib
 Flask
+fastapi
+uvicorn
 Pillow
 Pygments
 anthropic

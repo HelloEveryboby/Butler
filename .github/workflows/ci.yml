@@ -46,11 +46,43 @@ jobs:
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install . pytest pytest-cov pytest-asyncio pypdf
+          pip install . pytest pytest-cov pytest-asyncio pypdf jsonschema
 
       - name: Run Unit Tests
         run: |
           PYTHONPATH=. pytest tests/unit/ -v --tb=short --cov=butler --cov-report=term-missing
+
+  bhl-contracts:
+    name: BHL Native Contract Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Contract Test Dependencies
+        run: pip install pytest jsonschema
+
+      - name: Build Contract-Covered Native Modules
+        run: |
+          g++ -O3 programs/hybrid_compute/compute.cpp -o programs/hybrid_compute/hybrid_compute_exec
+          go build -o programs/hybrid_net/hybrid_net_exec programs/hybrid_net/net_service.go
+          cargo build --release --manifest-path programs/hybrid_crypto/Cargo.toml
+
+      - name: Verify Schemas, Python Fallbacks, and Native Results
+        run: PYTHONPATH=. pytest tests/unit/test_hybrid_contracts.py -v --tb=short
 
   docker:
     name: Docker Build Verification

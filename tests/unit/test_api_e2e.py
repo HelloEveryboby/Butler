@@ -14,6 +14,7 @@ SECRET = "api-e2e-unit-test-secret-0123456789"
 @pytest.fixture()
 def client(monkeypatch):
     monkeypatch.setenv("BUTLER_API_TOKEN", SECRET)
+    monkeypatch.delenv("BUTLER_API_E2E_SECRET", raising=False)
     from butler.core import api
 
     # 避免 SecretVault 中旧的 token 覆盖测试值

@@ -266,7 +266,7 @@ func batchPing(hosts []string, id string) {
 	wg.Wait()
 	close(resultsChan)
 
-	var results []map[string]interface{}
+	results := make([]map[string]interface{}, 0, len(hosts))
 	for r := range resultsChan {
 		results = append(results, r)
 	}

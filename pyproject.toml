@@ -24,6 +24,8 @@ classifiers = [
 dependencies = [
     # default install includes core + office + llm
     "Flask",
+    "fastapi",
+    "uvicorn",
     "requests>=2.32.0",
     "python-dotenv",
     "PyYAML",
@@ -58,6 +60,8 @@ dependencies = [
 [project.optional-dependencies]
 core = [
     "Flask",
+    "fastapi",
+    "uvicorn",
     "requests>=2.32.0",
     "python-dotenv",
     "PyYAML",
@@ -138,6 +142,8 @@ security = [
 ]
 all = [
     "Flask",
+    "fastapi",
+    "uvicorn",
     "requests>=2.32.0",
     "python-dotenv",
     "PyYAML",
@@ -205,6 +211,9 @@ butler = "butler.__main__:main"
 where = ["."]
 include = ["butler*", "package*"]
 
+[tool.setuptools.package-data]
+butler = ["core/remote/*"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py310"
@@ -252,6 +261,7 @@ minversion = "7.0"
 testpaths = ["tests", "verification"]
 addopts = "-ra --tb=short"
 filterwarnings = ["error::DeprecationWarning"]
+markers = ["native_contract: validates a built native BHL executable against its contract"]
 
 [tool.coverage.run]
 source = ["butler"]

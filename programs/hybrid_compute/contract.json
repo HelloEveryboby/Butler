@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "module": "hybrid_compute",
+  "methods": {
+    "factorize": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": ["number"],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "factors": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 2
+            }
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["factors", "count"],
+        "additionalProperties": false
+      },
+      "cases": [
+        {
+          "params": {"number": 12},
+          "result": {"factors": [2, 2, 3], "count": 3}
+        }
+      ]
+    },
+    "fibonacci": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["n"],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["n", "value"],
+        "additionalProperties": false
+      },
+      "cases": [
+        {
+          "params": {"n": 10},
+          "result": {"n": 10, "value": 55}
+        }
+      ]
+    }
+  }
+}

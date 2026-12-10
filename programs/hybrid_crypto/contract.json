@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "module": "hybrid_crypto",
+  "methods": {
+    "hash_sha256": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "text": {"type": "string"}
+        },
+        "required": ["text"],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": ["hash"],
+        "additionalProperties": false
+      },
+      "cases": [
+        {
+          "params": {"text": "hello"},
+          "result": {
+            "hash": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+          }
+        }
+      ]
+    },
+    "hash_file": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "path": {"type": "string", "minLength": 1}
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": ["hash"],
+        "additionalProperties": false
+      },
+      "cases": [
+        {
+          "params": {"path": "/tmp/bhl-contract-hello.txt"},
+          "result": {
+            "hash": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+          }
+        }
+      ]
+    },
+    "encrypt_file": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "input": {"type": "string", "minLength": 1},
+          "output": {"type": "string", "minLength": 1},
+          "key": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"},
+          "nonce": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}
+        },
+        "required": ["input", "output", "key", "nonce"],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "status": {"const": "success"},
+          "output": {"type": "string", "minLength": 1}
+        },
+        "required": ["status", "output"],
+        "additionalProperties": false
+      },
+      "cases": [
+        {
+          "params": {
+            "input": "/tmp/bhl-contract-plain.txt",
+            "output": "/tmp/bhl-contract-encrypted.bin",
+            "key": "0000000000000000000000000000000000000000000000000000000000000000",
+            "nonce": "000000000000000000000000"
+          },
+          "result": {
+            "status": "success",
+            "output": "/tmp/bhl-contract-encrypted.bin"
+          }
+        }
+      ]
+    },
+    "decrypt_file": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "input": {"type": "string", "minLength": 1},
+          "output": {"type": "string", "minLength": 1},
+          "key": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"},
+          "nonce": {"type": "string", "pattern": "^[0-9a-fA-F]{24}$"}
+        },
+        "required": ["input", "output", "key", "nonce"],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "status": {"const": "success"},
+          "output": {"type": "string", "minLength": 1}
+        },
+        "required": ["status", "output"],
+        "additionalProperties": false
+      },
+      "cases": [
+        {
+          "params": {
+            "input": "/tmp/bhl-contract-encrypted.bin",
+            "output": "/tmp/bhl-contract-decrypted.txt",
+            "key": "0000000000000000000000000000000000000000000000000000000000000000",
+            "nonce": "000000000000000000000000"
+          },
+          "result": {
+            "status": "success",
+            "output": "/tmp/bhl-contract-decrypted.txt"
+          }
+        }
+      ]
+    },
+    "generate_key": {
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "key": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "nonce": {"type": "string", "pattern": "^[0-9a-f]{24}$"}
+        },
+        "required": ["key", "nonce"],
+        "additionalProperties": false
+      },
+      "cases": [
+        {
+          "params": {},
+          "result": {
+            "key": "0000000000000000000000000000000000000000000000000000000000000000",
+            "nonce": "000000000000000000000000"
+          }
+        }
+      ]
+    }
+  }
+}

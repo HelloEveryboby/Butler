@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "module": "hybrid_net",
+  "methods": {
+    "batch_ping": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "hosts": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1}
+          }
+        },
+        "required": ["hosts"],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "host": {"type": "string"},
+            "alive": {"type": "boolean"},
+            "latency_ms": {"type": "integer", "minimum": 0}
+          },
+          "required": ["host", "alive"],
+          "additionalProperties": false
+        }
+      },
+      "cases": [
+        {
+          "params": {"hosts": []},
+          "result": []
+        }
+      ]
+    },
+    "benchmark": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "url": {"type": "string", "pattern": "^https?://"},
+          "count": {"type": "integer", "minimum": 1},
+          "concurrency": {"type": "integer", "minimum": 1}
+        },
+        "required": ["url", "count", "concurrency"],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "total_requests": {"type": "integer", "minimum": 1},
+          "success": {"type": "integer", "minimum": 1},
+          "min_ms": {"type": "integer", "minimum": 0},
+          "max_ms": {"type": "integer", "minimum": 0},
+          "avg_ms": {"type": "integer", "minimum": 0},
+          "p95_ms": {"type": "integer", "minimum": 0}
+        },
+        "required": ["total_requests", "success", "min_ms", "max_ms", "avg_ms", "p95_ms"],
+        "additionalProperties": false
+      },
+      "cases": [
+        {
+          "params": {
+            "url": "http://127.0.0.1:8080/health",
+            "count": 1,
+            "concurrency": 1
+          },
+          "result": {
+            "total_requests": 1,
+            "success": 1,
+            "min_ms": 0,
+            "max_ms": 0,
+            "avg_ms": 0,
+            "p95_ms": 0
+          }
+        }
+      ]
+    },
+    "check_network": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "urls": {
+            "type": "array",
+            "items": {"type": "string", "pattern": "^https?://"}
+          }
+        },
+        "required": ["urls"],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "url": {"type": "string"},
+                "status": {"enum": ["ok", "error"]},
+                "code": {"type": "integer", "minimum": 100, "maximum": 599},
+                "duration": {"type": "integer", "minimum": 0},
+                "message": {"type": "string"}
+              },
+              "required": ["url", "status"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["results"],
+        "additionalProperties": false
+      },
+      "cases": [
+        {
+          "params": {"urls": []},
+          "result": {"results": []}
+        }
+      ]
+    },
+    "concurrent_download": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "url": {"type": "string", "pattern": "^https?://"},
+          "path": {"type": "string", "minLength": 1},
+          "concurrency": {"type": "integer", "minimum": 1}
+        },
+        "required": ["url", "path", "concurrency"],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "status": {"const": "completed"},
+          "path": {"type": "string", "minLength": 1}
+        },
+        "required": ["status", "path"],
+        "additionalProperties": false
+      },
+      "cases": [
+        {
+          "params": {
+            "url": "http://127.0.0.1:8080/file.bin",
+            "path": "/tmp/bhl-contract-download.bin",
+            "concurrency": 1
+          },
+          "result": {
+            "status": "completed",
+            "path": "/tmp/bhl-contract-download.bin"
+          }
+        }
+      ]
+    },
+    "scan_ports": {
+      "params": {
+        "type": "object",
+        "properties": {
+          "host": {"type": "string", "minLength": 1},
+          "start": {"type": "integer", "minimum": 1, "maximum": 65535},
+          "end": {"type": "integer", "minimum": 1, "maximum": 65535}
+        },
+        "required": ["host", "start", "end"],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "host": {"type": "string"},
+          "open_ports": {
+            "type": "array",
+            "items": {"type": "integer", "minimum": 1, "maximum": 65535}
+          }
+        },
+        "required": ["host", "open_ports"],
+        "additionalProperties": false
+      },
+      "cases": [
+        {
+          "params": {"host": "127.0.0.1", "start": 2, "end": 1},
+          "result": {"host": "127.0.0.1", "open_ports": []}
+        }
+      ]
+    }
+  }
+}

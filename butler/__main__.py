@@ -91,7 +91,7 @@ def main():
     elif mode == "init":
         _launch_init(rest)
     elif mode == "doctor":
-        _launch_doctor()
+        _launch_doctor(rest)
     elif mode == "dream":
         _launch_dream(rest)
     elif mode in ("read", "朗读"):
@@ -230,10 +230,18 @@ def _launch_package(rest: list):
         package_cmd.list_packages()
 
 
-def _launch_doctor():
-    """系统诊断自检."""
+def _launch_doctor(rest=None):
+    """系统诊断与安全修复."""
+    import argparse
+
     from butler.cli import doctor_cmd
-    doctor_cmd.run_doctor()
+
+    parser = argparse.ArgumentParser(prog="butler doctor", description="引导式系统诊断")
+    parser.add_argument("--fix", action="store_true", help="创建缺失目录并自动修复端口冲突")
+    parser.add_argument("--host", default=None, help="检查指定主机上的 API 端口")
+    parser.add_argument("--port", type=int, default=None, help="检查指定 API 端口")
+    args = parser.parse_args(rest or [])
+    doctor_cmd.run_doctor(fix=args.fix, host=args.host, port=args.port)
 
 
 def _launch_dream(rest: list):

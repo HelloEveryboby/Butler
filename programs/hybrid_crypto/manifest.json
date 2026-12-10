@@ -6,7 +6,7 @@
     "protocol": "bhl",
     "build": "cargo build --release",
     "source": [
-        "src/crypto_service.rs",
+        "src/main.rs",
         "Cargo.toml"
     ],
     "executable": "target/release/hybrid_crypto_exec",
@@ -14,6 +14,7 @@
         "hash_sha256",
         "hash_file",
         "encrypt_file",
-        "decrypt_file"
+        "decrypt_file",
+        "generate_key"
     ]
 }

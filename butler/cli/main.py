@@ -43,7 +43,10 @@ def run_cli():
     run_sub.add_argument("--resume", action="store_true", help="从最近的 checkpoint 续跑")
 
     # 4. doctor
-    subparsers.add_parser("doctor", help="对整个运行层、数据库和包依赖执行一键全面体检诊断自检")
+    doctor_parser = subparsers.add_parser("doctor", help="引导式诊断并提供安全修复建议")
+    doctor_parser.add_argument("--fix", action="store_true", help="自动创建缺失目录并修复端口冲突")
+    doctor_parser.add_argument("--host", default=None, help="检查指定主机上的 API 端口")
+    doctor_parser.add_argument("--port", type=int, default=None, help="检查指定 API 端口")
 
     if len(sys.argv) == 1:
         parser.print_help()
@@ -85,4 +88,4 @@ def run_cli():
             )
 
     elif args.command == "doctor":
-        doctor_cmd.run_doctor()
+        doctor_cmd.run_doctor(fix=args.fix, host=args.host, port=args.port)

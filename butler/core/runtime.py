@@ -118,6 +118,7 @@ class ButlerRuntime:
             os.environ.setdefault("BUTLER_API_TOKEN", API_TOKEN)
             logger.warning("[Security] BUTLER_API_TOKEN 未配置，已自动生成临时 token。"
                            "建议设置环境变量 BUTLER_API_TOKEN 或通过 SecretVault 持久化。")
+        E2E_SECRET = os.getenv("BUTLER_API_E2E_SECRET") or API_TOKEN
 
         def verify_token(authorization: Optional[str] = Header(None)):
             if not authorization:
@@ -178,19 +179,19 @@ class ButlerRuntime:
                     "version": 1,
                     "alg": "AES-256-GCM",
                     "ttl_seconds": 300,
-                    "key_id": envelope_key_id(API_TOKEN),
+                    "key_id": envelope_key_id(E2E_SECRET),
                 }
 
             @app.post("/api/e2e/task")
             def runtime_e2e_task(envelope: Dict[str, Any],
                                  authenticated: bool = Depends(verify_token)):
                 try:
-                    payload = decrypt_payload(envelope, API_TOKEN, context="rest")
+                    payload = decrypt_payload(envelope, E2E_SECRET, context="rest")
                 except E2EError as exc:
-                    raise HTTPException(status_code=400, detail=str(exc))
+                    raise HTTPException(status_code=400, detail=str(exc)) from exc
                 task_input = payload.get("task") if isinstance(payload, dict) else None
                 if not task_input:
-                    return encrypt_payload({"error": "缺少 task"}, API_TOKEN)
+                    return encrypt_payload({"error": "缺少 task"}, E2E_SECRET)
                 task_id = f"task_{os.urandom(4).hex()}"
 
                 def run():
@@ -200,12 +201,14 @@ class ButlerRuntime:
                         logger.error(f"异步执行 E2E API 任务时抛出错误: {ex}")
 
                 threading.Thread(target=run, daemon=True).start()
-                return encrypt_payload({"id": task_id, "status": "running"}, API_TOKEN)
+                return encrypt_payload({"id": task_id, "status": "running"}, E2E_SECRET)
 
             # 把 butler.core.api 的完整功能/加密端点挂到同一端口，
             # 同时保留 runtime 自己的 /api/task、/api/packages、/api/tasks。
             from butler.core.api import app as core_api_app
 
+            # 远程 PWA 复用当前 Runtime 的 Agent、记忆与权限配置。
+            core_api_app.state.remote_agent = runtime_instance.agent
             app.mount("/", core_api_app)
         except Exception as exc:  # noqa: BLE001
             logger.warning(f"核心 API/E2E 端点挂载失败（不影响基础运行时 API）: {exc}")

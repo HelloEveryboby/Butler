@@ -1,0 +1,18 @@
+{
+  "name": "Butler Remote",
+  "short_name": "Butler",
+  "description": "连接到你的本地 Butler 的加密远程客户端",
+  "start_url": "/remote",
+  "scope": "/remote",
+  "display": "standalone",
+  "background_color": "#0c120e",
+  "theme_color": "#17211b",
+  "icons": [
+    {
+      "src": "/remote/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

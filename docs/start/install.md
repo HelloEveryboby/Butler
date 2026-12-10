@@ -142,8 +142,12 @@ pyinstaller --name Butler --onefile --add-data "butler/resources:butler/resource
 ## 6. 出问题了？
 
 ```bash
-butler doctor     # 一键体检，输出带「下一步建议」
+butler doctor                  # 引导式体检，显示密钥获取地址和下一步建议
+butler doctor --fix            # 创建缺失目录，并自动修复可安全处理的端口冲突
+butler doctor --port 5001      # 检查指定 API 端口
 ```
+
+端口被占用时，普通诊断会给出已验证的替代端口；`--fix` 会把替代端口写入项目内 `.env` 并复查。Doctor 不会自动删除数据库、修改目录权限位或代替用户填写 API Key。
 
 常见问题速查：
 
@@ -151,5 +155,5 @@ butler doctor     # 一键体检，输出带「下一步建议」
 | :--- | :--- |
 | `pyaudio` 安装失败 | 先安装 PortAudio 系统包（见 2.1） |
 | AI 无响应 / Key 无效 | `butler config` 重新配置并校验密钥 |
-| 端口被占用 | `butler start --port <其他端口>` |
+| 端口被占用 | `butler doctor --fix`，或 `butler start --port <其他端口>` |
 | 依赖缺失 | `python -m package.dependency_manager install_all` |

@@ -103,3 +103,19 @@ BHL 遵循简化的 JSON-RPC 2.0 结构。
 1. **检测**: `CodeExecutionManager` 检测所需编译器 (`g++`, `go`, `cargo`) 或预编译二进制文件是否可用。
 2. **平滑降级**: 如果混合模块无法编译或启动，`HybridLinkClient` 会自动将 BHL 调用重定向到 `butler/core/hybrid_fallbacks.py` 中的对应 Python 实现。
 3. **透明化**: 无论任务是由高性能原生模块还是 Python 回退方案执行，上层编排逻辑（如 `hybrid_orchestrator.py`）均保持一致，无需特殊处理。
+
+## 8. JSON Schema 契约测试
+
+`hybrid_compute`、`hybrid_net` 与 `hybrid_crypto` 在各自目录提供 `contract.json`。`methods` 必须与 manifest 的方法清单一一对应；每个方法声明：
+
+- `params`：JSON-RPC `params` 对象的 Draft 2020-12 Schema；
+- `result`：成功响应中 `result` 的 Schema；
+- `cases`：至少一个通过 Schema 校验的输入/输出样例。
+
+`tests/unit/test_hybrid_contracts.py` 会检查清单漂移、Schema 自身、所有样例以及安全的 Python fallback 结果。原生测试只在二进制已构建时执行，且必须通过 `HybridHub` 返回 `via=native:*`，禁止把 Python 回退误报为原生契约通过：
+
+```bash
+python -m pytest tests/unit/test_hybrid_contracts.py -v
+```
+
+CI 的 `BHL Native Contract Tests` 任务会实际构建 C++、Go、Rust 模块，因此修改任一接口时必须同步更新 manifest、contract 和实现并全部通过。涉及真实外部网络、端口扫描、下载和文件加解密的样例只做静态 Schema 校验，避免测试产生外部副作用；空输入网络案例与新增安全的确定性案例可加入原生执行集合。

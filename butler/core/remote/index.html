@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17211b">
+  <meta name="description" content="连接到你自己的本地 Butler，端到端加密远程对话。">
+  <title>Butler Remote</title>
+  <link rel="manifest" href="/remote/static/manifest.webmanifest">
+  <link rel="icon" href="/remote/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/remote/static/remote.css">
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <p class="eyebrow">LOCAL-FIRST · ENCRYPTED</p>
+        <h1>Butler Remote</h1>
+      </div>
+      <span id="connection" class="badge">未连接</span>
+    </header>
+
+    <section class="panel" aria-labelledby="setup-title">
+      <h2 id="setup-title">连接你的 Butler</h2>
+      <label for="token">API Token</label>
+      <div class="token-row">
+        <input id="token" type="password" autocomplete="off" placeholder="BUTLER_API_TOKEN" required>
+        <button id="connect" type="button" class="secondary">验证</button>
+      </div>
+      <label for="e2e-secret">独立 E2E 密钥（可选）</label>
+      <input id="e2e-secret" type="password" autocomplete="off" placeholder="BUTLER_API_E2E_SECRET；留空则使用 API Token">
+      <p class="hint">Token 与密钥仅保存在当前标签页。经过不可信中继时应配置独立 E2E 密钥；请通过可信 HTTPS 地址访问。</p>
+    </section>
+
+    <section id="conversation" class="conversation" aria-live="polite" aria-label="对话记录">
+      <div class="empty">计算与记忆留在你的设备上。向 Butler 发出第一条远程指令吧。</div>
+    </section>
+
+    <form id="chat-form" class="composer">
+      <label for="message" class="sr-only">消息</label>
+      <textarea id="message" rows="3" maxlength="32000" placeholder="输入消息，Ctrl / ⌘ + Enter 发送" required></textarea>
+      <div class="composer-footer">
+        <span id="status" role="status">消息使用 AES-256-GCM 加密</span>
+        <button id="send" type="submit">发送</button>
+      </div>
+    </form>
+  </main>
+  <script src="/remote/static/remote.js" defer></script>
+</body>
+</html>

@@ -2,12 +2,15 @@ import hmac
 import logging
 import os
 import threading
+from pathlib import Path
 from typing import Any, Dict, Optional
 
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.responses import FileResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
@@ -18,9 +21,9 @@ from butler.core.e2e_crypto import (
     envelope_key_id,
     is_envelope,
 )
+from butler.core.sec_utils.certs import generate_self_signed_cert
 from butler.core.secret_vault import secret_vault
 from butler.core.sensing_api import sensing_api
-from butler.core.sec_utils.certs import generate_self_signed_cert
 from package.core_utils.config_loader import config_loader
 
 logger = logging.getLogger("APIGateway")
@@ -41,6 +44,11 @@ def _expected_api_token() -> Optional[str]:
     except Exception:
         token = None
     return token or os.getenv("BUTLER_API_TOKEN") or None
+
+
+def _expected_e2e_secret(token: str) -> str:
+    """独立 E2E 密钥可防中继从 Bearer token 派生消息密钥；默认兼容旧客户端。"""
+    return os.getenv("BUTLER_API_E2E_SECRET") or token
 
 
 def verify_api_token(credentials: HTTPAuthorizationCredentials = Depends(security_scheme)):
@@ -160,6 +168,33 @@ class BodySizeLimitMiddleware(BaseHTTPMiddleware):
 app.add_middleware(
     BodySizeLimitMiddleware,
     max_bytes=int(GATEWAY_SETTINGS["max_body_mb"]) * 1024 * 1024,
+)
+
+_REMOTE_STATIC_DIR = Path(__file__).resolve().parent / "remote"
+_REMOTE_AGENT_LOCK = threading.Lock()
+_REMOTE_RUN_LOCK = threading.Lock()
+
+
+@app.get("/remote", include_in_schema=False)
+@app.get("/remote/", include_in_schema=False)
+def remote_pwa():
+    """自建远程 PWA；静态页面不包含配置、消息或密钥。"""
+    return FileResponse(_REMOTE_STATIC_DIR / "index.html")
+
+
+@app.get("/remote-sw.js", include_in_schema=False)
+def remote_service_worker():
+    return FileResponse(
+        _REMOTE_STATIC_DIR / "sw.js",
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/remote"},
+    )
+
+
+app.mount(
+    "/remote/static",
+    StaticFiles(directory=_REMOTE_STATIC_DIR),
+    name="remote-static",
 )
 
 # 4. REST API Routes
@@ -283,7 +318,7 @@ def _encrypted_response(payload: Any, secret: str) -> Dict[str, Any]:
 
 @app.get("/api/e2e/info")
 def e2e_info(token: str = Depends(verify_api_token)):
-    """返回 E2E 能力与当前 token 的 key id（不泄露 token）。"""
+    """返回 E2E 能力与当前消息密钥的 key id（不泄露密钥）。"""
     if not E2E_ENABLED:
         raise HTTPException(status_code=404, detail="E2E is disabled")
     return {
@@ -291,7 +326,7 @@ def e2e_info(token: str = Depends(verify_api_token)):
         "version": 1,
         "alg": "AES-256-GCM",
         "ttl_seconds": E2E_TTL_SECONDS,
-        "key_id": envelope_key_id(token),
+        "key_id": envelope_key_id(_expected_e2e_secret(token)),
     }
 
 
@@ -305,10 +340,11 @@ def e2e_exec(module: str, action: str, envelope: dict,
         raise HTTPException(status_code=400, detail="请求不是有效的 E2E 信封")
 
     try:
-        payload = decrypt_payload(envelope, token, context="rest",
-                                  ttl=E2E_TTL_SECONDS)
+        payload = decrypt_payload(
+            envelope, _expected_e2e_secret(token), context="rest", ttl=E2E_TTL_SECONDS
+        )
     except E2EError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
     if not isinstance(payload, dict):
         raise HTTPException(status_code=400, detail="E2E 载荷必须是 JSON 对象")
@@ -320,7 +356,66 @@ def e2e_exec(module: str, action: str, envelope: dict,
     except Exception as e:  # noqa: BLE001
         result = {"error": str(e), "status": 500}
 
-    return _encrypted_response(result, token)
+    return _encrypted_response(result, _expected_e2e_secret(token))
+
+
+def _get_remote_agent():
+    """复用 Runtime 注入的 Agent；独立 api 模式按需创建本地 Agent。"""
+    agent = getattr(app.state, "remote_agent", None)
+    if agent is not None:
+        return agent
+    with _REMOTE_AGENT_LOCK:
+        agent = getattr(app.state, "remote_agent", None)
+        if agent is None:
+            from butler.agent.agent import Agent
+
+            agent = Agent()
+            app.state.remote_agent = agent
+    return agent
+
+
+def _run_remote_chat(payload: dict) -> dict:
+    message = payload.get("message")
+    if not isinstance(message, str) or not message.strip():
+        return {"status": "invalid", "error": "message 必须是非空字符串"}
+    if len(message) > 32000:
+        return {"status": "invalid", "error": "message 不能超过 32000 字符"}
+
+    session_id = payload.get("session_id")
+    if session_id is not None and (not isinstance(session_id, str) or len(session_id) > 128):
+        return {"status": "invalid", "error": "session_id 必须是最多 128 字符的字符串"}
+
+    # AgentRuntime 持有单次对话状态，远程请求串行执行，避免会话交叉写入。
+    with _REMOTE_RUN_LOCK:
+        return _get_remote_agent().run_task(
+            message.strip(),
+            session_id=session_id,
+            resume=bool(payload.get("resume", False)),
+        )
+
+
+@app.post("/api/e2e/chat")
+def e2e_chat(envelope: dict, token: str = Depends(verify_api_token)):
+    """远程 PWA 对话入口；业务消息与回复始终使用 E2E 信封。"""
+    if not E2E_ENABLED:
+        raise HTTPException(status_code=404, detail="E2E is disabled")
+    if not is_envelope(envelope):
+        raise HTTPException(status_code=400, detail="请求不是有效的 E2E 信封")
+    try:
+        payload = decrypt_payload(
+            envelope, _expected_e2e_secret(token), context="rest", ttl=E2E_TTL_SECONDS
+        )
+    except E2EError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="E2E 载荷必须是 JSON 对象")
+
+    try:
+        result = _run_remote_chat(payload)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("远程对话执行失败")
+        result = {"status": "failed", "error": str(exc)}
+    return _encrypted_response(result, _expected_e2e_secret(token))
 
 
 @app.post("/api/features/{module}/{action}")
