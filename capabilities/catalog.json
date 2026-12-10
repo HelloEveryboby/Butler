@@ -1,0 +1,366 @@
+{
+  "generated_at": "2026-12-10T23:49:40+0800",
+  "summary": {
+    "skills": 17,
+    "hybrid_modules": 21,
+    "core_upgrades": 6
+  },
+  "skills": [
+    {
+      "id": "ai_memory",
+      "description": "",
+      "provides": [],
+      "risk": "",
+      "path": "skills/ai_memory/"
+    },
+    {
+      "id": "butler_expert",
+      "description": "",
+      "provides": [],
+      "risk": "",
+      "path": "skills/butler_expert/"
+    },
+    {
+      "id": "calculator",
+      "description": "全能科学计算器与单位换算器。支持四则运算、幂运算、三角函数、对数、常量，以及长度/重量/温度/数据存储等单位换算。",
+      "provides": [
+        "math.calculate",
+        "math.convert"
+      ],
+      "risk": "low",
+      "path": "skills/calculator/"
+    },
+    {
+      "id": "code_formatter",
+      "description": "代码与数据格式化工具。支持 JSON、YAML、XML 的美化排版、压缩、校验，并可自动检测格式。",
+      "provides": [
+        "dev.format",
+        "dev.validate"
+      ],
+      "risk": "low",
+      "path": "skills/code_formatter/"
+    },
+    {
+      "id": "daily_fashion_stylist",
+      "description": "视觉风格管家。综合分析用户的个人风格偏好、实时天气信息（温度、天气状况、风力等），提供当日穿搭建议，包括色彩搭配、单品组合和风格指导。适用于用户询问“今天穿什么”、“帮我搭配一套衣服”等场景。",
+      "provides": [],
+      "risk": "",
+      "path": "skills/daily_fashion_stylist/"
+    },
+    {
+      "id": "文档协同创作工作流",
+      "description": "引导用户通过结构化工作流进行文档协同创作。适用于编写文档、提案、技术规范、决策文档等。",
+      "provides": [],
+      "risk": "",
+      "path": "skills/doc_coauthoring/"
+    },
+    {
+      "id": "dream",
+      "description": "",
+      "provides": [],
+      "risk": "",
+      "path": "skills/dream/"
+    },
+    {
+      "id": "expense_tracker",
+      "description": "个人记账与消费统计工具。记录收支、按类别/月份汇总、生成消费报告，数据本地 JSON 存储。",
+      "provides": [
+        "finance.expense.track",
+        "finance.expense.report"
+      ],
+      "risk": "low",
+      "path": "skills/expense_tracker/"
+    },
+    {
+      "id": "habit_tracker",
+      "description": "习惯打卡与连续天数追踪工具。创建习惯、每日打卡、统计连续天数与完成率，本地 JSON 存储。",
+      "provides": [
+        "productivity.habit.track"
+      ],
+      "risk": "low",
+      "path": "skills/habit_tracker/"
+    },
+    {
+      "id": "office-suite-expert",
+      "description": "微软 Office 官方套件全能助手。精通 Word 文档排版、Excel 数据分析与公式、PowerPoint 演示设计、Outlook 邮件管理及 OneNote 笔记整理。当用户需要创建文档、处理表格、制作幻灯片、管理邮件或整理笔记时，应启用此技能。",
+      "provides": [],
+      "risk": "",
+      "path": "skills/office-suite-expert/"
+    },
+    {
+      "id": "password_generator",
+      "description": "安全密码与口令生成器。基于密码学安全随机数生成高熵密码、易记口令短语、PIN 码，并支持强度评估。",
+      "provides": [
+        "security.password.generate"
+      ],
+      "risk": "low",
+      "path": "skills/password_generator/"
+    },
+    {
+      "id": "photoshop-expert",
+      "description": "Adobe Photoshop 图像处理专家。精通图层与蒙版、选区与抠图、调色与校色、修图与美化、文字特效、滤镜应用及基础设计。当用户需要编辑图像、合成照片、设计图形或优化图片时，应启用此技能。",
+      "provides": [],
+      "risk": "",
+      "path": "skills/photoshop-expert/"
+    },
+    {
+      "id": "Pixel Pet",
+      "description": "极致优雅、伴随启动、基于 PyWebview 独立透明置顶微型窗口的 Butler 像素电子宠物。",
+      "provides": [],
+      "risk": "",
+      "path": "skills/pixel_pet/"
+    },
+    {
+      "id": "ClipMagic",
+      "description": "Smart clipboard background service with AST/Regex detection.",
+      "provides": [
+        "clipboard.text",
+        "clipboard.type"
+      ],
+      "risk": "low",
+      "path": "skills/skill_clip_magic/"
+    },
+    {
+      "id": "text_analyzer",
+      "description": "文本分析与统计工具。提供字数、词频、句子统计、中英文可读性评估、关键词提取等能力。",
+      "provides": [
+        "text.analyze",
+        "text.keywords"
+      ],
+      "risk": "low",
+      "path": "skills/text_analyzer/"
+    },
+    {
+      "id": "wps-office-expert",
+      "description": "WPS Office 官方套件全能助手。精通 WPS 文字排版与审校、WPS 表格数据处理与函数、WPS 演示设计、WPS PDF 编辑与转换，以及 WPS AI 智能办公辅助。当用户需要处理 WPS 相关文档、表格、演示或 PDF 时，应启用此技能。",
+      "provides": [],
+      "risk": "",
+      "path": "skills/wps-office-expert/"
+    },
+    {
+      "id": "灵动对话者",
+      "description": "让 AI 化身为“小米”——一个温暖、幽默、会吐槽但永远不刻薄的人类朋友。",
+      "provides": [],
+      "risk": "",
+      "path": "skills/xiaomi/"
+    }
+  ],
+  "hybrid_modules": [
+    {
+      "name": "bcli",
+      "language": "c",
+      "methods": [],
+      "path": "programs/bcli/"
+    },
+    {
+      "name": "ble_framework",
+      "language": "cpp",
+      "methods": [],
+      "path": "programs/ble_framework/"
+    },
+    {
+      "name": "butler_runner",
+      "language": "go",
+      "methods": [],
+      "path": "programs/butler_runner/"
+    },
+    {
+      "name": "word_counter",
+      "language": "c",
+      "methods": [
+        "count_words"
+      ],
+      "path": "programs/c_word_counter/"
+    },
+    {
+      "name": "hbl_echo",
+      "language": "javascript",
+      "methods": [
+        "echo",
+        "upper"
+      ],
+      "path": "programs/hbl_echo/"
+    },
+    {
+      "name": "hbl_math",
+      "language": "typescript",
+      "methods": [
+        "factorize",
+        "fibonacci",
+        "greet"
+      ],
+      "path": "programs/hbl_math/"
+    },
+    {
+      "name": "hbl_shell",
+      "language": "shell",
+      "methods": [
+        "whoami",
+        "date"
+      ],
+      "path": "programs/hbl_shell/"
+    },
+    {
+      "name": "hybrid_archive",
+      "language": "cpp",
+      "methods": [
+        "stream_replace"
+      ],
+      "path": "programs/hybrid_archive/"
+    },
+    {
+      "name": "hybrid_compute",
+      "language": "cpp",
+      "methods": [
+        "factorize",
+        "fibonacci"
+      ],
+      "path": "programs/hybrid_compute/"
+    },
+    {
+      "name": "hybrid_crypto",
+      "language": "rust",
+      "methods": [
+        "hash_sha256",
+        "hash_file",
+        "encrypt_file",
+        "decrypt_file"
+      ],
+      "path": "programs/hybrid_crypto/"
+    },
+    {
+      "name": "hybrid_doc_processor",
+      "language": "cpp",
+      "methods": [
+        "analyze_file"
+      ],
+      "path": "programs/hybrid_doc_processor/"
+    },
+    {
+      "name": "hybrid_math",
+      "language": "C++",
+      "methods": [
+        "get_stats",
+        "matrix_test"
+      ],
+      "path": "programs/hybrid_math/"
+    },
+    {
+      "name": "hybrid_memory",
+      "language": "go",
+      "methods": [
+        "search",
+        "get_stats"
+      ],
+      "path": "programs/hybrid_memory/"
+    },
+    {
+      "name": "hybrid_memos",
+      "language": "go",
+      "methods": [
+        "add_memo",
+        "list_memos",
+        "search_memos",
+        "update_memo",
+        "delete_memo"
+      ],
+      "path": "programs/hybrid_memos/"
+    },
+    {
+      "name": "hybrid_net",
+      "language": "go",
+      "methods": [
+        "batch_ping",
+        "benchmark",
+        "check_network",
+        "concurrent_download",
+        "scan_ports"
+      ],
+      "path": "programs/hybrid_net/"
+    },
+    {
+      "name": "hybrid_system_executor",
+      "language": "go",
+      "methods": [
+        "audit",
+        "log_scan",
+        "remote_dispatch",
+        "discover_nodes",
+        "get_stats"
+      ],
+      "path": "programs/hybrid_system_executor/"
+    },
+    {
+      "name": "hybrid_sysutil",
+      "language": "C",
+      "methods": [
+        "get_system_info",
+        "list_processes",
+        "grep_search",
+        "glob_list",
+        "patch_edit",
+        "detect_displays",
+        "check_connections"
+      ],
+      "path": "programs/hybrid_sysutil/"
+    },
+    {
+      "name": "hybrid_terminal",
+      "language": "go",
+      "methods": [],
+      "path": "programs/hybrid_terminal/"
+    },
+    {
+      "name": "hybrid_ts_tool",
+      "language": "typescript",
+      "methods": [],
+      "path": "programs/hybrid_ts_tool/"
+    },
+    {
+      "name": "hybrid_vision",
+      "language": "C++",
+      "methods": [
+        "process_test"
+      ],
+      "path": "programs/hybrid_vision/"
+    },
+    {
+      "name": "MarkItDown转换器",
+      "language": "python",
+      "methods": [],
+      "path": "programs/markitdown_gui/"
+    }
+  ],
+  "core_upgrades": [
+    {
+      "name": "spellecher",
+      "description": "中文拼写与逻辑检查（错别字/冗余/矛盾/重复）",
+      "path": "butler/core/spellecher.py"
+    },
+    {
+      "name": "output_validator",
+      "description": "内容校验（乱码/非法字符/排版）",
+      "path": "butler/core/output_validator.py"
+    },
+    {
+      "name": "speaking_style",
+      "description": "双说话风格切换（日常/严谨）",
+      "path": "butler/core/speaking_style.py"
+    },
+    {
+      "name": "api_key_manager",
+      "description": "多厂商 API Key 自动化配置（DSH 式账号引导）",
+      "path": "butler/core/api_key_manager.py"
+    },
+    {
+      "name": "voice_profiles",
+      "description": "音色档案与韵律调控（贾维斯/男女声/情感）",
+      "path": "butler/core/voice_profiles.py"
+    },
+    {
+      "name": "memory_migration",
+      "description": "记忆数据导出/导入迁移",
+      "path": "butler/core/memory_migration.py"
+    }
+  ]
+}

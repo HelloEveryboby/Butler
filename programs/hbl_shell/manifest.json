@@ -1,0 +1,14 @@
+{
+  "name": "hbl_shell",
+  "language": "shell",
+  "runtime": "bash",
+  "version": "1.0",
+  "description": "HBL 演示：Shell 脚本直跑，证明任意语言可挂同一链路",
+  "protocol": "cli",
+  "executable": "sysinfo.sh",
+  "source": ["sysinfo.sh"],
+  "methods": {
+    "whoami": { "argv": ["whoami"] },
+    "date": { "argv": ["date"] }
+  }
+}

@@ -182,6 +182,9 @@ agent:
   expose_intents: false    # 额外暴露意图处理器为工具
   memory: true             # 任务经验自动沉淀 / 召回
   memory_limit: 3          # 每次召回的历史经验条数
+  # 规划 / 反思（Plan-Execute-Reflect）：默认关闭（纯 ReAct）
+  enable_planning: false   # 复杂任务先拆解为步骤再执行
+  enable_reflection: false # 每轮执行后评估进展（继续/修正/完成）
   # memory_file: butler/data/butler_memory/MEMORY.md
   scheduler_autostart: false  # 启动时运行主动代理调度器（butler agent schedule）
 

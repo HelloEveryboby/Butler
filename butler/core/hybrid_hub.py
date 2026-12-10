@@ -105,6 +105,10 @@ class HybridHub:
             if not language or not isinstance(executable, str) or not executable:
                 continue
 
+            # HBL：解释型语言通过运行时（node/python/bash…）执行，无需编译成二进制。
+            runtime = str(spec.get("runtime") or "").strip()
+            is_interpreted = bool(runtime)
+
             build_command = spec.get("build") or spec.get("build_command") or ""
             if isinstance(build_command, dict):
                 build_command = build_command.get("command", "")
@@ -118,6 +122,8 @@ class HybridHub:
                     "language_key": language.lower(),
                     "program_dir": program_dir,
                     "executable_path": (program_dir / executable).resolve(),
+                    "runtime": runtime,
+                    "is_interpreted": is_interpreted,
                     "build_command": build_command,
                     "sources": spec.get("source") or entry.get("source") or [],
                     "methods": methods,
@@ -148,6 +154,12 @@ class HybridHub:
     @staticmethod
     def _is_built(spec: dict[str, Any]) -> bool:
         path = spec.get("executable_path")
+        if spec.get("is_interpreted"):
+            # HBL：运行时在 PATH 上 + 脚本文件存在，即视为「就绪」（无需编译）
+            runtime = spec.get("runtime") or ""
+            if runtime and shutil.which(runtime) is None:
+                return False
+            return bool(path and Path(path).is_file())
         return bool(path and Path(path).is_file() and os.access(path, os.X_OK))
 
     @staticmethod
@@ -182,6 +194,17 @@ class HybridHub:
             spec = self._modules.get(module_name)
             if spec is None:
                 results.append({"module": module_name, "status": "error", "message": "模块未找到"})
+                continue
+
+            if spec.get("is_interpreted"):
+                # HBL：解释执行，无需编译
+                results.append(
+                    {
+                        "module": module_name,
+                        "status": "skipped",
+                        "message": f"解释执行（{spec.get('runtime')}），无需编译",
+                    }
+                )
                 continue
 
             if self._is_built(spec) and not force:
@@ -390,8 +413,12 @@ class HybridHub:
             )
 
         try:
+            if spec.get("is_interpreted"):
+                cmd = [spec["runtime"], str(spec["executable_path"]), *argv]
+            else:
+                cmd = [str(spec["executable_path"]), *argv]
             proc = subprocess.run(
-                [str(spec["executable_path"]), *argv],
+                cmd,
                 cwd=str(spec["program_dir"]),
                 capture_output=True,
                 text=True,
@@ -446,9 +473,10 @@ class HybridHub:
                 return None
 
             client = HybridLinkClient(
-                str(spec["executable_path"]),
+                spec["runtime"] if spec.get("is_interpreted") else str(spec["executable_path"]),
                 cwd=str(spec["program_dir"]),
                 fallback_enabled=False,
+                args=[str(spec["executable_path"])] if spec.get("is_interpreted") else None,
             )
             if not client.start():
                 return None

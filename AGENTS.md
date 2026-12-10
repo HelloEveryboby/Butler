@@ -59,3 +59,32 @@ For multi-step tasks, state a brief plan:
 ```
 
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+
+---
+
+# 项目架构职责边界（Butler 专属，所有 AI 模型必读）
+
+> 本文档面向**未来任何接手的 AI 大模型**。换模型时，先读这里，明确「代码该放哪」。
+
+## 目录职责（按此归类，不要混）
+
+| 目录 | 职责 | 什么该放 |
+|------|------|----------|
+| `butler/core/` | 核心能力、工具、服务 | 底层引擎、工具（spellecher 拼写检查、output_validator 校验、speaking_style 风格、api_key_manager、voice_profiles、memory_migration 等）、服务调度 |
+| `skills/` | 面向用户的独立功能（One Folder = One Skill） | 用户主动触发的**功能**：计算器、记账、习惯打卡、文本分析等 |
+| `programs/` | 混合语言模块（BHL/HBL） | 用其他语言写的性能/专用模块（C/C++/Go/Rust/TS/JS/Shell…） |
+| `package/` | 通用独立包 | 可复用的文档/算法/网络等库 |
+| `capabilities/` | 功能清单（自动生成） | 由 `feature_catalog.py` 生成，勿手改 |
+
+## 铁律：不要乱做 skills
+
+1. **核心基础设施能力 ≠ skill。** 拼写检查、内容校验、风格切换、Key 管理、音色、记忆迁移、HBL 这些是**底层工具/能力**，只放 `butler/core/`，**不要**再包一层 skills。
+2. **一个功能只放一个地方。** 不要 core 和 skills 重复实现同一件事（职责不清、以后会乱）。
+3. **只有「用户可独立使用的功能」才做成 skill**（对话里说「帮我算」「帮我记账」这类），且必须自包含（SKILL.md + 入口）。
+4. 判断口诀：**底层能力 → core；用户功能 → skill；其他语言 → programs；可复用库 → package。**
+
+## 换模型时的注意事项
+
+- 新模型先读 `capabilities/CATALOG.md` 快速了解全貌，别重复扫描源码。
+- 新增能力先问「这是底层工具还是用户功能」，再决定放 core 还是 skill。
+- 不确定时，宁放 core（工具），不随便建 skill。

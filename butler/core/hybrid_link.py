@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 import json
 import threading
@@ -11,9 +12,15 @@ from .hybrid_fallbacks import dispatch_fallback
 class HybridLinkClient:
     """
     Client for communicating with multi-language modules via the BHL protocol.
+
+    ``executable_path`` 既可以是已编译的二进制，也可以是解释型运行时（如
+    ``node`` / ``python``）；后者通过 ``args`` 传入脚本路径，从而支持 HBL
+    （无需编译的多语言互通）。
     """
-    def __init__(self, executable_path: str, cwd: Optional[str] = None, fallback_enabled: bool = True):
+    def __init__(self, executable_path: str, cwd: Optional[str] = None,
+                 fallback_enabled: bool = True, args: Optional[List[str]] = None):
         self.executable_path = executable_path
+        self.args = args or []
         self.cwd = cwd
         self.process = None
         self.logger = logging.getLogger(f"HybridLink.{uuid.uuid4().hex[:8]}")
@@ -30,14 +37,16 @@ class HybridLinkClient:
 
     def start(self):
         """Starts the external process."""
-        if not os.path.isfile(self.executable_path):
+        # 可执行文件既可能是本地二进制文件，也可能是 PATH 上的运行时（node/python…）
+        if not os.path.isfile(self.executable_path) and shutil.which(self.executable_path) is None:
             self.logger.error(f"Executable not found: {self.executable_path}")
             return False
 
         try:
             # Use shell=False (default) for security. Arguments are passed as a list.
+            cmd = [self.executable_path] + self.args
             self.process = subprocess.Popen(
-                [self.executable_path],
+                cmd,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,

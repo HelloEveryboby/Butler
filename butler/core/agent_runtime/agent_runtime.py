@@ -35,6 +35,7 @@ from typing import Any, Callable
 from .context_manager import CompactionStage, ContextManager
 from .event_stream import EventStream
 from .permission import PermissionDecision, PermissionSystem
+from .planner import Planner, Reflector, needs_planning
 from .tool_registry import ToolExecutor, ToolRegistry
 from .types import (
     ConversationState,
@@ -164,12 +165,17 @@ class AgentRuntime:
         permission_system: PermissionSystem,
         context_manager: ContextManager,
         event_stream: EventStream,
+        planner: Planner | None = None,
+        reflector: Reflector | None = None,
     ):
         self.config = config
         self.tools = tool_registry
         self.permissions = permission_system
         self.context = context_manager
         self.events = event_stream
+        # 规划器 / 反思器：默认 None（纯 ReAct，向后兼容）；传入后启用 Plan-Execute-Reflect。
+        self.planner = planner
+        self.reflector = reflector
         self._state: ConversationState | None = None
         self._executor: concurrent.futures.ThreadPoolExecutor | None = None
         self._cancel_event = threading.Event()
@@ -246,6 +252,18 @@ class AgentRuntime:
 
         stop_reason = StopReason.END_TURN
         turns_used = 0
+
+        # ── 规划阶段（Plan）：复杂目标先拆解为步骤，再执行 ──
+        plan = None
+        if self.planner and not resumed and needs_planning(user_input):
+            plan = self.planner.plan(user_input)
+            if plan and not plan.is_empty:
+                self._state.append(
+                    Message(role="user", content=plan.to_prompt(), metadata={"kind": "plan"})
+                )
+                self.events.emit(
+                    Event.create(EventType.MESSAGE, role="user", content=plan.to_prompt())
+                )
 
         try:
             for _turn in range(self.config.max_turns):
@@ -338,6 +356,41 @@ class AgentRuntime:
                             ),
                         )
                     )
+
+                # ── 反思阶段（Reflect）：评估进展，判定继续/修正/完成 ──
+                if self.reflector:
+                    reflection = self.reflector.reflect(
+                        user_input, plan, self._build_transcript()
+                    )
+                    if reflection:
+                        if reflection.is_done:
+                            # 判定完成：提示 LLM 生成最终回复，下一轮自然结束（不再调工具）
+                            prompt = "任务已完成。请直接给出最终总结回复，不要再调用任何工具。"
+                            self._state.append(
+                                Message(
+                                    role="user",
+                                    content=prompt,
+                                    metadata={"kind": "reflection_done"},
+                                )
+                            )
+                            self.events.emit(
+                                Event.create(EventType.MESSAGE, role="user", content=prompt)
+                            )
+                        else:
+                            self._state.append(
+                                Message(
+                                    role="user",
+                                    content=reflection.to_prompt(),
+                                    metadata={"kind": "reflection"},
+                                )
+                            )
+                            self.events.emit(
+                                Event.create(
+                                    EventType.MESSAGE,
+                                    role="user",
+                                    content=reflection.to_prompt(),
+                                )
+                            )
 
                 self._save_checkpoint_if_needed()
 
@@ -658,6 +711,26 @@ class AgentRuntime:
         logger.info("Context approaching limit, triggering autocompaction")
         result = self.context.compact(self._state)
         self.events.emit(Event.create(EventType.COMPACTION, **result))
+
+    def _build_transcript(self, limit: int = 8) -> str:
+        """提取最近几条执行记录，供反思器评估进展。
+
+        只取 assistant（含工具调用）与 tool 结果消息，避免把系统/计划噪声灌给反思器。
+        """
+        if not self._state:
+            return ""
+        lines: list[str] = []
+        for msg in self._state.messages[-limit:]:
+            if msg.role == "assistant":
+                text = msg.content or ""
+                if msg.tool_calls:
+                    calls = "; ".join(tc.name for tc in msg.tool_calls)
+                    text = f"[调用工具: {calls}] {text}".strip()
+                if text:
+                    lines.append(f"assistant: {text}")
+            elif msg.role == "tool":
+                lines.append(f"tool_result: {msg.content[:200]}")
+        return "\n".join(lines)
 
     def _get_final_response(self) -> str:
         """从对话状态中提取最终回复。"""

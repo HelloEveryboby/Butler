@@ -1,0 +1,14 @@
+{
+  "name": "hbl_echo",
+  "language": "javascript",
+  "runtime": "node",
+  "version": "1.0",
+  "description": "HBL 演示：JavaScript 一次性 CLI 工具，nodejs 直跑无需编译",
+  "protocol": "cli",
+  "executable": "echo.js",
+  "source": ["echo.js"],
+  "methods": {
+    "echo": { "argv": ["echo", "{text}"] },
+    "upper": { "argv": ["upper", "{text}"] }
+  }
+}

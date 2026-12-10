@@ -35,6 +35,7 @@ from .builtin_tools import register_builtin_tools
 from .context_manager import ContextManager
 from .event_stream import EventStream
 from .permission import PermissionMode, PermissionSystem
+from .planner import Planner, Reflector
 from .skill_tools import register_skill_tools
 from .subagent_manager import SubagentManager
 from .tool_registry import ToolRegistry
@@ -184,12 +185,22 @@ class ButlerAgentBridge:
             enable_self_healing=True,
         )
 
+        # 9.5 规划器 / 反思器（可选，默认关闭；开启后升级为 Plan-Execute-Reflect）
+        planner = None
+        reflector = None
+        if bool(self._config("agent.enable_planning", False)):
+            planner = Planner(llm_handler)
+        if bool(self._config("agent.enable_reflection", False)):
+            reflector = Reflector(llm_handler)
+
         self._runtime = AgentRuntime(
             config=config,
             tool_registry=registry,
             permission_system=permissions,
             context_manager=context,
             event_stream=events,
+            planner=planner,
+            reflector=reflector,
         )
 
         # 10. 初始化子代理管理器（内置 + 用户自定义），并注册 task 工具

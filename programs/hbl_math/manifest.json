@@ -1,0 +1,11 @@
+{
+  "name": "hbl_math",
+  "language": "typescript",
+  "runtime": "node",
+  "version": "1.0",
+  "description": "HBL 演示：TypeScript 通过 nodejs 桥接直跑，无需编译成二进制",
+  "protocol": "bhl",
+  "executable": "src/index.ts",
+  "source": ["src/index.ts"],
+  "methods": ["factorize", "fibonacci", "greet"]
+}
