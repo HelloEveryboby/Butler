@@ -75,7 +75,7 @@ class DNSService:
             fqdn = f"{sub}.{domain}"
             async with sem:
                 try:
-                    answers = await asyncio.get_event_loop().run_in_executor(
+                    answers = await asyncio.get_running_loop().run_in_executor(
                         None, lambda: resolver.resolve(fqdn, "A")
                     )
                     ips = [str(r) for r in answers]
