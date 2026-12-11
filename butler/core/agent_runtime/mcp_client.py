@@ -197,15 +197,13 @@ class MCPClient:
                 import asyncio
 
                 try:
-                    loop = asyncio.get_event_loop()
-                    if loop.is_running():
-                        # 在运行中的事件循环中，调度异步清理
-                        asyncio.ensure_future(self._async_cleanup(session, transport))
-                    else:
-                        loop.run_until_complete(self._async_cleanup(session, transport))
+                    loop = asyncio.get_running_loop()
                 except RuntimeError:
-                    # 没有事件循环，创建新的来清理
+                    # 无运行中事件循环：新建循环并跑完清理
                     asyncio.run(self._async_cleanup(session, transport))
+                else:
+                    # 在运行中的事件循环中，调度异步清理
+                    asyncio.ensure_future(self._async_cleanup(session, transport))
             except Exception as e:
                 logger.warning(f"Error disconnecting from '{server_name}': {e}")
 
@@ -357,38 +355,33 @@ class MCPClient:
         import asyncio
 
         try:
-            loop = asyncio.get_event_loop()
-            if loop.is_running():
-                # 在运行中的事件循环中，使用线程安全调度
-                import concurrent.futures
-                import threading
+            asyncio.get_running_loop()
+        except RuntimeError:
+            # 无运行中事件循环：直接执行
+            return asyncio.run(self.call_tool(server_name, tool_name, arguments))
 
-                result_container: dict[str, Any] = {}
-                done_event = threading.Event()
+        # 在运行中的事件循环中，使用独立线程+新循环执行，避免嵌套阻塞
+        import threading
 
-                def run_in_new_thread():
-                    try:
-                        new_loop = asyncio.new_event_loop()
-                        result_container["result"] = new_loop.run_until_complete(
-                            self.call_tool(server_name, tool_name, arguments)
-                        )
-                        new_loop.close()
-                    except Exception as e:
-                        result_container["error"] = str(e)
-                    finally:
-                        done_event.set()
+        result_container: dict[str, Any] = {}
+        done_event = threading.Event()
 
-                t = threading.Thread(target=run_in_new_thread)
-                t.start()
-                done_event.wait(timeout=60)
-
-                if "error" in result_container:
-                    return {"success": False, "error": result_container["error"]}
-                return result_container.get("result", {"success": False, "error": "Unknown error"})
-            else:
-                return loop.run_until_complete(
+        def run_in_new_thread():
+            try:
+                new_loop = asyncio.new_event_loop()
+                result_container["result"] = new_loop.run_until_complete(
                     self.call_tool(server_name, tool_name, arguments)
                 )
-        except RuntimeError:
-            # 没有事件循环，创建新的
-            return asyncio.run(self.call_tool(server_name, tool_name, arguments))
+                new_loop.close()
+            except Exception as e:
+                result_container["error"] = str(e)
+            finally:
+                done_event.set()
+
+        t = threading.Thread(target=run_in_new_thread)
+        t.start()
+        done_event.wait(timeout=60)
+
+        if "error" in result_container:
+            return {"success": False, "error": result_container["error"]}
+        return result_container.get("result", {"success": False, "error": "Unknown error"})
