@@ -26,7 +26,7 @@ class CaptureService:
 
         try:
             # 异步执行抓包（scapy 是同步的）
-            packets = await asyncio.get_event_loop().run_in_executor(
+            packets = await asyncio.get_running_loop().run_in_executor(
                 None,
                 lambda: sniff(
                     iface=interface,
