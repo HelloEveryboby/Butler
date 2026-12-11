@@ -274,7 +274,13 @@ def _friendly_import_error(e: ImportError):
 
 def _launch_download(rest: list):
     """启动 Linux 风格 CLI / Rich TUI 资源下载器."""
-    from downloader.cli import build_cli_parser, download_cli
+    try:
+        from downloader.cli import build_cli_parser, download_cli
+    except ImportError:
+        # downloader 是外部可选后端；缺失时按设计给出明确指引，而不是抛 traceback
+        print("❌ 资源下载器后端 (downloader) 未安装；请安装该独立包，"
+              "或改用 network.download（Aria2 下载管理器）")
+        return
     p = build_cli_parser()
     args = p.parse_args(rest)
     target_out = args.flag_output or args.pos_output
