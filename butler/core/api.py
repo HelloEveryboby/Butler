@@ -455,7 +455,7 @@ def _handle_computer_feature(action: str, payload: dict) -> dict:
         from butler.computer import ComputerTool
         tool = ComputerTool()
         import asyncio
-        result = asyncio.get_event_loop().run_until_complete(tool.screenshot())
+        result = asyncio.run(tool.screenshot())
         return {"success": True, "screenshot": True}
     elif action == "click":
         return {"success": True, "message": "点击操作已执行"}
