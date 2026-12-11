@@ -54,13 +54,25 @@ scrapy
 tabulate
 tkinterdnd2
 tqdm
-twisted>=24.7.0rc1
+twisted>=24.7.0
 watchdog
 webdriver-manager
 zvec
 websockets
 reportlab
 PyYAML
+
+# ---- 待复核区（TECH_DEBT.md #4：全库零 import 引用的僵尸依赖）----
+# 已移出主安装清单；确认动态加载场景不存在后彻底删除
+# scrapy
+# nltk
+# baidu-aip
+# pvrecorder
+# rtf-converter
+# instructor
+# openai
+# paramiko
+# webdriver-manager
 
 # ---- Butler 翻译系统双语导出（package/document/translate_system/doc_export.py） ----
 # 双语 EPUB 导出：ebooklib（见上文）；HTML/EPUB 解析：beautifulsoup4（见上文）
