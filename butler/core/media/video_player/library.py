@@ -122,6 +122,11 @@ class MediaLibrary:
     def start_auto_scan(self) -> None:
         """启动自动扫描（文件监听 + 定时扫描）"""
         # 启动文件监听
+        try:
+            self._loop = asyncio.get_running_loop()
+        except RuntimeError:
+            self._loop = None
+            logger.warning("媒体库自动扫描: 无运行中事件循环，新文件回调将被跳过")
         self.scanner.start_watch(on_new_file=self._handle_new_file)
         logger.info("自动扫描已启动")
 
@@ -131,10 +136,11 @@ class MediaLibrary:
 
     def _handle_new_file(self, file_path: str):
         """处理新发现的文件（在监听线程中调用）"""
-        asyncio.run_coroutine_threadsafe(
-            self.scan_single(file_path),
-            asyncio.get_event_loop()
-        )
+        loop = getattr(self, "_loop", None)
+        if loop is None or not loop.is_running():
+            logger.warning("媒体库扫描: 无运行中事件循环，跳过 %s", file_path)
+            return
+        asyncio.run_coroutine_threadsafe(self.scan_single(file_path), loop)
 
     def get_library_stats(self) -> dict:
         """获取媒体库统计信息"""
