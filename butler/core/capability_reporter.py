@@ -51,11 +51,17 @@ class CapabilityReporter:
     }
 
     def _check_module(self, mod_name: str) -> bool:
-        try:
-            importlib.import_module(mod_name)
-            return True
-        except ImportError:
-            return False
+        # 健康探测不应因第三方库的弃用告警/加载异常而崩溃
+        # （如 pydub→audioop 在 3.12 触发弃用告警、3.13 将移除，详见 docs/TECH_DEBT.md）
+        import warnings
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            try:
+                importlib.import_module(mod_name)
+                return True
+            except Exception:
+                return False
 
     def report(self) -> dict[str, CapabilityStatus]:
         """扫描所有 capability，返回状态字典。"""
