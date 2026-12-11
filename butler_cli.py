@@ -344,7 +344,13 @@ def main():
                 sys.exit(0)
 
         elif args.command in ["download", "下载"]:
-            from downloader.cli import download_cli
+            try:
+                from downloader.cli import download_cli
+            except ImportError:
+                # downloader 是外部可选后端；缺失时按设计给出明确指引，而不是抛 traceback
+                print("❌ 资源下载器后端 (downloader) 未安装；请安装该独立包，"
+                      "或改用 network.download（Aria2 下载管理器）")
+                sys.exit(1)
             target_out = getattr(args, "flag_output", None) or getattr(args, "pos_output", None)
             download_cli(args.url, output_dir=target_out, daemon=getattr(args, "daemon", False))
 
