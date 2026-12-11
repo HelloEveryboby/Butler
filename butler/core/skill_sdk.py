@@ -32,7 +32,12 @@ def _inject_event_loop_throttling():
     Monkey-patch asyncio.BaseEventLoop._run_once to inject micro-sleeps
     when DRAS throttling is active. This ensures ALL async tasks are slowed down.
     """
-    loop = asyncio.get_event_loop()
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        # 启动期无运行中循环：显式创建并设为当前循环（替代已废弃的 get_event_loop 自动创建）
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
     if not hasattr(loop, "_original_run_once"):
         loop._original_run_once = loop._run_once
 
