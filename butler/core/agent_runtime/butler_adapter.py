@@ -608,6 +608,16 @@ class ButlerAgentBridge:
         except Exception as exc:
             logger.warning(f"Failed to load long-term memory: {exc}")
 
+        # 仓库上下文预热包：结构/入口/命令一次算好，免得每轮从头 ls + grep
+        try:
+            from butler.core.agent_runtime.repo_context import repo_context_block
+
+            repo_section = repo_context_block()
+            if repo_section:
+                parts.append(repo_section)
+        except Exception as exc:
+            logger.warning(f"Failed to load repo context pack: {exc}")
+
         return "\n\n".join(parts)
 
     def _flush_memory_before_compaction(self, state: Any) -> None:

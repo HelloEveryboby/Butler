@@ -83,3 +83,7 @@ butler/data/butler_memory/
 
 # 全新 Web UI（用户要求不上传，本地保留）
 butler/web/
+
+# 仓库上下文预热包（本地缓存，可随时重建）
+.butler/
+data/butler_memory/
