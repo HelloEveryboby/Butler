@@ -251,7 +251,12 @@ ignore_missing_imports = true
 minversion = "7.0"
 testpaths = ["tests", "verification"]
 addopts = "-ra --tb=short"
-filterwarnings = ["error::DeprecationWarning"]
+# 第三方库自己的弃用告警不该让整个测试收集失败（anyio 的 BlockingPortal 别名即属此类）。
+# 只放行这一条，项目自身代码的 DeprecationWarning 仍然按错误处理。
+filterwarnings = [
+    "error::DeprecationWarning",
+    "ignore:The anyio.abc.BlockingPortal alias is deprecated:DeprecationWarning",
+]
 
 [tool.coverage.run]
 source = ["butler"]

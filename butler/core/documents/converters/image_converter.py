@@ -2,7 +2,6 @@ import base64
 import io
 import shutil
 
-import pytesseract
 from PIL import Image
 from PIL.ExifTags import TAGS
 
@@ -18,6 +17,16 @@ def convert_image(file_path: str) -> str:
             "Please install it from https://github.com/tesseract-ocr/tesseract "
             "and ensure it's accessible from your command line."
         )
+    # 可选依赖：只有真的要走 OCR 才需要。放在函数里导入，避免"缺 OCR 就整个
+    # documents 能力都起不来"——txt → md 这类转换跟 OCR 毫无关系。
+    try:
+        import pytesseract
+    except ImportError as exc:
+        raise FileNotFoundError(
+            "pytesseract 未安装（pip install pytesseract），图像 OCR 不可用；"
+            "其余文档转换不受影响。"
+        ) from exc
+
     try:
         img = Image.open(file_path)
         markdown_parts = []
