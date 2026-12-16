@@ -20,7 +20,9 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_DB = Path(__file__).resolve().parent.parent / "data" / "system_data" / "long_memory.db"
+from butler.core.constants import MEMORY_DB
+
+_DEFAULT_DB = MEMORY_DB
 
 
 def parse_interval(text: str) -> int:

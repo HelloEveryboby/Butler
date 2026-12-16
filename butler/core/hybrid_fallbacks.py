@@ -168,6 +168,16 @@ def batch_ping(hosts: List[str]) -> List[Dict[str, Any]]:
 
 def dispatch_fallback(method: str, params: Dict[str, Any]) -> Any:
     """Dispatches a BHL call to a Python fallback implementation."""
+    if method == "search":
+        # 记忆检索：原生 Go 服务不可用时走同一套 Python 检索
+        from butler.core.memory.service import memory_service
+
+        return [
+            hit.to_dict()
+            for hit in memory_service.search(
+                str(params.get("query", "")), k=int(params.get("max_results", 5) or 5)
+            )
+        ]
     if method == "factorize":
         return factorize(int(params.get("number", 0)))
     elif method == "fibonacci":

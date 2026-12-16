@@ -300,6 +300,20 @@ class ConversationState:
         self._compaction_count += 1
         self._invalidate_cache()
 
+    def set_system_prompt(self, text: str) -> bool:
+        """替换系统提示（压缩后重新载入记忆与指令时使用）。
+
+        返回 True 表示原地替换，False 表示原来没有系统消息、已插入到最前面。
+        """
+        for idx, message in enumerate(self._messages):
+            if message.role == "system":
+                self._messages[idx] = Message(role="system", content=text)
+                self._invalidate_cache()
+                return True
+        self._messages.insert(0, Message(role="system", content=text))
+        self._invalidate_cache()
+        return False
+
     def get_user_messages(self) -> list[Message]:
         """获取所有用户消息。"""
         return [m for m in self._messages if m.role == "user"]

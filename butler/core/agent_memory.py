@@ -40,15 +40,17 @@ class AgentMemory:
         markdown_path: str | None = None,
     ):
         self.enabled = enabled
-        project_root = Path(__file__).resolve().parent.parent
+        from butler.core.constants import BUTLER_MEMORY_DIR, MEMORY_DB
+
+        # 与 MEMORY.md / 每日日志同一个根目录（原来散落在 data/system_data/）
         if db_path is None:
-            self.db_path = project_root / "data" / "system_data" / "long_memory.db"
+            self.db_path = MEMORY_DB
         else:
             self.db_path = Path(db_path)
         self.markdown_path = (
             Path(markdown_path)
             if markdown_path
-            else project_root / "data" / "butler_memory" / "MEMORY.md"
+            else BUTLER_MEMORY_DIR / "MEMORY.md"
         )
         if self.enabled:
             self._ensure_schema()
@@ -103,21 +105,17 @@ class AgentMemory:
             return None
 
     def _append_markdown(self, task: str, summary: str, status: str, tools: list[str]) -> None:
-        """把经验追加到 MEMORY.md（做行数上限，避免无限增长）。"""
+        """把任务经验写进统一的 MEMORY.md（去重 + 预算归档由 memory_service 负责）。"""
         try:
-            self.markdown_path.parent.mkdir(parents=True, exist_ok=True)
-            if not self.markdown_path.exists():
-                self.markdown_path.write_text(
-                    "# Butler MEMORY\n\n## Agent 经验\n", encoding="utf-8"
-                )
-            stamp = time.strftime("%Y-%m-%d %H:%M")
+            from butler.core.memory.service import MemoryService
+
             tool_text = f" · {','.join(tools)}" if tools else ""
-            entry = f"- [{stamp}] ({status}{tool_text}) **{task[:120]}** → {summary[:300].replace(chr(10), ' ')}\n"
-            with self.markdown_path.open("a", encoding="utf-8") as handle:
-                handle.write(entry)
-            lines = self.markdown_path.read_text(encoding="utf-8").splitlines()
-            if len(lines) > 2000:
-                self.markdown_path.write_text("\n".join(lines[-2000:]) + "\n", encoding="utf-8")
+            # 用当前实例的 MEMORY.md 所在目录，测试/多实例不会写到全局库
+            MemoryService(root=self.markdown_path.parent).remember(
+                f"[{status}{tool_text}] {task[:120]} → {summary[:300].replace(chr(10), ' ')}",
+                kind="lesson",
+                source="agent_experience",
+            )
         except Exception as exc:
             logger.warning("写入 MEMORY.md 失败: %s", exc)
 

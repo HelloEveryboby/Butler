@@ -98,8 +98,10 @@ class SQLiteLongMemory(AbstractLongMemory):
 
     def init(self, logger=None):
         if logger: self._logger = logger
-        current_dir = os.path.dirname(os.path.abspath(__file__))
-        db_path = os.path.normpath(os.path.join(current_dir, "../data/system_data/long_memory.db"))
+        # 唯一权威根目录（与 MEMORY.md / 每日日志同处一处，避免"同名两库"）
+        from butler.core.constants import MEMORY_DB
+
+        db_path = str(MEMORY_DB)
         try:
             os.makedirs(os.path.dirname(db_path), exist_ok=True)
             self._init_or_recover_db(db_path)
@@ -211,9 +213,27 @@ class SQLiteLongMemory(AbstractLongMemory):
         except: pass
 
         if not items:
-            # 降级到 LIKE 搜索
-            cursor.execute(f"SELECT id, content, metadata FROM {t} WHERE content LIKE ? LIMIT ?", (f"%{text}%", n))
-            items = [LongMemoryItem.new(id=r[0], content=r[1], metadata=json.loads(r[2]), distance=0.0) for r in cursor.fetchall()]
+            # 降级检索：中文按二元组切分后 OR 匹配，避免整句当成一个 token
+            from butler.core.memory.service import tokenize
+
+            tokens = list(dict.fromkeys(tokenize(text)))[:12]
+            if tokens:
+                where = " OR ".join(["content LIKE ?"] * len(tokens))
+                params = [f"%{tk}%" for tk in tokens] + [n]
+                cursor.execute(
+                    f"SELECT id, content, metadata FROM {t} WHERE {where} LIMIT ?", params
+                )
+                rows = cursor.fetchall()
+                items = [
+                    LongMemoryItem.new(
+                        id=r[0],
+                        content=r[1],
+                        metadata=json.loads(r[2]),
+                        distance=sum(1 for tk in tokens if tk in (r[1] or "")) / len(tokens),
+                    )
+                    for r in rows
+                ]
+                items.sort(key=lambda it: it.distance or 0.0, reverse=True)
 
         with self._lock:
             if len(self._cache) >= self._cache_size: self._cache.pop(next(iter(self._cache)))
@@ -293,7 +313,9 @@ class ZvecLongMemory(AbstractLongMemory):
     def __init__(self, api_key=None, collection_name="long_memory_zvec"):
         self._api_key, self._collection_name, self._offline = api_key, collection_name, (api_key is None)
         base_dir = os.path.dirname(os.path.abspath(__file__))
-        self._data_path = os.path.normpath(os.path.join(base_dir, "../data/system_data/zvec_memory", collection_name))
+        from butler.core.constants import BUTLER_MEMORY_DIR
+
+        self._data_path = str(BUTLER_MEMORY_DIR / "zvec_memory" / collection_name)
         self.collection = None
 
     def init(self, logger=None):
@@ -391,8 +413,25 @@ class HybridMemoryManager:
         with open(self.long_term_file, "a", encoding="utf-8") as f: f.write(f"\n- {content}\n")
 
     def search(self, query, n=5):
-        if not self._client: return []
-        return self._client.call("search", {"root": self.root, "query": query, "max_results": n}) or []
+        """检索记忆文件。
+
+        原生 Go 服务（programs/hybrid_memory）未编译、崩溃或返回空时，
+        回退到 Python 的同一套检索，保证没装工具链也能召回。
+        """
+        if self._client:
+            try:
+                result = self._client.call(
+                    "search", {"root": self.root, "query": query, "max_results": n}
+                )
+                if isinstance(result, list) and result:
+                    return result
+            except Exception as e:
+                self._logger.warning(f"Native memory search failed, falling back: {e}")
+
+        from butler.core.memory.service import MemoryService
+
+        # 用同一个 root 构造，保证多实例（测试/多项目）也不会串库
+        return [hit.to_dict() for hit in MemoryService(root=self.root).search(query, k=n)]
 
     def get_file_content(self, path, start=1, num=-1):
         full_path = os.path.abspath(os.path.join(self.root, path))
@@ -428,14 +467,28 @@ class UnifiedMemoryEngine:
             self._logger.warning(f"Failed to write log daily: {e}")
 
         try:
-            # 彩蛋逻辑：识别怀旧词汇并标记
-            is_nos = any(k in user_cmd for k in ["一中", "早读", "中考", "操场"])
-            meta = {"role": "assistant", "type": "nostalgia" if is_nos else "chat", "ts": time.time()}
-
+            meta = {"role": "assistant", "type": "chat", "ts": time.time()}
             item = LongMemoryItem.new(content=assistant_resp, id=f"resp_{int(time.time()*1000)}", metadata=meta)
             self.fact_db.save([item])
+            self._prune_chat_history()
         except Exception as e:
             self._logger.warning(f"Memory unavailable, fallback to normal conversation. Error: {e}")
+
+    def _prune_chat_history(self, keep: int = 200):
+        """事实库只保留最近 N 条对话轮次，避免被日常闲聊灌满。"""
+        try:
+            conn = getattr(self.fact_db, "_conn", None)
+            table = getattr(self.fact_db, "_collection_name", None)
+            if not conn or not table:
+                return
+            conn.execute(
+                f'DELETE FROM "{table}" WHERE id LIKE \'resp_%\' AND rowid NOT IN '
+                f'(SELECT rowid FROM "{table}" WHERE id LIKE \'resp_%\' ORDER BY rowid DESC LIMIT ?)',
+                (keep,),
+            )
+            conn.commit()
+        except Exception as e:
+            self._logger.warning(f"Prune chat history failed: {e}")
 
     def save_fact(self, content: str, metadata: dict = None):
         """保存事实：数据共享。"""
