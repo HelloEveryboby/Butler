@@ -7,7 +7,7 @@
 | 每次上传就启动，不用让 AI 从头思考烧 token | `agent_runtime/repo_context.py` + `scripts/install_git_hooks.py` | `tests/unit/test_repo_context.py` |
 | 远程连接：eSIM / 手机热点 / 同一或不同 Wi-Fi，优先 wifi > 热点 > eSIM | `network/link_policy.py` | `tests/unit/test_link_policy.py` |
 | 说话语速要跟已说话者一样 | `voice/speed_match.py` | `tests/unit/test_speed_match.py` |
-| 手机（含天翼云电脑）→ Butler → 件机 → 回传 M35 | `remote/control_bridge.py` | `tests/unit/test_control_bridge.py` |
+| 手机上的「天翼云屏」→ Butler → 件机 → 回传 M35 | `remote/control_bridge.py` | `tests/unit/test_control_bridge.py` |
 
 ---
 
@@ -90,8 +90,8 @@ bridge.handle("POST", path, hdr).status      # 200
 
 设计要点：
 
-* **不绑定云电脑**。天翼云电脑 / 云屏只是"能把 HTTP 打到 Butler"的通道，桥只认 HTTP + 签名，
-  换载体不用改代码，也不会把安全押在第三方投屏上。
+* **不绑定载体**。笔记里的「天翼云屏」只是"能把 HTTP 打到 Butler"的入口，具体形态与
+  部署位置待确认；桥只认 HTTP + 签名，换载体不用改代码，也不会把安全押在第三方通道上。
 * **只有白名单命令**。`DEFAULT_COMMANDS` 里没有的一律 404，且不回显输入；`register()` 拒绝
   未登记的命令名，防止悄悄长出后门。默认不提供任何 shell / 文件执行类命令。
 * **签名沿用 M35 那套**：`Authorization: BTL <client>:<seq>:<hmac>`，签名串
