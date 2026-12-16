@@ -12,9 +12,10 @@ class DatabaseMigrationRunner:
     """
     def __init__(self, db_path: str = None):
         if db_path is None:
-            # 定位默认的 long_memory.db 路径
-            current_dir = Path(__file__).resolve().parent
-            self.db_path = current_dir.parent / "data" / "system_data" / "long_memory.db"
+            # 定位唯一的 long_memory.db 路径
+            from butler.core.constants import MEMORY_DB
+
+            self.db_path = MEMORY_DB
         else:
             self.db_path = Path(db_path)
 

@@ -4,7 +4,7 @@ import datetime
 from pathlib import Path
 from package.core_utils.log_manager import LogManager
 from butler.core.battery_manager import battery_manager
-from butler.core.memory.memory_engine import hybrid_memory_manager
+from butler.core.memory.service import memory_service
 
 logger = LogManager.get_logger("dream_engine")
 
@@ -15,8 +15,8 @@ class DreamEngine:
     """
     def __init__(self, butler_app=None):
         self.butler = butler_app
-        self.memory_dir = Path(hybrid_memory_manager.log_dir)
-        self.memory_md = Path(hybrid_memory_manager.long_term_file)
+        self.memory_dir = Path(memory_service.log_dir)
+        self.memory_md = Path(memory_service.memory_md)
         self.lock_file = self.memory_dir / ".dream_lock"
         self.max_memory_lines = 1000 # Prune 限制
 
@@ -139,27 +139,18 @@ class DreamEngine:
         return response
 
     def _update_and_prune_memory_md(self, new_knowledge):
-        """更新并修剪 MEMORY.md 文件"""
-        timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        header = f"\n\n## 记忆整合 ({timestamp})\n"
+        """并入 MEMORY.md：逐条去重、超预算整条归档、结果写进 DREAMS.md。
 
-        content = ""
-        if self.memory_md.exists():
-            with open(self.memory_md, 'r', encoding='utf-8') as f:
-                content = f.read()
-
-        # 合并新旧内容
-        full_content = content + header + new_knowledge
-
-        # Prune 逻辑：保持文件行数在限制内
-        lines = full_content.splitlines()
-        if len(lines) > self.max_memory_lines:
-            logger.info(f"MEMORY.md 超过 {self.max_memory_lines} 行，正在修剪...")
-            # 保留前面的 Header (如有) 和最后的 800 行
-            lines = lines[-self.max_memory_lines:]
-            full_content = "\n".join(lines)
-
-        with open(self.memory_md, 'w', encoding='utf-8') as f:
-            f.write(full_content)
+        原实现是"整体追加 + 从中间切断最后 1000 行"，会切碎条目、也没有去重；
+        现在统一交给 memory_service.consolidate()，并留下可审计的整合记录。
+        """
+        if not new_knowledge:
+            return 0
+        result = memory_service.consolidate(new_knowledge, source="dream")
+        logger.info(
+            f"MEMORY.md 整合完成：新增 {result['added']}，重复 {result['duplicate']}，"
+            f"归档 {result['archived']}"
+        )
+        return result['added']
 
 # 单例将在应用初始化时创建

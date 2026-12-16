@@ -18,7 +18,9 @@ def run_doctor():
     print(f"[*] 当前 Python 版本: {sys.version}")
 
     # 2. 检查 SQLite 数据库联通度与表迁移结构
-    db_path = Path(__file__).resolve().parent.parent / "data" / "system_data" / "long_memory.db"
+    from butler.core.constants import MEMORY_DB
+
+    db_path = MEMORY_DB
     print(f"[*] 检查数据库联结: {db_path}")
     if db_path.exists():
         try:

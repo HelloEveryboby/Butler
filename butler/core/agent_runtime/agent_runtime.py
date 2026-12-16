@@ -102,6 +102,14 @@ class AgentConfig:
     enable_self_healing: bool = True
     """是否启用自愈（工具失败时触发自愈分析）。"""
 
+    on_compaction: Callable[[ConversationState], None] | None = None
+    """
+    压缩完成后的回调（接收最新的 ConversationState）。
+
+    Claude Code 的做法是压缩后从磁盘重新载入 CLAUDE.md 与 auto memory；
+    这里把同一动作开放给调用方，用来刷新系统提示里的长期记忆。
+    """
+
     auto_confirm_handler: Callable[[str, dict[str, Any]], bool] | None = None
     """权限确认回调。返回 True 表示允许，False 表示拒绝。"""
 
@@ -711,6 +719,13 @@ class AgentRuntime:
         logger.info("Context approaching limit, triggering autocompaction")
         result = self.context.compact(self._state)
         self.events.emit(Event.create(EventType.COMPACTION, **result))
+
+        # 压缩后重新载入磁盘上的长期记忆（对齐 Claude Code 的 post-compact reload）
+        if self.config.on_compaction:
+            try:
+                self.config.on_compaction(self._state)
+            except Exception as exc:
+                logger.warning(f"on_compaction hook failed: {exc}", exc_info=True)
 
     def _build_transcript(self, limit: int = 8) -> str:
         """提取最近几条执行记录，供反思器评估进展。

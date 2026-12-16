@@ -28,6 +28,7 @@ PROGRAMS_DIR = PROJECT_ROOT / "programs"
 # Data Subdirectories
 AUDIT_LOGS_DIR = DATA_DIR / "audit_logs"
 BUTLER_MEMORY_DIR = DATA_DIR / "butler_memory"
+MEMORY_DB = BUTLER_MEMORY_DIR / "long_memory.db"   # 记忆数据库唯一路径
 TEAM_DIR = DATA_DIR / "team"
 INBOX_DIR = TEAM_DIR / "inbox"
 NOTIFICATIONS_DB = DATA_DIR / "notifications.db"

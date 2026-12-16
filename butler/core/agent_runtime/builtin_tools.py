@@ -66,6 +66,11 @@ def register_builtin_tools(
     _register_copy_tool(registry, ws_root)
     _register_bash_tool(registry, ws_root)
 
+    # 记忆工具组（memory_search / memory_get / memory_write）
+    from .memory_tools import register_memory_tools
+
+    register_memory_tools(registry)
+
     logger.info(f"Registered {len(registry.list_names())} builtin tools")
 
 

@@ -49,7 +49,8 @@ ARCHIVE_FORMAT = "butler-memory"
 _MEMORY_ENTRIES: list[tuple[str, Path]] = [
     ("butler/data/butler_memory", BUTLER_DIR / "data" / "butler_memory"),
     ("butler/data/system_data/long_memory.db", BUTLER_DIR / "data" / "system_data" / "long_memory.db"),
-    ("data/butler_memory", DATA_DIR / "butler_memory"),
+    ("data/butler_memory", DATA_DIR / "butler_memory"),          # MEMORY.md + 每日日志
+    ("data/butler_memory/long_memory.db", DATA_DIR / "butler_memory" / "long_memory.db"),
     ("data/system_data/long_memory.db", DATA_DIR / "system_data" / "long_memory.db"),
     ("data/system_data/command_registry.db", DATA_DIR / "system_data" / "command_registry.db"),
     ("data/system_data/version_store.db", DATA_DIR / "system_data" / "version_store.db"),

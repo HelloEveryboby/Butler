@@ -88,9 +88,12 @@ def run_doctor():
 
     # 6. Database / Storage
     storage_ok = True
+    from butler.core.constants import MEMORY_DB
+
     db_paths = [
-        project_root / "butler" / "data" / "system_data" / "long_memory.db",
-        project_root / "butler" / "data" / "system_data" / "secrets.db"
+        MEMORY_DB,                                                        # 权威记忆库
+        project_root / "data" / "system_data" / "secrets.db",
+        project_root / "butler" / "data" / "system_data" / "long_memory.db",  # 历史路径（只读兼容）
     ]
     for db_p in db_paths:
         if db_p.exists():

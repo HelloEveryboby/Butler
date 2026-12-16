@@ -183,6 +183,7 @@ class ButlerAgentBridge:
             llm_call_handler=llm_handler,
             auto_confirm_handler=self._create_confirm_handler(),
             enable_self_healing=True,
+            on_compaction=self._reload_memory_after_compaction,
         )
 
         # 9.5 规划器 / 反思器（可选，默认关闭；开启后升级为 Plan-Execute-Reflect）
@@ -596,7 +597,31 @@ class ButlerAgentBridge:
         except Exception:
             pass
 
+        # 长期记忆（MEMORY.md 前 200 行 / 25KB）
+        try:
+            from butler.core.memory.service import memory_service
+
+            memory_section = memory_service.bootstrap_block()
+            if memory_section:
+                parts.append(memory_section)
+        except Exception as exc:
+            logger.warning(f"Failed to load long-term memory: {exc}")
+
         return "\n\n".join(parts)
+
+    def _reload_memory_after_compaction(self, state: Any) -> None:
+        """压缩后从磁盘重读长期记忆并替换系统提示。"""
+        state.set_system_prompt(self._build_system_prompt())
+        try:
+            from butler.core.memory.service import memory_service
+
+            stats = memory_service.stats()
+            logger.info(
+                f"Memory reloaded after compaction: "
+                f"{stats['memory_entries']} entries, {stats['daily_logs']} daily logs"
+            )
+        except Exception:
+            pass
 
     def _get_conversation_history(self) -> list:
         """从 Butler 的长期记忆获取对话历史。"""
