@@ -305,3 +305,95 @@ def test_force_reindex_rebuilds(memory):
     memory.remember("强制重建的验证条目", kind="fact")
     assert memory.ensure_index() == 0
     assert memory.ensure_index(force=True) == 1
+
+
+# ── 10. 冲突消解（L4：键 / 作废 / 时效）──────────────────────────────
+
+
+def test_new_value_supersedes_old(memory):
+    memory.remember("包管理用 npm", kind="preference", key="pkg_manager")
+    result = memory.remember("包管理用 pnpm", kind="preference", key="pkg_manager")
+
+    assert result["status"] == "stored"
+    assert result["superseded"] == 1
+    assert memory.stats()["active_entries"] == 1
+    assert memory.stats()["superseded_entries"] == 1
+
+    # 默认检索只看到当前有效值
+    hits = memory.search("包管理")
+    assert len(hits) == 1 and "pnpm" in hits[0].content
+    # 历史仍可追溯
+    history = memory.search("包管理", include_superseded=True)
+    assert any("npm" in h.content and "⊘" in h.content for h in history)
+
+
+def test_bootstrap_hides_superseded(memory):
+    memory.remember("包管理用 npm", kind="preference", key="pkg_manager")
+    memory.remember("包管理用 pnpm", kind="preference", key="pkg_manager")
+
+    body = memory.bootstrap()
+    assert "包管理用 pnpm" in body
+    assert "包管理用 npm" not in body
+    assert "⊘" not in body
+
+
+def test_same_key_same_value_is_duplicate(memory):
+    memory.remember("包管理用 pnpm", kind="preference", key="pkg_manager")
+    assert memory.remember("包管理用 pnpm", key="pkg_manager")["status"] == "duplicate"
+    # 标点差异也算同一条，不应凭空作废
+    assert memory.remember("包管理用 pnpm。", key="pkg_manager")["status"] == "duplicate"
+    assert memory.stats()["superseded_entries"] == 0
+
+
+def test_supersede_without_replacement(memory):
+    memory.remember("周三晚在客厅投影看片", kind="fact", key="weekly_movie")
+    assert memory.supersede("weekly_movie", reason="用户不再固定周三")
+
+    assert memory.search("客厅 投影") == []
+    assert "周三晚在客厅投影看片" not in memory.bootstrap()
+    assert "作废" in memory.dreams_md.read_text(encoding="utf-8")
+
+
+def test_entries_without_key_stay_append_only(memory):
+    # 没有键的自由条目不应该互相作废（它们本来就是并列事实）
+    memory.remember("项目 A 用 MySQL", kind="fact")
+    memory.remember("项目 B 用 PostgreSQL", kind="fact")
+    assert memory.stats()["active_entries"] == 2
+
+
+def test_invalid_key_rejected(memory):
+    assert memory.remember("x", key="Bad Key!!")["status"] == "error"
+    assert memory.stats()["memory_entries"] == 0
+
+
+def test_parse_entry_roundtrip():
+    from butler.core.memory.service import parse_entry
+
+    entry = parse_entry("- [2026-12-16] (preference) [pkg_manager] pnpm 而不是 npm")
+    assert entry == {
+        "date": "2026-12-16",
+        "kind": "preference",
+        "key": "pkg_manager",
+        "text": "pnpm 而不是 npm",
+        "superseded_by": "",
+        "status": "active",
+    }
+    old = parse_entry("- [2025-03-01] (preference) [pkg_manager] npm ⊘ superseded:2026-12-16")
+    assert old["status"] == "superseded" and old["superseded_by"] == "2026-12-16"
+
+
+def test_memory_write_tool_with_key_supersedes(memory, monkeypatch):
+    from butler.core.agent_runtime import memory_tools
+
+    monkeypatch.setattr(memory_tools, "_service", lambda: memory)
+    memory_tools._memory_write({"content": "部署端口 8080", "kind": "fact", "key": "deploy_port"})
+    out = memory_tools._memory_write(
+        {"content": "部署端口 8081", "kind": "fact", "key": "deploy_port"}
+    )
+    assert "同时作废旧值 1 条" in out["content"]
+
+    found = memory_tools._memory_search({"query": "部署端口"})
+    assert "8081" in found["content"] and "8080" not in found["content"]
+
+    history = memory_tools._memory_search({"query": "部署端口", "include_history": True})
+    assert "8080" in history["content"]

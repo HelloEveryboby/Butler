@@ -54,6 +54,12 @@ _CJK_RE = re.compile(f"[{_CJK}]+")
 _DATE_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 _BULLET_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 _META_RE = re.compile(r"^\[\d{4}-\d{2}-\d{2}\]\s*\([^)]*\)\s*")
+_ENTRY_RE = re.compile(
+    r"^\s*(?:[-*+]|\d+[.)])\s*\[(\d{4}-\d{2}-\d{2})\]\s*\(([^)]*)\)\s*"
+    r"(?:\[([^\]]+)\]\s*)?(.*?)\s*(?:⊘\s*superseded:(\d{4}-\d{2}-\d{2}))?\s*$"
+)
+_KEY_RE = re.compile(r"^[a-z0-9][a-z0-9_.:\-/]{0,63}$")
+_SUPERSEDED_RE = re.compile(r"⊘\s*superseded:")
 
 
 def _now() -> datetime:
@@ -98,6 +104,33 @@ def _similar(a: str, b: str) -> bool:
         return True
     shorter, longer = (na, nb) if len(na) <= len(nb) else (nb, na)
     return shorter in longer and len(shorter) >= 0.9 * len(longer)
+
+
+def normalize_key(key: str | None) -> str:
+    """记忆键的归一化：小写、去空白。键是"同一件事"的稳定标识。"""
+    if not key:
+        return ""
+    return re.sub(r"\s+", "_", str(key).strip().lower())
+
+
+def parse_entry(line: str) -> dict[str, Any] | None:
+    """解析一行 MEMORY.md 条目。
+
+    格式：``- [2026-12-16] (preference) [pkg_manager] pnpm 而不是 npm``
+    作废后追加：``⊘ superseded:2026-12-17``
+    """
+    match = _ENTRY_RE.match(line)
+    if not match:
+        return None
+    day, kind, key, text, superseded = match.groups()
+    return {
+        "date": day,
+        "kind": kind.strip(),
+        "key": normalize_key(key),
+        "text": (text or "").strip(),
+        "superseded_by": superseded or "",
+        "status": "superseded" if superseded else "active",
+    }
 
 
 @dataclass
@@ -183,21 +216,35 @@ class MemoryService:
         kind: str = "fact",
         source: str = "agent",
         dedupe: bool = True,
+        key: str | None = None,
     ) -> dict[str, Any]:
         """写入一条长期记忆（整理层）。
 
-        返回 ``{"status": "stored"|"duplicate"|"empty", ...}``，让调用方
-        （模型或命令行）能区分"记下了"和"这条已经有了"。
+        ``key`` 是"同一件事"的稳定标识（如 ``pkg_manager``、``butler.port``）。
+        一旦给了键，写入就带上了语义：
+
+        - 同键、同值  → ``duplicate``，不重复写；
+        - 同键、异值  → 旧条目追加 ``⊘ superseded:日期`` 作废，新条目生效。
+          历史保留可追溯，但默认检索与启动注入都不再看到旧值。
+
+        不给键时退化为纯追加（与旧行为一致）。
         """
         content = (text or "").strip()
         if not content:
             return {"status": "empty", "reason": "content is empty"}
 
+        key_norm = normalize_key(key)
+        if key_norm and not _KEY_RE.match(key_norm):
+            return {"status": "error", "reason": f"invalid key: {key!r}"}
+
         self.ensure_dirs()
         with self._lock:
             existing = self._read_memory_entries()
+
             if dedupe:
                 for entry in existing:
+                    if entry["status"] != "active":
+                        continue
                     if _similar(entry["text"], content):
                         return {
                             "status": "duplicate",
@@ -205,7 +252,18 @@ class MemoryService:
                             "path": str(self.memory_md),
                         }
 
-            bullet = f"- [{_now().strftime('%Y-%m-%d')}] ({kind}) {content}"
+            superseded = 0
+            if key_norm:
+                stale = [
+                    entry["line"]
+                    for entry in existing
+                    if entry["key"] == key_norm and entry["status"] == "active"
+                ]
+                superseded = self._mark_superseded(stale)
+
+            day = _now().strftime("%Y-%m-%d")
+            key_part = f" [{key_norm}]" if key_norm else ""
+            bullet = f"- [{day}] ({kind}){key_part} {content}"
             with self.memory_md.open("a", encoding="utf-8") as f:
                 f.write(bullet + "\n")
 
@@ -214,9 +272,43 @@ class MemoryService:
             return {
                 "status": "stored",
                 "path": str(self.memory_md),
+                "key": key_norm,
+                "superseded": superseded,
                 "archived": archived,
                 "lines": len(self.memory_md.read_text(encoding="utf-8").splitlines()),
             }
+
+    def supersede(self, key: str, reason: str = "", by: str | None = None) -> int:
+        """只作废、不替换（"这件事不要再按以前那样做了"）。"""
+        key_norm = normalize_key(key)
+        if not key_norm:
+            return 0
+        with self._lock:
+            targets = [
+                entry["line"]
+                for entry in self._read_memory_entries()
+                if entry["key"] == key_norm and entry["status"] == "active"
+            ]
+            count = self._mark_superseded(targets, by=by)
+        if count and reason:
+            self._write_audit(f"作废 [{key_norm}] × {count}", reason)
+        return count
+
+    def _mark_superseded(self, line_indexes: list[int], by: str | None = None) -> int:
+        """给指定行打上作废标记（不改动其他行，不重排历史）。"""
+        if not line_indexes or not self.memory_md.exists():
+            return 0
+        lines = self.memory_md.read_text(encoding="utf-8").splitlines()
+        stamp = by or _now().strftime("%Y-%m-%d")
+        changed = 0
+        for idx in line_indexes:
+            if 0 <= idx < len(lines) and not _SUPERSEDED_RE.search(lines[idx]):
+                lines[idx] = lines[idx].rstrip() + f" ⊘ superseded:{stamp}"
+                changed += 1
+        if changed:
+            self.memory_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            self._index_file(self.memory_md)
+        return changed
 
     def consolidate(
         self,
@@ -261,8 +353,19 @@ class MemoryService:
             return []
         entries: list[dict[str, Any]] = []
         for idx, line in enumerate(self.memory_md.read_text(encoding="utf-8").splitlines()):
-            if _BULLET_RE.match(line):
-                entries.append({"line": idx, "text": _BULLET_RE.sub("", line).strip()})
+            parsed = parse_entry(line)
+            if parsed is None and _BULLET_RE.match(line):  # 兼容老格式（无日期元信息）
+                parsed = {
+                    "date": "",
+                    "kind": "",
+                    "key": "",
+                    "text": _BULLET_RE.sub("", line).strip(),
+                    "superseded_by": "",
+                    "status": "active",
+                }
+            if parsed:
+                parsed["line"] = idx
+                entries.append(parsed)
         return entries
 
     def _enforce_budget(self) -> int:
@@ -292,6 +395,12 @@ class MemoryService:
             self._index_file(self.memory_md)
         return archived
 
+    def _write_audit(self, title: str, detail: str) -> None:
+        self.ensure_dirs()
+        stamp = _now().strftime("%Y-%m-%d %H:%M")
+        with self.dreams_md.open("a", encoding="utf-8") as f:
+            f.write(f"\n## {stamp} {title}\n- {detail}\n")
+
     def _write_dream_audit(self, stats: dict[str, int], archived: int) -> None:
         self.ensure_dirs()
         stamp = _now().strftime("%Y-%m-%d %H:%M")
@@ -311,7 +420,8 @@ class MemoryService:
         limit_bytes = max_bytes or self.max_bytes
 
         raw = self.memory_md.read_text(encoding="utf-8")
-        lines = raw.splitlines()
+        # 启动注入只给他当前仍生效的记忆，别把作废值也塞进提示词
+        lines = [ln for ln in raw.splitlines() if not _SUPERSEDED_RE.search(ln)]
         truncated = False
         if len(lines) > limit_lines:
             lines = lines[:limit_lines]
@@ -367,12 +477,21 @@ class MemoryService:
             except (ValueError, OSError):
                 return str(path)
 
-    def _chunks_for_file(self, path: Path) -> Iterable[tuple[int, int, str]]:
-        """把一个文件切成约 600 字符的块（索引与扫文件共用同一套切分）。"""
+    def _chunks_for_file(self, path: Path) -> Iterable[tuple[int, int, str, str]]:
+        """切块：MEMORY.md 一条一行（便于按 active/superseded 过滤），日志按段落。"""
         try:
             lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
         except OSError:
             return
+
+        if path == self.memory_md:
+            for idx, line in enumerate(lines, start=1):
+                if not line.strip():
+                    continue
+                status = "superseded" if _SUPERSEDED_RE.search(line) else "active"
+                yield idx, idx, line, status
+            return
+
         buf: list[str] = []
         start = 1
         total = len(lines)
@@ -383,40 +502,50 @@ class MemoryService:
             joined = "\n".join(buf)
             if len(joined) >= _CHUNK_CHARS or line.startswith("#"):
                 if joined.strip():
-                    yield start, idx, joined
+                    yield start, idx, joined, "active"
                 buf = []
         if buf and "\n".join(buf).strip():
-            yield start, total, "\n".join(buf)
+            yield start, total, "\n".join(buf), "active"
 
-    def _iter_chunks(self) -> Iterable[tuple[str, int, int, str, datetime | None]]:
+    def _iter_chunks(self) -> Iterable[tuple[str, int, int, str, datetime | None, str]]:
         """遍历所有可检索文本（扫文件兜底路径用）。"""
         for path in self._memory_files():
             source, when = self._meta_for(path)
-            for start, end, text in self._chunks_for_file(path):
-                yield source, start, end, text, when
+            for start, end, text, status in self._chunks_for_file(path):
+                yield source, start, end, text, when, status
 
-    def search(self, query: str, k: int = 5) -> list[MemoryHit]:
-        """检索长期记忆：优先查 FTS5 索引，索引不可用时退回扫文件。"""
+    def search(
+        self, query: str, k: int = 5, include_superseded: bool = False
+    ) -> list[MemoryHit]:
+        """检索长期记忆：优先查 FTS5 索引，索引不可用时退回扫文件。
+
+        默认只返回**仍生效**的记忆；``include_superseded=True`` 才带出历史
+        （用于"以前是怎么做的"这类追问）。
+        """
         tokens = tokenize(query)
         if not tokens:
             return []
         unique = list(dict.fromkeys(tokens))
 
         try:
-            indexed = self._search_index(unique, k)
+            indexed = self._search_index(unique, k, include_superseded)
         except Exception as exc:  # 索引坏了不能影响召回
             logger.warning(f"Memory index unavailable, falling back to scan: {exc}")
             indexed = None
         if indexed:
             return indexed
-        return self._search_linear(unique, k)
+        return self._search_linear(unique, k, include_superseded)
 
-    def _search_linear(self, unique: list[str], k: int) -> list[MemoryHit]:
+    def _search_linear(
+        self, unique: list[str], k: int, include_superseded: bool = False
+    ) -> list[MemoryHit]:
         """扫全部文件打分（无索引时的兜底，也是索引为空时的行为）。"""
         now = _now()
         hits: list[MemoryHit] = []
 
-        for source, start, end, text, when in self._iter_chunks():
+        for source, start, end, text, when, status in self._iter_chunks():
+            if status == "superseded" and not include_superseded:
+                continue
             haystack = text.lower()
             chunk_tokens = tokenize(text)
             if not chunk_tokens:
@@ -473,8 +602,20 @@ class MemoryService:
                 "CREATE VIRTUAL TABLE IF NOT EXISTS chunks USING fts5("
                 "content, tokens, path UNINDEXED, source UNINDEXED, "
                 "line_start UNINDEXED, line_end UNINDEXED, day UNINDEXED, "
-                "tokenize='unicode61')"
+                "status UNINDEXED, tokenize='unicode61')"
             )
+            # 旧版索引没有 status 列：直接重建（索引是纯派生数据，丢了没有损失）
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(chunks)")}
+            if "status" not in cols:
+                conn.execute("DROP TABLE chunks")
+                conn.execute(
+                    "CREATE VIRTUAL TABLE chunks USING fts5("
+                    "content, tokens, path UNINDEXED, source UNINDEXED, "
+                    "line_start UNINDEXED, line_end UNINDEXED, day UNINDEXED, "
+                    "status UNINDEXED, tokenize='unicode61')"
+                )
+                conn.execute("DELETE FROM files")
+                self._dir_sig = None
             conn.commit()
             self._index_conn = conn
             return conn
@@ -534,13 +675,13 @@ class MemoryService:
         day = when.strftime("%Y-%m-%d") if when else ""
         conn.execute("DELETE FROM chunks WHERE path = ?", (rel,))
         rows = []
-        for start, end, text in self._chunks_for_file(path):
+        for start, end, text, status in self._chunks_for_file(path):
             tokens = " ".join(dict.fromkeys(tokenize(text)))
-            rows.append((text, tokens, rel, source, start, end, day))
+            rows.append((text, tokens, rel, source, start, end, day, status))
         if rows:
             conn.executemany(
-                "INSERT INTO chunks(content, tokens, path, source, line_start, line_end, day) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO chunks(content, tokens, path, source, line_start, line_end, day, status) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 rows,
             )
         stat = path.stat()
@@ -561,16 +702,19 @@ class MemoryService:
         except Exception as exc:
             logger.debug(f"Incremental memory index failed for {path}: {exc}")
 
-    def _search_index(self, unique: list[str], k: int) -> list[MemoryHit] | None:
+    def _search_index(
+        self, unique: list[str], k: int, include_superseded: bool = False
+    ) -> list[MemoryHit] | None:
         conn = self._index()
         if conn is None:
             return None
         self.ensure_index()
         query = " OR ".join(f'"{t.replace(chr(34), chr(34) * 2)}"' for t in unique[:24])
         try:
+            status_filter = "" if include_superseded else "AND status = 'active' "
             rows = conn.execute(
                 "SELECT content, path, source, line_start, line_end, day, bm25(chunks) AS rank "
-                "FROM chunks WHERE tokens MATCH ? ORDER BY rank LIMIT ?",
+                "FROM chunks WHERE tokens MATCH ? " + status_filter + "ORDER BY rank LIMIT ?",
                 (query, max(k * 3, 10)),
             ).fetchall()
         except sqlite3.OperationalError as exc:
@@ -628,6 +772,8 @@ class MemoryService:
         return {
             "root": str(self.root),
             "memory_entries": len(entries),
+            "active_entries": sum(1 for e in entries if e["status"] == "active"),
+            "superseded_entries": sum(1 for e in entries if e["status"] == "superseded"),
             "memory_lines": len(self.memory_md.read_text(encoding="utf-8").splitlines())
             if self.memory_md.exists()
             else 0,

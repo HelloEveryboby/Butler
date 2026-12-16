@@ -51,7 +51,10 @@ def _memory_search(arguments: dict[str, Any], **ctx: Any) -> dict[str, Any]:
     if not query:
         return {"success": False, "error": "query is required"}
     limit = int(arguments.get("limit") or 5)
-    hits = _service().search(query, k=max(1, min(limit, 20)))
+    include_history = bool(arguments.get("include_history"))
+    hits = _service().search(
+        query, k=max(1, min(limit, 20)), include_superseded=include_history
+    )
     return {
         "success": True,
         "content": _format_hits(hits),
@@ -77,16 +80,24 @@ def _memory_write(arguments: dict[str, Any], **ctx: Any) -> dict[str, Any]:
     if not content:
         return {"success": False, "error": "content is required"}
     kind = str(arguments.get("kind") or "fact")
-    result = _service().remember(content, kind=kind, source="agent")
+    key = arguments.get("key")
+    result = _service().remember(content, kind=kind, source="agent", key=key)
 
+    if result["status"] == "error":
+        return {"success": False, "error": result.get("reason", "invalid memory")}
     if result["status"] == "duplicate":
         return {
             "success": True,
             "content": f"这条记忆已经存在，未重复写入：{result.get('matched', '')}",
         }
+    note = ""
+    if result.get("key"):
+        note = f"[{result['key']}] "
+    if result.get("superseded"):
+        note += f"（同时作废旧值 {result['superseded']} 条）"
     return {
         "success": True,
-        "content": f"已写入长期记忆（{kind}）：{content}",
+        "content": f"已写入长期记忆（{kind}）：{note}{content}",
         "path": result.get("path"),
         "archived": result.get("archived", 0),
     }
@@ -108,6 +119,13 @@ def register_memory_tools(registry: ToolRegistry) -> None:
                 "limit": {
                     "type": "integer",
                     "description": "Max results. Default: 5.",
+                },
+                "include_history": {
+                    "type": "boolean",
+                    "description": (
+                        "Also return superseded memories. Use only when the user asks how "
+                        "something used to be. Default: false."
+                    ),
                 },
             },
             "required": ["query"],
@@ -145,7 +163,9 @@ def register_memory_tools(registry: ToolRegistry) -> None:
         name="memory_write",
         description=(
             "Store one durable fact, user preference or decision into long-term memory. "
-            "Write only what will still matter later; never dump whole conversations."
+            "Write only what will still matter later; never dump whole conversations.\n"
+            "Pass `key` (e.g. pkg_manager, project.deploy_port) so a later change supersedes "
+            "the old value instead of contradicting it."
         ),
         parameters={
             "type": "object",
@@ -155,6 +175,14 @@ def register_memory_tools(registry: ToolRegistry) -> None:
                     "type": "string",
                     "enum": ["fact", "preference", "decision", "lesson"],
                     "description": "Memory category. Default: fact.",
+                },
+                "key": {
+                    "type": "string",
+                    "description": (
+                        "Stable identifier of the thing being remembered, lowercase, "
+                        "e.g. pkg_manager / butler.deploy_port. Reuse the same key when the "
+                        "value changes; omit only for one-off facts."
+                    ),
                 },
             },
             "required": ["content"],
