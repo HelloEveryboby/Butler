@@ -26,7 +26,9 @@
 
 from __future__ import annotations
 
+import logging
 import re
+import sqlite3
 import threading
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -44,6 +46,8 @@ MEMORY_MAX_BYTES = 25 * 1024
 _CHUNK_CHARS = 600
 _MIN_ASCII_TOKEN = 2
 _CJK = r"\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
+
+logger = logging.getLogger(__name__)
 
 _ASCII_RE = re.compile(r"[a-zA-Z0-9_][a-zA-Z0-9_.\-/]{1,}")
 _CJK_RE = re.compile(f"[{_CJK}]+")
@@ -133,6 +137,10 @@ class MemoryService:
         self.archive_dir = self.log_dir / "archive"
         self.memory_md = self.root / "MEMORY.md"
         self.dreams_md = self.root / "DREAMS.md"
+        self.index_db = self.root / "memory_index.db"
+        self._index_conn: sqlite3.Connection | None = None
+        self._fts_ok = True
+        self._dir_sig: tuple[float, ...] | None = None
 
     # ── 基础设施 ────────────────────────────────────────────────────
     def rebind(self, root: Path | str) -> None:
@@ -166,6 +174,7 @@ class MemoryService:
         stamp = _now().strftime("%H:%M:%S")
         with self._lock, path.open("a", encoding="utf-8") as f:
             f.write(f"\n### {stamp}\n{text.rstrip()}\n")
+        self._index_file(path)
         return path
 
     def remember(
@@ -201,6 +210,7 @@ class MemoryService:
                 f.write(bullet + "\n")
 
             archived = self._enforce_budget()
+            self._index_file(self.memory_md)
             return {
                 "status": "stored",
                 "path": str(self.memory_md),
@@ -279,6 +289,7 @@ class MemoryService:
 
         if archived:
             self.memory_md.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+            self._index_file(self.memory_md)
         return archived
 
     def _write_dream_audit(self, stats: dict[str, int], archived: int) -> None:
@@ -327,47 +338,81 @@ class MemoryService:
         return header + "\n以下内容在每次会话开始时加载：\n\n" + body
 
     # ── 检索 ────────────────────────────────────────────────────────
-    def _iter_chunks(self) -> Iterable[tuple[str, int, int, str, datetime | None]]:
-        """遍历所有可检索文本，切成约 600 字符的块。"""
-        sources: list[tuple[Path, datetime | None, str]] = []
+    def _memory_files(self) -> Iterable[Path]:
+        """参与检索的文件：整理层 MEMORY.md + 所有每日日志。"""
         if self.memory_md.exists():
-            sources.append((self.memory_md, None, "MEMORY.md"))
+            yield self.memory_md
         if self.log_dir.exists():
-            for path in sorted(self.log_dir.glob("*.md")):
-                match = _DATE_RE.search(path.name)
-                when = None
-                if match:
-                    try:
-                        when = datetime.strptime(match.group(0), "%Y-%m-%d")
-                    except ValueError:
-                        when = None
-                sources.append((path, when, "daily"))
+            yield from sorted(self.log_dir.glob("*.md"))
 
-        for path, when, source in sources:
+    def _meta_for(self, path: Path) -> tuple[str, datetime | None]:
+        if path == self.memory_md:
+            return "MEMORY.md", None
+        match = _DATE_RE.search(path.name)
+        when = None
+        if match:
             try:
-                lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
-            except OSError:
-                continue
-            buf: list[str] = []
-            start = 1
-            for idx, line in enumerate(lines, start=1):
-                if not buf:
-                    start = idx
-                buf.append(line)
-                joined = "\n".join(buf)
-                if len(joined) >= _CHUNK_CHARS or line.startswith("#"):
-                    if joined.strip():
-                        yield source, start, idx, joined, when
-                    buf = []
-            if buf and "\n".join(buf).strip():
-                yield source, start, len(lines), "\n".join(buf), when
+                when = datetime.strptime(match.group(0), "%Y-%m-%d")
+            except ValueError:
+                when = None
+        return "daily", when
+
+    def _rel(self, path: Path) -> str:
+        """相对 root 的路径。root 已 resolve，这里不再重复 realpath。"""
+        try:
+            return str(path.relative_to(self.root))
+        except ValueError:
+            try:
+                return str(path.resolve().relative_to(self.root))
+            except (ValueError, OSError):
+                return str(path)
+
+    def _chunks_for_file(self, path: Path) -> Iterable[tuple[int, int, str]]:
+        """把一个文件切成约 600 字符的块（索引与扫文件共用同一套切分）。"""
+        try:
+            lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+        except OSError:
+            return
+        buf: list[str] = []
+        start = 1
+        total = len(lines)
+        for idx, line in enumerate(lines, start=1):
+            if not buf:
+                start = idx
+            buf.append(line)
+            joined = "\n".join(buf)
+            if len(joined) >= _CHUNK_CHARS or line.startswith("#"):
+                if joined.strip():
+                    yield start, idx, joined
+                buf = []
+        if buf and "\n".join(buf).strip():
+            yield start, total, "\n".join(buf)
+
+    def _iter_chunks(self) -> Iterable[tuple[str, int, int, str, datetime | None]]:
+        """遍历所有可检索文本（扫文件兜底路径用）。"""
+        for path in self._memory_files():
+            source, when = self._meta_for(path)
+            for start, end, text in self._chunks_for_file(path):
+                yield source, start, end, text, when
 
     def search(self, query: str, k: int = 5) -> list[MemoryHit]:
-        """关键词 + 中文二元组打分检索，零外部依赖。"""
+        """检索长期记忆：优先查 FTS5 索引，索引不可用时退回扫文件。"""
         tokens = tokenize(query)
         if not tokens:
             return []
         unique = list(dict.fromkeys(tokens))
+
+        try:
+            indexed = self._search_index(unique, k)
+        except Exception as exc:  # 索引坏了不能影响召回
+            logger.warning(f"Memory index unavailable, falling back to scan: {exc}")
+            indexed = None
+        if indexed:
+            return indexed
+        return self._search_linear(unique, k)
+
+    def _search_linear(self, unique: list[str], k: int) -> list[MemoryHit]:
+        """扫全部文件打分（无索引时的兜底，也是索引为空时的行为）。"""
         now = _now()
         hits: list[MemoryHit] = []
 
@@ -402,6 +447,163 @@ class MemoryService:
 
         hits.sort(key=lambda h: h.score, reverse=True)
         return hits[:k]
+
+    # ── FTS5 索引 ───────────────────────────────────────────────────
+    # 为什么需要它：扫文件打分的复杂度是 O(文件大小 × 关键词数)，日志攒到
+    # 几个月后每次召回都要全量读盘。索引把检索降到一次 FTS 查询。
+    #
+    # 中文的关键点：FTS5 的 unicode61 分词器会把连续的汉字当成一个 token，
+    # 所以入库时额外写一列 ``tokens``（ASCII 词 + 中文二元组，空格分隔），
+    # 查询也走同一套 token，等于给中文做了二级索引。
+
+    def _index(self) -> sqlite3.Connection | None:
+        """打开（并初始化）索引库；FTS5 不可用时返回 None 并永久降级。"""
+        if not self._fts_ok:
+            return None
+        if self._index_conn is not None:
+            return self._index_conn
+        try:
+            self.ensure_dirs()
+            conn = sqlite3.connect(str(self.index_db))
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, mtime REAL, size INTEGER)"
+            )
+            conn.execute(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS chunks USING fts5("
+                "content, tokens, path UNINDEXED, source UNINDEXED, "
+                "line_start UNINDEXED, line_end UNINDEXED, day UNINDEXED, "
+                "tokenize='unicode61')"
+            )
+            conn.commit()
+            self._index_conn = conn
+            return conn
+        except sqlite3.OperationalError as exc:
+            logger.warning(f"FTS5 unavailable, memory search will scan files: {exc}")
+            self._fts_ok = False
+            return None
+
+    def _current_sig(self) -> tuple[float, ...]:
+        """目录级指纹：MEMORY.md 与日志目录的 mtime。
+
+        有它就不必每次检索都 stat 上千个文件——那种"为了省时间先花时间"的
+        检查会让索引退化成 O(文件数)。
+        """
+        sig = []
+        for target in (self.memory_md, self.log_dir):
+            try:
+                sig.append(target.stat().st_mtime_ns)
+            except OSError:
+                sig.append(0)
+        return tuple(sig)
+
+    def ensure_index(self, force: bool = False) -> int:
+        """增量同步：只重建 mtime/size 变化的文件。返回重建的文件数。"""
+        conn = self._index()
+        if conn is None:
+            return 0
+
+        sig = self._current_sig()
+        if not force and self._dir_sig == sig:
+            return 0
+        # 一次性载入文件指纹，避免每个文件一次 SQL
+        known = {
+            row[0]: (row[1], row[2])
+            for row in conn.execute("SELECT path, mtime, size FROM files")
+        }
+        rebuilt = 0
+        for path in self._memory_files():
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            rel = self._rel(path)
+            row = known.get(rel)
+            if not force and row and abs(row[0] - stat.st_mtime) < 1e-6 and row[1] == stat.st_size:
+                continue
+            self._reindex_file(conn, path, rel)
+            rebuilt += 1
+        if rebuilt:
+            conn.commit()
+        self._dir_sig = sig
+        return rebuilt
+
+    def _reindex_file(self, conn: sqlite3.Connection, path: Path, rel: str | None = None) -> None:
+        rel = rel or self._rel(path)
+        source, when = self._meta_for(path)
+        day = when.strftime("%Y-%m-%d") if when else ""
+        conn.execute("DELETE FROM chunks WHERE path = ?", (rel,))
+        rows = []
+        for start, end, text in self._chunks_for_file(path):
+            tokens = " ".join(dict.fromkeys(tokenize(text)))
+            rows.append((text, tokens, rel, source, start, end, day))
+        if rows:
+            conn.executemany(
+                "INSERT INTO chunks(content, tokens, path, source, line_start, line_end, day) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                rows,
+            )
+        stat = path.stat()
+        conn.execute(
+            "INSERT INTO files(path, mtime, size) VALUES (?, ?, ?) "
+            "ON CONFLICT(path) DO UPDATE SET mtime=excluded.mtime, size=excluded.size",
+            (rel, stat.st_mtime, stat.st_size),
+        )
+
+    def _index_file(self, path: Path) -> None:
+        """单个文件写入后立即增量更新（失败不影响写入本身）。"""
+        try:
+            conn = self._index()
+            if conn is None:
+                return
+            self._reindex_file(conn, path)
+            conn.commit()
+        except Exception as exc:
+            logger.debug(f"Incremental memory index failed for {path}: {exc}")
+
+    def _search_index(self, unique: list[str], k: int) -> list[MemoryHit] | None:
+        conn = self._index()
+        if conn is None:
+            return None
+        self.ensure_index()
+        query = " OR ".join(f'"{t.replace(chr(34), chr(34) * 2)}"' for t in unique[:24])
+        try:
+            rows = conn.execute(
+                "SELECT content, path, source, line_start, line_end, day, bm25(chunks) AS rank "
+                "FROM chunks WHERE tokens MATCH ? ORDER BY rank LIMIT ?",
+                (query, max(k * 3, 10)),
+            ).fetchall()
+        except sqlite3.OperationalError as exc:
+            logger.warning(f"Memory index query failed: {exc}")
+            return None
+
+        now = _now()
+        hits: list[MemoryHit] = []
+        for content, path, source, start, end, day, rank in rows:
+            score = -float(rank)  # bm25 越小越相关
+            if day:
+                try:
+                    age = max((now - datetime.strptime(day, "%Y-%m-%d")).days, 0)
+                    score += max(0.0, 1.0 - age / 30.0)
+                except ValueError:
+                    pass
+            hits.append(
+                MemoryHit(
+                    content=content.strip(),
+                    path=path,
+                    line_start=int(start),
+                    line_end=int(end),
+                    score=score,
+                    source=source,
+                )
+            )
+        hits.sort(key=lambda h: h.score, reverse=True)
+        return hits[:k]
+
+    def close(self) -> None:
+        if self._index_conn is not None:
+            self._index_conn.close()
+            self._index_conn = None
 
     def _chunk_path(self, source: str, when: datetime | None) -> str:
         if source == "MEMORY.md":

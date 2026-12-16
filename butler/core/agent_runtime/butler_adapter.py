@@ -183,6 +183,7 @@ class ButlerAgentBridge:
             llm_call_handler=llm_handler,
             auto_confirm_handler=self._create_confirm_handler(),
             enable_self_healing=True,
+            on_before_compaction=self._flush_memory_before_compaction,
             on_compaction=self._reload_memory_after_compaction,
         )
 
@@ -608,6 +609,31 @@ class ButlerAgentBridge:
             logger.warning(f"Failed to load long-term memory: {exc}")
 
         return "\n\n".join(parts)
+
+    def _flush_memory_before_compaction(self, state: Any) -> None:
+        """压缩前把最近对话要点写进每日日志。
+
+        压缩会丢掉一部分上下文，且不可逆；先把"最近发生了什么"落到原始层，
+        之后仍能通过 memory_search 找回（对齐 OpenClaw 的 pre-compaction flush）。
+        """
+        try:
+            from butler.core.memory.service import memory_service
+
+            messages = [m for m in state.messages if m.role in ("user", "assistant")]
+            recent = messages[-8:]
+            lines = []
+            for message in recent:
+                content = (message.content or "").strip().replace("\n", " ")
+                if content:
+                    lines.append(f"- {message.role}: {content[:300]}")
+            if not lines:
+                return
+
+            header = f"[压缩前快照] 本轮共 {len(messages)} 条对话，保留最近 {len(lines)} 条要点"
+            memory_service.daily_append(header + "\n" + "\n".join(lines))
+            logger.info(f"Pre-compaction flush: {len(lines)} messages saved to daily log")
+        except Exception as exc:
+            logger.warning(f"Pre-compaction flush failed: {exc}")
 
     def _reload_memory_after_compaction(self, state: Any) -> None:
         """压缩后从磁盘重读长期记忆并替换系统提示。"""

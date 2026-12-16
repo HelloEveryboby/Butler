@@ -102,6 +102,14 @@ class AgentConfig:
     enable_self_healing: bool = True
     """是否启用自愈（工具失败时触发自愈分析）。"""
 
+    on_before_compaction: Callable[[ConversationState], None] | None = None
+    """
+    压缩**之前**的回调（OpenClaw 的 pre-compaction flush）。
+
+    压缩是不可逆的：被丢弃的那部分上下文如果没落盘就真没了。
+    这个钩子用来把最近对话要点写进记忆的原始层，再交给 compress。
+    """
+
     on_compaction: Callable[[ConversationState], None] | None = None
     """
     压缩完成后的回调（接收最新的 ConversationState）。
@@ -717,6 +725,14 @@ class AgentRuntime:
             return
 
         logger.info("Context approaching limit, triggering autocompaction")
+
+        # 先落盘再压缩：flus 失败不能阻断压缩
+        if self.config.on_before_compaction:
+            try:
+                self.config.on_before_compaction(self._state)
+            except Exception as exc:
+                logger.warning(f"on_before_compaction hook failed: {exc}", exc_info=True)
+
         result = self.context.compact(self._state)
         self.events.emit(Event.create(EventType.COMPACTION, **result))
 

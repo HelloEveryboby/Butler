@@ -191,3 +191,117 @@ def test_consolidate_dedupes_and_audits(memory):
 
     second = memory.consolidate("- 决定使用 SQLite FTS5")
     assert second["added"] == 0 and second["duplicate"] == 1
+
+
+# ── 8. FTS5 索引层 ────────────────────────────────────────────────────
+
+
+def test_fts_index_created_and_searchable(memory):
+    memory.remember("部署时 8080 端口被占用，改用 8081", kind="lesson")
+    memory.daily_append("上下文压缩会丢掉工具调用细节")
+
+    assert memory.index_db.exists()
+    # 写入时已增量索引，不需要全量重建
+    assert memory.ensure_index() == 0
+
+    hits = memory.search("部署 端口")
+    assert hits and "8080" in hits[0].content
+    assert hits[0].source == "MEMORY.md"
+
+    hits = memory.search("上下文压缩")
+    assert hits and hits[0].source == "daily"
+
+
+def test_fts_index_picks_up_new_writes(memory):
+    memory.search("预热索引")  # 建索引
+    memory.daily_append("新增一条：向量索引以后再接")
+    assert memory.search("向量索引")
+
+
+def test_search_still_works_without_index(memory, monkeypatch):
+    memory.remember("用户偏好离线优先", kind="preference")
+    monkeypatch.setattr(MemoryService, "_index", lambda self: None)  # 模拟无 FTS5
+    hits = memory.search("离线优先")
+    assert hits and "离线优先" in hits[0].content
+
+
+def test_index_rebuilds_after_deletion(memory):
+    memory.remember("重建索引的验证条目", kind="fact")
+    memory.close()
+    memory.index_db.unlink()
+
+    fresh = MemoryService(root=memory.root)
+    assert fresh.search("重建索引")  # 回退扫文件
+    assert fresh.index_db.exists()  # 已自动重建
+
+
+# ── 9. 压缩前 flush ──────────────────────────────────────────────────
+
+
+def test_flush_runs_before_compaction(monkeypatch):
+    from butler.core.agent_runtime.agent_runtime import AgentConfig, AgentRuntime
+    from butler.core.agent_runtime.context_manager import ContextManager
+    from butler.core.agent_runtime.event_stream import EventStream
+    from butler.core.agent_runtime.permission import PermissionSystem
+    from butler.core.agent_runtime.tool_registry import ToolRegistry
+    from butler.core.agent_runtime.types import ConversationState, Message
+
+    order: list[str] = []
+
+    runtime = AgentRuntime(
+        config=AgentConfig(
+            system_prompt="s",
+            on_before_compaction=lambda st: order.append("flush"),
+            on_compaction=lambda st: (order.append("reload"), st.set_system_prompt("S2")),
+        ),
+        tool_registry=ToolRegistry(),
+        permission_system=PermissionSystem(),
+        context_manager=ContextManager(token_limit=50, compaction_threshold=0.1),
+        event_stream=EventStream(),
+    )
+    state = ConversationState([Message(role="system", content="s")])
+    for _ in range(40):
+        state.append(Message(role="user", content="很长的历史消息" * 20))
+    runtime._state = state
+
+    runtime._check_compaction()
+
+    assert order == ["flush", "reload"], f"顺序错误: {order}"
+
+
+def test_adapter_flush_writes_digest(memory, monkeypatch):
+    from butler.core.agent_runtime import butler_adapter
+    from butler.core.agent_runtime.types import ConversationState, Message
+    from butler.core.memory import service as memory_module
+
+    monkeypatch.setattr(memory_module, "memory_service", memory)
+    bridge = butler_adapter.ButlerAgentBridge(None)
+
+    state = ConversationState(
+        [
+            Message(role="system", content="s"),
+            Message(role="user", content="把部署脚本改成幂等的"),
+            Message(role="assistant", content="已改为先检查再创建"),
+        ]
+    )
+    bridge._flush_memory_before_compaction(state)
+
+    daily = "".join(p.read_text(encoding="utf-8") for p in memory.log_dir.glob("*.md"))
+    assert "压缩前快照" in daily
+    assert "幂等" in daily
+
+
+def test_index_notices_externally_added_files(memory):
+    memory.search("预热")
+    # 绕过 service 直接落盘（模拟用户手写日志/外部进程写入）
+    (memory.log_dir / "2026-01-02.md").write_text(
+        "\n- 外部写入：把备份目录改到外置硬盘\n", encoding="utf-8"
+    )
+    hits = memory.search("外置硬盘")
+    assert hits and "外置硬盘" in hits[0].content
+
+
+def test_force_reindex_rebuilds(memory):
+    memory.remember("强制重建的验证条目", kind="fact")
+    assert memory.ensure_index() == 0
+    assert memory.ensure_index(force=True) == 1
