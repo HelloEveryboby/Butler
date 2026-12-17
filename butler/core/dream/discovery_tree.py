@@ -16,7 +16,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 
 @dataclass
@@ -24,22 +24,22 @@ class Node:
     """一次尝试（attempt）的完整记录。"""
 
     id: str
-    parent_id: Optional[str]
-    workspace: Dict[str, Any] = field(default_factory=dict)
+    parent_id: str | None
+    workspace: dict[str, Any] = field(default_factory=dict)
     artifact: Any = None
-    diagnostics: Dict[str, Any] = field(default_factory=dict)
-    score: Optional[float] = None          # 根节点为 None；越大越好
+    diagnostics: dict[str, Any] = field(default_factory=dict)
+    score: float | None = None  # 根节点为 None；越大越好
     depth: int = 0
     created_at: float = field(default_factory=time.time)
-    children: List[str] = field(default_factory=list)
+    children: list[str] = field(default_factory=list)
 
     # ── 观察字段（论文附录 B.2 的 Observation）──
     evaluated: bool = True
-    valid: Optional[bool] = None
-    fail_class: Optional[str] = None       # "ok" / 实现层失败 / 硬失败
-    error: Optional[str] = None
-    n_valid: Optional[int] = None
-    n_total: Optional[int] = None
+    valid: bool | None = None
+    fail_class: str | None = None  # "ok" / 实现层失败 / 硬失败
+    error: str | None = None
+    n_valid: int | None = None
+    n_total: int | None = None
 
     @property
     def is_root(self) -> bool:
@@ -69,7 +69,7 @@ class Node:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Node":
+    def from_dict(cls, data: dict) -> Node:
         return cls(
             id=data["id"],
             parent_id=data.get("parent_id"),
@@ -92,15 +92,17 @@ class Node:
 class DiscoveryTree:
     """一棵发现树：根 + 若干条从根出发的探索/细化路径。"""
 
-    def __init__(self, tree_id: Optional[str] = None,
-                 root_workspace: Optional[Dict[str, Any]] = None,
-                 baseline_score: Optional[float] = None):
+    def __init__(
+        self,
+        tree_id: str | None = None,
+        root_workspace: dict[str, Any] | None = None,
+        baseline_score: float | None = None,
+    ):
         self.tree_id = tree_id or uuid.uuid4().hex[:12]
         self.baseline_score = baseline_score
-        self.grid: Dict[str, Any] = {}      # 本轮 GridPlan 的落账摘要
-        root = Node(id="root", parent_id=None,
-                    workspace=root_workspace or {}, depth=0)
-        self.nodes: Dict[str, Node] = {root.id: root}
+        self.grid: dict[str, Any] = {}  # 本轮 GridPlan 的落账摘要
+        root = Node(id="root", parent_id=None, workspace=root_workspace or {}, depth=0)
+        self.nodes: dict[str, Node] = {root.id: root}
 
     # ── 结构查询 ──
 
@@ -108,14 +110,13 @@ class DiscoveryTree:
     def root(self) -> Node:
         return self.nodes["root"]
 
-    def eligible_nodes(self) -> List[str]:
+    def eligible_nodes(self) -> list[str]:
         """A(T) = {根} ∪ {叶子}（在线模式下=全部已知节点）。"""
         out = ["root"] if "root" in self.nodes else []
-        out.extend(nid for nid, n in self.nodes.items()
-                   if not n.is_root and n.is_leaf)
+        out.extend(nid for nid, n in self.nodes.items() if not n.is_root and n.is_leaf)
         return out
 
-    def child_of(self, node_id: str) -> Optional[Node]:
+    def child_of(self, node_id: str) -> Node | None:
         """论文中 Child(v;T)：v 的（唯一）已录子节点；无则返回 None。
 
         注：论文协议下非根节点至多一个子节点（链式细化）；根节点可有
@@ -126,8 +127,7 @@ class DiscoveryTree:
             return None
         return self.nodes.get(node.children[0])
 
-    def next_unrevealed_child(self, node_id: str,
-                              revealed) -> Optional[Node]:
+    def next_unrevealed_child(self, node_id: str, revealed) -> Node | None:
         """回放揭示语义：按录入顺序返回 v 的下一个未揭示子节点。
 
         对非根节点等价于 Child(v;T)；对根节点对应"从根开新分支"的
@@ -143,7 +143,7 @@ class DiscoveryTree:
                     return child
         return None
 
-    def branch_root(self, node_id: str) -> Optional[str]:
+    def branch_root(self, node_id: str) -> str | None:
         """返回 node 所属分支的根子节点（root 的直接子节点）。"""
         node = self.nodes.get(node_id)
         if node is None:
@@ -154,9 +154,9 @@ class DiscoveryTree:
                 return None
         return node.id
 
-    def branch_trajectory(self, node_id: str) -> List[Node]:
+    def branch_trajectory(self, node_id: str) -> list[Node]:
         """从分支根到 node 的有序节点列表（prefix-only 排序依据）。"""
-        path: List[Node] = []
+        path: list[Node] = []
         node = self.nodes.get(node_id)
         while node is not None and node.parent_id is not None:
             path.append(node)
@@ -164,20 +164,23 @@ class DiscoveryTree:
         path.reverse()
         return path
 
-    def opened_branch_ids(self) -> List[str]:
+    def opened_branch_ids(self) -> list[str]:
         return list(self.root.children)
 
-    def add_child(self, parent_id: str,
-                  workspace: Dict[str, Any],
-                  artifact: Any = None,
-                  diagnostics: Optional[Dict[str, Any]] = None,
-                  score: Optional[float] = None,
-                  evaluated: bool = True,
-                  valid: Optional[bool] = None,
-                  fail_class: Optional[str] = None,
-                  error: Optional[str] = None,
-                  n_valid: Optional[int] = None,
-                  n_total: Optional[int] = None) -> Node:
+    def add_child(
+        self,
+        parent_id: str,
+        workspace: dict[str, Any],
+        artifact: Any = None,
+        diagnostics: dict[str, Any] | None = None,
+        score: float | None = None,
+        evaluated: bool = True,
+        valid: bool | None = None,
+        fail_class: str | None = None,
+        error: str | None = None,
+        n_valid: int | None = None,
+        n_total: int | None = None,
+    ) -> Node:
         """执行一次 CONTINUE(parent_id) 的落账：创建并挂接子节点。"""
         parent = self.nodes.get(parent_id)
         if parent is None:
@@ -201,10 +204,9 @@ class DiscoveryTree:
         parent.children.append(node.id)
         return node
 
-    def best_score(self) -> Optional[float]:
+    def best_score(self) -> float | None:
         """树中已录尝试的最高得分 max_v s_v（不含根）。"""
-        scores = [n.score for n in self.nodes.values()
-                  if not n.is_root and n.score is not None]
+        scores = [n.score for n in self.nodes.values() if not n.is_root and n.score is not None]
         return max(scores) if scores else None
 
     def non_root_count(self) -> int:
@@ -221,12 +223,10 @@ class DiscoveryTree:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "DiscoveryTree":
-        tree = cls(tree_id=data.get("tree_id"),
-                   baseline_score=data.get("baseline_score"))
+    def from_dict(cls, data: dict) -> DiscoveryTree:
+        tree = cls(tree_id=data.get("tree_id"), baseline_score=data.get("baseline_score"))
         tree.grid = dict(data.get("grid", {}) or {})
-        tree.nodes = {nid: Node.from_dict(nd)
-                      for nid, nd in data.get("nodes", {}).items()}
+        tree.nodes = {nid: Node.from_dict(nd) for nid, nd in data.get("nodes", {}).items()}
         if "root" not in tree.nodes:
             raise ValueError("发现树缺少根节点")
         return tree
@@ -235,8 +235,8 @@ class DiscoveryTree:
 class DiscoveryForest:
     """发现历史 H_t = (T_1, ..., T_t)：做梦阶段的回放世界池。"""
 
-    def __init__(self, trees: Optional[List[DiscoveryTree]] = None):
-        self.trees: List[DiscoveryTree] = list(trees or [])
+    def __init__(self, trees: list[DiscoveryTree] | None = None):
+        self.trees: list[DiscoveryTree] = list(trees or [])
 
     def append(self, tree: DiscoveryTree) -> None:
         self.trees.append(tree)
@@ -244,7 +244,7 @@ class DiscoveryForest:
     def __len__(self) -> int:
         return len(self.trees)
 
-    def summary(self) -> Dict[str, Any]:
+    def summary(self) -> dict[str, Any]:
         bests = [t.best_score() for t in self.trees if t.best_score() is not None]
         return {
             "trees": len(self.trees),
@@ -258,16 +258,15 @@ class DiscoveryForest:
         return {"trees": [t.to_dict() for t in self.trees]}
 
     @classmethod
-    def from_dict(cls, data: dict) -> "DiscoveryForest":
+    def from_dict(cls, data: dict) -> DiscoveryForest:
         return cls([DiscoveryTree.from_dict(t) for t in data.get("trees", [])])
 
     def save(self, path: Path) -> None:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(self.to_dict(), ensure_ascii=False),
-                        encoding="utf-8")
+        path.write_text(json.dumps(self.to_dict(), ensure_ascii=False), encoding="utf-8")
 
     @classmethod
-    def load(cls, path: Path) -> "DiscoveryForest":
+    def load(cls, path: Path) -> DiscoveryForest:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls.from_dict(data)

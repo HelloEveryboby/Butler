@@ -37,6 +37,7 @@ def handle_request(action, **kwargs):
 
     return f"Action {action} not supported by WebSecurityTester."
 
+
 def format_output(results):
     report = "## Web Security Test Results\n\n"
     for part, res in results.items():
@@ -49,6 +50,7 @@ def format_output(results):
         else:
             report += f"{res}\n"
     return report
+
 
 if __name__ == "__main__":
     line = sys.stdin.readline()

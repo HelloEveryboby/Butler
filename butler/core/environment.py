@@ -1,13 +1,11 @@
-import sys
 import os
-import platform
-import shutil
-from pathlib import Path
-from typing import List, Tuple
-from package.core_utils.log_manager import LogManager
+import sys
+
 from butler.core.constants import PROJECT_ROOT
+from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger("EnvironmentCheck")
+
 
 class EnvironmentChecker:
     """
@@ -16,13 +14,11 @@ class EnvironmentChecker:
     """
 
     REQUIRED_PYTHON = (3, 8)
-    REQUIRED_LIBS = [
-        "pydantic", "yaml", "dotenv", "requests"
-    ]
+    REQUIRED_LIBS = ["pydantic", "yaml", "dotenv", "requests"]
 
     def __init__(self):
-        self.errors: List[str] = []
-        self.warnings: List[str] = []
+        self.errors: list[str] = []
+        self.warnings: list[str] = []
 
     def check_all(self) -> bool:
         """运行所有检查，返回 True 表示可以启动。"""
@@ -48,10 +44,13 @@ class EnvironmentChecker:
     def _check_python_version(self):
         current = sys.version_info
         if current[:2] < self.REQUIRED_PYTHON:
-            self.errors.append(f"Python version {self.REQUIRED_PYTHON[0]}.{self.REQUIRED_PYTHON[1]}+ required. Current: {current.major}.{current.minor}")
+            self.errors.append(
+                f"Python version {self.REQUIRED_PYTHON[0]}.{self.REQUIRED_PYTHON[1]}+ required. Current: {current.major}.{current.minor}"
+            )
 
     def _check_essential_libs(self):
         import importlib
+
         missing = []
         for lib in self.REQUIRED_LIBS:
             try:
@@ -60,16 +59,14 @@ class EnvironmentChecker:
                 missing.append(lib)
 
         if missing:
-            self.warnings.append(f"Missing libraries: {', '.join(missing)}. Attempting to start anyway...")
+            self.warnings.append(
+                f"Missing libraries: {', '.join(missing)}. Attempting to start anyway..."
+            )
             # We don't block startup for missing libs anymore, as they might be in lib_external
             # which is added in butler_app.py
 
     def _check_filesystem_permissions(self):
-        paths_to_check = [
-            PROJECT_ROOT / "data",
-            PROJECT_ROOT / "logs",
-            PROJECT_ROOT / "config"
-        ]
+        paths_to_check = [PROJECT_ROOT / "data", PROJECT_ROOT / "logs", PROJECT_ROOT / "config"]
 
         for p in paths_to_check:
             if p.exists():
@@ -86,18 +83,20 @@ class EnvironmentChecker:
         if not (PROJECT_ROOT / ".env").exists() and not (PROJECT_ROOT / ".env.example").exists():
             self.warnings.append("Neither .env nor .env.example found in project root.")
 
+
 def run_preflight_check():
     checker = EnvironmentChecker()
     if not checker.check_all():
         if not checker.errors:
-             # Only warnings, allow startup
-             return
+            # Only warnings, allow startup
+            return
         print("\n" + "!" * 60)
         print("  CRITICAL ERROR: Butler environment check failed!")
         for err in checker.errors:
             print(f"  - {err}")
         print("!" * 60 + "\n")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     run_preflight_check()

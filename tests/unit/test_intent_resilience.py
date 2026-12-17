@@ -1,9 +1,5 @@
 """IntentDispatcher 弹性层测试：超时、熔断、指标、速率限制。"""
 
-import time
-
-import pytest
-
 from butler.core.intent_dispatcher import IntentRegistry
 
 
@@ -132,7 +128,7 @@ class TestRateLimit:
             return "ok"
 
         # 调用 60 次（默认上限）
-        for i in range(60):
+        for _i in range(60):
             found, result = registry.dispatch_by_llm_intent("fast", entities={})
             assert found is True
             assert result == "ok"

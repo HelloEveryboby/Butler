@@ -10,16 +10,17 @@ def handle_request(action, **kwargs):
                 "Check for android:debuggable=true in Manifest",
                 "Verify deep link vulnerabilities",
                 "Check for cleartext traffic permission",
-                "Test local storage for sensitive data (SharedPreferences, SQLite)"
+                "Test local storage for sensitive data (SharedPreferences, SQLite)",
             ]
         else:
             return [
                 "Verify ATS (App Transport Security) configuration",
                 "Check for sensitive data in Keychain vs NSUserDefaults",
                 "Test for Jailbreak detection mechanisms",
-                "Check for hardcoded secrets in Binary"
+                "Check for hardcoded secrets in Binary",
             ]
     return f"Action {action} not supported."
+
 
 if __name__ == "__main__":
     line = sys.stdin.readline()

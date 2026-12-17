@@ -4,6 +4,7 @@ from typing import Any
 
 from .base import BaseTool, ToolError, ToolFailure, ToolResult
 
+
 class ToolCollection:
     """DeepSeek工具集合管理类"""
 

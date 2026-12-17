@@ -75,19 +75,24 @@ def print_analyze_report(info: dict[str, Any]) -> str:
     lines = []
     lines.append(f"📄 {info.get('filename', '?')}")
     lines.append(f"   格式: {info.get('format', '?')}  模式: {info.get('mode', '?')}")
-    lines.append(f"   分辨率: {info.get('width', '?')}×{info.get('height', '?')}  "
-                 f"位深: {info.get('bit_depth', '?')}bit")
+    lines.append(
+        f"   分辨率: {info.get('width', '?')}×{info.get('height', '?')}  "
+        f"位深: {info.get('bit_depth', '?')}bit"
+    )
 
     has_exif = info.get("has_exif", False)
     has_alpha = info.get("has_alpha", False)
-    lines.append(f"   EXIF: {'有' if has_exif else '无'}  "
-                 f"Alpha通道: {'有' if has_alpha else '无'}")
+    lines.append(f"   EXIF: {'有' if has_exif else '无'}  Alpha通道: {'有' if has_alpha else '无'}")
 
     lines.append(f"   文件大小: {info.get('file_size_human', '?')}")
     lines.append("   ─────────────────────────────")
 
     est = info.get("estimate", {})
-    for mode_name, label in [("lossless", "无损"), ("visual_lossless", "视觉无损"), ("high", "高压缩")]:
+    for mode_name, label in [
+        ("lossless", "无损"),
+        ("visual_lossless", "视觉无损"),
+        ("high", "高压缩"),
+    ]:
         e = est.get(mode_name, {})
         lines.append(f"   {label}: → {e.get('human', '?')} (节省 {e.get('saved_percent', 0)}%)")
 
@@ -95,7 +100,7 @@ def print_analyze_report(info: dict[str, Any]) -> str:
 
 
 def _human_size(size: int) -> str:
-    for unit in ['B', 'KB', 'MB', 'GB']:
+    for unit in ["B", "KB", "MB", "GB"]:
         if size < 1024:
             return f"{size:.1f} {unit}"
         size /= 1024

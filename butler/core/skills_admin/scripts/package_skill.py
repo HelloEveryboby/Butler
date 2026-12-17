@@ -24,6 +24,7 @@ EXCLUDE_FILES = {".DS_Store"}
 # 仅在技能根目录排除的目录（嵌套在深层时不排除）。
 ROOT_EXCLUDE_DIRS = {"evals"}
 
+
 def should_exclude(rel_path: Path) -> bool:
     """检查路径是否应在打包时排除。"""
     parts = rel_path.parts
@@ -37,6 +38,7 @@ def should_exclude(rel_path: Path) -> bool:
     if name in EXCLUDE_FILES:
         return True
     return any(fnmatch.fnmatch(name, pat) for pat in EXCLUDE_GLOBS)
+
 
 def package_skill(skill_path, output_dir=None):
     """
@@ -87,9 +89,9 @@ def package_skill(skill_path, output_dir=None):
 
     # 创建 .skill 文件 (zip 格式)
     try:
-        with zipfile.ZipFile(skill_filename, 'w', zipfile.ZIP_DEFLATED) as zipf:
+        with zipfile.ZipFile(skill_filename, "w", zipfile.ZIP_DEFLATED) as zipf:
             # 遍历技能目录，排除构建产物
-            for file_path in skill_path.rglob('*'):
+            for file_path in skill_path.rglob("*"):
                 if not file_path.is_file():
                     continue
                 arcname = file_path.relative_to(skill_path.parent)
@@ -105,6 +107,7 @@ def package_skill(skill_path, output_dir=None):
     except Exception as e:
         print(f"❌ 创建 .skill 文件时出错: {e}")
         return None
+
 
 def main():
     if len(sys.argv) < 2:
@@ -128,6 +131,7 @@ def main():
         sys.exit(0)
     else:
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

@@ -137,9 +137,11 @@ schedule_tick / run_now
 from butler.core.cron import set_executor
 from butler.core.cron.runner import ExecResult
 
+
 def my_executor(task, run) -> ExecResult:
     reply = run_agent(task.prompt, session_id=task.session_id, model=task.model)
     return ExecResult(output=reply, session_id=used_session_id, changed=True)
+
 
 set_executor(my_executor)
 ```

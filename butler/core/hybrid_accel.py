@@ -12,8 +12,9 @@ from typing import Any
 logger = logging.getLogger("HybridAccel")
 
 
-def try_native(method: str, params: dict[str, Any] | None = None,
-               timeout: float | None = None) -> Any | None:
+def try_native(
+    method: str, params: dict[str, Any] | None = None, timeout: float | None = None
+) -> Any | None:
     """尝试调用已注册的原生方法；无原生实现或调用失败返回 None。"""
     try:
         from butler.core.hybrid_hub import hybrid_hub

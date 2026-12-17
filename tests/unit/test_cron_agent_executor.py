@@ -7,15 +7,12 @@ from __future__ import annotations
 
 import time
 
-import pytest
-
 import butler.core.cron as cron_mod
 import butler.core.cron.agent_executor as executor_mod
 from butler.core.cron.agent_executor import AgentTaskExecutor, _permit, install
 from butler.core.cron.store import (
     MODE_CONTINUE,
     MODE_NEW,
-    MODE_STANDALONE,
     STATUS_DONE,
     STATUS_FAILED,
     STATUS_TIMEOUT,
@@ -53,7 +50,12 @@ class FakeRuntime:
 class FakeAgent:
     def __init__(self, result=None, *, sleep=0.0, error=None) -> None:
         self.calls: list[dict] = []
-        self._result = result or {"status": "completed", "report": "2 个有证据的问题", "stop_reason": "end_turn", "turns": 3}
+        self._result = result or {
+            "status": "completed",
+            "report": "2 个有证据的问题",
+            "stop_reason": "end_turn",
+            "turns": 3,
+        }
         self._sleep = sleep
         self._error = error
         self._runtime = FakeRuntime()
@@ -110,7 +112,12 @@ def test_workdir_is_passed_to_agent():
 
 def test_incomplete_is_failed_not_done():
     agent = FakeAgent(
-        result={"status": "incomplete", "report": "做到一半", "stop_reason": "max_turns", "turns": 25}
+        result={
+            "status": "incomplete",
+            "report": "做到一半",
+            "stop_reason": "max_turns",
+            "turns": 25,
+        }
     )
     executor = AgentTaskExecutor(agent_factory=lambda **kw: agent)
     result = executor(make_task(), make_run())

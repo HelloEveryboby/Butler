@@ -1,9 +1,8 @@
-# -*- coding: utf-8 -*-
 """话题管理器测试：换话题自动存档 / 回到之前话题 / 持久化。"""
 
 import pytest
 
-from butler.core.topic_manager import Topic, TopicManager
+from butler.core.topic_manager import TopicManager
 
 
 @pytest.fixture

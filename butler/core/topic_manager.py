@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """话题管理器 —— 解决"AI 聊着聊着换了话题 / 想回到之前的话题就失忆"。
 
 核心思想: 把**话题 (Topic)** 做成一等公民结构，而不是指望线性上下文自己记得：
@@ -25,7 +24,7 @@ import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from butler.core.algorithms import char_ngram_cosine
 
@@ -35,24 +34,34 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_STORE = PROJECT_ROOT / "data" / "topics.json"
 
 # 显式话语信号
-NEW_TOPIC_MARKERS = ["换个话题", "换话题", "新话题", "说点别的", "聊点别的", "换个方向",
-                     "对了", "另外", "话说回来", "先不说这个"]
+NEW_TOPIC_MARKERS = [
+    "换个话题",
+    "换话题",
+    "新话题",
+    "说点别的",
+    "聊点别的",
+    "换个方向",
+    "对了",
+    "另外",
+    "话说回来",
+    "先不说这个",
+]
 RECALL_MARKERS = ["回到", "说回", "聊回", "接回", "刚才", "之前", "上一个", "上次", "接着说"]
 
-SIMILARITY_SWITCH_BELOW = 0.22   # 与当前话题相似度低于此值且无回忆信号 → 判定为新话题
-MAX_MESSAGES_PER_TOPIC = 24      # 每个话题保留的对话片段上限（检索语料）
-MAX_TOPICS = 200                 # 话题总数上限（超出淘汰最旧的已挂起话题）
+SIMILARITY_SWITCH_BELOW = 0.22  # 与当前话题相似度低于此值且无回忆信号 → 判定为新话题
+MAX_MESSAGES_PER_TOPIC = 24  # 每个话题保留的对话片段上限（检索语料）
+MAX_TOPICS = 200  # 话题总数上限（超出淘汰最旧的已挂起话题）
 
 
 @dataclass
 class Topic:
     id: str
     title: str
-    status: str = "active"                 # active | suspended | done
-    messages: List[str] = field(default_factory=list)
-    decisions: List[str] = field(default_factory=list)
-    open_loops: List[str] = field(default_factory=list)
-    artifacts: List[str] = field(default_factory=list)
+    status: str = "active"  # active | suspended | done
+    messages: list[str] = field(default_factory=list)
+    decisions: list[str] = field(default_factory=list)
+    open_loops: list[str] = field(default_factory=list)
+    artifacts: list[str] = field(default_factory=list)
     created_at: float = field(default_factory=time.time)
     last_active: float = field(default_factory=time.time)
     snapshot: str = ""
@@ -65,12 +74,12 @@ class Topic:
 class TopicManager:
     """话题生命周期管理（单例见模块底部 ``topic_manager``）。"""
 
-    def __init__(self, store_path: Optional[Path] = None):
+    def __init__(self, store_path: Path | None = None):
         self._path = Path(store_path or DEFAULT_STORE)
         self._lock = threading.RLock()
-        self._topics: Dict[str, Topic] = {}
-        self._order: List[str] = []          # 按创建顺序
-        self._current_id: Optional[str] = None
+        self._topics: dict[str, Topic] = {}
+        self._order: list[str] = []  # 按创建顺序
+        self._current_id: str | None = None
         self._counter = 0
         self._load()
 
@@ -106,7 +115,7 @@ class TopicManager:
     # ---------- 生命周期 ----------
 
     @property
-    def current(self) -> Optional[Topic]:
+    def current(self) -> Topic | None:
         return self._topics.get(self._current_id) if self._current_id else None
 
     def start_topic(self, title: str) -> Topic:
@@ -121,7 +130,7 @@ class TopicManager:
             self._save()
             return topic
 
-    def suspend_current(self, summary: Optional[str] = None) -> Optional[Topic]:
+    def suspend_current(self, summary: str | None = None) -> Topic | None:
         """挂起当前话题并生成快照。"""
         with self._lock:
             topic = self.current
@@ -133,7 +142,7 @@ class TopicManager:
             self._save()
             return topic
 
-    def observe(self, text: str) -> Dict[str, Any]:
+    def observe(self, text: str) -> dict[str, Any]:
         """每条用户消息调用。返回 {'event': 'continue'|'switch'|'recall'|'idle', ...}"""
         text = (text or "").strip()
         if not text:
@@ -146,26 +155,35 @@ class TopicManager:
             topic = self.current
             if topic is None:
                 self.start_topic(text)
-                return {"event": "switch", "to": self._topics[self._current_id].title,
-                        "message": f"已开启话题「{self._topics[self._current_id].title}」"}
+                return {
+                    "event": "switch",
+                    "to": self._topics[self._current_id].title,
+                    "message": f"已开启话题「{self._topics[self._current_id].title}」",
+                }
 
             if has_new and not has_recall:
                 prev_title = topic.title
                 self.suspend_current()
                 self.start_topic(text)
-                return {"event": "switch", "from": prev_title,
-                        "to": self._topics[self._current_id].title,
-                        "message": f"已切换话题：「{prev_title}」已存档（可说「回到{prev_title}」恢复）"}
+                return {
+                    "event": "switch",
+                    "from": prev_title,
+                    "to": self._topics[self._current_id].title,
+                    "message": f"已切换话题：「{prev_title}」已存档（可说「回到{prev_title}」恢复）",
+                }
 
             similarity = char_ngram_cosine(text, topic.corpus())
             if not has_recall and similarity < SIMILARITY_SWITCH_BELOW and len(topic.messages) >= 2:
                 prev_title = topic.title
                 self.suspend_current()
                 self.start_topic(text)
-                return {"event": "switch", "from": prev_title,
-                        "to": self._topics[self._current_id].title,
-                        "message": f"这像是新话题「{self._topics[self._current_id].title}」，"
-                                   f"之前的「{prev_title}」已存档"}
+                return {
+                    "event": "switch",
+                    "from": prev_title,
+                    "to": self._topics[self._current_id].title,
+                    "message": f"这像是新话题「{self._topics[self._current_id].title}」，"
+                    f"之前的「{prev_title}」已存档",
+                }
 
             topic.messages.append(text[:120])
             topic.messages = topic.messages[-MAX_MESSAGES_PER_TOPIC:]
@@ -195,7 +213,7 @@ class TopicManager:
 
     # ---------- 回溯 / 查询 ----------
 
-    def recall(self, query: str, top: int = 3) -> List[Dict[str, Any]]:
+    def recall(self, query: str, top: int = 3) -> list[dict[str, Any]]:
         """按查询找回话题（含已挂起），按相似度降序。"""
         query = (query or "").strip()
         with self._lock:
@@ -209,7 +227,7 @@ class TopicManager:
             scored.sort(key=lambda x: (x["score"], x["topic"]["last_active"]), reverse=True)
             return scored[:top]
 
-    def resume(self, query: str = "") -> Dict[str, Any]:
+    def resume(self, query: str = "") -> dict[str, Any]:
         """恢复最匹配的话题为当前话题，返回其快照。"""
         candidates = self.recall(query, top=1)
         with self._lock:
@@ -224,9 +242,13 @@ class TopicManager:
             topic.last_active = time.time()
             self._current_id = topic.id
             self._save()
-            return {"status": "ok", "topic": topic.title, "snapshot": topic.snapshot or self.snapshot_text(topic)}
+            return {
+                "status": "ok",
+                "topic": topic.title,
+                "snapshot": topic.snapshot or self.snapshot_text(topic),
+            }
 
-    def list_topics(self, limit: int = 10) -> List[Dict[str, Any]]:
+    def list_topics(self, limit: int = 10) -> list[dict[str, Any]]:
         with self._lock:
             items = [asdict(self._topics[tid]) for tid in self._order if tid in self._topics]
         items.sort(key=lambda t: t["last_active"], reverse=True)
@@ -251,8 +273,11 @@ class TopicManager:
             parts = []
             if self.current:
                 parts.append("【当前话题】\n" + self.snapshot_text(self.current))
-            suspended = [self._topics[tid] for tid in reversed(self._order)
-                         if tid in self._topics and self._topics[tid].status == "suspended"]
+            suspended = [
+                self._topics[tid]
+                for tid in reversed(self._order)
+                if tid in self._topics and self._topics[tid].status == "suspended"
+            ]
             for t in suspended[:n]:
                 parts.append("【已存档话题，可恢复】\n" + (t.snapshot or self.snapshot_text(t)))
         return "\n\n".join(parts)
@@ -262,7 +287,7 @@ class TopicManager:
     @staticmethod
     def _auto_title(text: str) -> str:
         title = text
-        for marker in NEW_TOPIC_MARKERS:      # 去掉“换个话题/对了”等引导词
+        for marker in NEW_TOPIC_MARKERS:  # 去掉“换个话题/对了”等引导词
             title = title.replace(marker, "")
         title = re.sub(r"[\s，,。；;！!？?#*`：:]+", "", title)[:14]
         return title or "未命名话题"

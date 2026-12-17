@@ -13,22 +13,21 @@
 """
 
 import os
-import json
-from typing import List, Tuple, Dict, Optional
 from collections import defaultdict, deque
-from tqdm import tqdm
 
 # 定义路径不可达的极大值
-INFINITY = float('inf')
+INFINITY = float("inf")
+
 
 class ModulePathOptimizer:
     """
     模块路径优化器，使用动态规划和拓扑排序寻找最优执行序列。
     """
+
     def __init__(self):
-        self.costs: Dict[str, int] = {}
-        self.graph: Dict[str, List[str]] = defaultdict(list)
-        self.all_modules: List[str] = []
+        self.costs: dict[str, int] = {}
+        self.graph: dict[str, list[str]] = defaultdict(list)
+        self.all_modules: list[str] = []
 
     def load_config_from_file(self, file_path: str):
         """
@@ -42,10 +41,10 @@ class ModulePathOptimizer:
         self.graph = defaultdict(list)
         modules_set = set()
 
-        with open(file_path, 'r', encoding='utf-8') as f:
+        with open(file_path, encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
-                if not line or line.startswith('#'):
+                if not line or line.startswith("#"):
                     continue
 
                 parts = line.split()
@@ -54,7 +53,7 @@ class ModulePathOptimizer:
 
                 name = parts[0]
                 cost = int(parts[1])
-                deps = parts[2].split(',') if len(parts) > 2 else []
+                deps = parts[2].split(",") if len(parts) > 2 else []
 
                 self.costs[name] = cost
                 modules_set.add(name)
@@ -65,11 +64,11 @@ class ModulePathOptimizer:
 
         self.all_modules = list(modules_set)
 
-    def get_topological_order(self) -> List[str]:
+    def get_topological_order(self) -> list[str]:
         """
         获取拓扑排序序列，并检测环路。
         """
-        in_degree = {u: 0 for u in self.all_modules}
+        in_degree = dict.fromkeys(self.all_modules, 0)
         for u in self.graph:
             for v in self.graph[u]:
                 if v in in_degree:
@@ -91,7 +90,7 @@ class ModulePathOptimizer:
 
         return topo_order
 
-    def find_optimal_path(self, start_node: str, end_node: str) -> Tuple[List[str], float]:
+    def find_optimal_path(self, start_node: str, end_node: str) -> tuple[list[str], float]:
         """
         使用动态规划寻找从起点到终点的最短（最低成本）路径。
         """
@@ -101,8 +100,8 @@ class ModulePathOptimizer:
         topo_order = self.get_topological_order()
 
         # dp[v] 表示到达节点 v 的最小累计成本
-        dp = {m: INFINITY for m in self.all_modules}
-        parent = {m: None for m in self.all_modules}
+        dp = dict.fromkeys(self.all_modules, INFINITY)
+        parent = dict.fromkeys(self.all_modules)
 
         dp[start_node] = self.costs.get(start_node, 0)
 
@@ -129,6 +128,7 @@ class ModulePathOptimizer:
 
         return path[::-1], dp[end_node]
 
+
 def create_demo_config(file_path: str):
     """创建演示用的配置文件"""
     content = [
@@ -139,16 +139,17 @@ def create_demo_config(file_path: str):
         "ui_engine 15 core_service",
         "network_module 8 data_layer",
         "plugin_system 12 data_layer,ui_engine",
-        "final_app 2 network_module,plugin_system"
+        "final_app 2 network_module,plugin_system",
     ]
-    with open(file_path, 'w', encoding='utf-8') as f:
+    with open(file_path, "w", encoding="utf-8") as f:
         f.write("\n".join(content))
+
 
 def run():
     """Butler 系统调用入口"""
-    print("\n" + "="*50)
+    print("\n" + "=" * 50)
     print("      Butler 路径优化算法 (Algorithm1 - 完整版)")
-    print("="*50)
+    print("=" * 50)
 
     # 优先加载 config/ 中的配置文件，不存在则尝试回退到当前工作目录下的文件
     config_file = os.path.join("config", "module_execution_config.txt")
@@ -181,13 +182,16 @@ def run():
             # 模拟执行过程
             print("\n开始模拟执行...")
             for i, step in enumerate(path):
-                print(f"[{i+1}/{len(path)}] 正在加载模块: {step:15} | 预期成本: {optimizer.costs.get(step, 0)}")
+                print(
+                    f"[{i + 1}/{len(path)}] 正在加载模块: {step:15} | 预期成本: {optimizer.costs.get(step, 0)}"
+                )
             print("🚀 系统启动成功！")
         else:
             print("❌ 未能找到可达路径。")
 
     except Exception as e:
         print(f"❌ 运行错误: {e}")
+
 
 if __name__ == "__main__":
     run()

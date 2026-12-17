@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """跨平台 OS 命令适配器.
 
 支持在 Butler TUI/GUI 中直接输入 Linux/Windows/macOS 原生命令,
@@ -13,16 +12,13 @@
 
 from __future__ import annotations
 
-import os
-import sys
+import platform
 import shutil
 import subprocess
-import platform
 from dataclasses import dataclass
-from typing import Optional
-
 
 # ── 操作系统检测 ─────────────────────────────────────────────
+
 
 def detect_os() -> str:
     """返回当前操作系统: 'linux', 'windows', 'macos'."""
@@ -44,564 +40,554 @@ CURRENT_OS = detect_os()
 COMMAND_MAP: dict[str, dict[str, list[str]]] = {
     # ── 文件操作 ──
     "ls": {
-        "linux":   ["ls"],
+        "linux": ["ls"],
         "windows": ["cmd", "/c", "dir"],
-        "macos":   ["ls"],
+        "macos": ["ls"],
     },
     "ll": {  # ls -l 的别名
-        "linux":   ["ls", "-la"],
+        "linux": ["ls", "-la"],
         "windows": ["cmd", "/c", "dir"],
-        "macos":   ["ls", "-la"],
+        "macos": ["ls", "-la"],
     },
     "cat": {
-        "linux":   ["cat"],
+        "linux": ["cat"],
         "windows": ["cmd", "/c", "type"],
-        "macos":   ["cat"],
+        "macos": ["cat"],
     },
     "cp": {
-        "linux":   ["cp"],
+        "linux": ["cp"],
         "windows": ["cmd", "/c", "copy"],
-        "macos":   ["cp"],
+        "macos": ["cp"],
     },
     "mv": {
-        "linux":   ["mv"],
+        "linux": ["mv"],
         "windows": ["cmd", "/c", "move"],
-        "macos":   ["mv"],
+        "macos": ["mv"],
     },
     "rm": {
-        "linux":   ["rm"],
+        "linux": ["rm"],
         "windows": ["cmd", "/c", "del"],
-        "macos":   ["rm"],
+        "macos": ["rm"],
     },
     "rmdir": {
-        "linux":   ["rmdir"],
+        "linux": ["rmdir"],
         "windows": ["cmd", "/c", "rmdir", "/s", "/q"],
-        "macos":   ["rmdir"],
+        "macos": ["rmdir"],
     },
     "mkdir": {
-        "linux":   ["mkdir", "-p"],
+        "linux": ["mkdir", "-p"],
         "windows": ["cmd", "/c", "mkdir"],
-        "macos":   ["mkdir", "-p"],
+        "macos": ["mkdir", "-p"],
     },
     "touch": {
-        "linux":   ["touch"],
+        "linux": ["touch"],
         "windows": ["cmd", "/c", "type", "nul"],
-        "macos":   ["touch"],
+        "macos": ["touch"],
     },
     "pwd": {
-        "linux":   ["pwd"],
+        "linux": ["pwd"],
         "windows": ["cmd", "/c", "cd"],
-        "macos":   ["pwd"],
+        "macos": ["pwd"],
     },
     "cd": {
-        "linux":   ["cd"],
+        "linux": ["cd"],
         "windows": ["cmd", "/c", "cd"],
-        "macos":   ["cd"],
+        "macos": ["cd"],
     },
     "chmod": {
-        "linux":   ["chmod"],
+        "linux": ["chmod"],
         "windows": ["cmd", "/c", "icacls"],  # Windows 近似
-        "macos":   ["chmod"],
+        "macos": ["chmod"],
     },
     "chown": {
-        "linux":   ["chown"],
+        "linux": ["chown"],
         "windows": ["cmd", "/c", "icacls"],
-        "macos":   ["chown"],
+        "macos": ["chown"],
     },
     "ln": {
-        "linux":   ["ln", "-s"],
+        "linux": ["ln", "-s"],
         "windows": ["cmd", "/c", "mklink"],
-        "macos":   ["ln", "-s"],
+        "macos": ["ln", "-s"],
     },
-
     # ── 文件查看/编辑 ──
     "head": {
-        "linux":   ["head"],
+        "linux": ["head"],
         "windows": ["cmd", "/c", "more"],  # 近似
-        "macos":   ["head"],
+        "macos": ["head"],
     },
     "tail": {
-        "linux":   ["tail"],
+        "linux": ["tail"],
         "windows": ["cmd", "/c", "more"],
-        "macos":   ["tail"],
+        "macos": ["tail"],
     },
     "less": {
-        "linux":   ["less"],
+        "linux": ["less"],
         "windows": ["cmd", "/c", "more"],
-        "macos":   ["less"],
+        "macos": ["less"],
     },
     "wc": {
-        "linux":   ["wc"],
+        "linux": ["wc"],
         "windows": ["cmd", "/c", "find", "/c", "/v", ""],  # 行数近似
-        "macos":   ["wc"],
+        "macos": ["wc"],
     },
     "diff": {
-        "linux":   ["diff"],
+        "linux": ["diff"],
         "windows": ["cmd", "/c", "fc"],
-        "macos":   ["diff"],
+        "macos": ["diff"],
     },
     "file": {
-        "linux":   ["file"],
+        "linux": ["file"],
         "windows": ["cmd", "/c", "dir"],  # 近似
-        "macos":   ["file"],
+        "macos": ["file"],
     },
     "stat": {
-        "linux":   ["stat"],
+        "linux": ["stat"],
         "windows": ["cmd", "/c", "dir"],
-        "macos":   ["stat"],
+        "macos": ["stat"],
     },
     "du": {
-        "linux":   ["du", "-sh"],
+        "linux": ["du", "-sh"],
         "windows": ["cmd", "/c", "dir"],
-        "macos":   ["du", "-sh"],
+        "macos": ["du", "-sh"],
     },
     "df": {
-        "linux":   ["df", "-h"],
+        "linux": ["df", "-h"],
         "windows": ["cmd", "/c", "wmic", "logicaldisk", "get"],
-        "macos":   ["df", "-h"],
+        "macos": ["df", "-h"],
     },
-
     # ── 搜索 ──
     "find": {
-        "linux":   ["find"],
+        "linux": ["find"],
         "windows": ["cmd", "/c", "dir", "/s", "/b"],
-        "macos":   ["find"],
+        "macos": ["find"],
     },
     "locate": {
-        "linux":   ["locate"],
+        "linux": ["locate"],
         "windows": ["cmd", "/c", "where"],
-        "macos":   ["mdfind"],  # macOS 用 mdfind
+        "macos": ["mdfind"],  # macOS 用 mdfind
     },
     "which": {
-        "linux":   ["which"],
+        "linux": ["which"],
         "windows": ["cmd", "/c", "where"],
-        "macos":   ["which"],
+        "macos": ["which"],
     },
     "whereis": {
-        "linux":   ["whereis"],
+        "linux": ["whereis"],
         "windows": ["cmd", "/c", "where"],
-        "macos":   ["whereis"],
+        "macos": ["whereis"],
     },
     "grep": {
-        "linux":   ["grep"],
+        "linux": ["grep"],
         "windows": ["cmd", "/c", "findstr"],
-        "macos":   ["grep"],
+        "macos": ["grep"],
     },
     "rg": {  # ripgrep (如果安装了)
-        "linux":   ["rg"],
+        "linux": ["rg"],
         "windows": ["rg"],
-        "macos":   ["rg"],
+        "macos": ["rg"],
     },
-
     # ── 进程管理 ──
     "ps": {
-        "linux":   ["ps", "aux"],
+        "linux": ["ps", "aux"],
         "windows": ["cmd", "/c", "tasklist"],
-        "macos":   ["ps", "aux"],
+        "macos": ["ps", "aux"],
     },
     "top": {
-        "linux":   ["top", "-b", "-n", "1"],
+        "linux": ["top", "-b", "-n", "1"],
         "windows": ["cmd", "/c", "tasklist"],
-        "macos":   ["top", "-l", "1"],
+        "macos": ["top", "-l", "1"],
     },
     "kill": {
-        "linux":   ["kill"],
+        "linux": ["kill"],
         "windows": ["cmd", "/c", "taskkill", "/pid"],
-        "macos":   ["kill"],
+        "macos": ["kill"],
     },
     "killall": {
-        "linux":   ["killall"],
+        "linux": ["killall"],
         "windows": ["cmd", "/c", "taskkill", "/im"],
-        "macos":   ["killall"],
+        "macos": ["killall"],
     },
     "jobs": {
-        "linux":   ["jobs"],
+        "linux": ["jobs"],
         "windows": ["cmd", "/c", "tasklist"],
-        "macos":   ["jobs"],
+        "macos": ["jobs"],
     },
-
     # ── 网络工具 ──
     "ping": {
-        "linux":   ["ping", "-c", "4"],
+        "linux": ["ping", "-c", "4"],
         "windows": ["cmd", "/c", "ping", "-n", "4"],
-        "macos":   ["ping", "-c", "4"],
+        "macos": ["ping", "-c", "4"],
     },
     "ifconfig": {
-        "linux":   ["ifconfig"],
+        "linux": ["ifconfig"],
         "windows": ["cmd", "/c", "ipconfig"],
-        "macos":   ["ifconfig"],
+        "macos": ["ifconfig"],
     },
     "ipconfig": {  # Windows 命令, 但在 Linux 上也支持
-        "linux":   ["ip", "addr"],
+        "linux": ["ip", "addr"],
         "windows": ["cmd", "/c", "ipconfig"],
-        "macos":   ["ifconfig"],
+        "macos": ["ifconfig"],
     },
     "netstat": {
-        "linux":   ["netstat", "-tlnp"],
+        "linux": ["netstat", "-tlnp"],
         "windows": ["cmd", "/c", "netstat", "-ano"],
-        "macos":   ["netstat", "-an"],
+        "macos": ["netstat", "-an"],
     },
     "ss": {  # 现代 Linux 替代 netstat
-        "linux":   ["ss", "-tlnp"],
+        "linux": ["ss", "-tlnp"],
         "windows": ["cmd", "/c", "netstat", "-ano"],
-        "macos":   ["netstat", "-an"],
+        "macos": ["netstat", "-an"],
     },
     "curl": {
-        "linux":   ["curl"],
+        "linux": ["curl"],
         "windows": ["curl"],
-        "macos":   ["curl"],
+        "macos": ["curl"],
     },
     "wget": {
-        "linux":   ["wget"],
+        "linux": ["wget"],
         "windows": ["cmd", "/c", "curl", "-O"],  # 近似
-        "macos":   ["curl", "-O"],
+        "macos": ["curl", "-O"],
     },
     "ssh": {
-        "linux":   ["ssh"],
+        "linux": ["ssh"],
         "windows": ["ssh"],
-        "macos":   ["ssh"],
+        "macos": ["ssh"],
     },
     "scp": {
-        "linux":   ["scp"],
+        "linux": ["scp"],
         "windows": ["scp"],
-        "macos":   ["scp"],
+        "macos": ["scp"],
     },
     "nslookup": {
-        "linux":   ["nslookup"],
+        "linux": ["nslookup"],
         "windows": ["cmd", "/c", "nslookup"],
-        "macos":   ["nslookup"],
+        "macos": ["nslookup"],
     },
     "dig": {
-        "linux":   ["dig"],
+        "linux": ["dig"],
         "windows": ["cmd", "/c", "nslookup"],  # Windows 无 dig
-        "macos":   ["dig"],
+        "macos": ["dig"],
     },
     "traceroute": {
-        "linux":   ["traceroute"],
+        "linux": ["traceroute"],
         "windows": ["cmd", "/c", "tracert"],
-        "macos":   ["traceroute"],
+        "macos": ["traceroute"],
     },
     "arp": {
-        "linux":   ["arp", "-a"],
+        "linux": ["arp", "-a"],
         "windows": ["cmd", "/c", "arp", "-a"],
-        "macos":   ["arp", "-a"],
+        "macos": ["arp", "-a"],
     },
-
     # ── 系统信息 ──
     "uname": {
-        "linux":   ["uname", "-a"],
+        "linux": ["uname", "-a"],
         "windows": ["cmd", "/c", "ver"],
-        "macos":   ["uname", "-a"],
+        "macos": ["uname", "-a"],
     },
     "uptime": {
-        "linux":   ["uptime"],
+        "linux": ["uptime"],
         "windows": ["cmd", "/c", "net", "statistics", "workstation"],
-        "macos":   ["uptime"],
+        "macos": ["uptime"],
     },
     "free": {
-        "linux":   ["free", "-h"],
+        "linux": ["free", "-h"],
         "windows": ["cmd", "/c", "wmic", "OS", "get", "FreePhysicalMemory"],
-        "macos":   ["vm_stat"],
+        "macos": ["vm_stat"],
     },
     "lscpu": {
-        "linux":   ["lscpu"],
+        "linux": ["lscpu"],
         "windows": ["cmd", "/c", "wmic", "cpu", "get"],
-        "macos":   ["sysctl", "-n", "machdep.cpu.brand_string"],
+        "macos": ["sysctl", "-n", "machdep.cpu.brand_string"],
     },
     "lspci": {
-        "linux":   ["lspci"],
+        "linux": ["lspci"],
         "windows": ["cmd", "/c", "wmic", "path", "win32_pnpentity"],
-        "macos":   ["system_profiler", "SPHardwareDataType"],
+        "macos": ["system_profiler", "SPHardwareDataType"],
     },
     "lsusb": {
-        "linux":   ["lsusb"],
+        "linux": ["lsusb"],
         "windows": ["cmd", "/c", "wmic", "path", "Win32_USBHub"],
-        "macos":   ["system_profiler", "SPUSBDataType"],
+        "macos": ["system_profiler", "SPUSBDataType"],
     },
     "dmesg": {
-        "linux":   ["dmesg"],
+        "linux": ["dmesg"],
         "windows": ["cmd", "/c", "wevtutil", "qe", "System"],
-        "macos":   ["log", "show"],
+        "macos": ["log", "show"],
     },
     "whoami": {
-        "linux":   ["whoami"],
+        "linux": ["whoami"],
         "windows": ["cmd", "/c", "whoami"],
-        "macos":   ["whoami"],
+        "macos": ["whoami"],
     },
     "who": {
-        "linux":   ["who"],
+        "linux": ["who"],
         "windows": ["cmd", "/c", "query", "user"],
-        "macos":   ["who"],
+        "macos": ["who"],
     },
     "env": {
-        "linux":   ["env"],
+        "linux": ["env"],
         "windows": ["cmd", "/c", "set"],
-        "macos":   ["env"],
+        "macos": ["env"],
     },
     "hostname": {
-        "linux":   ["hostname"],
+        "linux": ["hostname"],
         "windows": ["cmd", "/c", "hostname"],
-        "macos":   ["hostname"],
+        "macos": ["hostname"],
     },
     "date": {
-        "linux":   ["date"],
+        "linux": ["date"],
         "windows": ["cmd", "/c", "date", "/t"],
-        "macos":   ["date"],
+        "macos": ["date"],
     },
     "cal": {
-        "linux":   ["cal"],
+        "linux": ["cal"],
         "windows": ["cmd", "/c", "date", "/t"],  # Windows 无 cal
-        "macos":   ["cal"],
+        "macos": ["cal"],
     },
     "time": {
-        "linux":   ["time"],
+        "linux": ["time"],
         "windows": ["cmd", "/c", "time", "/t"],
-        "macos":   ["time"],
+        "macos": ["time"],
     },
     "history": {
-        "linux":   ["history"],
+        "linux": ["history"],
         "windows": ["cmd", "/c", "doskey", "/history"],
-        "macos":   ["history"],
+        "macos": ["history"],
     },
-
     # ── 包管理 ──
     "apt": {
-        "linux":   ["apt"],
+        "linux": ["apt"],
         "windows": ["cmd", "/c", "winget"],
-        "macos":   ["brew"],
+        "macos": ["brew"],
     },
     "brew": {
-        "linux":   ["brew"],  # Linuxbrew
+        "linux": ["brew"],  # Linuxbrew
         "windows": ["cmd", "/c", "winget"],
-        "macos":   ["brew"],
+        "macos": ["brew"],
     },
     "pip": {
-        "linux":   ["pip"],
+        "linux": ["pip"],
         "windows": ["pip"],
-        "macos":   ["pip3"],
+        "macos": ["pip3"],
     },
-
     # ── 压缩/归档 ──
     "tar": {
-        "linux":   ["tar"],
+        "linux": ["tar"],
         "windows": ["tar"],  # Win10+ 自带
-        "macos":   ["tar"],
+        "macos": ["tar"],
     },
     "zip": {
-        "linux":   ["zip"],
+        "linux": ["zip"],
         "windows": ["cmd", "/c", "tar", "-a", "-c", "-f"],  # 近似
-        "macos":   ["zip"],
+        "macos": ["zip"],
     },
     "unzip": {
-        "linux":   ["unzip"],
+        "linux": ["unzip"],
         "windows": ["cmd", "/c", "tar", "-x", "-f"],
-        "macos":   ["unzip"],
+        "macos": ["unzip"],
     },
     "gzip": {
-        "linux":   ["gzip"],
+        "linux": ["gzip"],
         "windows": ["cmd", "/c", "tar", "-a", "-c", "-f"],
-        "macos":   ["gzip"],
+        "macos": ["gzip"],
     },
-
     # ── macOS 专属 ──
     "open": {
-        "linux":   ["xdg-open"],
+        "linux": ["xdg-open"],
         "windows": ["cmd", "/c", "start"],
-        "macos":   ["open"],
+        "macos": ["open"],
     },
     "pbcopy": {
-        "linux":   ["xclip", "-selection", "clipboard"],
+        "linux": ["xclip", "-selection", "clipboard"],
         "windows": ["cmd", "/c", "clip"],
-        "macos":   ["pbcopy"],
+        "macos": ["pbcopy"],
     },
     "pbpaste": {
-        "linux":   ["xclip", "-selection", "clipboard", "-o"],
+        "linux": ["xclip", "-selection", "clipboard", "-o"],
         "windows": ["cmd", "/c", "powershell", "-command", "Get-Clipboard"],
-        "macos":   ["pbpaste"],
+        "macos": ["pbpaste"],
     },
     "say": {
-        "linux":   ["espeak"],
-        "windows": ["cmd", "/c", "powershell", "-command",
-                     "Add-Type", "-AssemblyName", "System.Speech"],
-        "macos":   ["say"],
+        "linux": ["espeak"],
+        "windows": [
+            "cmd",
+            "/c",
+            "powershell",
+            "-command",
+            "Add-Type",
+            "-AssemblyName",
+            "System.Speech",
+        ],
+        "macos": ["say"],
     },
     "defaults": {
-        "linux":   ["echo", "(macOS only)"],
+        "linux": ["echo", "(macOS only)"],
         "windows": ["echo", "(macOS only)"],
-        "macos":   ["defaults"],
+        "macos": ["defaults"],
     },
-
     # ── Windows 专属 (也支持在 Linux 上用) ──
     "dir": {
-        "linux":   ["ls", "-la"],
+        "linux": ["ls", "-la"],
         "windows": ["cmd", "/c", "dir"],
-        "macos":   ["ls", "-la"],
+        "macos": ["ls", "-la"],
     },
     "type": {
-        "linux":   ["cat"],
+        "linux": ["cat"],
         "windows": ["cmd", "/c", "type"],
-        "macos":   ["cat"],
+        "macos": ["cat"],
     },
     "copy": {
-        "linux":   ["cp"],
+        "linux": ["cp"],
         "windows": ["cmd", "/c", "copy"],
-        "macos":   ["cp"],
+        "macos": ["cp"],
     },
     "move": {
-        "linux":   ["mv"],
+        "linux": ["mv"],
         "windows": ["cmd", "/c", "move"],
-        "macos":   ["mv"],
+        "macos": ["mv"],
     },
     "del": {
-        "linux":   ["rm"],
+        "linux": ["rm"],
         "windows": ["cmd", "/c", "del"],
-        "macos":   ["rm"],
+        "macos": ["rm"],
     },
     "tasklist": {
-        "linux":   ["ps", "aux"],
+        "linux": ["ps", "aux"],
         "windows": ["cmd", "/c", "tasklist"],
-        "macos":   ["ps", "aux"],
+        "macos": ["ps", "aux"],
     },
     "taskkill": {
-        "linux":   ["kill"],
+        "linux": ["kill"],
         "windows": ["cmd", "/c", "taskkill"],
-        "macos":   ["kill"],
-    },
-    "ipconfig": {
-        "linux":   ["ip", "addr"],
-        "windows": ["cmd", "/c", "ipconfig"],
-        "macos":   ["ifconfig"],
+        "macos": ["kill"],
     },
     "systeminfo": {
-        "linux":   ["uname", "-a"],
+        "linux": ["uname", "-a"],
         "windows": ["cmd", "/c", "systeminfo"],
-        "macos":   ["system_profiler"],
+        "macos": ["system_profiler"],
     },
     "where": {
-        "linux":   ["which"],
+        "linux": ["which"],
         "windows": ["cmd", "/c", "where"],
-        "macos":   ["which"],
+        "macos": ["which"],
     },
     "findstr": {
-        "linux":   ["grep"],
+        "linux": ["grep"],
         "windows": ["cmd", "/c", "findstr"],
-        "macos":   ["grep"],
+        "macos": ["grep"],
     },
     "clip": {
-        "linux":   ["xclip", "-selection", "clipboard"],
+        "linux": ["xclip", "-selection", "clipboard"],
         "windows": ["cmd", "/c", "clip"],
-        "macos":   ["pbcopy"],
+        "macos": ["pbcopy"],
     },
-
     # ── 文本处理 ──
     "echo": {
-        "linux":   ["echo"],
+        "linux": ["echo"],
         "windows": ["cmd", "/c", "echo"],
-        "macos":   ["echo"],
+        "macos": ["echo"],
     },
     "printf": {
-        "linux":   ["printf"],
+        "linux": ["printf"],
         "windows": ["cmd", "/c", "echo"],
-        "macos":   ["printf"],
+        "macos": ["printf"],
     },
     "sed": {
-        "linux":   ["sed"],
+        "linux": ["sed"],
         "windows": ["cmd", "/c", "powershell", "-command"],  # 近似
-        "macos":   ["sed"],
+        "macos": ["sed"],
     },
     "awk": {
-        "linux":   ["awk"],
+        "linux": ["awk"],
         "windows": ["cmd", "/c", "powershell", "-command"],
-        "macos":   ["awk"],
+        "macos": ["awk"],
     },
     "sort": {
-        "linux":   ["sort"],
+        "linux": ["sort"],
         "windows": ["cmd", "/c", "sort"],
-        "macos":   ["sort"],
+        "macos": ["sort"],
     },
     "uniq": {
-        "linux":   ["uniq"],
+        "linux": ["uniq"],
         "windows": ["cmd", "/c", "powershell", "-command", "Get-Unique"],
-        "macos":   ["uniq"],
+        "macos": ["uniq"],
     },
     "cut": {
-        "linux":   ["cut"],
+        "linux": ["cut"],
         "windows": ["cmd", "/c", "powershell", "-command"],
-        "macos":   ["cut"],
+        "macos": ["cut"],
     },
     "tr": {
-        "linux":   ["tr"],
+        "linux": ["tr"],
         "windows": ["cmd", "/c", "powershell", "-command"],
-        "macos":   ["tr"],
+        "macos": ["tr"],
     },
     "tee": {
-        "linux":   ["tee"],
+        "linux": ["tee"],
         "windows": ["cmd", "/c", "powershell", "-command", "Tee-Object"],
-        "macos":   ["tee"],
+        "macos": ["tee"],
     },
     "xargs": {
-        "linux":   ["xargs"],
+        "linux": ["xargs"],
         "windows": ["cmd", "/c", "powershell", "-command"],
-        "macos":   ["xargs"],
+        "macos": ["xargs"],
     },
     "jq": {
-        "linux":   ["jq"],
+        "linux": ["jq"],
         "windows": ["jq"],
-        "macos":   ["jq"],
+        "macos": ["jq"],
     },
-
     # ── Git ──
     "git": {
-        "linux":   ["git"],
+        "linux": ["git"],
         "windows": ["git"],
-        "macos":   ["git"],
+        "macos": ["git"],
     },
-
     # ── 其他 ──
     "man": {
-        "linux":   ["man"],
+        "linux": ["man"],
         "windows": ["cmd", "/c", "help"],
-        "macos":   ["man"],
+        "macos": ["man"],
     },
     "clear": {
-        "linux":   ["clear"],
+        "linux": ["clear"],
         "windows": ["cmd", "/c", "cls"],
-        "macos":   ["clear"],
+        "macos": ["clear"],
     },
     "exit": {
-        "linux":   ["exit"],
+        "linux": ["exit"],
         "windows": ["cmd", "/c", "exit"],
-        "macos":   ["exit"],
+        "macos": ["exit"],
     },
     "sleep": {
-        "linux":   ["sleep"],
+        "linux": ["sleep"],
         "windows": ["cmd", "/c", "timeout"],
-        "macos":   ["sleep"],
+        "macos": ["sleep"],
     },
     "watch": {
-        "linux":   ["watch"],
+        "linux": ["watch"],
         "windows": ["cmd", "/c", "powershell", "-command"],
-        "macos":   ["watch"],
+        "macos": ["watch"],
     },
     "nohup": {
-        "linux":   ["nohup"],
+        "linux": ["nohup"],
         "windows": ["cmd", "/c", "start", "/b"],
-        "macos":   ["nohup"],
+        "macos": ["nohup"],
     },
     "sudo": {
-        "linux":   ["sudo"],
+        "linux": ["sudo"],
         "windows": ["cmd", "/c", "runas"],  # 近似
-        "macos":   ["sudo"],
+        "macos": ["sudo"],
     },
     "systemctl": {
-        "linux":   ["systemctl"],
+        "linux": ["systemctl"],
         "windows": ["cmd", "/c", "sc"],  # Windows 服务
-        "macos":   ["launchctl"],
+        "macos": ["launchctl"],
     },
     "crontab": {
-        "linux":   ["crontab"],
+        "linux": ["crontab"],
         "windows": ["cmd", "/c", "schtasks"],
-        "macos":   ["crontab"],
+        "macos": ["crontab"],
     },
 }
 
@@ -609,11 +595,12 @@ COMMAND_MAP: dict[str, dict[str, list[str]]] = {
 @dataclass
 class OSCommandResult:
     """OS 命令执行结果."""
+
     success: bool
     output: str
-    command_used: str       # 实际执行的命令
-    original_input: str     # 用户原始输入
-    os_detected: str        # 检测到的操作系统
+    command_used: str  # 实际执行的命令
+    original_input: str  # 用户原始输入
+    os_detected: str  # 检测到的操作系统
 
 
 def is_os_command(cmd_name: str) -> bool:
@@ -727,23 +714,90 @@ def execute_os_command(
 def list_os_commands(category: str | None = None) -> str:
     """列出所有支持的 OS 命令, 按分类."""
     categories = {
-        "📁 文件操作": ["ls", "ll", "cat", "cp", "mv", "rm", "mkdir", "rmdir",
-                       "touch", "pwd", "cd", "ln", "chmod", "chown"],
-        "🔍 搜索": ["find", "locate", "which", "whereis", "grep", "rg",
-                    "findstr", "where", "dir"],
+        "📁 文件操作": [
+            "ls",
+            "ll",
+            "cat",
+            "cp",
+            "mv",
+            "rm",
+            "mkdir",
+            "rmdir",
+            "touch",
+            "pwd",
+            "cd",
+            "ln",
+            "chmod",
+            "chown",
+        ],
+        "🔍 搜索": ["find", "locate", "which", "whereis", "grep", "rg", "findstr", "where", "dir"],
         "📊 进程": ["ps", "top", "kill", "killall", "tasklist", "taskkill", "jobs"],
-        "🌐 网络": ["ping", "ifconfig", "ipconfig", "netstat", "ss", "curl",
-                    "wget", "ssh", "scp", "nslookup", "dig", "traceroute", "arp"],
-        "💻 系统": ["uname", "uptime", "free", "lscpu", "lspci", "lsusb",
-                    "dmesg", "whoami", "who", "env", "hostname", "date", "cal",
-                    "systeminfo", "ver"],
-        "📝 文本": ["echo", "printf", "sed", "awk", "sort", "uniq", "cut",
-                    "tr", "tee", "xargs", "jq", "wc", "diff", "head", "tail"],
+        "🌐 网络": [
+            "ping",
+            "ifconfig",
+            "ipconfig",
+            "netstat",
+            "ss",
+            "curl",
+            "wget",
+            "ssh",
+            "scp",
+            "nslookup",
+            "dig",
+            "traceroute",
+            "arp",
+        ],
+        "💻 系统": [
+            "uname",
+            "uptime",
+            "free",
+            "lscpu",
+            "lspci",
+            "lsusb",
+            "dmesg",
+            "whoami",
+            "who",
+            "env",
+            "hostname",
+            "date",
+            "cal",
+            "systeminfo",
+            "ver",
+        ],
+        "📝 文本": [
+            "echo",
+            "printf",
+            "sed",
+            "awk",
+            "sort",
+            "uniq",
+            "cut",
+            "tr",
+            "tee",
+            "xargs",
+            "jq",
+            "wc",
+            "diff",
+            "head",
+            "tail",
+        ],
         "📦 包管理": ["apt", "brew", "pip", "winget"],
         "🗜️ 压缩": ["tar", "zip", "unzip", "gzip"],
         "🍎 macOS": ["open", "pbcopy", "pbpaste", "say", "defaults"],
-        "🪟 Windows": ["dir", "type", "copy", "move", "del", "tasklist",
-                       "taskkill", "ipconfig", "systeminfo", "where", "findstr", "clip"],
+        "🪟 Windows": [
+            "dir",
+            "type",
+            "copy",
+            "move",
+            "del",
+            "tasklist",
+            "taskkill",
+            "ipconfig",
+            "systeminfo",
+            "where",
+            "findstr",
+            "clip",
+        ],
         "⚙️ 服务": ["systemctl", "crontab", "sudo", "nohup", "watch", "sleep"],
         "🔧 其他": ["git", "man", "clear", "exit", "history"],
     }
@@ -760,7 +814,7 @@ def list_os_commands(category: str | None = None) -> str:
                 resolved_str = " ".join(resolved) if resolved else "N/A"
                 lines.append(f"  {cmd:<14} → {resolved_str}")
 
-    lines.append(f"\n提示: 这些命令支持管道 | 和重定向 >")
+    lines.append("\n提示: 这些命令支持管道 | 和重定向 >")
     return "\n".join(lines)
 
 
@@ -816,160 +870,160 @@ ARG_TRANSLATIONS: dict[str, dict[str, str]] = {
 # ── 命令参数映射: cmd_name → {常见参数选项} ──
 COMMAND_ARG_HINTS: dict[str, dict[str, dict[str, str]]] = {
     "ls": {
-        "-a":   {"desc": "显示隐藏文件",   "semantic": "show_hidden"},
-        "-l":   {"desc": "详细格式",       "semantic": "long_format"},
-        "-h":   {"desc": "人类可读大小",   "semantic": "human_readable"},
-        "-la":  {"desc": "所有文件+详细",  "semantic": "show_hidden+long_format"},
-        "-R":   {"desc": "递归子目录",     "semantic": "recursive"},
+        "-a": {"desc": "显示隐藏文件", "semantic": "show_hidden"},
+        "-l": {"desc": "详细格式", "semantic": "long_format"},
+        "-h": {"desc": "人类可读大小", "semantic": "human_readable"},
+        "-la": {"desc": "所有文件+详细", "semantic": "show_hidden+long_format"},
+        "-R": {"desc": "递归子目录", "semantic": "recursive"},
     },
     "grep": {
-        "-i":   {"desc": "忽略大小写",     "semantic": "ignore_case"},
-        "-r":   {"desc": "递归搜索",       "semantic": "recursive"},
-        "-v":   {"desc": "反向匹配",       "semantic": "invert_match"},
-        "-n":   {"desc": "显示行号",       "semantic": "show_line_num"},
-        "-l":   {"desc": "仅显示文件名",   "semantic": "files_with_match"},
+        "-i": {"desc": "忽略大小写", "semantic": "ignore_case"},
+        "-r": {"desc": "递归搜索", "semantic": "recursive"},
+        "-v": {"desc": "反向匹配", "semantic": "invert_match"},
+        "-n": {"desc": "显示行号", "semantic": "show_line_num"},
+        "-l": {"desc": "仅显示文件名", "semantic": "files_with_match"},
     },
     "find": {
-        "-name":  {"desc": "按名称搜索",   "semantic": "by_name"},
-        "-type":  {"desc": "按类型搜索",   "semantic": "by_type"},
-        "-size":  {"desc": "按大小搜索",   "semantic": "by_size"},
-        "-mtime": {"desc": "按修改时间",   "semantic": "by_mtime"},
+        "-name": {"desc": "按名称搜索", "semantic": "by_name"},
+        "-type": {"desc": "按类型搜索", "semantic": "by_type"},
+        "-size": {"desc": "按大小搜索", "semantic": "by_size"},
+        "-mtime": {"desc": "按修改时间", "semantic": "by_mtime"},
     },
     "ps": {
-        "aux":   {"desc": "所有进程+用户+资源", "semantic": "list_all"},
-        "-ef":   {"desc": "全格式列表",     "semantic": "list_all"},
+        "aux": {"desc": "所有进程+用户+资源", "semantic": "list_all"},
+        "-ef": {"desc": "全格式列表", "semantic": "list_all"},
     },
     "kill": {
-        "-9":   {"desc": "强制终止",       "semantic": "force"},
-        "-TERM":{"desc": "优雅终止",       "semantic": "term"},
+        "-9": {"desc": "强制终止", "semantic": "force"},
+        "-TERM": {"desc": "优雅终止", "semantic": "term"},
     },
     "ping": {
-        "-c":   {"desc": "发送包数",       "semantic": "count"},
-        "-n":   {"desc": "发送包数(Win)",  "semantic": "count"},
+        "-c": {"desc": "发送包数", "semantic": "count"},
+        "-n": {"desc": "发送包数(Win)", "semantic": "count"},
     },
     "curl": {
-        "-O":   {"desc": "下载保存",       "semantic": "output_file"},
-        "-o":   {"desc": "指定输出文件",   "semantic": "output_file"},
-        "-s":   {"desc": "静默模式",       "semantic": "silent"},
-        "-I":   {"desc": "仅请求头",       "semantic": "head_only"},
+        "-O": {"desc": "下载保存", "semantic": "output_file"},
+        "-o": {"desc": "指定输出文件", "semantic": "output_file"},
+        "-s": {"desc": "静默模式", "semantic": "silent"},
+        "-I": {"desc": "仅请求头", "semantic": "head_only"},
     },
     "tar": {
-        "-c":   {"desc": "创建归档",       "semantic": "create"},
-        "-x":   {"desc": "提取归档",       "semantic": "extract"},
-        "-z":   {"desc": "gzip 压缩",      "semantic": "gzip"},
-        "-f":   {"desc": "指定文件名",     "semantic": "file"},
-        "-v":   {"desc": "显示详情",       "semantic": "verbose"},
+        "-c": {"desc": "创建归档", "semantic": "create"},
+        "-x": {"desc": "提取归档", "semantic": "extract"},
+        "-z": {"desc": "gzip 压缩", "semantic": "gzip"},
+        "-f": {"desc": "指定文件名", "semantic": "file"},
+        "-v": {"desc": "显示详情", "semantic": "verbose"},
         "-czf": {"desc": "创建 gzip 归档", "semantic": "create+gzip+file"},
         "-xzf": {"desc": "提取 gzip 归档", "semantic": "extract+gzip+file"},
     },
     "rm": {
-        "-r":   {"desc": "递归删除目录",   "semantic": "recursive"},
-        "-f":   {"desc": "强制不提示",     "semantic": "force"},
-        "-rf":  {"desc": "递归强制删除",   "semantic": "recursive+force"},
+        "-r": {"desc": "递归删除目录", "semantic": "recursive"},
+        "-f": {"desc": "强制不提示", "semantic": "force"},
+        "-rf": {"desc": "递归强制删除", "semantic": "recursive+force"},
     },
     "cp": {
-        "-r":   {"desc": "递归拷贝目录",   "semantic": "recursive"},
-        "-v":   {"desc": "显示详情",       "semantic": "verbose"},
+        "-r": {"desc": "递归拷贝目录", "semantic": "recursive"},
+        "-v": {"desc": "显示详情", "semantic": "verbose"},
     },
     "mv": {
-        "-f":   {"desc": "强制覆盖",       "semantic": "force"},
-        "-v":   {"desc": "显示详情",       "semantic": "verbose"},
+        "-f": {"desc": "强制覆盖", "semantic": "force"},
+        "-v": {"desc": "显示详情", "semantic": "verbose"},
     },
     "mkdir": {
-        "-p":   {"desc": "递归创建父目录", "semantic": "parents"},
+        "-p": {"desc": "递归创建父目录", "semantic": "parents"},
     },
     "chmod": {
-        "-R":   {"desc": "递归修改",       "semantic": "recursive"},
-        "+x":   {"desc": "添加执行权限",   "semantic": "exec"},
-        "755":  {"desc": "rwxr-xr-x 权限", "semantic": "mode_755"},
+        "-R": {"desc": "递归修改", "semantic": "recursive"},
+        "+x": {"desc": "添加执行权限", "semantic": "exec"},
+        "755": {"desc": "rwxr-xr-x 权限", "semantic": "mode_755"},
     },
     "ssh": {
-        "-p":   {"desc": "指定端口",       "semantic": "port"},
-        "-i":   {"desc": "指定私钥",       "semantic": "identity"},
+        "-p": {"desc": "指定端口", "semantic": "port"},
+        "-i": {"desc": "指定私钥", "semantic": "identity"},
     },
     "scp": {
-        "-r":   {"desc": "递归拷贝目录",   "semantic": "recursive"},
-        "-P":   {"desc": "指定端口",       "semantic": "port"},
+        "-r": {"desc": "递归拷贝目录", "semantic": "recursive"},
+        "-P": {"desc": "指定端口", "semantic": "port"},
     },
     "head": {
-        "-n":   {"desc": "指定行数",       "semantic": "count"},
+        "-n": {"desc": "指定行数", "semantic": "count"},
     },
     "tail": {
-        "-n":   {"desc": "指定行数",       "semantic": "count"},
-        "-f":   {"desc": "实时追踪",       "semantic": "follow"},
+        "-n": {"desc": "指定行数", "semantic": "count"},
+        "-f": {"desc": "实时追踪", "semantic": "follow"},
     },
     "wc": {
-        "-l":   {"desc": "统计行数",       "semantic": "lines"},
-        "-w":   {"desc": "统计词数",       "semantic": "words"},
-        "-c":   {"desc": "统计字节数",     "semantic": "bytes"},
+        "-l": {"desc": "统计行数", "semantic": "lines"},
+        "-w": {"desc": "统计词数", "semantic": "words"},
+        "-c": {"desc": "统计字节数", "semantic": "bytes"},
     },
     "netstat": {
-        "-tlnp":{"desc": "TCP监听+进程号", "semantic": "listening_tcp"},
+        "-tlnp": {"desc": "TCP监听+进程号", "semantic": "listening_tcp"},
         "-ano": {"desc": "全部连接+进程号(Win)", "semantic": "listening_all_win"},
     },
     "du": {
-        "-sh":  {"desc": "当前目录总大小",  "semantic": "sum_human"},
-        "-h":   {"desc": "人类可读",       "semantic": "human_readable"},
+        "-sh": {"desc": "当前目录总大小", "semantic": "sum_human"},
+        "-h": {"desc": "人类可读", "semantic": "human_readable"},
     },
     "df": {
-        "-h":   {"desc": "人类可读",       "semantic": "human_readable"},
+        "-h": {"desc": "人类可读", "semantic": "human_readable"},
     },
 }
 
 # ── Windows 命令参数映射 ──
 WIN_COMMAND_ARG_HINTS: dict[str, dict[str, dict[str, str]]] = {
     "dir": {
-        "/a":   {"desc": "显示隐藏文件",    "semantic": "show_hidden"},
-        "/s":   {"desc": "递归子目录",      "semantic": "recursive"},
-        "/b":   {"desc": "仅文件名",        "semantic": "bare_format"},
-        "/q":   {"desc": "显示所有者",      "semantic": "owner"},
+        "/a": {"desc": "显示隐藏文件", "semantic": "show_hidden"},
+        "/s": {"desc": "递归子目录", "semantic": "recursive"},
+        "/b": {"desc": "仅文件名", "semantic": "bare_format"},
+        "/q": {"desc": "显示所有者", "semantic": "owner"},
     },
     "findstr": {
-        "/i":   {"desc": "忽略大小写",      "semantic": "ignore_case"},
-        "/s":   {"desc": "递归搜索",        "semantic": "recursive"},
-        "/n":   {"desc": "显示行号",        "semantic": "show_line_num"},
-        "/v":   {"desc": "反向匹配",        "semantic": "invert_match"},
+        "/i": {"desc": "忽略大小写", "semantic": "ignore_case"},
+        "/s": {"desc": "递归搜索", "semantic": "recursive"},
+        "/n": {"desc": "显示行号", "semantic": "show_line_num"},
+        "/v": {"desc": "反向匹配", "semantic": "invert_match"},
     },
     "taskkill": {
-        "/f":   {"desc": "强制终止",        "semantic": "force"},
-        "/im":  {"desc": "按镜像名终止",    "semantic": "by_image_name"},
-        "/pid": {"desc": "按 PID 终止",     "semantic": "by_pid"},
+        "/f": {"desc": "强制终止", "semantic": "force"},
+        "/im": {"desc": "按镜像名终止", "semantic": "by_image_name"},
+        "/pid": {"desc": "按 PID 终止", "semantic": "by_pid"},
     },
     "tasklist": {
-        "/v":   {"desc": "详细信息",        "semantic": "verbose"},
-        "/svc": {"desc": "显示服务",        "semantic": "services"},
-        "/fi":  {"desc": "过滤器",         "semantic": "filter"},
+        "/v": {"desc": "详细信息", "semantic": "verbose"},
+        "/svc": {"desc": "显示服务", "semantic": "services"},
+        "/fi": {"desc": "过滤器", "semantic": "filter"},
     },
     "ipconfig": {
-        "/all": {"desc": "完整信息",        "semantic": "all_info"},
-        "/flushdns": {"desc": "刷新 DNS",   "semantic": "flush_dns"},
-        "/release": {"desc": "释放 IP",     "semantic": "release_ip"},
-        "/renew":   {"desc": "续租 IP",     "semantic": "renew_ip"},
+        "/all": {"desc": "完整信息", "semantic": "all_info"},
+        "/flushdns": {"desc": "刷新 DNS", "semantic": "flush_dns"},
+        "/release": {"desc": "释放 IP", "semantic": "release_ip"},
+        "/renew": {"desc": "续租 IP", "semantic": "renew_ip"},
     },
     "systeminfo": {
-        "/fo":  {"desc": "输出格式",        "semantic": "format"},
+        "/fo": {"desc": "输出格式", "semantic": "format"},
     },
     "copy": {
-        "/y":   {"desc": "不提示覆盖",      "semantic": "force"},
-        "/v":   {"desc": "校验",           "semantic": "verify"},
+        "/y": {"desc": "不提示覆盖", "semantic": "force"},
+        "/v": {"desc": "校验", "semantic": "verify"},
     },
     "move": {
-        "/y":   {"desc": "不提示覆盖",      "semantic": "force"},
+        "/y": {"desc": "不提示覆盖", "semantic": "force"},
     },
     "del": {
-        "/f":   {"desc": "强制删除只读",    "semantic": "force"},
-        "/s":   {"desc": "递归删除子目录",  "semantic": "recursive"},
-        "/q":   {"desc": "静默模式",        "semantic": "silent"},
+        "/f": {"desc": "强制删除只读", "semantic": "force"},
+        "/s": {"desc": "递归删除子目录", "semantic": "recursive"},
+        "/q": {"desc": "静默模式", "semantic": "silent"},
     },
     "rmdir": {
-        "/s":   {"desc": "递归删除目录树",  "semantic": "recursive"},
-        "/q":   {"desc": "静默模式",        "semantic": "silent"},
+        "/s": {"desc": "递归删除目录树", "semantic": "recursive"},
+        "/q": {"desc": "静默模式", "semantic": "silent"},
     },
     "netstat": {
-        "-ano": {"desc": "所有连接+PID",   "semantic": "listening_all"},
-        "-a":   {"desc": "所有连接",        "semantic": "all"},
-        "-n":   {"desc": "数字格式",        "semantic": "numeric"},
-        "-o":   {"desc": "显示 PID",        "semantic": "show_pid"},
+        "-ano": {"desc": "所有连接+PID", "semantic": "listening_all"},
+        "-a": {"desc": "所有连接", "semantic": "all"},
+        "-n": {"desc": "数字格式", "semantic": "numeric"},
+        "-o": {"desc": "显示 PID", "semantic": "show_pid"},
     },
 }
 
@@ -1112,10 +1166,7 @@ def explain_command(
         hint = ""
         if similar:
             hint = f"\n相似命令: {', '.join(similar)}"
-        return (
-            f"❓ 未注册的命令: {cmd_name}\n"
-            f"运行 os_help 查看所有支持的命令。{hint}"
-        )
+        return f"❓ 未注册的命令: {cmd_name}\n运行 os_help 查看所有支持的命令。{hint}"
 
     desc = COMMAND_DESCRIPTIONS.get(cmd_lower, "")
 
@@ -1128,16 +1179,10 @@ def explain_command(
 
     for os_name in ("linux", "windows", "macos"):
         translated = entry.get(os_name) or entry.get("linux")
-        if not translated:
-            translated_cmd = "(不支持)"
-        else:
-            translated_cmd = " ".join(translated)
+        translated_cmd = "(不支持)" if not translated else " ".join(translated)
 
         # 附加 args 到翻译后命令 (简单拼接)
-        if args:
-            translated_full = f"{translated_cmd} {' '.join(args)}"
-        else:
-            translated_full = translated_cmd
+        translated_full = f"{translated_cmd} {' '.join(args)}" if args else translated_cmd
 
         if os_name == CURRENT_OS:
             lines.append(f"  {os_name.upper():<9} 👉  {translated_full}  ✅ (当前系统)")
@@ -1147,9 +1192,7 @@ def explain_command(
     # 参数解释
     args_to_check = args or []
     # 如果命令本身是组合形式 (如 ps aux, tar czf), 也检查命令部分
-    if not args_to_check and cmd_lower in COMMAND_ARG_HINTS:
-        hint_entries = COMMAND_ARG_HINTS[cmd_lower]
-    elif cmd_lower in COMMAND_ARG_HINTS:
+    if not args_to_check and cmd_lower in COMMAND_ARG_HINTS or cmd_lower in COMMAND_ARG_HINTS:
         hint_entries = COMMAND_ARG_HINTS[cmd_lower]
     elif cmd_lower in WIN_COMMAND_ARG_HINTS:
         hint_entries = WIN_COMMAND_ARG_HINTS[cmd_lower]
@@ -1169,7 +1212,7 @@ def explain_command(
                     if v:
                         ptrans.append(f"{o}={v}")
                 if ptrans:
-                    param_helps.append(f"             语义跨平台: " + "  ".join(ptrans))
+                    param_helps.append("             语义跨平台: " + "  ".join(ptrans))
 
     if not param_helps and hint_entries:
         lines.append("")
@@ -1239,9 +1282,9 @@ def _get_usage_examples(cmd: str, translated: dict | None = None) -> list[str]:
             "ping -c 4 example.com            # 发送 4 个包",
         ],
         "curl": [
-            'curl -s https://api.github.com   # 静默抓取',
-            'curl -O https://x.com/file.zip   # 下载保存原名',
-            'curl -I https://example.com      # 仅响应头',
+            "curl -s https://api.github.com   # 静默抓取",
+            "curl -O https://x.com/file.zip   # 下载保存原名",
+            "curl -I https://example.com      # 仅响应头",
         ],
         "tar": [
             "tar -czf out.tar.gz /src         # gzip 压缩",
@@ -1344,9 +1387,11 @@ def compare_commands(
         格式化表格文本
     """
     if not command_lines:
-        return ("用法:\n"
-                "  cmd_compare 'ls -la' 'grep pattern file'\n"
-                "或: cmd_compare ls, grep, ping, find")
+        return (
+            "用法:\n"
+            "  cmd_compare 'ls -la' 'grep pattern file'\n"
+            "或: cmd_compare ls, grep, ping, find"
+        )
 
     # 逗号分隔 → list
     if len(command_lines) == 1 and "," in command_lines[0]:
@@ -1375,10 +1420,17 @@ def compare_commands(
                 t_str += f" {rest_str}"
             cols.append(t_str)
 
-        orig = raw + ("  ✅" if name in entry and CURRENT_OS == (
-            "linux" if "linux" in " ".join(entry.get("linux", [])) else (
-                "windows" if "cmd" in " ".join(entry.get("windows", [])) else "macos"
-            )) else "")
+        raw + (
+            "  ✅"
+            if name in entry
+            and (
+                "linux"
+                if "linux" in " ".join(entry.get("linux", []))
+                else ("windows" if "cmd" in " ".join(entry.get("windows", [])) else "macos")
+            )
+            == CURRENT_OS
+            else ""
+        )
         rows.append((raw, cols[0], cols[1], cols[2]))
 
     # 格式化表格
@@ -1388,13 +1440,13 @@ def compare_commands(
     w3 = max([len(r[3]) for r in rows] + [12])
 
     out_lines = []
-    header = (f"  {'输入':<{w0}} │ {'LINUX':<{w1}} │ {'WINDOWS':<{w2}} │ {'macOS':<{w3}}")
+    header = f"  {'输入':<{w0}} │ {'LINUX':<{w1}} │ {'WINDOWS':<{w2}} │ {'macOS':<{w3}}"
     out_lines.append("📋 命令跨平台对比表")
     out_lines.append("")
     out_lines.append(header)
     out_lines.append("  " + "─" * (w0 + w1 + w2 + w3 + 9))
-    for raw, l, w, m in rows:
-        out_lines.append(f"  {raw:<{w0}} │ {l:<{w1}} │ {w:<{w2}} │ {m:<{w3}}")
+    for raw, left, desc, note in rows:
+        out_lines.append(f"  {raw:<{w0}} │ {left:<{w1}} │ {desc:<{w2}} │ {note:<{w3}}")
     out_lines.append("")
     out_lines.append("💡 无论你使用哪个平台, 输入任一命令名, Butler 会自动翻译执行。")
 
@@ -1432,4 +1484,3 @@ def translate_command_line(command_line: str, target_os: str) -> str:
     if rest:
         t_str += " " + " ".join(rest)
     return t_str
-

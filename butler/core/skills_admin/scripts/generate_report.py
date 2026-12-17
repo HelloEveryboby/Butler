@@ -24,18 +24,27 @@ def generate_html(data: dict, auto_refresh: bool = False, skill_name: str = "") 
     test_queries: list[dict] = []
     if history:
         for r in history[0].get("train_results", history[0].get("results", [])):
-            train_queries.append({"query": r["query"], "should_trigger": r.get("should_trigger", True)})
+            train_queries.append(
+                {"query": r["query"], "should_trigger": r.get("should_trigger", True)}
+            )
         if history[0].get("test_results"):
             for r in history[0].get("test_results", []):
-                test_queries.append({"query": r["query"], "should_trigger": r.get("should_trigger", True)})
+                test_queries.append(
+                    {"query": r["query"], "should_trigger": r.get("should_trigger", True)}
+                )
 
     refresh_tag = '    <meta http-equiv="refresh" content="5">\n' if auto_refresh else ""
 
-    html_parts = ["""<!DOCTYPE html>
+    html_parts = [
+        """<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="utf-8">
-""" + refresh_tag + """    <title>""" + title_prefix + """技能描述优化</title>
+"""
+        + refresh_tag
+        + """    <title>"""
+        + title_prefix
+        + """技能描述优化</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600&family=Lora:wght@400;500&display=swap" rel="stylesheet">
@@ -146,21 +155,24 @@ def generate_html(data: dict, auto_refresh: bool = False, skill_name: str = "") 
     </style>
 </head>
 <body>
-    <h1>""" + title_prefix + """技能描述优化</h1>
+    <h1>"""
+        + title_prefix
+        + """技能描述优化</h1>
     <div class="explainer">
         <strong>正在优化你的技能描述。</strong> 当 Claude 测试不同版本的技能描述时，此页面会自动更新。每一行代表一次迭代。列展示了测试查询：绿色对钩表示技能触发正确（或正确地没有触发），红色叉号表示触发错误。“训练 (Train)”得分显示了在用于改进描述的查询上的表现；“测试 (Test)”得分显示了在优化器未见过的留出查询上的表现。完成后，Claude 将把表现最好的描述应用到你的技能中。
     </div>
-"""]
+"""
+    ]
 
     # 摘要部分
-    best_test_score = data.get('best_test_score')
-    data.get('best_train_score')
+    best_test_score = data.get("best_test_score")
+    data.get("best_train_score")
     html_parts.append(f"""
     <div class="summary">
-        <p><strong>原始描述:</strong> {html.escape(data.get('original_description', 'N/A'))}</p>
-        <p class="best"><strong>最佳描述:</strong> {html.escape(data.get('best_description', 'N/A'))}</p>
-        <p><strong>最高得分:</strong> {data.get('best_score', 'N/A')} {'(测试)' if best_test_score else '(训练)'}</p>
-        <p><strong>迭代次数:</strong> {data.get('iterations_run', 0)} | <strong>训练集大小:</strong> {data.get('train_size', '?')} | <strong>测试集大小:</strong> {data.get('test_size', '?')}</p>
+        <p><strong>原始描述:</strong> {html.escape(data.get("original_description", "N/A"))}</p>
+        <p class="best"><strong>最佳描述:</strong> {html.escape(data.get("best_description", "N/A"))}</p>
+        <p><strong>最高得分:</strong> {data.get("best_score", "N/A")} {"(测试)" if best_test_score else "(训练)"}</p>
+        <p><strong>迭代次数:</strong> {data.get("iterations_run", 0)} | <strong>训练集大小:</strong> {data.get("train_size", "?")} | <strong>测试集大小:</strong> {data.get("test_size", "?")}</p>
     </div>
 """)
 
@@ -190,12 +202,16 @@ def generate_html(data: dict, auto_refresh: bool = False, skill_name: str = "") 
     # 为训练查询添加列头
     for qinfo in train_queries:
         polarity = "positive-col" if qinfo["should_trigger"] else "negative-col"
-        html_parts.append(f'                <th class="{polarity}">{html.escape(qinfo["query"])}</th>\n')
+        html_parts.append(
+            f'                <th class="{polarity}">{html.escape(qinfo["query"])}</th>\n'
+        )
 
     # 为测试查询添加列头（不同颜色）
     for qinfo in test_queries:
         polarity = "positive-col" if qinfo["should_trigger"] else "negative-col"
-        html_parts.append(f'                <th class="test-col {polarity}">{html.escape(qinfo["query"])}</th>\n')
+        html_parts.append(
+            f'                <th class="test-col {polarity}">{html.escape(qinfo["query"])}</th>\n'
+        )
 
     html_parts.append("""            </tr>
         </thead>
@@ -207,7 +223,9 @@ def generate_html(data: dict, auto_refresh: bool = False, skill_name: str = "") 
         if test_queries:
             best_iter = max(history, key=lambda h: h.get("test_passed") or 0).get("iteration")
         else:
-            best_iter = max(history, key=lambda h: h.get("train_passed", h.get("passed", 0))).get("iteration")
+            best_iter = max(history, key=lambda h: h.get("train_passed", h.get("passed", 0))).get(
+                "iteration"
+            )
     else:
         best_iter = None
 
@@ -275,7 +293,9 @@ def generate_html(data: dict, auto_refresh: bool = False, skill_name: str = "") 
             icon = "✓" if did_pass else "✗"
             css_class = "pass" if did_pass else "fail"
 
-            html_parts.append(f'                <td class="result {css_class}">{icon}<span class="rate">{triggers}/{runs}</span></td>\n')
+            html_parts.append(
+                f'                <td class="result {css_class}">{icon}<span class="rate">{triggers}/{runs}</span></td>\n'
+            )
 
         # 为每个测试查询添加结果（带不同背景）
         for qinfo in test_queries:
@@ -287,7 +307,9 @@ def generate_html(data: dict, auto_refresh: bool = False, skill_name: str = "") 
             icon = "✓" if did_pass else "✗"
             css_class = "pass" if did_pass else "fail"
 
-            html_parts.append(f'                <td class="result test-result {css_class}">{icon}<span class="rate">{triggers}/{runs}</span></td>\n')
+            html_parts.append(
+                f'                <td class="result test-result {css_class}">{icon}<span class="rate">{triggers}/{runs}</span></td>\n'
+            )
 
         html_parts.append("            </tr>\n")
 

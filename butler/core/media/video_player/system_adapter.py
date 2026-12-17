@@ -76,43 +76,104 @@ class SystemAdapter(PlayerAdapter):
         threading.Thread(target=self._open_file, args=(file_path,), daemon=True).start()
         logger.info(f"系统播放器打开: {file_path}")
 
-    def play(self) -> None: pass
-    def pause(self) -> None: pass
-    def toggle_pause(self) -> None: pass
-    def stop(self) -> None: pass
-    def seek(self, time_sec: float, mode: str = "absolute") -> None: pass
-    def seek_percent(self, percent: float) -> None: pass
+    def play(self) -> None:
+        pass
 
-    def set_speed(self, speed: float) -> None: pass
-    def get_speed(self) -> float: return 1.0
-    def set_volume(self, volume: float) -> None: pass
-    def get_volume(self) -> float: return 100.0
-    def set_mute(self, muted: bool) -> None: pass
-    def is_muted(self) -> bool: return False
+    def pause(self) -> None:
+        pass
 
-    def get_audio_tracks(self) -> list[AudioTrack]: return []
-    def set_audio_track(self, track_index: int) -> None: pass
-    def get_current_audio_track(self) -> int: return 0
+    def toggle_pause(self) -> None:
+        pass
 
-    def get_subtitle_tracks(self) -> list[SubtitleTrack]: return []
-    def set_subtitle_track(self, track_index: int) -> None: pass
-    def load_external_subtitle(self, file_path: str) -> None: pass
-    def set_subtitle_visibility(self, visible: bool) -> None: pass
-    def is_subtitle_visible(self) -> bool: return True
+    def stop(self) -> None:
+        pass
 
-    def set_brightness(self, value: float) -> None: pass
-    def set_contrast(self, value: float) -> None: pass
-    def set_saturation(self, value: float) -> None: pass
-    def set_deinterlace(self, enabled: bool) -> None: pass
-    def screenshot(self, output_path: str, include_subtitles: bool = True) -> bool: return False
+    def seek(self, time_sec: float, mode: str = "absolute") -> None:
+        pass
 
-    def get_state(self) -> PlayerState: return self._state
-    def get_position(self) -> float: return 0.0
-    def get_duration(self) -> float: return 0.0
-    def get_media_info(self) -> MediaInfo: return MediaInfo()
+    def seek_percent(self, percent: float) -> None:
+        pass
 
-    def on_state_change(self, callback): self._callbacks["state_change"].append(callback)
-    def on_position_update(self, callback): self._callbacks["position_update"].append(callback)
-    def on_media_loaded(self, callback): self._callbacks["media_loaded"].append(callback)
-    def on_end_reached(self, callback): self._callbacks["end_reached"].append(callback)
-    def on_error(self, callback): self._callbacks["error"].append(callback)
+    def set_speed(self, speed: float) -> None:
+        pass
+
+    def get_speed(self) -> float:
+        return 1.0
+
+    def set_volume(self, volume: float) -> None:
+        pass
+
+    def get_volume(self) -> float:
+        return 100.0
+
+    def set_mute(self, muted: bool) -> None:
+        pass
+
+    def is_muted(self) -> bool:
+        return False
+
+    def get_audio_tracks(self) -> list[AudioTrack]:
+        return []
+
+    def set_audio_track(self, track_index: int) -> None:
+        pass
+
+    def get_current_audio_track(self) -> int:
+        return 0
+
+    def get_subtitle_tracks(self) -> list[SubtitleTrack]:
+        return []
+
+    def set_subtitle_track(self, track_index: int) -> None:
+        pass
+
+    def load_external_subtitle(self, file_path: str) -> None:
+        pass
+
+    def set_subtitle_visibility(self, visible: bool) -> None:
+        pass
+
+    def is_subtitle_visible(self) -> bool:
+        return True
+
+    def set_brightness(self, value: float) -> None:
+        pass
+
+    def set_contrast(self, value: float) -> None:
+        pass
+
+    def set_saturation(self, value: float) -> None:
+        pass
+
+    def set_deinterlace(self, enabled: bool) -> None:
+        pass
+
+    def screenshot(self, output_path: str, include_subtitles: bool = True) -> bool:
+        return False
+
+    def get_state(self) -> PlayerState:
+        return self._state
+
+    def get_position(self) -> float:
+        return 0.0
+
+    def get_duration(self) -> float:
+        return 0.0
+
+    def get_media_info(self) -> MediaInfo:
+        return MediaInfo()
+
+    def on_state_change(self, callback):
+        self._callbacks["state_change"].append(callback)
+
+    def on_position_update(self, callback):
+        self._callbacks["position_update"].append(callback)
+
+    def on_media_loaded(self, callback):
+        self._callbacks["media_loaded"].append(callback)
+
+    def on_end_reached(self, callback):
+        self._callbacks["end_reached"].append(callback)
+
+    def on_error(self, callback):
+        self._callbacks["error"].append(callback)

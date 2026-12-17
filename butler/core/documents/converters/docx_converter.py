@@ -33,6 +33,6 @@ def convert_docx(file_path: str) -> str:
                 markdown_table = tabulate(data, headers=headers, tablefmt="pipe")
                 markdown_parts.append(markdown_table)
 
-        return '\n\n'.join(markdown_parts)
+        return "\n\n".join(markdown_parts)
     except Exception as e:
         return f"Error converting DOCX file: {e}"

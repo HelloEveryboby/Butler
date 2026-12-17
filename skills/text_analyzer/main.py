@@ -1,41 +1,296 @@
 """Butler Text Analyzer Skill - Text statistics, readability, keywords."""
+
 import re
 from collections import Counter
-from typing import Any, Dict, List
+from typing import Any
 
 # 中文停用词（精简版）
-_STOPWORDS_ZH = set(
-    "的 了 在 是 我 有 和 就 不 人 都 一 一个 上 也 很 到 说 要 去 你 会 着 没有 看 好 自己 这 "
-    "那 他 她 它 们 这个 那个 什么 怎么 为什么 可以 没 把 被 让 从 对 向 跟 比 还 但 而 因为 所以 "
-    "如果 虽然 但是 不过 然后 以及 或者 并且 虽然 由于 关于 对于 通过 其中 这些 那些 一些 一样 "
-    "这样 那样 怎么 怎样 这么 那么 哪个 哪些 哪里 这儿 那儿 时候 时间 地方 东西 事情 问题 "
-    "知道 觉得 认为 看见 听见 现在 以前 以后 已经 正在 将要 曾经 一直 总是 从来 还是 或者 "
-    "只是 只有 就是 不是 不能 不会 不要 不用 不是 没有 每 各 该 此 其 之 与 及 或 亦 则 乃 "
-    "若 如 因 为 所 以 于 由 自 至 从 向 往 跟 同 和 与 及 等 等等 之类 什么 怎么 怎样 哪".split()
-)
+_STOPWORDS_ZH = {
+    "的",
+    "了",
+    "在",
+    "是",
+    "我",
+    "有",
+    "和",
+    "就",
+    "不",
+    "人",
+    "都",
+    "一",
+    "一个",
+    "上",
+    "也",
+    "很",
+    "到",
+    "说",
+    "要",
+    "去",
+    "你",
+    "会",
+    "着",
+    "没有",
+    "看",
+    "好",
+    "自己",
+    "这",
+    "那",
+    "他",
+    "她",
+    "它",
+    "们",
+    "这个",
+    "那个",
+    "什么",
+    "怎么",
+    "为什么",
+    "可以",
+    "没",
+    "把",
+    "被",
+    "让",
+    "从",
+    "对",
+    "向",
+    "跟",
+    "比",
+    "还",
+    "但",
+    "而",
+    "因为",
+    "所以",
+    "如果",
+    "虽然",
+    "但是",
+    "不过",
+    "然后",
+    "以及",
+    "或者",
+    "并且",
+    "由于",
+    "关于",
+    "对于",
+    "通过",
+    "其中",
+    "这些",
+    "那些",
+    "一些",
+    "一样",
+    "这样",
+    "那样",
+    "怎样",
+    "这么",
+    "那么",
+    "哪个",
+    "哪些",
+    "哪里",
+    "这儿",
+    "那儿",
+    "时候",
+    "时间",
+    "地方",
+    "东西",
+    "事情",
+    "问题",
+    "知道",
+    "觉得",
+    "认为",
+    "看见",
+    "听见",
+    "现在",
+    "以前",
+    "以后",
+    "已经",
+    "正在",
+    "将要",
+    "曾经",
+    "一直",
+    "总是",
+    "从来",
+    "还是",
+    "只是",
+    "只有",
+    "就是",
+    "不是",
+    "不能",
+    "不会",
+    "不要",
+    "不用",
+    "每",
+    "各",
+    "该",
+    "此",
+    "其",
+    "之",
+    "与",
+    "及",
+    "或",
+    "亦",
+    "则",
+    "乃",
+    "若",
+    "如",
+    "因",
+    "为",
+    "所",
+    "以",
+    "于",
+    "由",
+    "自",
+    "至",
+    "往",
+    "同",
+    "等",
+    "等等",
+    "之类",
+    "哪",
+}
 
 # 英文停用词
-_STOPWORDS_EN = set(
-    "a an the is are was were be been being have has had do does did will would "
-    "could should may might can shall i you he she it we they them us our your "
-    "his her its their my me him this that these those of in on at to for with "
-    "by from as into about against between through during before after above below "
-    "up down out off over under again further then once here there when where why "
-    "how all any both each few more most other some such no nor not only own same "
-    "so than too very just because but and or if while although though since until "
-    "also however therefore thus hence already still yet ever never always often "
-    "sometimes usually really quite rather almost nearly".split()
-)
+_STOPWORDS_EN = {
+    "a",
+    "an",
+    "the",
+    "is",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "being",
+    "have",
+    "has",
+    "had",
+    "do",
+    "does",
+    "did",
+    "will",
+    "would",
+    "could",
+    "should",
+    "may",
+    "might",
+    "can",
+    "shall",
+    "i",
+    "you",
+    "he",
+    "she",
+    "it",
+    "we",
+    "they",
+    "them",
+    "us",
+    "our",
+    "your",
+    "his",
+    "her",
+    "its",
+    "their",
+    "my",
+    "me",
+    "him",
+    "this",
+    "that",
+    "these",
+    "those",
+    "of",
+    "in",
+    "on",
+    "at",
+    "to",
+    "for",
+    "with",
+    "by",
+    "from",
+    "as",
+    "into",
+    "about",
+    "against",
+    "between",
+    "through",
+    "during",
+    "before",
+    "after",
+    "above",
+    "below",
+    "up",
+    "down",
+    "out",
+    "off",
+    "over",
+    "under",
+    "again",
+    "further",
+    "then",
+    "once",
+    "here",
+    "there",
+    "when",
+    "where",
+    "why",
+    "how",
+    "all",
+    "any",
+    "both",
+    "each",
+    "few",
+    "more",
+    "most",
+    "other",
+    "some",
+    "such",
+    "no",
+    "nor",
+    "not",
+    "only",
+    "own",
+    "same",
+    "so",
+    "than",
+    "too",
+    "very",
+    "just",
+    "because",
+    "but",
+    "and",
+    "or",
+    "if",
+    "while",
+    "although",
+    "though",
+    "since",
+    "until",
+    "also",
+    "however",
+    "therefore",
+    "thus",
+    "hence",
+    "already",
+    "still",
+    "yet",
+    "ever",
+    "never",
+    "always",
+    "often",
+    "sometimes",
+    "usually",
+    "really",
+    "quite",
+    "rather",
+    "almost",
+    "nearly",
+}
 
 
-def _split_sentences(text: str) -> List[str]:
+def _split_sentences(text: str) -> list[str]:
     """中英文分句。"""
     # 按中英文标点分句
     parts = re.split(r"[。！？!?\n]+", text)
     return [p.strip() for p in parts if p.strip()]
 
 
-def _tokenize(text: str) -> List[str]:
+def _tokenize(text: str) -> list[str]:
     """简单分词：英文按空格和标点，中文按单字。"""
     # 提取英文单词
     en_words = re.findall(r"[a-zA-Z]+(?:'[a-zA-Z]+)?", text.lower())
@@ -45,7 +300,7 @@ def _tokenize(text: str) -> List[str]:
     for block in zh_blocks:
         # 简单 2-gram 切分
         for i in range(len(block) - 1):
-            zh_chars.append(block[i:i + 2])
+            zh_chars.append(block[i : i + 2])
         if len(block) == 1:
             zh_chars.append(block)
     return en_words + zh_chars
@@ -73,8 +328,7 @@ def analyze(text: str) -> str:
     # 词频
     tokens = _tokenize(text)
     filtered = [
-        t for t in tokens
-        if t not in _STOPWORDS_EN and t not in _STOPWORDS_ZH and len(t) > 1
+        t for t in tokens if t not in _STOPWORDS_EN and t not in _STOPWORDS_ZH and len(t) > 1
     ]
     word_freq = Counter(filtered).most_common(10)
 
@@ -144,8 +398,8 @@ def readability(text: str) -> str:
         result_lines.append(f"- 单词数: {words}")
         result_lines.append(f"- 句子数: {sents}")
         result_lines.append(f"- 音节数: {syls}")
-        result_lines.append(f"- 平均句长: {words/sents:.1f} 词")
-        result_lines.append(f"- 平均音节: {syls/words:.1f}/词\n")
+        result_lines.append(f"- 平均句长: {words / sents:.1f} 词")
+        result_lines.append(f"- 平均音节: {syls / words:.1f}/词\n")
 
     zh_chars = re.findall(r"[\u4e00-\u9fff]", text)
     if zh_chars:
@@ -200,8 +454,7 @@ def keywords(text: str, top_n: int = 10) -> str:
 
     tokens = _tokenize(text)
     filtered = [
-        t for t in tokens
-        if t not in _STOPWORDS_EN and t not in _STOPWORDS_ZH and len(t) > 1
+        t for t in tokens if t not in _STOPWORDS_EN and t not in _STOPWORDS_ZH and len(t) > 1
     ]
 
     if not filtered:
@@ -234,8 +487,7 @@ def wordfreq(text: str, top_n: int = 15) -> str:
 
     tokens = _tokenize(text)
     filtered = [
-        t for t in tokens
-        if t not in _STOPWORDS_EN and t not in _STOPWORDS_ZH and len(t) > 1
+        t for t in tokens if t not in _STOPWORDS_EN and t not in _STOPWORDS_ZH and len(t) > 1
     ]
 
     freq = Counter(filtered).most_common(top_n)

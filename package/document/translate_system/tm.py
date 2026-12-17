@@ -16,29 +16,32 @@ Embedding 复用 package.core_utils.embedding_utils.get_embedding；该模块不
 
 from __future__ import annotations
 
+import contextlib
 import difflib
+import hashlib
 import json
 import math
 import sqlite3
+import struct
 import threading
 import time
-import hashlib
-import struct
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
 
 # 可选依赖：向量库
 try:
     import redis  # noqa: F401
     from redisvl.index import SearchIndex  # noqa: F401
     from redisvl.query import VectorQuery  # noqa: F401
+
     _HAS_REDIS = True
 except Exception:  # noqa: BLE001
     _HAS_REDIS = False
 
 try:
     import zvec  # noqa: F401
+
     _HAS_ZVEC = True
 except Exception:  # noqa: BLE001
     _HAS_ZVEC = False
@@ -47,17 +50,17 @@ except Exception:  # noqa: BLE001
 EMBED_DIM = 1024
 
 # 默认阈值
-DEFAULT_REUSE_THRESHOLD = 0.92   # ≥ 此值直接复用
+DEFAULT_REUSE_THRESHOLD = 0.92  # ≥ 此值直接复用
 DEFAULT_FEWSHOT_THRESHOLD = 0.80  # ≥ 此值作为 few-shot 参考
 
 
 # ---------- Embedding（复用 Butler 的 get_embedding，失败时本地降级） ----------
 
-_local_embedding_cache: Dict[str, List[float]] = {}
+_local_embedding_cache: dict[str, list[float]] = {}
 _local_embedding_lock = threading.Lock()
 
 
-def _local_embedding(text: str, dimension: int = EMBED_DIM) -> List[float]:
+def _local_embedding(text: str, dimension: int = EMBED_DIM) -> list[float]:
     """离线向量化：字符 3-gram 哈希投影（与 embedding_utils 的离线方案同算法）。"""
     with _local_embedding_lock:
         cached = _local_embedding_cache.get(text)
@@ -66,7 +69,7 @@ def _local_embedding(text: str, dimension: int = EMBED_DIM) -> List[float]:
     vec = [0.0] * dimension
     n = 3
     for i in range(max(0, len(text) - n + 1)):
-        ngram = text[i:i + n]
+        ngram = text[i : i + n]
         h = int(hashlib.md5(ngram.encode("utf-8")).hexdigest(), 16)
         vec[h % dimension] += 1.0
     norm = math.sqrt(sum(x * x for x in vec))
@@ -79,10 +82,11 @@ def _local_embedding(text: str, dimension: int = EMBED_DIM) -> List[float]:
     return vec
 
 
-def get_text_embedding(text: str, api_key: Optional[str] = None) -> List[float]:
+def get_text_embedding(text: str, api_key: str | None = None) -> list[float]:
     """获取文本向量：优先 Butler 的 get_embedding，失败时本地哈希降级。"""
     try:
         from package.core_utils.embedding_utils import get_embedding
+
         emb = get_embedding(text, api_key)
         if emb is not None:
             return [float(x) for x in emb]
@@ -91,10 +95,10 @@ def get_text_embedding(text: str, api_key: Optional[str] = None) -> List[float]:
     return _local_embedding(text)
 
 
-def _cosine(a: List[float], b: List[float]) -> float:
+def _cosine(a: list[float], b: list[float]) -> float:
     if not a or not b or len(a) != len(b):
         return 0.0
-    dot = sum(x * y for x, y in zip(a, b))
+    dot = sum(x * y for x, y in zip(a, b, strict=False))
     na = math.sqrt(sum(x * x for x in a))
     nb = math.sqrt(sum(x * x for x in b))
     if na == 0 or nb == 0:
@@ -127,8 +131,9 @@ def _sequence_similarity(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, a, b).ratio()
 
 
-def default_similarity(a: str, b: str, emb_a: Optional[List[float]] = None,
-                       emb_b: Optional[List[float]] = None) -> float:
+def default_similarity(
+    a: str, b: str, emb_a: list[float] | None = None, emb_b: list[float] | None = None
+) -> float:
     """综合相似度 = max(编辑距离, 序列, 向量余弦)。"""
     sim = max(_edit_similarity(a, b), _sequence_similarity(a, b))
     if emb_a is not None and emb_b is not None:
@@ -136,20 +141,22 @@ def default_similarity(a: str, b: str, emb_a: Optional[List[float]] = None,
     return sim
 
 
-def _pack_embedding(vec: List[float]) -> bytes:
+def _pack_embedding(vec: list[float]) -> bytes:
     return struct.pack(f"{len(vec)}f", *vec)
 
 
-def _unpack_embedding(blob: bytes) -> List[float]:
+def _unpack_embedding(blob: bytes) -> list[float]:
     n = len(blob) // 4
     return list(struct.unpack(f"{n}f", blob))
 
 
 # ---------- 数据结构 ----------
 
+
 @dataclass
 class TMEntry:
     """一条翻译记忆。"""
+
     id: str
     source: str
     target: str
@@ -157,7 +164,7 @@ class TMEntry:
     to_lang: str = "zh-CN"
     provider: str = ""
     ts: float = field(default_factory=time.time)
-    embedding: Optional[List[float]] = None
+    embedding: list[float] | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -174,10 +181,11 @@ class TMEntry:
 @dataclass
 class TMResult:
     """TM 查询结果。"""
-    match_type: str                      # exact | semantic | similar | none
-    entry: Optional[TMEntry] = None      # 命中的最佳条目（similar 时也可为 None）
+
+    match_type: str  # exact | semantic | similar | none
+    entry: TMEntry | None = None  # 命中的最佳条目（similar 时也可为 None）
     similarity: float = 0.0
-    fewshot: List[Tuple[str, str]] = field(default_factory=list)  # (source, target)
+    fewshot: list[tuple[str, str]] = field(default_factory=list)  # (source, target)
 
     @property
     def reusable(self) -> bool:
@@ -186,6 +194,7 @@ class TMResult:
 
 
 # ---------- SQLite 后端（永远可用，降级终点） ----------
+
 
 class SqliteTMStore:
     """SQLite 存储：主表 + FTS5（可用时）全文检索。"""
@@ -243,19 +252,33 @@ class SqliteTMStore:
                 f"INSERT OR REPLACE INTO {t} "
                 "(id, source, target, from_lang, to_lang, provider, ts, embedding) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (entry.id, entry.source, entry.target, entry.from_lang,
-                 entry.to_lang, entry.provider, entry.ts, blob),
+                (
+                    entry.id,
+                    entry.source,
+                    entry.target,
+                    entry.from_lang,
+                    entry.to_lang,
+                    entry.provider,
+                    entry.ts,
+                    blob,
+                ),
             )
 
     @staticmethod
     def _row_to_entry(row) -> TMEntry:
         emb = _unpack_embedding(row[7]) if row[7] else None
         return TMEntry(
-            id=row[0], source=row[1], target=row[2], from_lang=row[3],
-            to_lang=row[4], provider=row[5], ts=row[6], embedding=emb,
+            id=row[0],
+            source=row[1],
+            target=row[2],
+            from_lang=row[3],
+            to_lang=row[4],
+            provider=row[5],
+            ts=row[6],
+            embedding=emb,
         )
 
-    def find_exact(self, source: str, to_lang: str, from_lang: str = "auto") -> Optional[TMEntry]:
+    def find_exact(self, source: str, to_lang: str, from_lang: str = "auto") -> TMEntry | None:
         t = f'"{self.collection}"'
         with self._lock:
             cur = self._conn.execute(
@@ -269,9 +292,10 @@ class SqliteTMStore:
     def _sanitize_query(text: str) -> str:
         """清理查询字符串，防止 FTS5 语法错误。"""
         import re
+
         return re.sub(r"[^\w\s]", " ", text).strip()
 
-    def candidates(self, source: str, to_lang: str, limit: int = 2000) -> List[TMEntry]:
+    def candidates(self, source: str, to_lang: str, limit: int = 2000) -> list[TMEntry]:
         """召回候选条目：小库全表扫描（确定性），大库用 FTS5 / LIKE 预筛。"""
         t = f'"{self.collection}"'
         with self._lock:
@@ -282,7 +306,7 @@ class SqliteTMStore:
                 ).fetchall()
                 return [self._row_to_entry(r) for r in rows]
 
-            items: List[TMEntry] = []
+            items: list[TMEntry] = []
             if self._fts_available:
                 clean = self._sanitize_query(source)
                 if clean:
@@ -309,7 +333,7 @@ class SqliteTMStore:
         with self._lock:
             return self._conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
 
-    def all_entries(self, limit: int = 100) -> List[TMEntry]:
+    def all_entries(self, limit: int = 100) -> list[TMEntry]:
         t = f'"{self.collection}"'
         with self._lock:
             rows = self._conn.execute(
@@ -320,13 +344,15 @@ class SqliteTMStore:
 
 # ---------- Redis 向量后端（可选，第一级） ----------
 
+
 class RedisTMStore:
     """基于 Redis（redisvl）的向量存储，参照 RedisLongMemory 的降级策略。"""
 
-    def __init__(self, api_key: Optional[str] = None, collection: str = "tm_memory"):
+    def __init__(self, api_key: str | None = None, collection: str = "tm_memory"):
         if not _HAS_REDIS:
             raise ImportError("redis/redisvl is not installed")
         from butler.redis_client import redis_client  # 延迟导入
+
         if redis_client is None:
             raise ConnectionError("Redis client not initialized")
         self.client = redis_client
@@ -337,8 +363,11 @@ class RedisTMStore:
             "fields": [
                 {"name": "content", "type": "text"},
                 {"name": "metadata", "type": "text"},
-                {"name": "embedding", "type": "vector", "attrs": {
-                    "dims": EMBED_DIM, "distance_metric": "cosine", "algorithm": "flat"}},
+                {
+                    "name": "embedding",
+                    "type": "vector",
+                    "attrs": {"dims": EMBED_DIM, "distance_metric": "cosine", "algorithm": "flat"},
+                },
             ],
         }
         self.index = SearchIndex.from_dict(schema)
@@ -348,42 +377,57 @@ class RedisTMStore:
 
     def upsert(self, entry: TMEntry) -> None:
         emb = entry.embedding or get_text_embedding(entry.source, self.api_key)
-        self.index.load([{
-            "id": entry.id,
-            "content": entry.source,
-            "metadata": json.dumps(entry.to_dict(), ensure_ascii=False),
-            "embedding": _pack_embedding(emb),
-        }])
+        self.index.load(
+            [
+                {
+                    "id": entry.id,
+                    "content": entry.source,
+                    "metadata": json.dumps(entry.to_dict(), ensure_ascii=False),
+                    "embedding": _pack_embedding(emb),
+                }
+            ]
+        )
 
-    def search(self, source: str, k: int = 5) -> List[TMEntry]:
+    def search(self, source: str, k: int = 5) -> list[TMEntry]:
         emb = get_text_embedding(source, self.api_key)
-        results = self.index.query(VectorQuery(
-            vector=_pack_embedding(emb), vector_field_name="embedding",
-            return_fields=["id", "content", "metadata"], num_results=k,
-        ))
+        results = self.index.query(
+            VectorQuery(
+                vector=_pack_embedding(emb),
+                vector_field_name="embedding",
+                return_fields=["id", "content", "metadata"],
+                num_results=k,
+            )
+        )
         out = []
         for d in results:
             meta = json.loads(d.get("metadata", "{}"))
-            out.append(TMEntry(
-                id=meta.get("id", d.get("id", "")),
-                source=meta.get("source", d.get("content", "")),
-                target=meta.get("target", ""),
-                from_lang=meta.get("from_lang", "auto"),
-                to_lang=meta.get("to_lang", "zh-CN"),
-                provider=meta.get("provider", ""),
-                ts=meta.get("ts", 0.0),
-                embedding=emb,
-            ))
+            out.append(
+                TMEntry(
+                    id=meta.get("id", d.get("id", "")),
+                    source=meta.get("source", d.get("content", "")),
+                    target=meta.get("target", ""),
+                    from_lang=meta.get("from_lang", "auto"),
+                    to_lang=meta.get("to_lang", "zh-CN"),
+                    provider=meta.get("provider", ""),
+                    ts=meta.get("ts", 0.0),
+                    embedding=emb,
+                )
+            )
         return out
 
 
 # ---------- Zvec 向量后端（可选，第二级） ----------
 
+
 class ZvecTMStore:
     """基于 zvec 的本地向量存储，参照 ZvecLongMemory。"""
 
-    def __init__(self, api_key: Optional[str] = None, collection: str = "tm_memory_zvec",
-                 data_dir: Optional[str] = None):
+    def __init__(
+        self,
+        api_key: str | None = None,
+        collection: str = "tm_memory_zvec",
+        data_dir: str | None = None,
+    ):
         if not _HAS_ZVEC:
             raise ImportError("zvec is not installed")
         self.api_key = api_key
@@ -404,31 +448,45 @@ class ZvecTMStore:
 
     def upsert(self, entry: TMEntry) -> None:
         emb = entry.embedding or get_text_embedding(entry.source, self.api_key)
-        self.collection.insert([zvec.Doc(
-            id=entry.id,
-            vectors={"embedding": list(emb)},
-            fields={"content": entry.source,
-                    "metadata": json.dumps(entry.to_dict(), ensure_ascii=False),
-                    "timestamp": entry.ts},
-        )])
+        self.collection.insert(
+            [
+                zvec.Doc(
+                    id=entry.id,
+                    vectors={"embedding": list(emb)},
+                    fields={
+                        "content": entry.source,
+                        "metadata": json.dumps(entry.to_dict(), ensure_ascii=False),
+                        "timestamp": entry.ts,
+                    },
+                )
+            ]
+        )
 
-    def search(self, source: str, k: int = 5) -> List[TMEntry]:
+    def search(self, source: str, k: int = 5) -> list[TMEntry]:
         emb = get_text_embedding(source, self.api_key)
         results = self.collection.query(
-            vectors=zvec.VectorQuery(field_name="embedding", vectors=list(emb)), topk=k)
+            vectors=zvec.VectorQuery(field_name="embedding", vectors=list(emb)), topk=k
+        )
         out = []
         for d in results:
             meta = json.loads(d.field("metadata") or "{}")
-            out.append(TMEntry(
-                id=meta.get("id", d.id), source=meta.get("source", d.field("content")),
-                target=meta.get("target", ""), from_lang=meta.get("from_lang", "auto"),
-                to_lang=meta.get("to_lang", "zh-CN"), provider=meta.get("provider", ""),
-                ts=meta.get("ts", 0.0), embedding=emb,
-            ))
+            out.append(
+                TMEntry(
+                    id=meta.get("id", d.id),
+                    source=meta.get("source", d.field("content")),
+                    target=meta.get("target", ""),
+                    from_lang=meta.get("from_lang", "auto"),
+                    to_lang=meta.get("to_lang", "zh-CN"),
+                    provider=meta.get("provider", ""),
+                    ts=meta.get("ts", 0.0),
+                    embedding=emb,
+                )
+            )
         return out
 
 
 # ---------- 翻译记忆主入口 ----------
+
 
 class TranslationMemory:
     """翻译记忆库：记录 + 分档查找（exact / semantic / similar / none）。"""
@@ -436,12 +494,13 @@ class TranslationMemory:
     def __init__(
         self,
         db_path: str,
-        api_key: Optional[str] = None,
-        backend: str = "auto",             # auto | redis | zvec | sqlite
+        api_key: str | None = None,
+        backend: str = "auto",  # auto | redis | zvec | sqlite
         reuse_threshold: float = DEFAULT_REUSE_THRESHOLD,
         fewshot_threshold: float = DEFAULT_FEWSHOT_THRESHOLD,
         fewshot_max: int = 3,
-        similarity_fn: Optional[Callable[[str, str, Optional[List[float]], Optional[List[float]]], float]] = None,
+        similarity_fn: Callable[[str, str, list[float] | None, list[float] | None], float]
+        | None = None,
     ):
         self.api_key = api_key
         self.reuse_threshold = reuse_threshold
@@ -503,17 +562,18 @@ class TranslationMemory:
         target = target.strip()
         entry = TMEntry(
             id=f"tm_{int(time.time() * 1000)}_{hashlib.md5(source.encode('utf-8')).hexdigest()[:8]}",
-            source=source, target=target, from_lang=from_lang,
-            to_lang=to_lang, provider=provider,
+            source=source,
+            target=target,
+            from_lang=from_lang,
+            to_lang=to_lang,
+            provider=provider,
             embedding=get_text_embedding(source, self.api_key),
         )
         self.store.upsert(entry)
         if self.vector_backend is not None:
-            try:
+            # 向量库写失败不致命，SQLite 已持久化
+            with contextlib.suppress(Exception):
                 self.vector_backend.upsert(entry)
-            except Exception:  # noqa: BLE001
-                # 向量库写失败不致命，SQLite 已持久化
-                pass
         return entry
 
     # ---------- 查询 ----------
@@ -528,8 +588,12 @@ class TranslationMemory:
         # 1. 精确命中
         exact = self.store.find_exact(source, to_lang, from_lang)
         if exact is not None:
-            return TMResult(match_type="exact", entry=exact, similarity=1.0,
-                            fewshot=[(exact.source, exact.target)])
+            return TMResult(
+                match_type="exact",
+                entry=exact,
+                similarity=1.0,
+                fewshot=[(exact.source, exact.target)],
+            )
 
         # 2/3. 语义 / 相似命中
         hits = self._search(source, to_lang, k=max(self.fewshot_max, 3) + 2)
@@ -537,9 +601,11 @@ class TranslationMemory:
             return TMResult(match_type="none")
 
         best_entry, best_sim = hits[0]
-        match_type = self.classify_similarity(best_sim, self.reuse_threshold, self.fewshot_threshold)
+        match_type = self.classify_similarity(
+            best_sim, self.reuse_threshold, self.fewshot_threshold
+        )
 
-        fewshot: List[Tuple[str, str]] = []
+        fewshot: list[tuple[str, str]] = []
         if match_type == "semantic":
             fewshot = [(best_entry.source, best_entry.target)]
         elif match_type == "similar":
@@ -549,17 +615,19 @@ class TranslationMemory:
 
         return TMResult(
             match_type=match_type,
-            entry=best_entry if match_type == "semantic" else (best_entry if match_type == "similar" else None),
+            entry=best_entry
+            if match_type == "semantic"
+            else (best_entry if match_type == "similar" else None),
             similarity=best_sim,
             fewshot=fewshot,
         )
 
-    def _search(self, source: str, to_lang: str, k: int) -> List[Tuple[TMEntry, float]]:
+    def _search(self, source: str, to_lang: str, k: int) -> list[tuple[TMEntry, float]]:
         """返回 [(entry, similarity)]，按相似度降序。"""
-        scored: List[Tuple[TMEntry, float]] = []
+        scored: list[tuple[TMEntry, float]] = []
         query_emb = get_text_embedding(source, self.api_key)
 
-        candidates: List[TMEntry] = []
+        candidates: list[TMEntry] = []
         if self.vector_backend is not None:
             try:
                 candidates = self.vector_backend.search(source, k=max(k, 10))
@@ -579,9 +647,9 @@ class TranslationMemory:
 
     # ---------- 统计 / 维护 ----------
 
-    def stats(self) -> Dict:
+    def stats(self) -> dict:
         entries = self.store.all_entries(limit=10000)
-        by_lang: Dict[str, int] = {}
+        by_lang: dict[str, int] = {}
         for e in entries:
             by_lang[e.to_lang] = by_lang.get(e.to_lang, 0) + 1
         return {
@@ -593,5 +661,5 @@ class TranslationMemory:
             "recent": [e.to_dict() for e in self.store.all_entries(limit=5)],
         }
 
-    def export_entries(self, limit: int = 10000) -> List[dict]:
+    def export_entries(self, limit: int = 10000) -> list[dict]:
         return [e.to_dict() for e in self.store.all_entries(limit=limit)]

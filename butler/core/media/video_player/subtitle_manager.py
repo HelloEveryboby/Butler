@@ -13,35 +13,61 @@ class SubtitleManager:
 
     # 支持的字幕扩展名（按优先级排序）
     SUBTITLE_EXTENSIONS = [
-        '.ass',     # Advanced SubStation Alpha（高质量特效字幕）
-        '.ssa',     # SubStation Alpha
-        '.srt',     # SubRip（最常见）
-        '.vtt',     # WebVTT
-        '.sub',     # MicroDVD
-        '.idx',     # VobSub 索引
-        '.sup',     # PGS 字幕
-        '.lrc',     # 歌词
+        ".ass",  # Advanced SubStation Alpha（高质量特效字幕）
+        ".ssa",  # SubStation Alpha
+        ".srt",  # SubRip（最常见）
+        ".vtt",  # WebVTT
+        ".sub",  # MicroDVD
+        ".idx",  # VobSub 索引
+        ".sup",  # PGS 字幕
+        ".lrc",  # 歌词
     ]
 
     # 语言代码映射
     LANG_MAP = {
         # 中文
-        "chi": "中文", "zh": "中文", "chs": "简中", "cht": "繁中",
-        "zhs": "简中", "zht": "繁中", "简中": "简中", "繁中": "繁中",
-        "中文": "中文", "chinese": "中文", "mandarin": "中文",
-        "简体": "简中", "繁体": "繁中", "sc": "简中", "tc": "繁中",
+        "chi": "中文",
+        "zh": "中文",
+        "chs": "简中",
+        "cht": "繁中",
+        "zhs": "简中",
+        "zht": "繁中",
+        "简中": "简中",
+        "繁中": "繁中",
+        "中文": "中文",
+        "chinese": "中文",
+        "mandarin": "中文",
+        "简体": "简中",
+        "繁体": "繁中",
+        "sc": "简中",
+        "tc": "繁中",
         # 英文
-        "eng": "英语", "en": "英语", "english": "英语",
+        "eng": "英语",
+        "en": "英语",
+        "english": "英语",
         # 日语
-        "jpn": "日语", "ja": "日语", "japanese": "日语", "日语": "日语", "日文": "日语",
+        "jpn": "日语",
+        "ja": "日语",
+        "japanese": "日语",
+        "日语": "日语",
+        "日文": "日语",
         # 韩语
-        "kor": "韩语", "ko": "韩语", "korean": "韩语", "韩语": "韩语",
+        "kor": "韩语",
+        "ko": "韩语",
+        "korean": "韩语",
+        "韩语": "韩语",
         # 法语
-        "fre": "法语", "fr": "法语", "french": "法语",
+        "fre": "法语",
+        "fr": "法语",
+        "french": "法语",
         # 德语
-        "ger": "德语", "de": "德语", "german": "德语",
+        "ger": "德语",
+        "de": "德语",
+        "german": "德语",
         # 西班牙语
-        "spa": "西语", "es": "西语", "spanish": "西语",
+        "spa": "西语",
+        "es": "西语",
+        "spanish": "西语",
     }
 
     def find_subtitles(self, video_path: str) -> list[dict]:
@@ -73,15 +99,17 @@ class SubtitleManager:
                 # 提取语言标签
                 remaining = f.stem.replace(video_stem, "").strip(".")
                 lang = self._detect_language(remaining)
-                results.append({
-                    "path": str(f),
-                    "filename": f.name,
-                    "language": lang,
-                    "language_code": remaining or "und",
-                    "codec": ext.lstrip('.').lower(),
-                    "is_external": True,
-                    "source": "same_dir",
-                })
+                results.append(
+                    {
+                        "path": str(f),
+                        "filename": f.name,
+                        "language": lang,
+                        "language_code": remaining or "und",
+                        "codec": ext.lstrip(".").lower(),
+                        "is_external": True,
+                        "source": "same_dir",
+                    }
+                )
 
         # 2. subtitles/ 和 subs/ 子目录
         for sub_dir_name in ["subtitles", "subs", "Subs", "Subtitles"]:
@@ -91,15 +119,17 @@ class SubtitleManager:
                     if f.suffix.lower() in self.SUBTITLE_EXTENSIONS and video_stem in f.stem:
                         remaining = f.stem.replace(video_stem, "").strip(".")
                         lang = self._detect_language(remaining)
-                        results.append({
-                            "path": str(f),
-                            "filename": f.name,
-                            "language": lang,
-                            "language_code": remaining or "und",
-                            "codec": f.suffix.lstrip('.').lower(),
-                            "is_external": True,
-                            "source": sub_dir_name,
-                        })
+                        results.append(
+                            {
+                                "path": str(f),
+                                "filename": f.name,
+                                "language": lang,
+                                "language_code": remaining or "und",
+                                "codec": f.suffix.lstrip(".").lower(),
+                                "is_external": True,
+                                "source": sub_dir_name,
+                            }
+                        )
 
         # 按语言偏好排序
         results.sort(key=lambda x: self._sort_key(x["language"]))
@@ -124,8 +154,7 @@ class SubtitleManager:
         priority = {"简中": 0, "繁中": 1, "中文": 2, "英语": 3, "日语": 4, "韩语": 5}
         return priority.get(lang, 99)
 
-    def get_preferred_subtitle(self, video_path: str,
-                                preferred_lang: str = "chi") -> str | None:
+    def get_preferred_subtitle(self, video_path: str, preferred_lang: str = "chi") -> str | None:
         """
         获取首选字幕文件路径。
         :param video_path: 视频文件路径

@@ -122,8 +122,13 @@ class ScanPanel(Vertical):
         with Horizontal():
             yield Input(placeholder="图片路径，多个用逗号分隔", id="scan-paths")
             yield Select(
-                [("彩色", "color"), ("灰度", "gray"), ("黑白", "bw"),
-                 ("铅笔", "pencil"), ("碳笔", "charcoal")],
+                [
+                    ("彩色", "color"),
+                    ("灰度", "gray"),
+                    ("黑白", "bw"),
+                    ("铅笔", "pencil"),
+                    ("碳笔", "charcoal"),
+                ],
                 value="color",
                 id="scan-mode",
             )

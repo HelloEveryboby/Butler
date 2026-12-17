@@ -1,6 +1,7 @@
 import os
-import sys
+
 from playwright.sync_api import sync_playwright
+
 
 def run_cuj(page):
     # Enable console log forwarding
@@ -89,8 +90,12 @@ def run_cuj(page):
     page.wait_for_timeout(1000)
 
     # Print state of memos overlay and editor container
-    overlay_hidden = page.evaluate("document.getElementById('memos-overlay').classList.contains('hidden')")
-    editor_hidden = page.evaluate("document.getElementById('memo-editor-container').classList.contains('hidden')")
+    overlay_hidden = page.evaluate(
+        "document.getElementById('memos-overlay').classList.contains('hidden')"
+    )
+    editor_hidden = page.evaluate(
+        "document.getElementById('memo-editor-container').classList.contains('hidden')"
+    )
     print(f"DEBUG BEFORE CLICK: overlay_hidden={overlay_hidden}, editor_hidden={editor_hidden}")
 
     # 5. Open New Memo Editor
@@ -98,13 +103,21 @@ def run_cuj(page):
     page.wait_for_timeout(1000)
 
     # Print state of editor container after click
-    editor_hidden_after = page.evaluate("document.getElementById('memo-editor-container').classList.contains('hidden')")
-    editor_style_display = page.evaluate("document.getElementById('memo-editor-container').style.display")
-    print(f"DEBUG AFTER CLICK: editor_hidden_after={editor_hidden_after}, editor_style_display={editor_style_display}")
+    editor_hidden_after = page.evaluate(
+        "document.getElementById('memo-editor-container').classList.contains('hidden')"
+    )
+    editor_style_display = page.evaluate(
+        "document.getElementById('memo-editor-container').style.display"
+    )
+    print(
+        f"DEBUG AFTER CLICK: editor_hidden_after={editor_hidden_after}, editor_style_display={editor_style_display}"
+    )
 
     # 6. Fill in text with markdown and tag
     # Use force parameter or set content directly if needed
-    page.evaluate("document.getElementById('memo-content-input').value = '### ⚡ 智能助理自愈引擎\\n当 Butler 核心逻辑在沙箱执行发生异常时，自愈系统会自动捕获并启动 LLM 修复方案，确保运行不中断。 #技术 #AI'")
+    page.evaluate(
+        "document.getElementById('memo-content-input').value = '### ⚡ 智能助理自愈引擎\\n当 Butler 核心逻辑在沙箱执行发生异常时，自愈系统会自动捕获并启动 LLM 修复方案，确保运行不中断。 #技术 #AI'"
+    )
     page.wait_for_timeout(800)
 
     # 7. Click on view modes (Gallery and Spatial)
@@ -121,12 +134,13 @@ def run_cuj(page):
     page.screenshot(path="/home/jules/verification/screenshots/verification.png")
     page.wait_for_timeout(1000)
 
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
             record_video_dir="/home/jules/verification/videos",
-            viewport={"width": 1200, "height": 800}
+            viewport={"width": 1200, "height": 800},
         )
         page = context.new_page()
         try:

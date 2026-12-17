@@ -48,12 +48,12 @@ def test_speed_matches_reference():
 
 
 def test_speed_clamped_and_quantized():
-    fast = measure("字" * 400, 10.0)      # 2400 字/分，离谱
-    slow = measure("字" * 20, 60.0)       # 20 字/分，也离谱
+    fast = measure("字" * 400, 10.0)  # 2400 字/分，离谱
+    slow = measure("字" * 20, 60.0)  # 20 字/分，也离谱
     assert speed_for(fast).speed == MAX_SPEED
     assert speed_for(slow).speed == MIN_SPEED
     assert speed_for(fast).clamped is True
-    mid = measure("字" * 264, 60.0)       # 264 字/分 ≈ 1.1
+    mid = measure("字" * 264, 60.0)  # 264 字/分 ≈ 1.1
     assert abs(speed_for(mid).speed * 20 - round(speed_for(mid).speed * 20)) < 1e-9
 
 

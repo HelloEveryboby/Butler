@@ -18,10 +18,10 @@ from enum import Enum
 class LinkTier(str, Enum):
     """由好到差的四档链路。"""
 
-    LAN_DIRECT = "lan_direct"      # 同一 Wi-Fi，设备与主机同网段，直连
-    LAN_RELAY = "lan_relay"        # Wi-Fi 但不同网，经公网中继
-    HOTSPOT = "hotspot"            # 手机热点（设备连手机）
-    ESIM = "esim"                  # 蜂窝（V2 无硬件）
+    LAN_DIRECT = "lan_direct"  # 同一 Wi-Fi，设备与主机同网段，直连
+    LAN_RELAY = "lan_relay"  # Wi-Fi 但不同网，经公网中继
+    HOTSPOT = "hotspot"  # 手机热点（设备连手机）
+    ESIM = "esim"  # 蜂窝（V2 无硬件）
 
 
 #: 选路顺序，越靠前越优先；也是固件 link_policy.c 的对齐依据。
@@ -37,7 +37,7 @@ HARDWARE_CAPABILITIES: dict[LinkTier, bool] = {
     LinkTier.LAN_DIRECT: True,
     LinkTier.LAN_RELAY: True,
     LinkTier.HOTSPOT: True,
-    LinkTier.ESIM: False,          # M35 V2 无 modem / SIM
+    LinkTier.ESIM: False,  # M35 V2 无 modem / SIM
 }
 
 #: 各档的定性说明，既用于日志也用于给用户的解释。
@@ -101,8 +101,9 @@ class LinkPlan:
         return head + "；跳过：" + "、".join(t.value for t in self.skipped)
 
 
-def plan(available: list[LinkTier | str] | None,
-         capabilities: dict[LinkTier, bool] | None = None) -> LinkPlan:
+def plan(
+    available: list[LinkTier | str] | None, capabilities: dict[LinkTier, bool] | None = None
+) -> LinkPlan:
     """给出选路方案：按优先级排序，并记录因硬件不支持被跳过的档。"""
     caps = HARDWARE_CAPABILITIES if capabilities is None else capabilities
     present = [LinkTier(t) for t in (available or [])]
@@ -131,9 +132,12 @@ def same_subnet(ip_a: str, ip_b: str, prefix_len: int = 24) -> bool:
     return (a[full] & mask) == (b[full] & mask)
 
 
-def tier_for(ip_device: str, ip_host: str, on_hotspot: bool = False,
-             prefix_len: int = 24) -> LinkTier:
+def tier_for(
+    ip_device: str, ip_host: str, on_hotspot: bool = False, prefix_len: int = 24
+) -> LinkTier:
     """由设备/主机地址推断当前属于哪一档。"""
     if on_hotspot:
         return LinkTier.HOTSPOT
-    return LinkTier.LAN_DIRECT if same_subnet(ip_device, ip_host, prefix_len) else LinkTier.LAN_RELAY
+    return (
+        LinkTier.LAN_DIRECT if same_subnet(ip_device, ip_host, prefix_len) else LinkTier.LAN_RELAY
+    )

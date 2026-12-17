@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Butler TUI - Terminal User Interface for Butler AI Assistant.
 
 惰性导出：仅在真正启动 TUI 时才加载 textual，避免命令目录等纯数据模块

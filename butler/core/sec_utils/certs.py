@@ -1,11 +1,13 @@
-import os
 import datetime
 import logging
+import os
 from pathlib import Path
+
 from cryptography import x509
-from cryptography.x509.oid import NameOID
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.x509.oid import NameOID
+
 from butler.core.constants import DATA_DIR
 
 logger = logging.getLogger("CertGenerator")
@@ -13,6 +15,7 @@ logger = logging.getLogger("CertGenerator")
 CERTS_DIR = DATA_DIR / "system_data" / "certs"
 CERT_FILE = CERTS_DIR / "cert.pem"
 KEY_FILE = CERTS_DIR / "key.pem"
+
 
 def generate_self_signed_cert(force: bool = False) -> tuple[Path, Path]:
     """
@@ -24,32 +27,36 @@ def generate_self_signed_cert(force: bool = False) -> tuple[Path, Path]:
         logger.info(f"Existing SSL certificates found at {CERTS_DIR}.")
         return CERT_FILE, KEY_FILE
 
-    logger.info("Generating new self-signed RSA-4096 certificate for secure local communications...")
+    logger.info(
+        "Generating new self-signed RSA-4096 certificate for secure local communications..."
+    )
     CERTS_DIR.mkdir(parents=True, exist_ok=True)
 
     # 1. Generate Private Key
-    private_key = rsa.generate_private_key(
-        public_exponent=65537,
-        key_size=4096
-    )
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=4096)
 
     # 2. Setup Subject and Issuer names
-    subject = issuer = x509.Name([
-        x509.NameAttribute(NameOID.COUNTRY_NAME, "CN"),
-        x509.NameAttribute(NameOID.STATE_OR_PROVINCE_NAME, "Beijing"),
-        x509.NameAttribute(NameOID.LOCALITY_NAME, "Beijing"),
-        x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Butler"),
-        x509.NameAttribute(NameOID.COMMON_NAME, "localhost"),
-    ])
+    subject = issuer = x509.Name(
+        [
+            x509.NameAttribute(NameOID.COUNTRY_NAME, "CN"),
+            x509.NameAttribute(NameOID.STATE_OR_PROVINCE_NAME, "Beijing"),
+            x509.NameAttribute(NameOID.LOCALITY_NAME, "Beijing"),
+            x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Butler"),
+            x509.NameAttribute(NameOID.COMMON_NAME, "localhost"),
+        ]
+    )
 
     # 3. Setup SAN (Subject Alternative Name)
     alt_names = [
         x509.DNSName("localhost"),
         x509.DNSName("butler.local"),
-        x509.IPAddress(datetime.datetime.strptime("127.0.0.1", "%d.%m.%Y")), # Dummy but let's use dns or correct IP formatting
+        x509.IPAddress(
+            datetime.datetime.strptime("127.0.0.1", "%d.%m.%Y")
+        ),  # Dummy but let's use dns or correct IP formatting
     ]
     # Correct way to create IP SANs:
     import ipaddress
+
     alt_names = [
         x509.DNSName("localhost"),
         x509.DNSName("butler.local"),
@@ -66,7 +73,7 @@ def generate_self_signed_cert(force: bool = False) -> tuple[Path, Path]:
         .public_key(private_key.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(now)
-        .not_valid_after(now + datetime.timedelta(days=3650)) # 10 years validity
+        .not_valid_after(now + datetime.timedelta(days=3650))  # 10 years validity
         .add_extension(
             x509.SubjectAlternativeName(alt_names),
             critical=False,
@@ -80,15 +87,13 @@ def generate_self_signed_cert(force: bool = False) -> tuple[Path, Path]:
             private_key.private_bytes(
                 encoding=serialization.Encoding.PEM,
                 format=serialization.PrivateFormat.TraditionalOpenSSL,
-                encryption_algorithm=serialization.NoEncryption()
+                encryption_algorithm=serialization.NoEncryption(),
             )
         )
 
     # 6. Write Certificate
     with open(CERT_FILE, "wb") as f:
-        f.write(
-            cert.public_bytes(serialization.Encoding.PEM)
-        )
+        f.write(cert.public_bytes(serialization.Encoding.PEM))
 
     logger.info(f"Successfully generated RSA-4096 certificate and private key at {CERTS_DIR}")
 

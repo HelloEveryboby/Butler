@@ -1,20 +1,22 @@
-import os
 import json
-import time
-import datetime
-import threading
+import os
 import random
+import threading
+import time
 from pathlib import Path
-from package.core_utils.log_manager import LogManager
+
 from butler.core.battery_manager import battery_manager
+from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger("cron_scheduler")
+
 
 class CronScheduler:
     """
     Butler Cron 调度器 (Cron Scheduler)
     支持持久化任务、多实例锁、以及电池感知的抖动 (Jitter) 机制。
     """
+
     def __init__(self, tasks_file="data/scheduled_tasks.json", lock_file="data/.cron_lock"):
         self.tasks_file = Path(tasks_file)
         self.lock_file = Path(lock_file)
@@ -29,7 +31,7 @@ class CronScheduler:
     def _load_tasks(self):
         if self.tasks_file.exists():
             try:
-                with open(self.tasks_file, 'r', encoding='utf-8') as f:
+                with open(self.tasks_file, encoding="utf-8") as f:
                     self.tasks = json.load(f)
             except Exception as e:
                 logger.error(f"加载任务失败: {e}")
@@ -37,7 +39,7 @@ class CronScheduler:
 
     def _save_tasks(self):
         try:
-            with open(self.tasks_file, 'w', encoding='utf-8') as f:
+            with open(self.tasks_file, "w", encoding="utf-8") as f:
                 json.dump(self.tasks, f, indent=4, ensure_ascii=False)
         except Exception as e:
             logger.error(f"保存任务失败: {e}")
@@ -65,7 +67,7 @@ class CronScheduler:
                     "permanent": permanent,
                     "recurring": recurring,
                     "last_run": 0,
-                    "next_run": now + interval_seconds
+                    "next_run": now + interval_seconds,
                 }
             self._save_tasks()
 
@@ -78,10 +80,11 @@ class CronScheduler:
                 if time.time() - mtime > 3600:
                     self.lock_file.unlink()
                 else:
-                    with open(self.lock_file, 'r') as f:
+                    with open(self.lock_file) as f:
                         owner_pid = f.read().strip()
                         if owner_pid != current_pid:
                             import psutil
+
                             if not psutil.pid_exists(int(owner_pid)):
                                 self.lock_file.unlink()
                             else:
@@ -90,14 +93,15 @@ class CronScheduler:
                 pass
 
         try:
-            with open(self.lock_file, 'w') as f:
+            with open(self.lock_file, "w") as f:
                 f.write(current_pid)
             return True
         except Exception:
             return False
 
     def start(self):
-        if self.running: return
+        if self.running:
+            return
         self.running = True
         self.thread = threading.Thread(target=self._run_loop, daemon=True)
         self.thread.start()
@@ -107,10 +111,11 @@ class CronScheduler:
         self.running = False
         if self.lock_file.exists():
             try:
-                with open(self.lock_file, 'r') as f:
+                with open(self.lock_file) as f:
                     if f.read().strip() == str(os.getpid()):
                         self.lock_file.unlink()
-            except Exception: pass
+            except Exception:
+                pass
 
     def _run_loop(self):
         while self.running:
@@ -134,6 +139,7 @@ class CronScheduler:
 
                     # 执行任务 (触发事件总线)
                     from butler.core.event_bus import event_bus
+
                     logger.info(f"触发定时任务: {task_id}")
                     event_bus.emit(f"cron:{task_id}")
 
@@ -145,5 +151,6 @@ class CronScheduler:
 
             if tasks_modified:
                 self._save_tasks()
+
 
 cron_scheduler = CronScheduler()

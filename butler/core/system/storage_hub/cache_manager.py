@@ -26,7 +26,7 @@ class MetaCache:
         with sqlite3.connect(self.db_path) as conn:
             row = conn.execute(
                 "SELECT file_data FROM file_cache WHERE drive_id = ? AND parent_path = ?",
-                (drive_id, parent_path)
+                (drive_id, parent_path),
             ).fetchone()
             if row:
                 return json.loads(row[0])
@@ -36,5 +36,5 @@ class MetaCache:
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
                 "INSERT OR REPLACE INTO file_cache (drive_id, parent_path, file_data, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)",
-                (drive_id, parent_path, json.dumps(files))
+                (drive_id, parent_path, json.dumps(files)),
             )

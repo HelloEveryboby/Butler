@@ -19,7 +19,7 @@ def _parse_packet(packet_data: bytes) -> dict:
         ip_header = packet_data[0:20]
         version_ihl = ip_header[0]
         ip_version = version_ihl >> 4
-        ihl = version_ihl & 0x0F
+        version_ihl & 0x0F
 
         if ip_version != 4:
             return {"error": "Not IPv4", "ip_version": ip_version}
@@ -132,9 +132,7 @@ class TrafficService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def analyze_packets(
-        self, packet_data_list: list[str], user_id: int
-    ) -> dict:
+    async def analyze_packets(self, packet_data_list: list[str], user_id: int) -> dict:
         """分析数据包"""
         parsed_packets = []
         for data in packet_data_list:

@@ -1,9 +1,12 @@
-import pytest
-import sys
 import shutil
+import sys
 import tempfile
 from pathlib import Path
+
+import pytest
+
 from butler.core.skill_manager import SkillManager
+
 
 @pytest.fixture
 def temp_skills_dir():
@@ -13,13 +16,15 @@ def temp_skills_dir():
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
+
 def test_skill_discovery_and_schema(temp_skills_dir):
     # 1. Create a mock valid skill with SKILL.md
     valid_skill_dir = temp_skills_dir / "test_valid_skill"
     valid_skill_dir.mkdir(parents=True)
 
     skill_md = valid_skill_dir / "SKILL.md"
-    skill_md.write_text("""---
+    skill_md.write_text(
+        """---
 name: test_valid_skill
 description: A test valid skill for unit testing
 parameters:
@@ -28,12 +33,17 @@ parameters:
     description: Search query
 ---
 # Test Valid Skill Body
-""", encoding="utf-8")
+""",
+        encoding="utf-8",
+    )
 
     main_py = valid_skill_dir / "main.py"
-    main_py.write_text("""def handle_request(action, **kwargs):
+    main_py.write_text(
+        """def handle_request(action, **kwargs):
     return {"status": "ok", "action": action}
-""", encoding="utf-8")
+""",
+        encoding="utf-8",
+    )
 
     sm = SkillManager(skills_dir=temp_skills_dir)
     sm.load_skills()
@@ -49,19 +59,26 @@ parameters:
     assert tools[0]["function"]["description"] == "A test valid skill for unit testing"
     assert "query" in tools[0]["function"]["parameters"]["properties"]
 
+
 def test_skill_unload_and_sys_modules_purge(temp_skills_dir):
     skill_dir = temp_skills_dir / "test_purge_skill"
     skill_dir.mkdir(parents=True)
 
-    (skill_dir / "SKILL.md").write_text("""---
+    (skill_dir / "SKILL.md").write_text(
+        """---
 name: test_purge_skill
 description: Test skill for sys.modules purging
 ---
-""", encoding="utf-8")
+""",
+        encoding="utf-8",
+    )
 
-    (skill_dir / "main.py").write_text("""def handle_request(action, **kwargs):
+    (skill_dir / "main.py").write_text(
+        """def handle_request(action, **kwargs):
     return "purged_result"
-""", encoding="utf-8")
+""",
+        encoding="utf-8",
+    )
 
     sm = SkillManager(skills_dir=temp_skills_dir)
     sm.load_skills()
@@ -75,20 +92,27 @@ description: Test skill for sys.modules purging
     assert "test_purge_skill" not in sm.manifests
     assert "skills.test_purge_skill" not in sys.modules
 
+
 def test_bad_skill_error_isolation(temp_skills_dir):
     skill_dir = temp_skills_dir / "bad_skill"
     skill_dir.mkdir(parents=True)
 
-    (skill_dir / "SKILL.md").write_text("""---
+    (skill_dir / "SKILL.md").write_text(
+        """---
 name: bad_skill
 description: A faulty skill with broken python code
 ---
-""", encoding="utf-8")
+""",
+        encoding="utf-8",
+    )
 
     # Broken python code syntax
-    (skill_dir / "main.py").write_text("""def handle_request(action, **kwargs
+    (skill_dir / "main.py").write_text(
+        """def handle_request(action, **kwargs
     syntax error here!
-""", encoding="utf-8")
+""",
+        encoding="utf-8",
+    )
 
     sm = SkillManager(skills_dir=temp_skills_dir)
     sm.load_skills()

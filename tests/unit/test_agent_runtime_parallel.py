@@ -174,7 +174,11 @@ def test_tool_timeout_does_not_block_other_results():
 
     assert result["stop_reason"] == "end_turn"
 
-    tool_events = {e.data["tool_call_id"]: e for e in result["events"] if e.type.value in ("tool_result", "tool_error")}
+    tool_events = {
+        e.data["tool_call_id"]: e
+        for e in result["events"]
+        if e.type.value in ("tool_result", "tool_error")
+    }
     assert tool_events["slow"].data["success"] is False
     assert "timed out" in tool_events["slow"].data["error"]
     assert tool_events["fast"].data["success"] is True

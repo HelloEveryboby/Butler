@@ -137,9 +137,7 @@ def test_cron_rejects_bad_expressions(expr, code):
 
 
 def test_schedule_respects_its_own_timezone():
-    plan = Schedule.from_dict(
-        {"kind": DAILY, "at": "09:00", "timezone": "America/New_York"}
-    )
+    plan = Schedule.from_dict({"kind": DAILY, "at": "09:00", "timezone": "America/New_York"})
     now = datetime(2026, 12, 17, 12, 0, tzinfo=timezone.utc)
     nxt = plan.next_after(now)
     assert nxt.astimezone(ZoneInfo("America/New_York")).hour == 9
@@ -147,9 +145,7 @@ def test_schedule_respects_its_own_timezone():
 
 
 def test_dst_transition_keeps_wall_clock_hour():
-    plan = Schedule.from_dict(
-        {"kind": DAILY, "at": "09:00", "timezone": "America/New_York"}
-    )
+    plan = Schedule.from_dict({"kind": DAILY, "at": "09:00", "timezone": "America/New_York"})
     # 2027-03-14 美国进入夏令时
     before = datetime(2027, 3, 13, 12, 0, tzinfo=ZoneInfo("America/New_York"))
     nxt = plan.next_after(before)
@@ -208,18 +204,10 @@ def test_round_trip_to_dict():
 def test_describe_is_human_readable():
     assert "09:00" in Schedule.from_dict({"kind": DAILY, "at": "09:00"}).describe()
     assert "工作日" in Schedule.from_dict({"kind": WEEKDAYS, "at": "09:00"}).describe()
-    assert "周三" in Schedule.from_dict(
-        {"kind": WEEKLY, "weekdays": [2], "at": "18:30"}
-    ).describe()
-    assert "每月 1 日" in Schedule.from_dict(
-        {"kind": MONTHLY, "day": 1, "at": "08:00"}
-    ).describe()
-    assert "0 9 * * 1-5" in Schedule.from_dict(
-        {"kind": CRON, "expr": "0 9 * * 1-5"}
-    ).describe()
-    assert "一次" in Schedule.from_dict(
-        {"kind": ONCE, "at": "2026-12-18 09:00"}
-    ).describe()
+    assert "周三" in Schedule.from_dict({"kind": WEEKLY, "weekdays": [2], "at": "18:30"}).describe()
+    assert "每月 1 日" in Schedule.from_dict({"kind": MONTHLY, "day": 1, "at": "08:00"}).describe()
+    assert "0 9 * * 1-5" in Schedule.from_dict({"kind": CRON, "expr": "0 9 * * 1-5"}).describe()
+    assert "一次" in Schedule.from_dict({"kind": ONCE, "at": "2026-12-18 09:00"}).describe()
 
 
 def test_occurrences_between_counts_missed_periods():

@@ -83,15 +83,19 @@ def main():
         tasks = dm.get_all_tasks()
         speed = dm.get_speed()
 
-        print(f"\n📥 下载速度: {_human(speed['download_speed'])}/s  "
-              f"上传: {_human(speed['upload_speed'])}/s\n")
+        print(
+            f"\n📥 下载速度: {_human(speed['download_speed'])}/s  "
+            f"上传: {_human(speed['upload_speed'])}/s\n"
+        )
 
         if tasks["active"]:
             print("▶ 正在下载:")
             for t in tasks["active"]:
                 print(f"  [{t['progress']:.1f}%] {t['filename']}")
-                print(f"    {_human(t['completed_length'])}/{t['total_human']}  "
-                      f"{t['speed_human']}  剩余 {t['remaining_human']}")
+                print(
+                    f"    {_human(t['completed_length'])}/{t['total_human']}  "
+                    f"{t['speed_human']}  剩余 {t['remaining_human']}"
+                )
         if tasks["waiting"]:
             print("\n⏳ 等待中:")
             for t in tasks["waiting"]:
@@ -108,7 +112,9 @@ def main():
         speed = dm.get_speed()
         print(f"下载: {_human(speed['download_speed'])}/s")
         print(f"上传: {_human(speed['upload_speed'])}/s")
-        print(f"活跃: {speed['num_active']}  等待: {speed['num_waiting']}  已完成: {speed['num_stopped']}")
+        print(
+            f"活跃: {speed['num_active']}  等待: {speed['num_waiting']}  已完成: {speed['num_stopped']}"
+        )
 
     elif args.command == "pause":
         print("已暂停" if dm.pause(args.gid) else "暂停失败")
@@ -127,7 +133,7 @@ def main():
 def _human(size: int) -> str:
     if size <= 0:
         return "0 B"
-    for unit in ['B', 'KB', 'MB', 'GB']:
+    for unit in ["B", "KB", "MB", "GB"]:
         if size < 1024:
             return f"{size:.1f} {unit}"
         size /= 1024

@@ -44,7 +44,9 @@ def cmd_install(args: argparse.Namespace) -> int:
         for kind in ("skills", "commands", "agents")
         if assets.get(kind)
     )
-    print(f"installed: {marker.get('name')}  v{marker.get('version') or '?'}  [{marker.get('type')}]")
+    print(
+        f"installed: {marker.get('name')}  v{marker.get('version') or '?'}  [{marker.get('type')}]"
+    )
     print(f"  assets: {summary or '(无声明式资产)'}")
     print("  note: hooks / .mcp.json 仅登记不执行（dsh.allow_hooks=false）")
     return 0

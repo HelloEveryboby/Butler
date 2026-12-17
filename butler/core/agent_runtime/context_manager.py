@@ -22,8 +22,9 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from enum import Enum
-from typing import Any, Callable
+from typing import Any
 
 from .condenser import BudgetCondenser, Condenser
 from .types import ConversationState, Message
@@ -143,9 +144,7 @@ class ContextManager:
             "original_tokens": original_tokens,
             "new_tokens": new_tokens,
             "reduction_pct": (
-                round((1 - new_tokens / original_tokens) * 100, 1)
-                if original_tokens > 0
-                else 0
+                round((1 - new_tokens / original_tokens) * 100, 1) if original_tokens > 0 else 0
             ),
         }
 
@@ -153,9 +152,7 @@ class ContextManager:
         logger.info(f"Compaction complete: {result}")
         return result
 
-    def force_compact(
-        self, state: ConversationState, stage: CompactionStage
-    ) -> dict[str, Any]:
+    def force_compact(self, state: ConversationState, stage: CompactionStage) -> dict[str, Any]:
         """强制执行压缩（忽略阈值检查）。"""
         return self.compact(state, stage)
 
@@ -245,9 +242,7 @@ class ContextManager:
 
         # 对所有非系统消息生成 Context Card
         if non_system:
-            condenser = BudgetCondenser(
-                llm_summarize_handler=self._llm_summarize_handler
-            )
+            condenser = BudgetCondenser(llm_summarize_handler=self._llm_summarize_handler)
             card = condenser._build_context_card(non_system)
             if card is not None:
                 result.append(card)

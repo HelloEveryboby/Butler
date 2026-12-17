@@ -5,7 +5,7 @@ import webbrowser
 from pathlib import Path
 
 # Configure logging
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("DocumentStudio")
 
 # Add project root to path for correct importing
@@ -15,6 +15,7 @@ if str(project_root) not in sys.path:
 
 try:
     from flask import Flask, jsonify, render_template_string, request
+
     FLASK_AVAILABLE = True
 except ImportError:
     FLASK_AVAILABLE = False
@@ -43,7 +44,9 @@ def check_and_install_dependencies():
 def create_app():
     if not FLASK_AVAILABLE:
         # Emergency simple server using http.server if Flask is missing
-        logger.warning("Flask is not installed in the environment. Standalone mode cannot run Flask webserver.")
+        logger.warning(
+            "Flask is not installed in the environment. Standalone mode cannot run Flask webserver."
+        )
         return None
 
     app = Flask(__name__)
@@ -51,7 +54,7 @@ def create_app():
     # Load the gorgeous template content
     template_path = Path(__file__).resolve().parent / "templates" / "export_ui.html"
     if template_path.exists():
-        with open(template_path, encoding='utf-8') as f:
+        with open(template_path, encoding="utf-8") as f:
             template_content = f.read()
     else:
         template_content = "<h1>Butler Document Studio Template Not Found</h1>"
@@ -63,6 +66,7 @@ def create_app():
     @app.route("/api/convert", methods=["POST"])
     def convert_api():
         from butler.core.documents.format_convert import handle_request
+
         try:
             data = request.json or {}
             input_val = data.get("input")
@@ -71,25 +75,19 @@ def create_app():
             options = data.get("options", {})
 
             if not input_val or not to_fmt:
-                return jsonify({"status": "error", "error": "Missing parameters 'input' or 'to'"}), 400
+                return jsonify(
+                    {"status": "error", "error": "Missing parameters 'input' or 'to'"}
+                ), 400
 
             # Execute format conversion using handle_request with unpacked keyword arguments
             # to avoid Python keyword collision on "from"
-            kwargs = {
-                "input": input_val,
-                "from": from_fmt,
-                "to": to_fmt,
-                "options": options
-            }
+            kwargs = {"input": input_val, "from": from_fmt, "to": to_fmt, "options": options}
             res = handle_request(action="run", **kwargs)
 
             if isinstance(res, str) and res.startswith("Error:"):
                 return jsonify({"status": "error", "error": res})
 
-            return jsonify({
-                "status": "ok",
-                "base64": res
-            })
+            return jsonify({"status": "ok", "base64": res})
 
         except Exception as e:
             logger.error(f"API conversion failed: {e}", exc_info=True)

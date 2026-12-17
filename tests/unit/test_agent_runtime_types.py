@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from butler.core.agent_runtime.event_stream import EventStream
 from butler.core.agent_runtime.types import (
     ConversationState,
     Event,
@@ -23,12 +24,11 @@ from butler.core.agent_runtime.types import (
     ToolDefinition,
     ToolResult,
 )
-from butler.core.agent_runtime.event_stream import EventStream
-
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_tool_call(
     id: str = "call_001",
@@ -64,6 +64,7 @@ def _make_message(
 # EventType enum
 # ===========================================================================
 
+
 class TestEventType:
     def test_values(self):
         assert EventType.MESSAGE == "message"
@@ -87,6 +88,7 @@ class TestEventType:
 # PermissionLevel enum
 # ===========================================================================
 
+
 class TestPermissionLevel:
     def test_values(self):
         assert PermissionLevel.ALWAYS_ALLOW == "always_allow"
@@ -100,6 +102,7 @@ class TestPermissionLevel:
 # ===========================================================================
 # StopReason enum
 # ===========================================================================
+
 
 class TestStopReason:
     def test_values(self):
@@ -116,6 +119,7 @@ class TestStopReason:
 # ===========================================================================
 # ToolCall
 # ===========================================================================
+
 
 class TestToolCall:
     def test_creation(self):
@@ -182,6 +186,7 @@ class TestToolCall:
 # ===========================================================================
 # Message
 # ===========================================================================
+
 
 class TestMessage:
     def test_basic_creation(self):
@@ -320,6 +325,7 @@ class TestMessage:
 # ToolResult
 # ===========================================================================
 
+
 class TestToolResult:
     def test_creation_success(self):
         tr = ToolResult(tool_call_id="c1", content="file contents here")
@@ -366,6 +372,7 @@ class TestToolResult:
 # Event
 # ===========================================================================
 
+
 class TestEvent:
     def test_create(self):
         event = Event.create(EventType.MESSAGE, role="user", content="hi")
@@ -406,6 +413,7 @@ class TestEvent:
 # ===========================================================================
 # ToolDefinition
 # ===========================================================================
+
 
 class TestToolDefinition:
     def _minimal_schema(self) -> dict:
@@ -473,6 +481,7 @@ class TestToolDefinition:
 # ===========================================================================
 # ConversationState
 # ===========================================================================
+
 
 class TestConversationState:
     def test_empty_init(self):
@@ -649,6 +658,7 @@ class TestConversationState:
 # EventStream
 # ===========================================================================
 
+
 class TestEventStream:
     def test_init_default(self):
         es = EventStream()
@@ -805,7 +815,7 @@ class TestEventStream:
         loaded = EventStream.load_from_file(path)
 
         assert len(loaded) == len(events_to_save)
-        for orig, loaded_evt in zip(events_to_save, loaded.events):
+        for orig, loaded_evt in zip(events_to_save, loaded.events, strict=False):
             assert loaded_evt.id == orig.id
             assert loaded_evt.type == orig.type
             assert loaded_evt.data == orig.data
@@ -928,10 +938,7 @@ class TestEventStream:
                     )
                 )
 
-        threads = [
-            threading.Thread(target=worker, args=(tid,))
-            for tid in range(num_threads)
-        ]
+        threads = [threading.Thread(target=worker, args=(tid,)) for tid in range(num_threads)]
         for t in threads:
             t.start()
         for t in threads:

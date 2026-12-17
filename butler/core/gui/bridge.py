@@ -1,14 +1,15 @@
-import tkinter as tk
-from typing import Dict, Any, Callable
-from butler.core.gui.theme import UIThemeManager
+from collections.abc import Callable
+from typing import Any
+
 
 class FontScaler:
     """
     Utility class to calculate auto-scaled fonts based on custom scale factors and window width/height.
     Uses 'medium' as the reference layout.
     """
+
     @staticmethod
-    def get_auto_scaled_fonts(scale: float) -> Dict[str, Any]:
+    def get_auto_scaled_fonts(scale: float) -> dict[str, Any]:
         """
         Dynamically scale fonts based on standard reference widths.
         """
@@ -20,7 +21,7 @@ class FontScaler:
             "input_entry": 11,
             "buttons": 9,
             "user_prompt": 11,
-            "system_message": 11
+            "system_message": 11,
         }
 
         scaled_fonts = {}
@@ -45,6 +46,7 @@ class UIBridge:
     Unified UI Bridge to route Python UI events to modern or classic GUI renderers.
     Supports registration of listeners for screen updates, inputs, and state changes.
     """
+
     def __init__(self):
         self._listeners = {}
 
@@ -58,8 +60,8 @@ class UIBridge:
         """Publish a GUI/WebView update to registered renderers."""
         if event_type in self._listeners:
             for cb in self._listeners[event_type]:
-                try:
+                try:  # noqa: SIM105 - 回调边界吞异常，留注释比 suppress 更清楚
                     cb(*args, **kwargs)
-                except Exception as e:
-                    # Non-blocking GUI notification failure
+                except Exception:
+                    # 只在回调边界吞异常：渲染失败不该影响主流程
                     pass

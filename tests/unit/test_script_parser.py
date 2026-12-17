@@ -4,7 +4,7 @@ from butler.core.reading.script_parser import parse
 
 
 def test_dialogue_speaker_and_attribution_stripped():
-    segments = parse('小明说：“你好呀。”他抬起头，低声道：“我们走吧。”')
+    segments = parse("小明说：“你好呀。”他抬起头，低声道：“我们走吧。”")
     assert segments[0].speaker == "小明"
     assert segments[0].text == "你好呀。"
     # 引导语不应被朗读
@@ -13,7 +13,7 @@ def test_dialogue_speaker_and_attribution_stripped():
 
 
 def test_rate_hint_propagates_to_dialogue():
-    segments = parse('他低声道：“别出声。”')
+    segments = parse("他低声道：“别出声。”")
     dialogue = next(seg for seg in segments if seg.kind == "dialogue")
     assert dialogue.rate < 1.0
 

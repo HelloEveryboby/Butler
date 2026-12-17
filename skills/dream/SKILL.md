@@ -36,7 +36,7 @@ from butler.core.dream.butler_adapter import build_orchestrator, SkillAttemptAda
 
 adapter = SkillAttemptAdapter(generate=..., execute=..., score_of=...)
 orch = build_orchestrator(adapter.attempt)
-summary = orch.run(rounds=3)      # 在线探索 ⟲ 做梦，自动持久化历史
+summary = orch.run(rounds=3)  # 在线探索 ⟲ 做梦，自动持久化历史
 ```
 
 ## 管理命令

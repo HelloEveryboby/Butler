@@ -16,7 +16,6 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
 
 
 @dataclass
@@ -25,10 +24,10 @@ class Preset:
 
     id: str
     name: str
-    identity: str          # 身份设定
-    tone: str              # 语气 / 文风
-    terminology: str       # 术语倾向
-    rules: List[str] = field(default_factory=list)  # 数字/单位/代码等处理规则
+    identity: str  # 身份设定
+    tone: str  # 语气 / 文风
+    terminology: str  # 术语倾向
+    rules: list[str] = field(default_factory=list)  # 数字/单位/代码等处理规则
     builtin: bool = False  # 内置预设不可删除
 
     def render(self, target_lang_name: str = "目标语言") -> str:
@@ -55,7 +54,7 @@ class Preset:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Preset":
+    def from_dict(cls, data: dict) -> Preset:
         return cls(
             id=str(data["id"]),
             name=str(data.get("name", data["id"])),
@@ -68,7 +67,7 @@ class Preset:
 
 # ---------- 内置预设 ----------
 
-_BUILTIN_PRESETS: List[Preset] = [
+_BUILTIN_PRESETS: list[Preset] = [
     Preset(
         id="general",
         name="通用",
@@ -192,24 +191,25 @@ _BUILTIN_PRESETS: List[Preset] = [
 ]
 
 
-def builtin_presets() -> Dict[str, Preset]:
+def builtin_presets() -> dict[str, Preset]:
     return {p.id: p for p in _BUILTIN_PRESETS}
 
 
 # ---------- 预设仓库（内置 + 用户自定义） ----------
 
+
 class PresetStore:
     """预设仓库：内置预设 + data_dir/presets/ 下的用户自定义预设。"""
 
-    def __init__(self, presets_dir: Optional[str] = None):
+    def __init__(self, presets_dir: str | None = None):
         self.presets_dir = Path(presets_dir) if presets_dir else None
 
-    def _user_preset_files(self) -> List[Path]:
+    def _user_preset_files(self) -> list[Path]:
         if not self.presets_dir or not self.presets_dir.is_dir():
             return []
         return sorted(self.presets_dir.glob("*.json"))
 
-    def load(self) -> Dict[str, Preset]:
+    def load(self) -> dict[str, Preset]:
         """加载全部预设（内置 + 自定义，自定义同 id 覆盖内置）。"""
         presets = builtin_presets()
         for path in self._user_preset_files():
@@ -225,7 +225,7 @@ class PresetStore:
                 continue
         return presets
 
-    def get(self, preset_id: str) -> Optional[Preset]:
+    def get(self, preset_id: str) -> Preset | None:
         return self.load().get(preset_id)
 
     def save(self, preset: Preset) -> Path:
@@ -249,7 +249,7 @@ class PresetStore:
             return True
         return False
 
-    def export_json(self, preset_id: Optional[str] = None) -> str:
+    def export_json(self, preset_id: str | None = None) -> str:
         """导出为 JSON 字符串；不指定 id 则导出全部。"""
         presets = self.load()
         if preset_id is not None:
@@ -260,11 +260,11 @@ class PresetStore:
             data = [p.to_dict() for p in presets.values()]
         return json.dumps(data, ensure_ascii=False, indent=2)
 
-    def import_json(self, text: str, save: bool = True) -> List[Preset]:
+    def import_json(self, text: str, save: bool = True) -> list[Preset]:
         """从 JSON 字符串导入一个或多个预设。"""
         data = json.loads(text)
         items = data if isinstance(data, list) else [data]
-        imported: List[Preset] = []
+        imported: list[Preset] = []
         for item in items:
             p = Preset.from_dict(item)
             p.builtin = False
@@ -280,15 +280,16 @@ def _safe_filename(preset_id: str) -> str:
 
 # ---------- system prompt 组合 ----------
 
+
 def compose_system_prompt(
-    preset: Optional[Preset],
+    preset: Preset | None,
     glossary_rules: str = "",
     context_block: str = "",
     base_prompt: str = "",
     target_lang_name: str = "目标语言",
 ) -> str:
     """把「预设身份 + 术语约束 + 文档上下文」组合进最终 system prompt。"""
-    parts: List[str] = []
+    parts: list[str] = []
     if preset is not None:
         parts.append(preset.render(target_lang_name))
     if context_block:

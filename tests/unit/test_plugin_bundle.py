@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import json
 import shutil
 import tempfile
@@ -23,12 +22,17 @@ def bundle():
 
 
 def _make_dsh_bundle(root: Path):
-    (root / "package.json").write_text(json.dumps({
-        "name": "@acme/dsh-demo",
-        "version": "1.0.0",
-        "description": "demo plugin",
-        "dsh": {"bundle": {"patch": "./cordis.patch.yml"}},
-    }), encoding="utf-8")
+    (root / "package.json").write_text(
+        json.dumps(
+            {
+                "name": "@acme/dsh-demo",
+                "version": "1.0.0",
+                "description": "demo plugin",
+                "dsh": {"bundle": {"patch": "./cordis.patch.yml"}},
+            }
+        ),
+        encoding="utf-8",
+    )
 
     skill_dir = root / "skills" / "demo-skill"
     skill_dir.mkdir(parents=True)

@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 import math
 import re
-from typing import Any, Callable
+from collections.abc import Callable
 
 from .types import Message
 
@@ -29,13 +29,36 @@ logger = logging.getLogger(__name__)
 
 # ── 工具集分类（决定 tool_impact 分数）─────────────────────────────
 _WRITE_TOOLS = {
-    "write", "edit", "create", "delete", "remove", "move", "rename",
-    "mkdir", "rmdir", "patch", "apply", "save", "install", "execute",
-    "run", "bash", "shell",
+    "write",
+    "edit",
+    "create",
+    "delete",
+    "remove",
+    "move",
+    "rename",
+    "mkdir",
+    "rmdir",
+    "patch",
+    "apply",
+    "save",
+    "install",
+    "execute",
+    "run",
+    "bash",
+    "shell",
 }
 _READ_TOOLS = {
-    "read", "grep", "glob", "ls", "find", "search", "cat", "head",
-    "tail", "stat", "list",
+    "read",
+    "grep",
+    "glob",
+    "ls",
+    "find",
+    "search",
+    "cat",
+    "head",
+    "tail",
+    "stat",
+    "list",
 }
 
 # 文件路径正则：匹配 /path/to/file、\path\to\file、file.ext
@@ -61,9 +84,7 @@ def _estimate_tokens(messages: list[Message]) -> int:
         total_chars += len(m.content or "")
         for tc in m.tool_calls:
             # 工具调用的 name + arguments 也占 token
-            total_chars += len(tc.name) + sum(
-                len(str(v)) for v in tc.arguments.values()
-            )
+            total_chars += len(tc.name) + sum(len(str(v)) for v in tc.arguments.values())
     return total_chars // 4
 
 
@@ -95,10 +116,7 @@ class ImportanceScorer:
             total: 待压缩区间消息总数
         """
         # 1. recency：index 越大（越新）分越高
-        if total <= 1:
-            recency = 1.0
-        else:
-            recency = math.exp(-0.18 * (total - 1 - index))
+        recency = 1.0 if total <= 1 else math.exp(-0.18 * (total - 1 - index))
 
         # 2. role
         if msg.role == "system":
@@ -193,9 +211,7 @@ class BudgetCondenser(Condenser):
         target = self.target_tokens if self.target_tokens is not None else total_tokens
 
         over_tokens = total_tokens > target
-        over_count = (
-            self.max_messages is not None and msg_count > self.max_messages
-        )
+        over_count = self.max_messages is not None and msg_count > self.max_messages
         # 既不超预算也不超条数 → 原样返回
         if not over_tokens and not over_count:
             return list(messages)
@@ -205,7 +221,7 @@ class BudgetCondenser(Condenser):
         non_system = [m for m in messages if m.role != "system"]
 
         if len(non_system) > self.keep_recent:
-            recent = non_system[-self.keep_recent:]
+            recent = non_system[-self.keep_recent :]
             older = non_system[: -self.keep_recent]
         else:
             recent = non_system
@@ -216,10 +232,7 @@ class BudgetCondenser(Condenser):
             return list(messages)
 
         # 2. 打分并按分数降序排列
-        scored = [
-            (self._scorer.score(m, idx, len(older)), idx, m)
-            for idx, m in enumerate(older)
-        ]
+        scored = [(self._scorer.score(m, idx, len(older)), idx, m) for idx, m in enumerate(older)]
         scored_desc = sorted(scored, key=lambda t: (-t[0], t[1]))
 
         # 3. 计算预算
@@ -272,9 +285,7 @@ class BudgetCondenser(Condenser):
         if self._llm_summarize and len(dropped) >= 3:
             try:
                 history_text = "\n".join(
-                    f"[{m.role}]: {(m.content or '')[:400]}"
-                    for m in dropped
-                    if m.content
+                    f"[{m.role}]: {(m.content or '')[:400]}" for m in dropped if m.content
                 )
                 llm_summary = self._llm_summarize(history_text)
                 return Message(

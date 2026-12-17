@@ -33,9 +33,32 @@ METADATA_FILES = {"transcript.md", "user_notes.md", "metrics.json"}
 
 # 渲染为行内文本的扩展名
 TEXT_EXTENSIONS = {
-    ".txt", ".md", ".json", ".csv", ".py", ".js", ".ts", ".tsx", ".jsx",
-    ".yaml", ".yml", ".xml", ".html", ".css", ".sh", ".rb", ".go", ".rs",
-    ".java", ".c", ".cpp", ".h", ".hpp", ".sql", ".r", ".toml",
+    ".txt",
+    ".md",
+    ".json",
+    ".csv",
+    ".py",
+    ".js",
+    ".ts",
+    ".tsx",
+    ".jsx",
+    ".yaml",
+    ".yml",
+    ".xml",
+    ".html",
+    ".css",
+    ".sh",
+    ".rb",
+    ".go",
+    ".rs",
+    ".java",
+    ".c",
+    ".cpp",
+    ".h",
+    ".hpp",
+    ".sql",
+    ".r",
+    ".toml",
 }
 
 # 渲染为行内图像的扩展名
@@ -285,12 +308,15 @@ def generate_html(
 # HTTP 服务器 (仅使用标准库, 零依赖)
 # ---------------------------------------------------------------------------
 
+
 def _kill_port(port: int) -> None:
     """杀掉监听指定端口的任何进程。"""
     try:
         result = subprocess.run(
             ["lsof", "-ti", f":{port}"],
-            capture_output=True, text=True, timeout=5,
+            capture_output=True,
+            text=True,
+            timeout=5,
         )
         for pid_str in result.stdout.strip().split("\n"):
             if pid_str.strip():
@@ -302,6 +328,7 @@ def _kill_port(port: int) -> None:
         pass
     except FileNotFoundError:
         print("注意: 未找到 lsof，无法检查端口是否被占用", file=sys.stderr)
+
 
 class ReviewHandler(BaseHTTPRequestHandler):
     """提供审阅 HTML 并处理反馈保存。
@@ -362,7 +389,9 @@ class ReviewHandler(BaseHTTPRequestHandler):
                 data = json.loads(body)
                 if not isinstance(data, dict) or "reviews" not in data:
                     raise ValueError("预期包含 'reviews' 键的 JSON 对象")
-                self.feedback_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                self.feedback_path.write_text(
+                    json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+                )
                 resp = b'{"ok":true}'
                 self.send_response(200)
             except (json.JSONDecodeError, OSError, ValueError) as e:
@@ -386,15 +415,22 @@ def main() -> None:
     parser.add_argument("--port", "-p", type=int, default=3117, help="服务器端口 (默认: 3117)")
     parser.add_argument("--skill-name", "-n", type=str, default=None, help="页眉显示的技能名称")
     parser.add_argument(
-        "--previous-workspace", type=Path, default=None,
+        "--previous-workspace",
+        type=Path,
+        default=None,
         help="上一次迭代的工作空间路径 (显示旧输出和反馈作为上下文)",
     )
     parser.add_argument(
-        "--benchmark", type=Path, default=None,
+        "--benchmark",
+        type=Path,
+        default=None,
         help="要在 '基准测试' 标签页中显示的 benchmark.json 路径",
     )
     parser.add_argument(
-        "--static", "-s", type=Path, default=None,
+        "--static",
+        "-s",
+        type=Path,
+        default=None,
         help="将独立的 HTML 写入此路径，而不是启动服务器",
     )
     args = parser.parse_args()

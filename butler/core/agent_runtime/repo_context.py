@@ -31,14 +31,36 @@ DEFAULT_PROMPT_CHARS = 3500
 MAX_BUILD_CHARS = 20000
 
 SKIP_DIRS = {
-    ".git", "node_modules", "__pycache__", ".venv", "venv", "env", "target",
-    ".butler", "data", "logs", ".idea", ".vscode", ".mypy_cache", ".pytest_cache",
-    ".ruff_cache", "dist", "build", "htmlcov", ".eggs",
+    ".git",
+    "node_modules",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "env",
+    "target",
+    ".butler",
+    "data",
+    "logs",
+    ".idea",
+    ".vscode",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    "dist",
+    "build",
+    "htmlcov",
+    ".eggs",
 }
 
 ENTRY_CANDIDATES = (
-    "main.py", "app.py", "run.py", "server.py", "manage.py",
-    "butler/main.py", "butler/__main__.py", "src/main.py",
+    "main.py",
+    "app.py",
+    "run.py",
+    "server.py",
+    "manage.py",
+    "butler/main.py",
+    "butler/__main__.py",
+    "src/main.py",
 )
 
 DOC_CANDIDATES = ("README.md", "README.rst", "docs/README.md", "AGENTS.md")
@@ -49,7 +71,10 @@ def _git(root: Path, *args: str, timeout: float = 5.0) -> str:
     try:
         out = subprocess.run(
             ["git", "-C", str(root), *args],
-            capture_output=True, text=True, timeout=timeout, check=False,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
         )
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -98,8 +123,10 @@ def _tree_section(files: list[str], max_dirs: int = 18) -> str:
     ordered = sorted(buckets.items(), key=lambda kv: (-kv[1], kv[0]))[:max_dirs]
     if not ordered:
         return ""
-    lines = [f"- {name}/：{count} 个文件" if name != "(根目录)" else f"- 根目录：{count} 个文件"
-             for name, count in ordered]
+    lines = [
+        f"- {name}/：{count} 个文件" if name != "(根目录)" else f"- 根目录：{count} 个文件"
+        for name, count in ordered
+    ]
     return "\n".join(lines)
 
 
@@ -199,7 +226,9 @@ def _pack_paths(root: Path) -> tuple[Path, Path]:
     return base / PACK_FILENAME, base / META_FILENAME
 
 
-def load(root: Path, max_chars: int = DEFAULT_PROMPT_CHARS, force: bool = False) -> tuple[str, PackState]:
+def load(
+    root: Path, max_chars: int = DEFAULT_PROMPT_CHARS, force: bool = False
+) -> tuple[str, PackState]:
     """读取预热包；指纹不匹配或强制时重建。"""
     pack_path, meta_path = _pack_paths(root)
     current = fingerprint(root)
@@ -241,7 +270,9 @@ def _project_root() -> Path:
         return Path.cwd()
 
 
-def repo_context_block(root: Path | str | None = None, max_chars: int = DEFAULT_PROMPT_CHARS) -> str:
+def repo_context_block(
+    root: Path | str | None = None, max_chars: int = DEFAULT_PROMPT_CHARS
+) -> str:
     """给 system prompt 用的片段；任何异常都降级为空串，绝不阻断主循环。"""
     try:
         target = Path(root) if root else _project_root()
@@ -270,8 +301,10 @@ def main(argv: list[str] | None = None) -> int:
 
     root = Path(args.root) if args.root else _project_root()
     text, state = load(root, max_chars=MAX_BUILD_CHARS, force=args.rebuild)
-    print(f"[repo-context] {state.path} {'rebuilt' if state.built else 'cache-hit'} "
-          f"fingerprint={state.fingerprint} chars={state.chars}")
+    print(
+        f"[repo-context] {state.path} {'rebuilt' if state.built else 'cache-hit'} "
+        f"fingerprint={state.fingerprint} chars={state.chars}"
+    )
     if args.show:
         print(text)
     return 0

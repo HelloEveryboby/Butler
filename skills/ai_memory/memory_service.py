@@ -1,24 +1,23 @@
-# -*- coding: utf-8 -*-
 """
 AI Memory Service Core Engine
 提供 Markdown 存储、SQLite FTS5 索引、Zvec 向量检索以及 RRF (倒数排名融合) 混合搜索服务。
 """
 
+import datetime
+import json
+import logging
 import os
 import sqlite3
-import json
 import time
-import datetime
-import logging
-from typing import List, Dict, Any, Optional, Tuple
+from typing import Any
 
-from skills.ai_memory.data_model import (
-    MemoryDocument,
-    CREATE_MEMORIES_TABLE,
-    CREATE_MEMORIES_FTS_TABLE,
-    CREATE_FTS_TRIGGERS
-)
 from package.core_utils.embedding_utils import get_embedding
+from skills.ai_memory.data_model import (
+    CREATE_FTS_TRIGGERS,
+    CREATE_MEMORIES_FTS_TABLE,
+    CREATE_MEMORIES_TABLE,
+    MemoryDocument,
+)
 
 try:
     import zvec
@@ -32,7 +31,8 @@ class MemoryService:
     """
     AI 记忆服务核心引擎：支持项目级隔离与全局备用存储。
     """
-    def __init__(self, project_root: Optional[str] = None, api_key: Optional[str] = None):
+
+    def __init__(self, project_root: str | None = None, api_key: str | None = None):
         self.project_root = project_root or os.getcwd()
         self.api_key = api_key
         self.memory_dir = self._resolve_memory_dir()
@@ -83,8 +83,8 @@ class MemoryService:
                     zvec.FieldSchema("project", zvec.DataType.STRING),
                     zvec.FieldSchema("file_path", zvec.DataType.STRING),
                     zvec.FieldSchema("content", zvec.DataType.STRING),
-                    zvec.FieldSchema("timestamp", zvec.DataType.DOUBLE)
-                ]
+                    zvec.FieldSchema("timestamp", zvec.DataType.DOUBLE),
+                ],
             )
             self.zvec_collection = zvec.create_and_open(path=self.zvec_dir, schema=schema)
             self.zvec_enabled = True
@@ -120,12 +120,12 @@ class MemoryService:
 
         return file_path
 
-    def index_file(self, file_path: str) -> Optional[MemoryDocument]:
+    def index_file(self, file_path: str) -> MemoryDocument | None:
         """读取外部 Markdown 文件并建立索引"""
         if not os.path.exists(file_path):
             return None
 
-        with open(file_path, "r", encoding="utf-8") as f:
+        with open(file_path, encoding="utf-8") as f:
             raw_content = f.read()
 
         doc = MemoryDocument.from_markdown(raw_content, file_path=file_path)
@@ -151,14 +151,24 @@ class MemoryService:
         tags_json = json.dumps(doc.tags, ensure_ascii=False)
 
         cursor = self.conn.cursor()
-        cursor.execute("""
+        cursor.execute(
+            """
             INSERT OR REPLACE INTO memories (
                 id, title, project, file_path, content, session_summary, decisions, open_questions, tags, updated_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-        """, (
-            doc.doc_id, doc.title, doc.project, doc.file_path, doc.content,
-            doc.session_summary, decisions_json, questions_json, tags_json
-        ))
+        """,
+            (
+                doc.doc_id,
+                doc.title,
+                doc.project,
+                doc.file_path,
+                doc.content,
+                doc.session_summary,
+                decisions_json,
+                questions_json,
+                tags_json,
+            ),
+        )
         self.conn.commit()
 
     def _save_doc_to_zvec(self, doc: MemoryDocument):
@@ -167,7 +177,9 @@ class MemoryService:
             return
 
         try:
-            full_text = f"{doc.title}\n{doc.session_summary}\n{' '.join(doc.decisions)}\n{doc.content}"
+            full_text = (
+                f"{doc.title}\n{doc.session_summary}\n{' '.join(doc.decisions)}\n{doc.content}"
+            )
             emb = get_embedding(full_text, self.api_key, offline=(self.api_key is None))
             if emb is not None:
                 zdoc = zvec.Doc(
@@ -179,14 +191,14 @@ class MemoryService:
                         "project": doc.project,
                         "file_path": doc.file_path or "",
                         "content": doc.content,
-                        "timestamp": time.time()
-                    }
+                        "timestamp": time.time(),
+                    },
                 )
                 self.zvec_collection.insert([zdoc])
         except Exception as e:
             logger.warning(f"写入 Zvec 索引失败: {e}")
 
-    def fts_search(self, query: str, limit: int = 10) -> List[Dict[str, Any]]:
+    def fts_search(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
         """SQLite FTS5 全文搜索"""
         cursor = self.conn.cursor()
         clean_query = "".join(c if c.isalnum() or c.isspace() else " " for c in query).strip()
@@ -206,15 +218,21 @@ class MemoryService:
                 cursor.execute(sql, (clean_query, limit))
                 rows = cursor.fetchall()
                 for r in rows:
-                    results.append({
-                        "id": r[0], "title": r[1], "project": r[2], "file_path": r[3],
-                        "content": r[4], "session_summary": r[5],
-                        "decisions": json.loads(r[6] or "[]"),
-                        "open_questions": json.loads(r[7] or "[]"),
-                        "tags": json.loads(r[8] or "[]"),
-                        "created_at": r[9],
-                        "score": -float(r[10]) # bm25 lower is better
-                    })
+                    results.append(
+                        {
+                            "id": r[0],
+                            "title": r[1],
+                            "project": r[2],
+                            "file_path": r[3],
+                            "content": r[4],
+                            "session_summary": r[5],
+                            "decisions": json.loads(r[6] or "[]"),
+                            "open_questions": json.loads(r[7] or "[]"),
+                            "tags": json.loads(r[8] or "[]"),
+                            "created_at": r[9],
+                            "score": -float(r[10]),  # bm25 lower is better
+                        }
+                    )
             except Exception as e:
                 logger.warning(f"FTS5 检索异常，退回 LIKE 模糊搜素: {e}")
 
@@ -230,19 +248,25 @@ class MemoryService:
             cursor.execute(sql, (pat, pat, pat, limit))
             rows = cursor.fetchall()
             for r in rows:
-                results.append({
-                    "id": r[0], "title": r[1], "project": r[2], "file_path": r[3],
-                    "content": r[4], "session_summary": r[5],
-                    "decisions": json.loads(r[6] or "[]"),
-                    "open_questions": json.loads(r[7] or "[]"),
-                    "tags": json.loads(r[8] or "[]"),
-                    "created_at": r[9],
-                    "score": 1.0
-                })
+                results.append(
+                    {
+                        "id": r[0],
+                        "title": r[1],
+                        "project": r[2],
+                        "file_path": r[3],
+                        "content": r[4],
+                        "session_summary": r[5],
+                        "decisions": json.loads(r[6] or "[]"),
+                        "open_questions": json.loads(r[7] or "[]"),
+                        "tags": json.loads(r[8] or "[]"),
+                        "created_at": r[9],
+                        "score": 1.0,
+                    }
+                )
 
         return results
 
-    def vector_search(self, query: str, limit: int = 10) -> List[Dict[str, Any]]:
+    def vector_search(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
         """Zvec 向量语义搜索"""
         if not self.zvec_enabled or not self.zvec_collection:
             return []
@@ -272,21 +296,27 @@ class MemoryService:
             for d in zres:
                 r = doc_map.get(d.id)
                 if r:
-                    results.append({
-                        "id": r[0], "title": r[1], "project": r[2], "file_path": r[3],
-                        "content": r[4], "session_summary": r[5],
-                        "decisions": json.loads(r[6] or "[]"),
-                        "open_questions": json.loads(r[7] or "[]"),
-                        "tags": json.loads(r[8] or "[]"),
-                        "created_at": r[9],
-                        "score": float(d.score)
-                    })
+                    results.append(
+                        {
+                            "id": r[0],
+                            "title": r[1],
+                            "project": r[2],
+                            "file_path": r[3],
+                            "content": r[4],
+                            "session_summary": r[5],
+                            "decisions": json.loads(r[6] or "[]"),
+                            "open_questions": json.loads(r[7] or "[]"),
+                            "tags": json.loads(r[8] or "[]"),
+                            "created_at": r[9],
+                            "score": float(d.score),
+                        }
+                    )
             return results
         except Exception as e:
             logger.warning(f"Zvec 向量搜索失败: {e}")
             return []
 
-    def hybrid_search(self, query: str, limit: int = 5, k: float = 60.0) -> List[Dict[str, Any]]:
+    def hybrid_search(self, query: str, limit: int = 5, k: float = 60.0) -> list[dict[str, Any]]:
         """
         RRF (Reciprocal Rank Fusion) 倒数排名融合混合搜索：
         RRF_score(d) = sum( 1 / (k + rank(d)) )
@@ -295,8 +325,8 @@ class MemoryService:
         fts_items = self.fts_search(query, limit=limit * 2)
         vec_items = self.vector_search(query, limit=limit * 2)
 
-        rrf_scores: Dict[str, float] = {}
-        item_data: Dict[str, Dict[str, Any]] = {}
+        rrf_scores: dict[str, float] = {}
+        item_data: dict[str, dict[str, Any]] = {}
 
         # 累计 FTS5 排名得分
         for rank, item in enumerate(fts_items):
@@ -321,14 +351,35 @@ class MemoryService:
 
         return final_results
 
+    def recent(self, limit: int = 10) -> list[dict[str, Any]]:
+        """按更新时间倒序列出最近记忆（标题 + 摘要 + 文件路径）。"""
+        cursor = self.conn.cursor()
+        cursor.execute(
+            "SELECT id, title, project, file_path, session_summary, updated_at "
+            "FROM memories ORDER BY updated_at DESC LIMIT ?",
+            (int(limit),),
+        )
+        rows = cursor.fetchall()
+        return [
+            {
+                "id": row[0],
+                "title": row[1],
+                "project": row[2],
+                "file_path": row[3],
+                "summary": row[4],
+                "updated_at": row[5],
+            }
+            for row in rows
+        ]
+
     def create_handoff(
         self,
         project_name: str,
         session_summary: str,
-        decisions: List[str],
-        open_questions: List[str],
-        tags: Optional[List[str]] = None,
-        title: str = "Session Handoff"
+        decisions: list[str],
+        open_questions: list[str],
+        tags: list[str] | None = None,
+        title: str = "Session Handoff",
     ) -> MemoryDocument:
         """生成交接文件并持久化"""
         doc = MemoryDocument(
@@ -338,15 +389,15 @@ class MemoryService:
             decisions=decisions,
             open_questions=open_questions,
             tags=tags or ["handoff", "ai-session"],
-            content=f"# 交接记录: {title}\n\n## 会话摘要\n{session_summary}\n\n## 决议事项\n" +
-                    "\n".join(f"- {d}" for d in decisions) +
-                    "\n\n## 待决问题\n" +
-                    "\n".join(f"- {q}" for q in open_questions)
+            content=f"# 交接记录: {title}\n\n## 会话摘要\n{session_summary}\n\n## 决议事项\n"
+            + "\n".join(f"- {d}" for d in decisions)
+            + "\n\n## 待决问题\n"
+            + "\n".join(f"- {q}" for q in open_questions),
         )
         self.save_memory(doc)
         return doc
 
-    def get_latest_handoff(self, project_name: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    def get_latest_handoff(self, project_name: str | None = None) -> dict[str, Any] | None:
         """获取最近一次交接文档"""
         cursor = self.conn.cursor()
         if project_name:
@@ -373,10 +424,14 @@ class MemoryService:
             return None
 
         return {
-            "id": row[0], "title": row[1], "project": row[2], "file_path": row[3],
-            "content": row[4], "session_summary": row[5],
+            "id": row[0],
+            "title": row[1],
+            "project": row[2],
+            "file_path": row[3],
+            "content": row[4],
+            "session_summary": row[5],
             "decisions": json.loads(row[6] or "[]"),
             "open_questions": json.loads(row[7] or "[]"),
             "tags": json.loads(row[8] or "[]"),
-            "created_at": row[9]
+            "created_at": row[9],
         }

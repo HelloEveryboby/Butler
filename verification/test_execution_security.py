@@ -1,9 +1,10 @@
-import pytest
-from butler.interpreter import Interpreter
-from butler.core.skill_manager import SkillManager
-from unittest.mock import MagicMock
-import tempfile
 import os
+import tempfile
+from unittest.mock import MagicMock
+
+from butler.core.skill_manager import SkillManager
+from butler.interpreter import Interpreter
+
 
 def test_interpreter_python_safety():
     interpreter = Interpreter()
@@ -29,6 +30,7 @@ def test_interpreter_python_safety():
     success, output = interpreter.execute_python("import os")
     assert not success
     assert "Security Block" in output
+
 
 def test_interpreter_shell_safety():
     interpreter = Interpreter()
@@ -69,6 +71,7 @@ def test_interpreter_shell_safety():
     assert not success
     assert "Approval Required" in output
 
+
 def test_skill_manager_ast_safety():
     sm = SkillManager()
 
@@ -92,6 +95,7 @@ def test_skill_manager_ast_safety():
     finally:
         os.unlink(unsafe_file)
 
+
 def test_implicit_skill_matching(monkeypatch):
     # Setup mock Butler app and skill manager
     mock_app = MagicMock()
@@ -100,10 +104,7 @@ def test_implicit_skill_matching(monkeypatch):
 
     # Configure manifest for archive_manager
     mock_skill_manager.manifests = {
-        "archive_manager": {
-            "name": "Archive Manager",
-            "keywords": ["zip", "unzip", "tar"]
-        }
+        "archive_manager": {"name": "Archive Manager", "keywords": ["zip", "unzip", "tar"]}
     }
 
     # Configure skill manager mock execute function to return custom status

@@ -16,14 +16,39 @@ class VideoScanner:
     """视频文件扫描器"""
 
     SUPPORTED_EXTENSIONS = {
-        '.mp4', '.mkv', '.avi', '.mov', '.wmv', '.flv', '.webm',
-        '.m4v', '.ts', '.m2ts', '.rmvb', '.rm', '.3gp', '.mpg',
-        '.mpeg', '.vob', '.asf', '.ogv', '.f4v', '.mts', '.mxf',
-        '.divx', '.ogm', '.wtv', '.m2v', '.m2t', '.tp', '.trp',
+        ".mp4",
+        ".mkv",
+        ".avi",
+        ".mov",
+        ".wmv",
+        ".flv",
+        ".webm",
+        ".m4v",
+        ".ts",
+        ".m2ts",
+        ".rmvb",
+        ".rm",
+        ".3gp",
+        ".mpg",
+        ".mpeg",
+        ".vob",
+        ".asf",
+        ".ogv",
+        ".f4v",
+        ".mts",
+        ".mxf",
+        ".divx",
+        ".ogm",
+        ".wtv",
+        ".m2v",
+        ".m2t",
+        ".tp",
+        ".trp",
     }
 
-    def __init__(self, scan_dirs: list[str] = None, recursive: bool = True,
-                 on_file_found: Callable = None):
+    def __init__(
+        self, scan_dirs: list[str] = None, recursive: bool = True, on_file_found: Callable = None
+    ):
         """
         :param scan_dirs: 要扫描的目录列表
         :param recursive: 是否递归扫描子目录
@@ -57,9 +82,12 @@ class VideoScanner:
             if self.recursive:
                 for root, dirs, files in os.walk(directory):
                     # 跳过隐藏目录和系统目录
-                    dirs[:] = [d for d in dirs if not d.startswith('.') and d not in {
-                        'node_modules', '__pycache__', '.git', 'Thumbs'
-                    }]
+                    dirs[:] = [
+                        d
+                        for d in dirs
+                        if not d.startswith(".")
+                        and d not in {"node_modules", "__pycache__", ".git", "Thumbs"}
+                    ]
                     for f in files:
                         fp = os.path.join(root, f)
                         if self._is_video_file(fp):

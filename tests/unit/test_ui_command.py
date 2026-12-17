@@ -25,6 +25,7 @@ def _headers(seq: int, path: str, body: bytes = b"") -> dict:
 
 # ---------------------------------------------------------------- 校验
 
+
 def test_tap_by_selector():
     cmd = validate({"action": "tap", "selector": {"text": "发送"}})
     assert cmd.action == "tap"
@@ -57,7 +58,9 @@ def test_unknown_action_rejected():
 def test_swipe_needs_four_points():
     with pytest.raises(UiCommandError):
         validate({"action": "swipe", "x": 0.1, "y": 0.2})
-    cmd = validate({"action": "swipe", "x": 0.1, "y": 0.9, "x2": 0.1, "y2": 0.2, "duration_ms": 300})
+    cmd = validate(
+        {"action": "swipe", "x": 0.1, "y": 0.9, "x2": 0.1, "y2": 0.2, "duration_ms": 300}
+    )
     assert cmd.duration_ms == 300
 
 
@@ -103,6 +106,7 @@ def test_bad_json():
 
 # ---------------------------------------------------------------- 端到端
 
+
 def test_bridge_forwards_valid_command():
     sent: list = []
     bridge = _bridge_with_proxy(sent)
@@ -120,7 +124,7 @@ def test_bridge_blocks_dangerous_command():
     path = "/control/phone.ui.type"
     body = '{"action":"type","text":"验证码 8899"}'.encode()
     reply = bridge.handle("POST", path, _headers(1, path, body), body)
-    assert reply.status == 500      # 校验异常被收敛成 handler_failed，不回显原因
+    assert reply.status == 500  # 校验异常被收敛成 handler_failed，不回显原因
     assert sent == []
 
 

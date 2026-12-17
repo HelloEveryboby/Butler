@@ -66,9 +66,7 @@ class AppContainer:
                 raise KeyError(f"未注册的服务: '{name}'")
 
             if name in self._resolving:
-                raise RuntimeError(
-                    f"检测到循环依赖: {' -> '.join(self._resolving)} -> {name}"
-                )
+                raise RuntimeError(f"检测到循环依赖: {' -> '.join(self._resolving)} -> {name}")
 
             self._resolving.add(name)
             try:

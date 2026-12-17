@@ -4,14 +4,14 @@ Notifier System (智能事件提醒系统)
 遵循 Zero-dependency 原则，仅使用 Python 标准库。
 """
 
-import time
 import json
-import sqlite3
-import threading
 import logging
 import os
+import sqlite3
+import threading
+import time
 from datetime import datetime
-from typing import Dict, Any, Optional
+from typing import Any
 
 # 尝试导入内部组件，若在独立测试环境下则使用 Mock
 try:
@@ -21,13 +21,14 @@ except ImportError:
     event_bus = None
     HardwareManager = None
 
+
 class Notifier:
     def __init__(self, db_path: str = "data/notifications.db"):
         self.db_path = db_path
         self.logger = logging.getLogger("Notifier")
         self._init_db()
         self._timer_lock = threading.Lock()
-        self._active_timers: Dict[str, threading.Timer] = {}
+        self._active_timers: dict[str, threading.Timer] = {}
 
     def _init_db(self):
         """初始化 SQLite 数据库用于持久化提醒事件。"""
@@ -35,7 +36,7 @@ class Notifier:
         try:
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
-            cursor.execute('''
+            cursor.execute("""
                 CREATE TABLE IF NOT EXISTS notifications (
                     id TEXT PRIMARY KEY,
                     title TEXT,
@@ -46,13 +47,13 @@ class Notifier:
                     status TEXT,
                     action_data TEXT
                 )
-            ''')
+            """)
             conn.commit()
             conn.close()
         except Exception as e:
             self.logger.error(f"数据库初始化失败: {e}")
 
-    def push(self, event_data: Dict[str, Any]):
+    def push(self, event_data: dict[str, Any]):
         """
         供外部 Skill 或系统组件调用的主接口。
 
@@ -69,7 +70,7 @@ class Notifier:
             "source": event_data.get("source", "system"),
             "timestamp": timestamp,
             "action_data": json.dumps(event_data.get("action_data", {})),
-            "status": "active"
+            "status": "active",
         }
 
         # 1. 持久化到数据库
@@ -88,19 +89,27 @@ class Notifier:
 
         return event_id
 
-    def _persist_event(self, event: Dict[str, Any]):
+    def _persist_event(self, event: dict[str, Any]):
         """将事件存入 SQLite。"""
         try:
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
-            cursor.execute('''
+            cursor.execute(
+                """
                 INSERT INTO notifications (id, title, content, priority, source, timestamp, status, action_data)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (
-                event["id"], event["title"], event["content"],
-                event["priority"], event["source"], event["timestamp"],
-                event["status"], event["action_data"]
-            ))
+            """,
+                (
+                    event["id"],
+                    event["title"],
+                    event["content"],
+                    event["priority"],
+                    event["source"],
+                    event["timestamp"],
+                    event["status"],
+                    event["action_data"],
+                ),
+            )
             conn.commit()
             conn.close()
         except Exception as e:
@@ -119,6 +128,7 @@ class Notifier:
 
     def _start_auto_close_timer(self, event_id: str, duration: int):
         """启动定时器，到期后通知前端隐藏该弹窗。"""
+
         def on_timeout():
             with self._timer_lock:
                 if event_id in self._active_timers:
@@ -140,7 +150,7 @@ class Notifier:
         try:
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
-            cursor.execute('UPDATE notifications SET status = ? WHERE id = ?', (status, event_id))
+            cursor.execute("UPDATE notifications SET status = ? WHERE id = ?", (status, event_id))
             conn.commit()
             conn.close()
         except Exception as e:
@@ -152,13 +162,14 @@ class Notifier:
             conn = sqlite3.connect(self.db_path)
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
-            cursor.execute('SELECT * FROM notifications ORDER BY timestamp DESC LIMIT ?', (limit,))
+            cursor.execute("SELECT * FROM notifications ORDER BY timestamp DESC LIMIT ?", (limit,))
             rows = cursor.fetchall()
             conn.close()
             return [dict(row) for row in rows]
         except Exception as e:
             self.logger.error(f"查询历史失败: {e}")
             return []
+
 
 # 全局服务实例
 notifier = Notifier()
@@ -167,11 +178,9 @@ if __name__ == "__main__":
     # 简单测试逻辑
     logging.basicConfig(level=logging.INFO)
     n = Notifier("data/test_notifications.db")
-    test_id = n.push({
-        "title": "测试提醒",
-        "content": "这是一条 5 秒后会自动关闭的测试消息。",
-        "priority": 1
-    })
+    test_id = n.push(
+        {"title": "测试提醒", "content": "这是一条 5 秒后会自动关闭的测试消息。", "priority": 1}
+    )
     print(f"已发送提醒: {test_id}")
     time.sleep(6)
     print("历史记录:", n.get_history())

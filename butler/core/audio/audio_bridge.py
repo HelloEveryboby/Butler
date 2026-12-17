@@ -13,6 +13,7 @@ def handle_request(action, **kwargs):
         return "Audio Core service started in background."
     return f"Action {action} not supported."
 
+
 def audio_bridge_thread():
     """
     Bridges Go FFT data to:
@@ -38,7 +39,7 @@ def audio_bridge_thread():
                 if t is None:
                     break
 
-                if t == 1: # FFT Data
+                if t == 1:  # FFT Data
                     # Update Blackboard for UI/Skills
                     blackboard.write("audio.fft_data", list(v), ttl=0.1)
 

@@ -1,17 +1,16 @@
-# -*- coding: utf-8 -*-
 import shutil
 import tempfile
 from pathlib import Path
 
 import pytest
 
+from butler.core.plugin_bundle import install_plugin
+from butler.core.skill_manager import SkillManager
 from butler.core.skill_registry import (
     iter_root_entries,
     parse_invocation_policy,
     resolve_skill_roots,
 )
-from butler.core.plugin_bundle import install_plugin
-from butler.core.skill_manager import SkillManager
 
 
 @pytest.fixture

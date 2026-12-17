@@ -1,8 +1,7 @@
-# -*- coding: utf-8 -*-
-import sys
 import sqlite3
-import os
+import sys
 from pathlib import Path
+
 
 def run_doctor():
     """
@@ -41,9 +40,13 @@ def run_doctor():
                 suggestions.append("数据表缺失: 运行 butler start 可自动执行数据库迁移补全")
         except Exception as e:
             print(f"  - [❌] 数据库建立或查询异常: {e}")
-            suggestions.append("数据库异常: 备份 butler/data/system_data/ 后重试，或删除受损 long_memory.db（首次启动自动重建）")
+            suggestions.append(
+                "数据库异常: 备份 butler/data/system_data/ 后重试，或删除受损 long_memory.db（首次启动自动重建）"
+            )
     else:
-        print("  - [⚠️] 尚未生成 long_memory.db 数据库文件（将在首次执行 'start' 时自动运行迁移并生成）。")
+        print(
+            "  - [⚠️] 尚未生成 long_memory.db 数据库文件（将在首次执行 'start' 时自动运行迁移并生成）。"
+        )
         suggestions.append("数据库尚未初始化: 运行 butler start 即可自动创建")
 
     # 3. 检查技能包存储层完整性

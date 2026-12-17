@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """应用层端到端加密 (E2E) — REST API 与 Runner WebSocket 共用。
 
 设计目标
@@ -34,16 +33,14 @@ import hashlib
 import json
 import os
 import time
-from typing import Any, Dict, Optional
+from typing import Any
 
 try:
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 except ImportError as exc:  # pragma: no cover - 依赖缺失时给出明确提示
-    raise ImportError(
-        "端到端加密需要 cryptography 依赖；请执行 pip install cryptography"
-    ) from exc
+    raise ImportError("端到端加密需要 cryptography 依赖；请执行 pip install cryptography") from exc
 
 
 ENVELOPE_VERSION = 1
@@ -71,12 +68,12 @@ def derive_key(secret: str, context: str, salt: bytes) -> bytes:
         algorithm=hashes.SHA256(),
         length=32,
         salt=salt,
-        info=f"butler-e2e|v1|{context}".encode("utf-8"),
+        info=f"butler-e2e|v1|{context}".encode(),
     ).derive(str(secret).encode("utf-8"))
 
 
 def _aad(context: str, timestamp: int, kid: str) -> bytes:
-    return f"butler-e2e|v{ENVELOPE_VERSION}|{context}|{timestamp}|{kid}".encode("utf-8")
+    return f"butler-e2e|v{ENVELOPE_VERSION}|{context}|{timestamp}|{kid}".encode()
 
 
 def is_envelope(data: Any) -> bool:
@@ -89,8 +86,9 @@ def is_envelope(data: Any) -> bool:
     )
 
 
-def encrypt_payload(payload: Any, secret: str, context: str = "rest",
-                    ttl: Optional[int] = None) -> Dict[str, Any]:
+def encrypt_payload(
+    payload: Any, secret: str, context: str = "rest", ttl: int | None = None
+) -> dict[str, Any]:
     """加密任意 JSON 可序列化载荷，返回 E2E 信封。"""
     timestamp = int(time.time())
     kid = token_fingerprint(secret)
@@ -113,9 +111,13 @@ def encrypt_payload(payload: Any, secret: str, context: str = "rest",
     return envelope
 
 
-def decrypt_payload(envelope: Dict[str, Any], secret: str, context: str = "rest",
-                    ttl: int = DEFAULT_TTL_SECONDS,
-                    now: Optional[int] = None) -> Any:
+def decrypt_payload(
+    envelope: dict[str, Any],
+    secret: str,
+    context: str = "rest",
+    ttl: int = DEFAULT_TTL_SECONDS,
+    now: int | None = None,
+) -> Any:
     """验证并解密 E2E 信封，返回原始 JSON 载荷。"""
     if not is_envelope(envelope):
         raise E2EError("不是有效的 E2E 信封")

@@ -17,20 +17,21 @@ logger = logging.getLogger(__name__)
 @dataclass
 class VideoMetadata:
     """视频文件元数据"""
+
     path: str = ""
     title: str = ""
-    container: str = ""          # mp4, mkv, avi, matroska...
-    format_long: str = ""        # Matroska / MP4 (MPEG-4 Part 14)...
-    video_codec: str = ""        # h264, hevc, vp9, av1...
-    video_codec_long: str = ""   # H.264 / AVC / H.265 / HEVC...
-    audio_codec: str = ""        # aac, ac3, dts, opus...
+    container: str = ""  # mp4, mkv, avi, matroska...
+    format_long: str = ""  # Matroska / MP4 (MPEG-4 Part 14)...
+    video_codec: str = ""  # h264, hevc, vp9, av1...
+    video_codec_long: str = ""  # H.264 / AVC / H.265 / HEVC...
+    audio_codec: str = ""  # aac, ac3, dts, opus...
     audio_codec_long: str = ""
     width: int = 0
     height: int = 0
     fps: float = 0.0
-    duration: float = 0.0        # 秒
-    file_size: int = 0           # 字节
-    bitrate: int = 0             # bps
+    duration: float = 0.0  # 秒
+    file_size: int = 0  # 字节
+    bitrate: int = 0  # bps
     video_bitrate: int = 0
     audio_bitrate: int = 0
     audio_channels: int = 0
@@ -39,10 +40,10 @@ class VideoMetadata:
     video_language: str = ""
     has_subtitle: bool = False
     subtitle_languages: list = field(default_factory=list)
-    pixel_format: str = ""       # yuv420p, yuv420p10le...
-    color_space: str = ""        # bt709, bt2020nc...
-    color_range: str = ""        # tv, pc
-    rotation: int = 0            # 旋转角度
+    pixel_format: str = ""  # yuv420p, yuv420p10le...
+    color_space: str = ""  # bt709, bt2020nc...
+    color_range: str = ""  # tv, pc
+    rotation: int = 0  # 旋转角度
     created_at: float = 0.0
     modified_at: float = 0.0
     scanned_at: float = 0.0
@@ -51,7 +52,7 @@ class VideoMetadata:
         return {k: v for k, v in self.__dict__.items()}
 
     @classmethod
-    def from_dict(cls, d: dict) -> 'VideoMetadata':
+    def from_dict(cls, d: dict) -> "VideoMetadata":
         return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
 
 
@@ -160,10 +161,7 @@ class MetadataExtractor:
             audio_language=audio_stream.get("tags", {}).get("language", ""),
             video_language=video_stream.get("tags", {}).get("language", ""),
             has_subtitle=len(subtitle_streams) > 0,
-            subtitle_languages=[
-                s.get("tags", {}).get("language", "und")
-                for s in subtitle_streams
-            ],
+            subtitle_languages=[s.get("tags", {}).get("language", "und") for s in subtitle_streams],
             pixel_format=video_stream.get("pix_fmt", ""),
             color_space=video_stream.get("color_space", ""),
             color_range=video_stream.get("color_range", ""),
@@ -202,8 +200,10 @@ class MetadataExtractor:
     def _build_cmd(self, file_path: str) -> list[str]:
         return [
             self.ffprobe,
-            "-v", "quiet",
-            "-print_format", "json",
+            "-v",
+            "quiet",
+            "-print_format",
+            "json",
             "-show_format",
             "-show_streams",
             "-show_entries",
@@ -247,8 +247,8 @@ class MetadataExtractor:
         size = meta.file_size
         if size <= 0:
             return "未知"
-        gb = size / (1024 ** 3)
+        gb = size / (1024**3)
         if gb >= 1:
             return f"{gb:.1f} GB"
-        mb = size / (1024 ** 2)
+        mb = size / (1024**2)
         return f"{mb:.0f} MB"

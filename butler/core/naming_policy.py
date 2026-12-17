@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """命名策略 —— 中文显示名 → 英文/拼音真实文件名。
 
 用户的原则: 真实文件名保持英文（跨平台/命令行/git 零风险），
@@ -15,7 +14,6 @@ from __future__ import annotations
 
 import re
 import time
-from typing import Optional
 
 try:
     from pypinyin import lazy_pinyin
@@ -48,7 +46,9 @@ def _to_ascii_stem(text: str) -> str:
     if contains_cjk(text) and lazy_pinyin is not None:
         # 逐段转换：中文段→拼音，非中文段保留
         parts = []
-        for seg in re.findall(r"[\u4e00-\u9fff\u3400-\u4dbf]+|[^\u4e00-\u9fff\u3400-\u4dbf]+", text):
+        for seg in re.findall(
+            r"[\u4e00-\u9fff\u3400-\u4dbf]+|[^\u4e00-\u9fff\u3400-\u4dbf]+", text
+        ):
             if CJK_RE.search(seg):
                 parts.append("_".join(lazy_pinyin(seg)))
             else:
@@ -67,8 +67,9 @@ def camel_split(text: str) -> str:
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", text)
 
 
-def make_real_name(display_name: str, ext: str = "",
-                   date_suffix: bool = False, max_len: int = 48) -> str:
+def make_real_name(
+    display_name: str, ext: str = "", date_suffix: bool = False, max_len: int = 48
+) -> str:
     """由中文/任意显示名生成安全的真实文件名（英文/拼音，snake_case）。
 
     display_name 可带扩展名（"周报.docx"），也可用 ext 显式指定。
@@ -89,8 +90,7 @@ def make_real_name(display_name: str, ext: str = "",
     return f"{ascii_stem or 'file'}{ext}"
 
 
-def make_unique_name(directory, display_name: str, ext: str = "",
-                     date_suffix: bool = False):
+def make_unique_name(directory, display_name: str, ext: str = "", date_suffix: bool = False):
     """生成不与目录内现有文件冲突的真实名（冲突自动追加 _2/_3...）。"""
     from pathlib import Path
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """`butler init` — 三分钟首次配置向导。
 
 流程（一个问题一屏，能默认的绝不问）：
@@ -9,6 +8,7 @@
 设计原则：init 不重复造轮子 —— 配置交互复用 config_cmd.run_config，
 校验失败输出统一错误码（butler.core.errors）。
 """
+
 import os
 import sys
 from pathlib import Path
@@ -29,14 +29,15 @@ EXAMPLE_TASKS = [
 def _check_api_key() -> None:
     """对已配置的 Key 做一次轻量连通性校验（尽力而为，绝不阻断）。"""
     import urllib.request
-    import json as _json
 
     from dotenv import load_dotenv
+
     from butler.core.config_model import PROVIDER_DEFAULTS
 
     env = Path(__file__).resolve().parent.parent.parent / ".env"
     if not env.exists():
         from butler.core.errors import format_error
+
         print(format_error("BTL-2002"))
         return
     load_dotenv(env, override=True)
@@ -49,6 +50,7 @@ def _check_api_key() -> None:
 
     if not api_key or "YOUR_" in api_key:
         from butler.core.errors import format_error
+
         print(format_error("BTL-2001", detail=f"{key_env} 未配置"))
         return
 
@@ -69,9 +71,12 @@ def _check_api_key() -> None:
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             from butler.core.errors import format_error
+
             print(format_error("BTL-2001", detail=f"HTTP {e.code}"))
         else:
-            print(f"{_YE}⚠️ 接口返回 HTTP {e.code}（服务可达，可能模型名/路径不同，可先继续）。{_NC}")
+            print(
+                f"{_YE}⚠️ 接口返回 HTTP {e.code}（服务可达，可能模型名/路径不同，可先继续）。{_NC}"
+            )
     except Exception as e:  # 网络不通不阻断流程
         print(f"{_YE}⚠️ 无法连接到 API 地址: {e}")
         print(f"   （可稍后用 butler doctor 排查；本地 Ollama 请确认服务已启动）{_NC}")
@@ -94,6 +99,7 @@ def run_init(skip_check: bool = False) -> None:
         from butler.cli.config_cmd import run_config
     except ImportError as e:
         from butler.core.errors import format_error
+
         print(format_error("BTL-1002", detail=str(e)))
         return
     run_config()

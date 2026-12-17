@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """spellecher — 中文输入拼写与逻辑检查器（需求 1）。
 
 用途
@@ -38,6 +37,7 @@ from typing import Any
 
 try:
     from pypinyin import lazy_pinyin
+
     _HAS_PINYIN = True
 except ImportError:  # pragma: no cover - 降级路径
     lazy_pinyin = None
@@ -178,14 +178,11 @@ COMMON_TYPOS: dict[str, str] = {
     "做用": "作用",
     "作务": "任务",
     "既将": "即将",
-    "即然": "既然",
-    "既使": "即使",
     "己经": "已经",
     "已已": "已",
     "以经": "已经",
     "在见": "再见",
     "在忙": "在忙",
-    "在次": "再次",
     "现在在": "现在",
     "象样": "像样",
     "好象": "好像",
@@ -217,7 +214,6 @@ COMMON_TYPOS: dict[str, str] = {
     "粗制烂造": "粗制滥造",
     "措火积薪": "厝火积薪",
     "大才小用": "大材小用",
-    "大声急呼": "大声疾呼",
     "得垄望蜀": "得陇望蜀",
     "吊以轻心": "掉以轻心",
     "顶力相助": "鼎力相助",
@@ -330,7 +326,6 @@ COMMON_TYPOS: dict[str, str] = {
     "素昧平生": "素昧平生",
     "随遇而安": "随遇而安",
     "所向披糜": "所向披靡",
-    "谈笑风声": "谈笑风生",
     "天翻地复": "天翻地覆",
     "挺而走险": "铤而走险",
     "通霄达旦": "通宵达旦",
@@ -338,13 +333,11 @@ COMMON_TYPOS: dict[str, str] = {
     "挖墙角": "挖墙脚",
     "万变不离其中": "万变不离其宗",
     "妄自菲薄": "妄自菲薄",
-    "委屈求全": "委曲求全",
     "闻过饰非": "文过饰非",
     "无计于事": "无济于事",
     "无微不致": "无微不至",
     "细水常流": "细水长流",
     "相濡以沫": "相濡以沫",
-    "相形见拙": "相形见绌",
     "销声匿迹": "销声匿迹",
     "心旷神贻": "心旷神怡",
     "心领神会": "心领神会",
@@ -352,7 +345,6 @@ COMMON_TYPOS: dict[str, str] = {
     "行迹可疑": "形迹可疑",
     "虚渡光阴": "虚度光阴",
     "栩栩如生": "栩栩如生",
-    "悬梁刺骨": "悬梁刺股",
     "鸦鹊无声": "鸦雀无声",
     "严惩不贷": "严惩不贷",
     "眼花燎乱": "眼花缭乱",
@@ -375,16 +367,12 @@ COMMON_TYPOS: dict[str, str] = {
     "有口皆杯": "有口皆碑",
     "有持无恐": "有恃无恐",
     "怨天忧人": "怨天尤人",
-    "再接再励": "再接再厉",
     "崭露头脚": "崭露头角",
     "张慌失措": "张皇失措",
     "张灯结采": "张灯结彩",
-    "真知卓见": "真知灼见",
     "针贬时弊": "针砭时弊",
     "震聋发聩": "振聋发聩",
-    "直接了当": "直截了当",
     "至理名言": "至理名言",
-    "中流抵柱": "中流砥柱",
     "众口烁金": "众口铄金",
     "蛛丝蚂迹": "蛛丝马迹",
     "专横拔扈": "专横跋扈",
@@ -392,7 +380,6 @@ COMMON_TYPOS: dict[str, str] = {
     "追朔": "追溯",
     "自鸣不凡": "自命不凡",
     "自作自受": "自作自受",
-    "走头无路": "走投无路",
     "罪魁祸首": "罪魁祸首",
     "左右逢缘": "左右逢源",
 }
@@ -442,7 +429,7 @@ CONTRADICTIONS: list[tuple[str, str, str]] = [
 ]
 
 # 中文全角标点 -> 半角映射，用于检测中英文标点混用
-_FULLWIDTH_PUNCT = "，。！？；：、（）【】《》""''"
+_FULLWIDTH_PUNCT = "，。！？；：、（）【】《》''"
 _ASCII_END_PUNCT = ",.!?;:"
 
 
@@ -458,11 +445,12 @@ def _find_all(text: str, needle: str) -> list[tuple[int, int]]:
         start = i + 1
 
 
-def _issue(span: tuple[int, int], text: str, suggestion: str, reason: str,
-           severity: str = "warning") -> dict[str, Any]:
+def _issue(
+    span: tuple[int, int], text: str, suggestion: str, reason: str, severity: str = "warning"
+) -> dict[str, Any]:
     return {
         "span": list(span),
-        "original": text[span[0]:span[1]],
+        "original": text[span[0] : span[1]],
         "suggestion": suggestion,
         "reason": reason,
         "severity": severity,  # error / warning / info
@@ -484,51 +472,81 @@ def check(text: str) -> list[dict[str, Any]]:
     # 1. 错别字词典（优先匹配更长的词组，避免「登陆成功」被「登陆」截断）
     for wrong in sorted(COMMON_TYPOS, key=len, reverse=True):
         for s, e in _find_all(text, wrong):
-            issues.append(_issue(
-                (s, e), text, COMMON_TYPOS[wrong],
-                f"疑似错别字：应为「{COMMON_TYPOS[wrong]}」", "error",
-            ))
+            issues.append(
+                _issue(
+                    (s, e),
+                    text,
+                    COMMON_TYPOS[wrong],
+                    f"疑似错别字：应为「{COMMON_TYPOS[wrong]}」",
+                    "error",
+                )
+            )
 
     # 2. 冗余搭配
     for phrase, suggestion in REDUNDANT_PAIRS:
         for s, e in _find_all(text, phrase):
-            issues.append(_issue(
-                (s, e), text, suggestion,
-                f"冗余搭配：「{phrase}」中「{suggestion}」已包含其义，可精简",
-                "info",
-            ))
+            issues.append(
+                _issue(
+                    (s, e),
+                    text,
+                    suggestion,
+                    f"冗余搭配：「{phrase}」中「{suggestion}」已包含其义，可精简",
+                    "info",
+                )
+            )
 
     # 3. 自相矛盾
     for phrase, why, suggestion in CONTRADICTIONS:
         for s, e in _find_all(text, phrase):
-            issues.append(_issue(
-                (s, e), text, phrase, f"{why}：{suggestion}", "warning",
-            ))
+            issues.append(
+                _issue(
+                    (s, e),
+                    text,
+                    phrase,
+                    f"{why}：{suggestion}",
+                    "warning",
+                )
+            )
 
     # 4. 连续重复字（3 连及以上，如「再再再」「他他他」）
     #    注：双字叠词（天天/妈妈/刚刚…）多为合法用法，不做单字双连报警。
     for m in re.finditer(r"([\u4e00-\u9fa5])\1{2,}", text):
         s, e = m.span()
-        issues.append(_issue(
-            (s, e), text, text[s],
-            f"连续重复字「{m.group()}」，疑似输入重复", "warning",
-        ))
+        issues.append(
+            _issue(
+                (s, e),
+                text,
+                text[s],
+                f"连续重复字「{m.group()}」，疑似输入重复",
+                "warning",
+            )
+        )
 
     # 5. 连续重复词（两字及以上词语重复，如「重复重复」）
     for m in re.finditer(r"([\u4e00-\u9fa5]{2,4})\1", text):
         s, e = m.span()
-        issues.append(_issue(
-            (s, e), text, m.group(1),
-            f"连续重复词「{m.group()}」", "warning",
-        ))
+        issues.append(
+            _issue(
+                (s, e),
+                text,
+                m.group(1),
+                f"连续重复词「{m.group()}」",
+                "warning",
+            )
+        )
 
     # 6. 中英文标点混用：中文语境里出现半角逗号/句号紧跟汉字
     for m in re.finditer(r"[\u4e00-\u9fa5][,.!?;:](?=[\u4e00-\u9fa5]|$)", text):
         s, e = m.span()
-        issues.append(_issue(
-            (s, e), text, "改用全角标点",
-            "中英文标点混用：中文后应使用全角标点", "info",
-        ))
+        issues.append(
+            _issue(
+                (s, e),
+                text,
+                "改用全角标点",
+                "中英文标点混用：中文后应使用全角标点",
+                "info",
+            )
+        )
 
     # 去重（同一 span 同一 reason 只保留一条），按位置排序
     seen = set()
@@ -568,8 +586,8 @@ def summarize(text: str) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    import sys
     import json
+    import sys
 
     sample = sys.argv[1] if len(sys.argv) > 1 else "帐号已登陆，请勿重复再重复操作"
     print(json.dumps(summarize(sample), ensure_ascii=False, indent=2))

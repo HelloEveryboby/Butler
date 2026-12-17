@@ -32,7 +32,7 @@ def convert_csv(file_path: str, output_file: str = None) -> str:
         # 如果提供了输出路径，则保存到文件
         if output_file:
             try:
-                with open(output_file, 'w', encoding='utf-8') as f:
+                with open(output_file, "w", encoding="utf-8") as f:
                     f.write(markdown_table)
                 return f"成功将CSV转换为Markdown并保存到: {output_file}"
             except Exception as write_error:

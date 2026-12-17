@@ -1,7 +1,7 @@
-# -*- coding: utf-8 -*-
 import logging
 
 logger = logging.getLogger(__name__)
+
 
 class LifecycleState:
     INIT = "INIT"
@@ -10,10 +10,12 @@ class LifecycleState:
     STOPPING = "STOPPING"
     SHUTDOWN = "SHUTDOWN"
 
+
 class SystemLifecycle:
     """
     管理 Butler v2.0 Alpha 核心系统生命周期的状态机转换。
     """
+
     def __init__(self):
         self._state = LifecycleState.INIT
         logger.info(f"系统生命周期管理器已初始化，当前状态: {self._state}")

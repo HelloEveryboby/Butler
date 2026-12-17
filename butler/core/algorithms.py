@@ -1,7 +1,6 @@
-import sys
-import heapq
-import importlib
 import contextlib
+import heapq
+import sys
 from collections import deque
 
 try:
@@ -23,12 +22,23 @@ except ImportError:
 try:
     from tqdm import tqdm
 except ImportError:
+
     class tqdm:
-        def __init__(self, *args, **kwargs): pass
-        def __enter__(self): return self
-        def __exit__(self, *args): pass
-        def update(self, *args): pass
-        def close(self): pass
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def update(self, *args):
+            pass
+
+        def close(self):
+            pass
+
 
 # 1. Sorting Algorithms
 def _insertion_sort(arr, low, high, pbar=None):
@@ -50,6 +60,7 @@ def _insertion_sort(arr, low, high, pbar=None):
         arr[j + 1] = key
         if pbar:
             pbar.update(1)
+
 
 def _partition(arr, low, high, pbar=None):
     """
@@ -91,6 +102,7 @@ def _partition(arr, low, high, pbar=None):
         pbar.update(1)
     return i
 
+
 def _introsort_util(arr, low, high, depth_limit, pbar=None):
     """
     内省排序的核心递归工具。对于小分区，切换到插入排序。
@@ -102,7 +114,7 @@ def _introsort_util(arr, low, high, depth_limit, pbar=None):
         depth_limit (int): 递归深度限制，以防止最坏情况下的快速排序性能。
         pbar (tqdm, optional): 进度条实例。
     """
-    while high - low > 16: # 切换到插入排序的阈值
+    while high - low > 16:  # 切换到插入排序的阈值
         if depth_limit == 0:
             # 如果递归深度太高，切换到堆排序
             _heap_sort_range(arr, low, high, pbar)
@@ -113,6 +125,7 @@ def _introsort_util(arr, low, high, depth_limit, pbar=None):
         high = pivot_index - 1
 
     _insertion_sort(arr, low, high, pbar)
+
 
 def quick_sort(arr, use_progress_bar=False):
     """
@@ -127,6 +140,7 @@ def quick_sort(arr, use_progress_bar=False):
         list: 包含已排序元素的新列表。
     """
     import math
+
     if not arr:
         return arr
     # Create a mutable copy to sort in-place
@@ -140,6 +154,7 @@ def quick_sort(arr, use_progress_bar=False):
         _introsort_util(arr_copy, 0, len(arr_copy) - 1, depth_limit)
 
     return arr_copy
+
 
 def merge_sort(arr):
     """
@@ -162,6 +177,7 @@ def merge_sort(arr):
     right = merge_sort(right)
 
     return _merge(left, right)
+
 
 def _merge(left, right):
     """
@@ -188,6 +204,7 @@ def _merge(left, right):
     result.extend(left[i:])
     result.extend(right[j:])
     return result
+
 
 def _heapify(arr, n, i, low, pbar=None):
     """
@@ -218,6 +235,7 @@ def _heapify(arr, n, i, low, pbar=None):
         # 对根节点进行堆化。
         _heapify(arr, n, largest, low, pbar)
 
+
 def _heap_sort_range(arr, low, high, pbar=None):
     """
     内省排序的内部辅助函数。使用堆排序对数组的子切片进行排序。
@@ -236,6 +254,7 @@ def _heap_sort_range(arr, low, high, pbar=None):
             pbar.update(1)
         # 对缩小的堆调用 max _heapify
         _heapify(arr, i, 0, low, pbar)
+
 
 def heap_sort(arr, use_progress_bar=False):
     """
@@ -264,6 +283,7 @@ def heap_sort(arr, use_progress_bar=False):
 
     return arr_copy
 
+
 # 2. Searching Algorithm
 def binary_search(arr, target):
     """
@@ -291,6 +311,7 @@ def binary_search(arr, target):
 
     return -1
 
+
 # 3. Pathfinding Algorithm
 def a_star(graph, start, goal, heuristic, use_progress_bar=False):
     """
@@ -310,10 +331,10 @@ def a_star(graph, start, goal, heuristic, use_progress_bar=False):
     open_set = [(0, start)]
     came_from = {}
 
-    g_score = {node: float('infinity') for node in graph}
+    g_score = {node: float("infinity") for node in graph}
     g_score[start] = 0
 
-    f_score = {node: float('infinity') for node in graph}
+    f_score = {node: float("infinity") for node in graph}
     f_score[start] = heuristic(start, goal)
 
     pbar = None
@@ -345,10 +366,11 @@ def a_star(graph, start, goal, heuristic, use_progress_bar=False):
                     if neighbor not in [i[1] for i in open_set]:
                         heapq.heappush(open_set, (f_score[neighbor], neighbor))
 
-        return None # Path not found
+        return None  # Path not found
     finally:
         if pbar:
             pbar.close()
+
 
 def dijkstra(graph, start_node):
     """
@@ -366,7 +388,7 @@ def dijkstra(graph, start_node):
                - predecessors (dict): 将每个节点映射到其在最短路径中的前驱节点的字典。
     """
     # 将所有节点的距离初始化为无穷大，起始节点除外
-    distances = {node: float('infinity') for node in graph}
+    distances = {node: float("infinity") for node in graph}
     distances[start_node] = 0
 
     # 存储 (距离, 节点) 的优先队列
@@ -394,6 +416,7 @@ def dijkstra(graph, start_node):
                 heapq.heappush(priority_queue, (distance, neighbor))
 
     return distances, predecessors
+
 
 def breadth_first_search(graph, start_node):
     """
@@ -425,6 +448,7 @@ def breadth_first_search(graph, start_node):
 
     return order_visited
 
+
 def depth_first_search(graph, start_node, visited=None):
     """
     从起始节点对图执行深度优先搜索（DFS）。
@@ -449,6 +473,7 @@ def depth_first_search(graph, start_node, visited=None):
 
     return order_visited
 
+
 # 4. Text Similarity Algorithm
 def text_cosine_similarity(text1, text2):
     """
@@ -458,13 +483,15 @@ def text_cosine_similarity(text1, text2):
         # Fallback to simple keyword overlap if sklearn is missing
         words1 = set(text1.lower().split())
         words2 = set(text2.lower().split())
-        if not words1 or not words2: return 0.0
+        if not words1 or not words2:
+            return 0.0
         return len(words1 & words2) / len(words1 | words2)
 
     vectorizer = TfidfVectorizer()
     tfidf_matrix = vectorizer.fit_transform([text1, text2])
     similarity = cosine_similarity(tfidf_matrix[0:1], tfidf_matrix[1:2])
     return similarity[0][0]
+
 
 def char_ngram_cosine(text1, text2, n: int = 2):
     """
@@ -480,12 +507,13 @@ def char_ngram_cosine(text1, text2, n: int = 2):
             return set()
         if len(t) < n:
             return {t}
-        return {t[i:i + n] for i in range(len(t) - n + 1)}
+        return {t[i : i + n] for i in range(len(t) - n + 1)}
 
     g1, g2 = grams(text1), grams(text2)
     if not g1 or not g2:
         return 0.0
     return len(g1 & g2) / ((len(g1) ** 0.5) * (len(g2) ** 0.5))
+
 
 # 5. Image Processing Algorithm
 def edge_detection(image_path):
@@ -503,6 +531,7 @@ def edge_detection(image_path):
     edges = cv2.Canny(image, 100, 200)
     return edges
 
+
 # 6. Mathematical Algorithm
 def _multiply_matrices(F, M):
     """
@@ -518,6 +547,7 @@ def _multiply_matrices(F, M):
     F[1][0] = z
     F[1][1] = w
 
+
 def _power(F, n):
     """
     斐波那契的内部辅助函数。计算矩阵的幂。
@@ -531,6 +561,7 @@ def _power(F, n):
 
     if n % 2 != 0:
         _multiply_matrices(F, M)
+
 
 def fibonacci(n):
     """
@@ -570,12 +601,14 @@ def k_means_clustering(data, n_clusters, random_state=None):
 
     return kmeans.labels_, kmeans.cluster_centers_
 
+
 # 4. Text Similarity & Hybrid Matcher
 class HybridMatcher:
     """
     自适应混合路由匹配器。
     高性能 PC 使用 TF-IDF 语义匹配，低配设备降级为 Trie/Regex。
     """
+
     def __init__(self, manifests, hardware_low_power=False):
         self.manifests = manifests
         self.low_power = hardware_low_power
@@ -602,10 +635,12 @@ class HybridMatcher:
             # --- 降维策略：静态正则与关键字匹配 ---
             cmd_lower = command.lower()
             for s_id, meta in self.manifests.items():
-                name = meta.get('name', s_id).lower()
-                if name in cmd_lower or s_id.lower() in cmd_lower: return s_id
-                for k in meta.get('keywords', []):
-                    if k.lower() in cmd_lower: return s_id
+                name = meta.get("name", s_id).lower()
+                if name in cmd_lower or s_id.lower() in cmd_lower:
+                    return s_id
+                for k in meta.get("keywords", []):
+                    if k.lower() in cmd_lower:
+                        return s_id
             return None
         else:
             # --- 高性能策略：TF-IDF 语义余弦相似度 ---
@@ -616,12 +651,14 @@ class HybridMatcher:
                 return self.ids[idx]
             return None
 
+
 # 8. LDST (Lightweight Dynamic Shadow-Topology Tree) Algorithm
 class LDSTResolver:
     """
     轻量级动态双向影子依赖拓扑树解析器。
     用于在 "One Folder = One Skill" 架构下动态解析技能间的依赖关系。
     """
+
     def __init__(self, manifests):
         self.manifests = manifests
 
@@ -630,7 +667,7 @@ class LDSTResolver:
         反向解析出执行顺序 (拓扑排序)。
         """
         order = []
-        visited = {} # 0: 未访问, 1: 访问中(有环), 2: 已完成
+        visited = {}  # 0: 未访问, 1: 访问中(有环), 2: 已完成
 
         def dfs(name):
             state = visited.get(name, 0)
@@ -639,22 +676,22 @@ class LDSTResolver:
             if state == 2:
                 return
 
-            visited[name] = 1 # 标记为正在访问
+            visited[name] = 1  # 标记为正在访问
 
             skill = self.manifests.get(name)
             if not skill:
                 raise Exception(f"❌ 未找到技能模块: {name}")
 
             # 反向解析：为了满足当前技能的 Requires，去寻找满足 Provides 的上游技能
-            requires = skill.get('requires', {})
+            requires = skill.get("requires", {})
             # 如果 requires 是列表（旧版），转换为字典以统一处理
             if isinstance(requires, list):
-                requires = {req: True for req in requires}
+                requires = dict.fromkeys(requires, True)
 
             for req_key in requires:
                 provider_found = False
                 for potential_id, potential_meta in self.manifests.items():
-                    provides = potential_meta.get('provides', [])
+                    provides = potential_meta.get("provides", [])
                     if req_key in provides:
                         provider_found = True
                         dfs(potential_id)
@@ -665,11 +702,12 @@ class LDSTResolver:
                     # 如果没有技能能提供，可能是环境变量，暂时跳过或记录日志
                     pass
 
-            visited[name] = 2 # 标记为完成
+            visited[name] = 2  # 标记为完成
             order.append(name)
 
         dfs(target_skill_id)
         return order
+
 
 # 9. DRAS (Dynamic Resource-Aware Scheduling) & DWT Implementation
 class DynamicResourceManager:
@@ -677,9 +715,11 @@ class DynamicResourceManager:
     Butler 动态资源感知管理器 (DRAS)。
     实现三级渐进式压制机制，确保系统在高负载下的稳定性。
     """
+
     def __init__(self):
         try:
             import psutil
+
             self.psutil = psutil
         except ImportError:
             self.psutil = None
@@ -688,16 +728,16 @@ class DynamicResourceManager:
         self.CRITICAL_THRESHOLD = 95.0
         self.WARNING_THRESHOLD = 85.0
         self.THROTTLE_THRESHOLD = 60.0
-        self.STABLE_DURATION = 10.0 # 持续高负载阈值 (秒)
+        self.STABLE_DURATION = 10.0  # 持续高负载阈值 (秒)
         self.throttled = False
         self._setup_signals()
 
     def _setup_signals(self):
-        if sys.platform != 'win32':
+        if sys.platform != "win32":
             import signal
-            try:
+
+            with contextlib.suppress(Exception):
                 signal.signal(signal.SIGUSR1, self._handle_throttle_signal)
-            except Exception: pass
         else:
             # Windows Event logic would go here
             pass
@@ -706,21 +746,31 @@ class DynamicResourceManager:
         print("🚨 Received SIGUSR1: Activating DRAS Throttle...")
         self.throttled = True
 
-    def get_system_stats(self):
+    def get_system_stats(self, interval=None):
+        """系统负载。
+
+        ``interval=None`` 返回的是"距上一次调用以来"的平均值：启动阶段别处刚采过样，
+        这里就会把整段启动开销算成 100% CPU，把所有技能都挡在 PENDING 队列里。
+        所以在做调度判断时传一个小的 interval，取真实瞬时值。
+        """
         if not self.psutil:
             return {"cpu": 0, "memory": 0}
         return {
-            "cpu": self.psutil.cpu_percent(interval=None),
-            "memory": self.psutil.virtual_memory().percent
+            "cpu": self.psutil.cpu_percent(interval=interval),
+            "memory": self.psutil.virtual_memory().percent,
         }
 
     def check_schedule_allowed(self):
         """
         一级抑制：判断是否允许调度新任务。
         """
-        stats = self.get_system_stats()
+        # 采 0.1s 的真实值再判断，避免把启动期的一次尖峰当成持续高负载
+        stats = self.get_system_stats(interval=0.1)
         if stats["cpu"] > self.WARNING_THRESHOLD or stats["memory"] > self.WARNING_THRESHOLD:
-            return False, f"系统负载过高 (CPU: {stats['cpu']}%, MEM: {stats['memory']}%)，任务已进入 PENDING 队列。"
+            return (
+                False,
+                f"系统负载过高 (CPU: {stats['cpu']}%, MEM: {stats['memory']}%)，任务已进入 PENDING 队列。",
+            )
         return True, "OK"
 
     def apply_os_priority(self, pid, level="low"):
@@ -732,9 +782,14 @@ class DynamicResourceManager:
 
         try:
             p = self.psutil.Process(pid)
-            if sys.platform == 'win32':
+            if sys.platform == "win32":
                 import win32process
-                priority = win32process.BELOW_NORMAL_PRIORITY_CLASS if level == "low" else win32process.NORMAL_PRIORITY_CLASS
+
+                priority = (
+                    win32process.BELOW_NORMAL_PRIORITY_CLASS
+                    if level == "low"
+                    else win32process.NORMAL_PRIORITY_CLASS
+                )
                 p.nice(priority)
             else:
                 priority = 10 if level == "low" else 0
@@ -748,13 +803,14 @@ class DynamicResourceManager:
         二级抑制 (协作级)：代码注入式压制，减缓 Python 任务执行速率。
         """
         import time
+
         stats = self.get_system_stats()
         load = max(stats["cpu"], stats["memory"])
 
         if load > self.WARNING_THRESHOLD or self.throttled:
-            time.sleep(0.15) # 红区/强制降速：大幅让出时间片
+            time.sleep(0.15)  # 红区/强制降速：大幅让出时间片
         elif load > self.THROTTLE_THRESHOLD:
-            time.sleep(0.02) # 黄区：轻微压制
+            time.sleep(0.02)  # 黄区：轻微压制
 
         # 三级自保检测
         if load > self.CRITICAL_THRESHOLD:
@@ -771,10 +827,13 @@ class DynamicResourceManager:
         finally:
             pass
 
+
 class DWTThrottle(DynamicResourceManager):
     """向下兼容的 DWT 别名"""
+
     def monitor(self):
         return self.cooperative_throttle()
+
 
 dras_manager = DynamicResourceManager()
 dwt_throttle = dras_manager

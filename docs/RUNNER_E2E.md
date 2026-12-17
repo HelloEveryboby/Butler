@@ -70,10 +70,10 @@ RunnerServer(
     host="127.0.0.1",
     port=8000,
     token="<runner token>",
-    use_ssl=True,            # 决定 wss:// 还是 ws://
-    e2e_enabled=True,        # 消息级 E2E
-    max_message_mb=2,        # websockets max_size
-    ssl_certfile=None,       # 优先使用显式证书
+    use_ssl=True,  # 决定 wss:// 还是 ws://
+    e2e_enabled=True,  # 消息级 E2E
+    max_message_mb=2,  # websockets max_size
+    ssl_certfile=None,  # 优先使用显式证书
     ssl_keyfile=None,
 )
 ```

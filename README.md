@@ -148,6 +148,27 @@
 
 ---
 
+## 🧪 本地质量门（提交前自检）
+
+CI 与本地用同一套命令，跑完这三条再提 PR：
+
+```bash
+ruff check .            # 全仓静态检查（入口脚本/依赖注入的豁免写在 pyproject.toml）
+ruff format --check .   # 格式一致性，本地可先 ruff format . 自动重排
+python3 -m pytest tests/unit -q
+```
+
+类型检查目前只对定时任务模块做门禁（存量模块仍在补注解）：
+
+```bash
+mypy --explicit-package-bases --follow-imports=silent --ignore-missing-imports \
+     butler/core/cron butler/core/schedule_api.py
+```
+
+> 若某处确实需要破例，请在 `pyproject.toml` 的 `[tool.ruff.lint.per-file-ignores]` 里按文件+规则写明理由，而不要在代码里撒 `# noqa`。
+
+---
+
 ## 🤝 参与贡献
 
 Butler 具有极其规范且优雅的设计。如果您想贡献属于您的技能（Skill），请参考：

@@ -163,8 +163,15 @@ class Uninstaller:
         info: dict[str, dict] = {}
         try:
             out = subprocess.run(
-                ["dpkg-query", "-W", "-f=${Package}\t${Version}\t${Installed-Size}\t${Maintainer}\n"],
-                capture_output=True, text=True, timeout=30, check=False,
+                [
+                    "dpkg-query",
+                    "-W",
+                    "-f=${Package}\t${Version}\t${Installed-Size}\t${Maintainer}\n",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
             )
         except (FileNotFoundError, subprocess.TimeoutExpired):
             return info
@@ -221,7 +228,10 @@ class Uninstaller:
         try:
             out = subprocess.run(
                 ["flatpak", "list", "--columns=application,version"],
-                capture_output=True, text=True, timeout=15, check=False,
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=False,
             )
         except (FileNotFoundError, subprocess.TimeoutExpired):
             return apps
@@ -231,10 +241,14 @@ class Uninstaller:
             parts = line.split("\t")
             if len(parts) >= 1 and parts[0]:
                 name = parts[0].split(".")[-1]
-                apps.append(Software(
-                    name=name, version=parts[1] if len(parts) > 1 else "",
-                    source="flatpak", package=parts[0],
-                ))
+                apps.append(
+                    Software(
+                        name=name,
+                        version=parts[1] if len(parts) > 1 else "",
+                        source="flatpak",
+                        package=parts[0],
+                    )
+                )
         return apps
 
     # ---------------- Windows ----------------
@@ -249,7 +263,11 @@ class Uninstaller:
 
         roots = [
             (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", 0),
-            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall", 0),
+            (
+                winreg.HKEY_LOCAL_MACHINE,
+                r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+                0,
+            ),
             (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", 0),
         ]
         for root, subpath, flags in roots:
@@ -269,14 +287,17 @@ class Uninstaller:
 
     def _read_reg_subkey(self, root, path: str, flags: int) -> Software | None:
         import winreg  # type: ignore
+
         try:
             with winreg.OpenKey(root, path, 0, winreg.KEY_READ | flags) as key:
+
                 def get(name):
                     try:
                         val, _ = winreg.QueryValueEx(key, name)
                         return str(val)
                     except OSError:
                         return ""
+
                 name = get("DisplayName")
                 if not name:
                     return None
@@ -311,23 +332,27 @@ class Uninstaller:
                 version = ""
                 if info_plist.exists():
                     version = self._read_plist_version(info_plist)
-                apps.append(Software(
-                    name=entry.stem,
-                    version=version,
-                    install_location=str(entry),
-                    uninstall_string=f"rm -rf '{entry}'",
-                    size=dir_size(entry),
-                    source="apps",
-                ))
+                apps.append(
+                    Software(
+                        name=entry.stem,
+                        version=version,
+                        install_location=str(entry),
+                        uninstall_string=f"rm -rf '{entry}'",
+                        size=dir_size(entry),
+                        source="apps",
+                    )
+                )
         return sorted(apps, key=lambda s: s.name.lower())
 
     def _read_plist_version(self, path: Path) -> str:
         try:
             import plistlib
+
             with path.open("rb") as f:
                 data = plistlib.load(f)
-            return str(data.get("CFBundleShortVersionString", "")
-                       or data.get("CFBundleVersion", ""))
+            return str(
+                data.get("CFBundleShortVersionString", "") or data.get("CFBundleVersion", "")
+            )
         except Exception:
             return ""
 
@@ -372,9 +397,7 @@ class Uninstaller:
                     result.cleaned += 1
                     result.freed_bytes += lf.size
 
-        result.message = result.message or (
-            "卸载完成" if ran_uninstaller else "未运行卸载程序"
-        )
+        result.message = result.message or ("卸载完成" if ran_uninstaller else "未运行卸载程序")
         return result
 
     def _run_uninstall_string(self, uninstall_string: str, dry_run: bool) -> bool:
@@ -452,8 +475,10 @@ class Uninstaller:
                     if not entry.name:
                         continue
                     if any(name_matches(entry.name, kw) for kw in keywords):
-                        size = dir_size(entry) if entry.is_dir() else (
-                            entry.stat().st_size if entry.is_file() else 0
+                        size = (
+                            dir_size(entry)
+                            if entry.is_dir()
+                            else (entry.stat().st_size if entry.is_file() else 0)
                         )
                         leftovers.append(Leftover(path=str(entry), kind=kind, size=size))
             except (OSError, PermissionError):
@@ -484,10 +509,15 @@ class Uninstaller:
                         except OSError:
                             break
                         if name_matches(subname, name):
-                            leftovers.append(Leftover(
-                                path=f"HKLM\\{sub}\\{subname}" if root == winreg.HKEY_LOCAL_MACHINE else f"HKCU\\{sub}\\{subname}",
-                                kind="registry", size=0,
-                            ))
+                            leftovers.append(
+                                Leftover(
+                                    path=f"HKLM\\{sub}\\{subname}"
+                                    if root == winreg.HKEY_LOCAL_MACHINE
+                                    else f"HKCU\\{sub}\\{subname}",
+                                    kind="registry",
+                                    size=0,
+                                )
+                            )
             except OSError:
                 continue
         return leftovers

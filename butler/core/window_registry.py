@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Butler 子界面窗口注册表 —— GUI 呼吸灯的数据源。
 
 统一登记两类"子界面"，每个子界面对应 GUI 左上角（或全屏 HUD）的一颗呼吸灯：
@@ -29,12 +28,14 @@
 import logging
 import threading
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 try:
     import psutil
 except ImportError:  # psutil 为可选依赖，缺失时退化为 os.kill 探活
     psutil = None
+
+import contextlib
 
 from butler.core.event_bus import event_bus
 
@@ -56,6 +57,7 @@ def _pid_alive(pid: int) -> bool:
             return False
     try:
         import os
+
         os.kill(pid, 0)
         return True
     except OSError:
@@ -70,8 +72,8 @@ class _Task:
     _counter = 0
     _counter_lock = threading.Lock()
 
-    def __init__(self, kind: str, ref: Any, label: str = "", timeout: Optional[float] = None):
-        self.kind = kind          # 'pid' | 'thread' | 'handle' | 'timer'
+    def __init__(self, kind: str, ref: Any, label: str = "", timeout: float | None = None):
+        self.kind = kind  # 'pid' | 'thread' | 'handle' | 'timer'
         self.ref = ref
         self.label = label
         self.error = False
@@ -88,7 +90,7 @@ class _Task:
                 return _pid_alive(int(self.ref))
             if self.kind == "thread":
                 return bool(self.ref.is_alive())
-            if self.kind == "handle":   # subprocess.Popen
+            if self.kind == "handle":  # subprocess.Popen
                 return self.ref.poll() is None
             if self.kind == "timer":
                 return self.deadline is not None and time.time() < self.deadline
@@ -100,17 +102,23 @@ class _Task:
 class _Entry:
     """一个子界面（窗口或面板）。"""
 
-    def __init__(self, entry_id: str, title: str, kind: str,
-                 window: Any = None, pid: Optional[int] = None,
-                 transient: bool = False):
+    def __init__(
+        self,
+        entry_id: str,
+        title: str,
+        kind: str,
+        window: Any = None,
+        pid: int | None = None,
+        transient: bool = False,
+    ):
         self.id = entry_id
         self.title = title
-        self.kind = kind                # 'window' | 'view'
-        self.window = window            # pywebview Window（可选）
-        self.pid = pid                  # 窗口进程 pid（存活即窗口开着）
-        self.transient = transient      # 仅在运行/出错时显示（如主界面后台任务）
-        self.tasks: List[_Task] = []
-        self.last_activity = 0.0     # 仅真实活动(touch/bind/unbind)才续期；登记开窗不算活动
+        self.kind = kind  # 'window' | 'view'
+        self.window = window  # pywebview Window（可选）
+        self.pid = pid  # 窗口进程 pid（存活即窗口开着）
+        self.transient = transient  # 仅在运行/出错时显示（如主界面后台任务）
+        self.tasks: list[_Task] = []
+        self.last_activity = 0.0  # 仅真实活动(touch/bind/unbind)才续期；登记开窗不算活动
         self.created_at = time.time()
 
     def state(self) -> str:
@@ -127,13 +135,13 @@ class WindowRegistry:
     """子界面窗口 + 窗口内运行任务的统一登记簿（单例见模块底部 ``window_registry``）。"""
 
     def __init__(self, poll_interval: float = POLL_INTERVAL_S):
-        self._entries: Dict[str, _Entry] = {}
+        self._entries: dict[str, _Entry] = {}
         self._lock = threading.RLock()
         self._poll_interval = poll_interval
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
         self._stop = threading.Event()
-        self._active_id: Optional[str] = None
-        self._last_payload: Optional[str] = None
+        self._active_id: str | None = None
+        self._last_payload: str | None = None
 
         event_bus.subscribe("window_activity", self._on_event_activity)
         event_bus.subscribe("window_opened", self._on_event_opened)
@@ -141,14 +149,22 @@ class WindowRegistry:
 
     # ---------- 登记 ----------
 
-    def register_window(self, window_id: str, title: str, *,
-                        window: Any = None, pid: Optional[int] = None,
-                        transient: bool = False) -> None:
+    def register_window(
+        self,
+        window_id: str,
+        title: str,
+        *,
+        window: Any = None,
+        pid: int | None = None,
+        transient: bool = False,
+    ) -> None:
         """登记一个独立 OS 子窗口。pid 给定时，进程存活即视为窗口开着。"""
         with self._lock:
             entry = self._entries.get(window_id)
             if entry is None:
-                entry = _Entry(window_id, title, "window", window=window, pid=pid, transient=transient)
+                entry = _Entry(
+                    window_id, title, "window", window=window, pid=pid, transient=transient
+                )
                 self._entries[window_id] = entry
             else:
                 entry.title = title or entry.title
@@ -175,8 +191,15 @@ class WindowRegistry:
 
     # ---------- 任务绑定 ----------
 
-    def bind_task(self, entry_id: str, task: Any, *, kind: str = "auto",
-                  label: str = "", timeout: Optional[float] = None) -> _Task:
+    def bind_task(
+        self,
+        entry_id: str,
+        task: Any,
+        *,
+        kind: str = "auto",
+        label: str = "",
+        timeout: float | None = None,
+    ) -> _Task:
         """把一个运行任务挂到子界面名下（灯会闪）。kind: auto|pid|thread|handle|timer"""
         if kind == "auto":
             if isinstance(task, int):
@@ -191,7 +214,9 @@ class WindowRegistry:
         with self._lock:
             entry = self._entries.get(entry_id)
             if entry is None:
-                entry = _Entry(entry_id, entry_id, "window" if entry_id.startswith("win:") else "view")
+                entry = _Entry(
+                    entry_id, entry_id, "window" if entry_id.startswith("win:") else "view"
+                )
                 self._entries[entry_id] = entry
             entry.tasks.append(t)
             entry.last_activity = time.time()
@@ -202,7 +227,9 @@ class WindowRegistry:
         with self._lock:
             entry = self._entries.get(entry_id)
             if entry is not None:
-                entry.tasks = [t for t in entry.tasks if t is not task and t.tid != getattr(task, "tid", -1)]
+                entry.tasks = [
+                    t for t in entry.tasks if t is not task and t.tid != getattr(task, "tid", -1)
+                ]
                 entry.last_activity = time.time()
         self._wake()
 
@@ -225,18 +252,18 @@ class WindowRegistry:
                 entry.last_activity = time.time()
         self._wake()
 
-    def set_active(self, entry_id: Optional[str]) -> None:
+    def set_active(self, entry_id: str | None) -> None:
         """记录用户最后交互的子界面，供后台任务归属（哪个界面在跑程序）。"""
         with self._lock:
             self._active_id = entry_id
 
     @property
-    def active_entry_id(self) -> Optional[str]:
+    def active_entry_id(self) -> str | None:
         return self._active_id
 
     # ---------- 查询 ----------
 
-    def snapshot(self) -> List[Dict[str, Any]]:
+    def snapshot(self) -> list[dict[str, Any]]:
         with self._lock:
             self._reap_locked()
             return [
@@ -252,7 +279,7 @@ class WindowRegistry:
                 for e in self._entries.values()
             ]
 
-    def focus(self, entry_id: str) -> Dict[str, Any]:
+    def focus(self, entry_id: str) -> dict[str, Any]:
         """聚焦子界面：OS 窗口走 pywebview，面板交由前端置顶。"""
         with self._lock:
             entry = self._entries.get(entry_id)
@@ -262,10 +289,8 @@ class WindowRegistry:
             for meth in ("restore", "show", "focus", "minimize"):
                 fn = getattr(entry.window, meth, None)
                 if fn and meth != "minimize":
-                    try:
+                    with contextlib.suppress(Exception):
                         fn()
-                    except Exception:
-                        pass
             return {"status": "ok", "kind": "window"}
         return {"status": "ok", "kind": "view", "view_id": entry.id, "title": entry.title}
 
@@ -278,7 +303,9 @@ class WindowRegistry:
             if "win:main" not in self._entries:
                 self._entries["win:main"] = _Entry("win:main", "主界面", "window", transient=True)
             self._stop.clear()
-        self._thread = threading.Thread(target=self._loop, name="breath-light-registry", daemon=True)
+        self._thread = threading.Thread(
+            target=self._loop, name="breath-light-registry", daemon=True
+        )
         self._thread.start()
         logger.info("WindowRegistry polling started")
 
@@ -295,6 +322,7 @@ class WindowRegistry:
     def _tick(self) -> None:
         payload = self.snapshot()
         import json
+
         text = json.dumps(payload, ensure_ascii=False, sort_keys=True)
         if text != self._last_payload:
             self._last_payload = text
@@ -326,8 +354,9 @@ class WindowRegistry:
 
     def _on_event_opened(self, data: Any) -> None:
         if isinstance(data, dict) and data.get("window_id"):
-            self.register_window(data["window_id"], data.get("title", data["window_id"]),
-                                 pid=data.get("pid"))
+            self.register_window(
+                data["window_id"], data.get("title", data["window_id"]), pid=data.get("pid")
+            )
 
     def _on_event_closed(self, data: Any) -> None:
         if isinstance(data, dict) and data.get("window_id"):

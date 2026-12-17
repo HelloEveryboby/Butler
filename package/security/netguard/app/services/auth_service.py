@@ -20,9 +20,7 @@ class AuthService:
         """注册新用户，返回 token + api_key"""
         # 检查重复
         existing = await self.db.execute(
-            select(User).where(
-                (User.username == username) | (User.email == email)
-            )
+            select(User).where((User.username == username) | (User.email == email))
         )
         if existing.scalar_one_or_none():
             raise ValueError("Username or email already registered")
@@ -49,9 +47,7 @@ class AuthService:
 
     async def login(self, username: str, password: str) -> dict:
         """登录，返回 token + api_key"""
-        result = await self.db.execute(
-            select(User).where(User.username == username)
-        )
+        result = await self.db.execute(select(User).where(User.username == username))
         user = result.scalar_one_or_none()
 
         if not user or not verify_password(password, user.hashed_password):
@@ -68,9 +64,7 @@ class AuthService:
         }
 
     async def get_user_by_api_key(self, api_key: str) -> User | None:
-        result = await self.db.execute(
-            select(User).where(User.api_key == api_key)
-        )
+        result = await self.db.execute(select(User).where(User.api_key == api_key))
         return result.scalar_one_or_none()
 
     async def upgrade_tier(self, user: User) -> dict:

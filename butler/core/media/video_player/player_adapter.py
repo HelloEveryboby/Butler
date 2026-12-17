@@ -11,6 +11,7 @@ from enum import Enum
 
 class PlayerState(Enum):
     """播放器状态枚举"""
+
     IDLE = "idle"
     PLAYING = "playing"
     PAUSED = "paused"
@@ -23,13 +24,14 @@ class PlayerState(Enum):
 @dataclass
 class MediaInfo:
     """视频媒体信息"""
-    video_codec: str = ""       # h264, hevc, vp9, av1...
-    audio_codec: str = ""       # aac, ac3, dts, opus...
-    container: str = ""         # mp4, mkv, avi...
+
+    video_codec: str = ""  # h264, hevc, vp9, av1...
+    audio_codec: str = ""  # aac, ac3, dts, opus...
+    container: str = ""  # mp4, mkv, avi...
     width: int = 0
     height: int = 0
     fps: float = 0.0
-    duration: float = 0.0      # 秒
+    duration: float = 0.0  # 秒
     bitrate: int = 0
     file_size: int = 0
 
@@ -37,21 +39,23 @@ class MediaInfo:
 @dataclass
 class AudioTrack:
     """音轨信息"""
+
     index: int = 0
-    language: str = ""          # "chi", "eng", "jpn"...
-    title: str = ""             # "导演评论" / "国语配音"
+    language: str = ""  # "chi", "eng", "jpn"...
+    title: str = ""  # "导演评论" / "国语配音"
     codec: str = ""
-    channels: int = 2           # 2=立体声, 6=5.1, 8=7.1
+    channels: int = 2  # 2=立体声, 6=5.1, 8=7.1
     default: bool = False
 
 
 @dataclass
 class SubtitleTrack:
     """字幕轨道信息"""
+
     index: int = 0
     language: str = ""
     title: str = ""
-    codec: str = ""             # "ass", "srt", "pgs", "vobsub"...
+    codec: str = ""  # "ass", "srt", "pgs", "vobsub"...
     is_external: bool = False
     default: bool = False
 
@@ -59,6 +63,7 @@ class SubtitleTrack:
 @dataclass
 class PlayerConfig:
     """播放器配置"""
+
     preferred: str = "mpv"
     fallback_chain: list = field(default_factory=lambda: ["mpv", "vlc", "ffplay", "system"])
     default_volume: int = 80

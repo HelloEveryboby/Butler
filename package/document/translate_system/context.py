@@ -17,9 +17,8 @@ import hashlib
 import json
 import re
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
-
 
 # 上下文缓存有效期：24 小时
 CONTEXT_TTL = 24 * 3600
@@ -51,7 +50,7 @@ def _content_hash(full_text: str) -> str:
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:16]
 
 
-def parse_context_json(text: str) -> Dict:
+def parse_context_json(text: str) -> dict:
     """严格解析 LLM 返回的 JSON（容错：剥离代码块围栏 / 前后杂讯）。"""
     if not text or not text.strip():
         raise ContextBuildError("LLM returned empty context")
@@ -66,7 +65,7 @@ def parse_context_json(text: str) -> Dict:
         end = s.rfind("}")
         if start < 0 or end <= start:
             raise ContextBuildError("No JSON object found in LLM output")
-        s = s[start:end + 1]
+        s = s[start : end + 1]
     try:
         data = json.loads(s)
     except json.JSONDecodeError as e:
@@ -74,7 +73,7 @@ def parse_context_json(text: str) -> Dict:
     if not isinstance(data, dict) or "summary" not in data:
         raise ContextBuildError("Context JSON must contain 'summary'")
     terms_raw = data.get("terms", [])
-    terms: List[Dict[str, str]] = []
+    terms: list[dict[str, str]] = []
     if isinstance(terms_raw, list):
         for t in terms_raw:
             if isinstance(t, dict) and t.get("source") and t.get("target"):
@@ -82,9 +81,9 @@ def parse_context_json(text: str) -> Dict:
     return {"summary": str(data["summary"]), "terms": terms}
 
 
-def render_context_block(ctx: Dict) -> str:
+def render_context_block(ctx: dict) -> str:
     """把上下文渲染为 system prompt 片段。"""
-    parts: List[str] = []
+    parts: list[str] = []
     summary = (ctx or {}).get("summary", "").strip()
     if summary:
         parts.append(f"全文摘要（供翻译参考，请保持全文术语与指代一致）：\n{summary}")
@@ -103,7 +102,7 @@ class ContextCache:
     def __init__(self, cache_file: str, ttl: float = CONTEXT_TTL):
         self.cache_file = Path(cache_file)
         self.ttl = ttl
-        self._data: Dict[str, dict] = {}
+        self._data: dict[str, dict] = {}
         self._load()
 
     def _load(self) -> None:
@@ -128,7 +127,7 @@ class ContextCache:
     def _key(content_hash: str, target_lang: str) -> str:
         return f"{content_hash}|{target_lang}"
 
-    def get(self, content_hash: str, target_lang: str) -> Optional[Dict]:
+    def get(self, content_hash: str, target_lang: str) -> dict | None:
         entry = self._data.get(self._key(content_hash, target_lang))
         if not entry:
             return None
@@ -136,7 +135,7 @@ class ContextCache:
             return None
         return entry.get("context")
 
-    def set(self, content_hash: str, target_lang: str, context: Dict) -> None:
+    def set(self, content_hash: str, target_lang: str, context: dict) -> None:
         self._data[self._key(content_hash, target_lang)] = {
             "context": context,
             "ts": time.time(),
@@ -155,10 +154,10 @@ LLMFn = Callable[[str, str], str]
 def build_context(
     full_text: str,
     target_lang: str,
-    llm_fn: Optional[LLMFn] = None,
-    cache: Optional[ContextCache] = None,
+    llm_fn: LLMFn | None = None,
+    cache: ContextCache | None = None,
     max_chars: int = 4000,
-) -> Dict:
+) -> dict:
     """调一次 LLM 产出文档摘要 + 术语表，并缓存 24h。
 
     - `llm_fn`：LLM 调用函数 (system_prompt, user_prompt) -> str。
@@ -179,11 +178,10 @@ def build_context(
         raise ContextBuildError("No LLM available for context building")
 
     from .languages import lang_name
+
     doc = full_text if len(full_text) <= max_chars else full_text[:max_chars]
     # 用 replace 而不是 format：prompt 里含 JSON 花括号
-    user_prompt = (_CONTEXT_USER_PROMPT
-                   .replace("{to}", lang_name(target_lang))
-                   .replace("{doc}", doc))
+    user_prompt = _CONTEXT_USER_PROMPT.replace("{to}", lang_name(target_lang)).replace("{doc}", doc)
     try:
         raw = llm_fn(_CONTEXT_SYSTEM_PROMPT, user_prompt)
     except Exception as e:  # noqa: BLE001

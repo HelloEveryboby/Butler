@@ -52,7 +52,7 @@ if not quota_manager.check_quota():
 
 # 2. 执行 API 调用
 response = requests.post(...)
-total_tokens = response.json().get('usage', {}).get('total_tokens', 0)
+total_tokens = response.json().get("usage", {}).get("total_tokens", 0)
 
 # 3. 更新消耗
 quota_manager.update_usage(total_tokens)

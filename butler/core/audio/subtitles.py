@@ -17,8 +17,10 @@ SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
 _context = None
 _subtitle_engine = None
 
+
 class SubtitleEngine:
     """Core subtitle processing & translation state manager."""
+
     def __init__(self):
         self.is_running = False
         self.source_lang = "auto"
@@ -31,7 +33,9 @@ class SubtitleEngine:
         if self.is_running:
             return
         self.is_running = True
-        self.active_stream_thread = threading.Thread(target=self._stream_loop, args=(callback,), daemon=True)
+        self.active_stream_thread = threading.Thread(
+            target=self._stream_loop, args=(callback,), daemon=True
+        )
         self.active_stream_thread.start()
 
     def stop_stream(self):
@@ -41,10 +45,22 @@ class SubtitleEngine:
         # Demo subtitle phrases for testing and simulation
         phrases = [
             ("Welcome to Butler AI Desktop Assistant.", "欢迎使用 Butler AI 桌面智能助手。"),
-            ("Real-time AI subtitles and stream translation are now active.", "实时 AI 字幕与流式翻译现已激活。"),
-            ("Designed with modern frosted glass and liquid glass aesthetic.", "专为现代毛玻璃与液态玻璃美学风格打造。"),
-            ("You can customize font size, opacity, and bilingual display.", "您可以自定义字号大小、透明度以及双语对照显示。"),
-            ("Butler seamless integration provides high accuracy and low latency.", "Butler 无缝集成提供了高精度和低延迟表现。")
+            (
+                "Real-time AI subtitles and stream translation are now active.",
+                "实时 AI 字幕与流式翻译现已激活。",
+            ),
+            (
+                "Designed with modern frosted glass and liquid glass aesthetic.",
+                "专为现代毛玻璃与液态玻璃美学风格打造。",
+            ),
+            (
+                "You can customize font size, opacity, and bilingual display.",
+                "您可以自定义字号大小、透明度以及双语对照显示。",
+            ),
+            (
+                "Butler seamless integration provides high accuracy and low latency.",
+                "Butler 无缝集成提供了高精度和低延迟表现。",
+            ),
         ]
         idx = 0
         while self.is_running:
@@ -56,25 +72,31 @@ class SubtitleEngine:
                 if not self.is_running:
                     break
                 partial_orig += (" " if partial_orig else "") + word
-                callback({
-                    "type": "subtitle_partial",
-                    "original": partial_orig,
-                    "translated": translated[:int(len(translated) * ((i + 1) / len(words)))],
-                    "is_final": False
-                })
+                callback(
+                    {
+                        "type": "subtitle_partial",
+                        "original": partial_orig,
+                        "translated": translated[: int(len(translated) * ((i + 1) / len(words)))],
+                        "is_final": False,
+                    }
+                )
                 time.sleep(0.3)
 
             if self.is_running:
-                callback({
-                    "type": "subtitle_final",
-                    "original": original,
-                    "translated": translated,
-                    "is_final": True
-                })
+                callback(
+                    {
+                        "type": "subtitle_final",
+                        "original": original,
+                        "translated": translated,
+                        "is_final": True,
+                    }
+                )
                 idx += 1
                 time.sleep(2.5)
 
+
 _subtitle_engine = SubtitleEngine()
+
 
 def send_udp_event(payload):
     """Sends JSON event to UDP port 50008."""
@@ -86,20 +108,27 @@ def send_udp_event(payload):
     except Exception as e:
         logger.debug(f"Failed to send UDP event: {e}")
 
+
 def initialize_core(context) -> None:
     """Hook called by Butler SkillManager upon system initialization."""
     global _context
     _context = context
     logger.info("AI Subtitles core plugin initialized.")
 
+
 def handle_request(action: str, **kwargs):
     """Execution handler for AI Subtitles skill."""
     if action in ("open", "launch", "start"):
         try:
             entry_script = os.path.join(SKILL_DIR, "subtitles.py")
-            proc = subprocess.Popen([sys.executable, entry_script, str(os.getpid())], cwd=SKILL_DIR, start_new_session=True)
+            proc = subprocess.Popen(
+                [sys.executable, entry_script, str(os.getpid())],
+                cwd=SKILL_DIR,
+                start_new_session=True,
+            )
             try:
                 from butler.core.window_registry import window_registry
+
                 window_registry.register_window("win:ai_subtitles", "AI 字幕悬浮窗", pid=proc.pid)
             except Exception:
                 pass
@@ -110,20 +139,25 @@ def handle_request(action: str, **kwargs):
         orig = kwargs.get("original", "")
         trans = kwargs.get("translated", "")
         is_final = kwargs.get("is_final", True)
-        send_udp_event({
-            "type": "subtitle_final" if is_final else "subtitle_partial",
-            "original": orig,
-            "translated": trans,
-            "is_final": is_final
-        })
+        send_udp_event(
+            {
+                "type": "subtitle_final" if is_final else "subtitle_partial",
+                "original": orig,
+                "translated": trans,
+                "is_final": is_final,
+            }
+        )
         return {"status": "success"}
 
     return {"status": "ok", "message": "AI Subtitles service active."}
 
+
 # --- UI Subprocess Code ---
+
 
 class SubtitleAPI:
     """JavaScript API exposed to pywebview window."""
+
     def __init__(self):
         self.window = None
         self.engine = _subtitle_engine
@@ -131,8 +165,10 @@ class SubtitleAPI:
     def toggle_stream(self, enable):
         """Starts or stops subtitle stream generation."""
         if enable:
+
             def on_subtitle(data):
                 send_udp_event(data)
+
             self.engine.start_stream(on_subtitle)
         else:
             self.engine.stop_stream()
@@ -150,6 +186,7 @@ class SubtitleAPI:
     def set_click_through(self, pass_through):
         """Toggles click-through / mouse interactivity if supported."""
         return {"status": "success", "pass_through": pass_through}
+
 
 def start_udp_listener(window):
     """UDP event receiver in UI subprocess."""
@@ -174,6 +211,7 @@ def start_udp_listener(window):
             logger.error(f"Error in subtitle UDP listener: {e}")
             time.sleep(1)
 
+
 def run_ui(parent_pid=None):
     """Builds and launches PyWebview floating glass subtitle window."""
     import webview
@@ -195,10 +233,10 @@ def run_ui(parent_pid=None):
         transparent=True,
         frameless=True,
         on_top=True,
-        background_color='#000000',
+        background_color="#000000",
         width=w_width,
         height=w_height,
-        js_api=api
+        js_api=api,
     )
     api.window = window
 
@@ -208,8 +246,10 @@ def run_ui(parent_pid=None):
 
     # Start parent process monitor
     if parent_pid is not None:
+
         def monitor_parent():
             import ctypes
+
             while True:
                 time.sleep(1.0)
                 alive = False
@@ -227,7 +267,9 @@ def run_ui(parent_pid=None):
                     alive = False
 
                 if not alive:
-                    logger.warning(f"Parent process {parent_pid} terminated. Exiting AI Subtitles...")
+                    logger.warning(
+                        f"Parent process {parent_pid} terminated. Exiting AI Subtitles..."
+                    )
                     with contextlib.suppress(Exception):
                         window.destroy()
                     os._exit(0)
@@ -258,7 +300,8 @@ def run_ui(parent_pid=None):
 
     webview.start(debug=True)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     parent_pid = None
     if len(sys.argv) > 1:

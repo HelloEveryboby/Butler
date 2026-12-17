@@ -11,11 +11,11 @@ Butler 打包脚本 — 使用 PyInstaller 生成 .exe
     python build.py --clean      # 清理构建目录
 """
 
-import os
-import sys
-import shutil
 import argparse
+import os
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).parent
@@ -28,6 +28,7 @@ def check_pyinstaller():
     """检查并安装 PyInstaller"""
     try:
         import PyInstaller
+
         print(f"[OK] PyInstaller {PyInstaller.__version__}")
         return True
     except ImportError:
@@ -121,10 +122,13 @@ def build_tui():
     hidden_imports = collect_hidden_imports()
 
     cmd = [
-        sys.executable, "-m", "PyInstaller",
-        "--name", "Butler",
-        "--onedir",                    # 打包为目录（而非单文件，启动更快）
-        "--console",                   # 控制台应用
+        sys.executable,
+        "-m",
+        "PyInstaller",
+        "--name",
+        "Butler",
+        "--onedir",  # 打包为目录（而非单文件，启动更快）
+        "--console",  # 控制台应用
         "--clean",
         "--noconfirm",
         f"--distpath={DIST_DIR}",
@@ -169,10 +173,13 @@ def build_gui():
     ]
 
     cmd = [
-        sys.executable, "-m", "PyInstaller",
-        "--name", "Butler-GUI",
+        sys.executable,
+        "-m",
+        "PyInstaller",
+        "--name",
+        "Butler-GUI",
         "--onedir",
-        "--console",                   # 保留控制台（日志输出）
+        "--console",  # 保留控制台（日志输出）
         "--clean",
         "--noconfirm",
         f"--distpath={DIST_DIR}",
@@ -264,8 +271,11 @@ if __name__ == "__main__":
     ]
 
     cmd = [
-        sys.executable, "-m", "PyInstaller",
-        "--name", "Butler-Launcher",
+        sys.executable,
+        "-m",
+        "PyInstaller",
+        "--name",
+        "Butler-Launcher",
         "--onedir",
         "--console",
         "--clean",
@@ -299,8 +309,12 @@ if __name__ == "__main__":
 
 def main():
     parser = argparse.ArgumentParser(description="Butler 打包工具")
-    parser.add_argument("--mode", choices=["tui", "gui", "all", "launcher"], default="tui",
-                        help="打包模式 (默认: tui)")
+    parser.add_argument(
+        "--mode",
+        choices=["tui", "gui", "all", "launcher"],
+        default="tui",
+        help="打包模式 (默认: tui)",
+    )
     parser.add_argument("--clean", action="store_true", help="清理构建目录")
 
     args = parser.parse_args()

@@ -18,7 +18,7 @@ from .image_compress import (
 from .report import print_analyze_report, print_batch_report
 from .video_compress import VIDEO_EXTENSIONS, analyze_video, compress_video
 
-logging.basicConfig(level=logging.INFO, format='[%(name)s] %(message)s')
+logging.basicConfig(level=logging.INFO, format="[%(name)s] %(message)s")
 logger = logging.getLogger("compress")
 
 
@@ -36,7 +36,7 @@ def scan_files(path: str, include_video: bool = True) -> list[str]:
     files = []
     for root, dirs, filenames in os.walk(path):
         # 跳过隐藏目录
-        dirs[:] = [d for d in dirs if not d.startswith('.')]
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
         for f in filenames:
             if Path(f).suffix.lower() in all_ext:
                 files.append(os.path.join(root, f))
@@ -89,7 +89,7 @@ def run_compress(
     results = []
 
     for i, f in enumerate(files):
-        logger.info(f"[{i+1}/{len(files)}] 处理: {os.path.basename(f)}")
+        logger.info(f"[{i + 1}/{len(files)}] 处理: {os.path.basename(f)}")
 
         if is_video(f):
             # 视频：指定输出目录
@@ -100,7 +100,10 @@ def run_compress(
                 out_path = str(Path(output) / f"{p.stem}{suffix}{p.suffix}")
 
             result = compress_video(
-                f, output_path=out_path, mode=mode, suffix=suffix,
+                f,
+                output_path=out_path,
+                mode=mode,
+                suffix=suffix,
             )
             results.append(result.to_dict())
         else:
@@ -110,15 +113,20 @@ def run_compress(
                 os.makedirs(out_dir, exist_ok=True)
 
             result = compress_image(
-                f, output_path=None, mode=mode,
-                target_format=fmt, quality=quality,
-                max_width=max_width, max_height=max_height,
+                f,
+                output_path=None,
+                mode=mode,
+                target_format=fmt,
+                quality=quality,
+                max_width=max_width,
+                max_height=max_height,
                 suffix=suffix,
             )
 
             # 如果指定了输出目录，移动文件
             if out_dir and result.success and result.output_path:
                 import shutil
+
                 src = result.output_path
                 dst_name = Path(result.output_path).name
                 dst = str(Path(out_dir) / dst_name)
@@ -154,19 +162,25 @@ def main():
   %(prog)s photo.png --format webp --quality 80  # 转 WebP 质量 80
   %(prog)s /path/to/photos --analyze           # 仅分析不压缩
   %(prog)s photo.png --max-width 1920          # 缩放 + 压缩
-        """
+        """,
     )
 
     parser.add_argument("input", help="输入文件或目录")
     parser.add_argument("--output", "-o", help="输出目录（默认：原目录）")
-    parser.add_argument("--mode", "-m", default="visual-lossless",
-                        choices=["lossless", "visual-lossless", "high"],
-                        help="压缩模式（默认: visual-lossless）")
+    parser.add_argument(
+        "--mode",
+        "-m",
+        default="visual-lossless",
+        choices=["lossless", "visual-lossless", "high"],
+        help="压缩模式（默认: visual-lossless）",
+    )
     parser.add_argument("--format", "-f", help="目标格式（png/jpg/webp，保持原格式则不指定）")
     parser.add_argument("--quality", "-q", type=int, help="质量 1-100（按模式自动）")
     parser.add_argument("--max-width", type=int, help="最大宽度（超出等比缩放）")
     parser.add_argument("--max-height", type=int, help="最大高度（超出等比缩放）")
-    parser.add_argument("--suffix", "-s", default="_compressed", help="输出文件后缀（默认 _compressed）")
+    parser.add_argument(
+        "--suffix", "-s", default="_compressed", help="输出文件后缀（默认 _compressed）"
+    )
     parser.add_argument("--analyze", "-a", action="store_true", help="仅分析，不压缩")
     parser.add_argument("--json", action="store_true", help="输出 JSON 格式")
     parser.add_argument("--video", action="store_true", default=True, help="包含视频（默认开启）")

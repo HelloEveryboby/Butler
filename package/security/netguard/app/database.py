@@ -26,6 +26,7 @@ AsyncSessionLocal = async_sessionmaker(
 
 class Base(DeclarativeBase):
     """所有 ORM 模型的基类"""
+
     pass
 
 
@@ -40,16 +41,6 @@ async def get_db():
 
 async def init_db():
     """启动时创建所有表（开发用，生产应走 Alembic）"""
-    from app.models import (
-        user,
-        threat,
-        scan,
-        traffic,
-        protection,
-        blacklist,
-        schedule,
-        task,
-    )  # noqa: F401
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)

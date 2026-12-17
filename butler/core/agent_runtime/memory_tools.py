@@ -52,9 +52,7 @@ def _memory_search(arguments: dict[str, Any], **ctx: Any) -> dict[str, Any]:
         return {"success": False, "error": "query is required"}
     limit = int(arguments.get("limit") or 5)
     include_history = bool(arguments.get("include_history"))
-    hits = _service().search(
-        query, k=max(1, min(limit, 20)), include_superseded=include_history
-    )
+    hits = _service().search(query, k=max(1, min(limit, 20)), include_superseded=include_history)
     return {
         "success": True,
         "content": _format_hits(hits),
@@ -170,7 +168,10 @@ def register_memory_tools(registry: ToolRegistry) -> None:
         parameters={
             "type": "object",
             "properties": {
-                "content": {"type": "string", "description": "One concise, self-contained statement."},
+                "content": {
+                    "type": "string",
+                    "description": "One concise, self-contained statement.",
+                },
                 "kind": {
                     "type": "string",
                     "enum": ["fact", "preference", "decision", "lesson"],

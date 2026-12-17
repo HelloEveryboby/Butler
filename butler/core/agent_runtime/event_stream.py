@@ -25,12 +25,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import threading
 from collections import deque
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from .types import Event, EventType
 
@@ -123,10 +124,8 @@ class EventStream:
         """取消订阅。"""
         with self._lock:
             if event_type in self._subscribers:
-                try:
+                with contextlib.suppress(ValueError):
                     self._subscribers[event_type].remove(callback)
-                except ValueError:
-                    pass
 
     @property
     def events(self) -> list[Event]:

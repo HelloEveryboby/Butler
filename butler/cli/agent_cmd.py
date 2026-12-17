@@ -18,9 +18,9 @@ def list_agents():
     print("==============================================")
     found_agents = []
     for p in packages:
-        manifest = loader.get_manifest(p['name'])
+        manifest = loader.get_manifest(p["name"])
         if manifest and manifest.type == "agent":
-            found_agents.append((p['name'], p['version'], manifest))
+            found_agents.append((p["name"], p["version"], manifest))
 
     if not found_agents:
         # 兜底显示内置的主管员工
@@ -31,6 +31,7 @@ def list_agents():
             print(f"   - 声明系统权限: {', '.join(manifest.permissions) or '无'}")
             print(f"   - 脚本入口: {manifest.entry}")
     print("==============================================\n")
+
 
 def run_agent_task(
     agent_role: str,
@@ -48,7 +49,9 @@ def run_agent_task(
     agent = Agent(role=agent_role)
     res = agent.run_task(task_input, session_id=session_id, resume=resume)
 
-    print(f"\n[*] 任务 {res['task_id']} 最终状态: {res['status']}（{res['turns']} 轮，{res['stop_reason']}）")
+    print(
+        f"\n[*] 任务 {res['task_id']} 最终状态: {res['status']}（{res['turns']} 轮，{res['stop_reason']}）"
+    )
 
     plan = res.get("plan") or []
     if plan:
@@ -138,11 +141,13 @@ def run_schedule(argv: list[str]) -> int:
 
     jobs = scheduler.list_jobs()
     if not jobs:
-        print("还没有定时任务。用 butler agent schedule add \"任务\" --every 30m 创建。")
+        print('还没有定时任务。用 butler agent schedule add "任务" --every 30m 创建。')
         return 0
     print(f"{'ID':<14}{'间隔':<8}{'状态':<6}{'下次执行':<22}任务")
     for job in jobs:
         nxt = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(job["next_run"]))
         state = "启用" if job["enabled"] else "暂停"
-        print(f"{job['id']:<14}{_format_interval(job['interval_seconds']):<8}{state:<6}{nxt:<22}{job['prompt'][:50]}")
+        print(
+            f"{job['id']:<14}{_format_interval(job['interval_seconds']):<8}{state:<6}{nxt:<22}{job['prompt'][:50]}"
+        )
     return 0

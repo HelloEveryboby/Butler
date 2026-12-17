@@ -25,9 +25,7 @@ async def create_schedule(
     queue: TaskQueue = Depends(get_task_queue),
 ):
     service = ScheduleService(db, queue)
-    return await service.create(
-        current_user.id, req.target, req.scan_type, req.cron_expr
-    )
+    return await service.create(current_user.id, req.target, req.scan_type, req.cron_expr)
 
 
 @router.get("/", response_model=ScheduleListResponse)
@@ -52,7 +50,7 @@ async def toggle_schedule(
     try:
         return await service.toggle(schedule_id, current_user.id)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=str(e)) from e
 
 
 @router.delete("/{schedule_id}")

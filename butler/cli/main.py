@@ -1,11 +1,12 @@
-# -*- coding: utf-8 -*-
 # ⚠️ 本模块是 butler start|package|agent|doctor 的实现层（同时供 build.py 打包入口使用）。
 #    日常使用请直接用统一命令 `butler <命令>`，无需 python -m butler.cli.main。
-import sys
 import argparse
-from butler.cli import doctor_cmd, package_cmd, agent_cmd
-from butler.core.runtime import ButlerRuntime
+import sys
+
+from butler.cli import agent_cmd, doctor_cmd, package_cmd
 from butler.core.db_migrations import run_all_migrations
+from butler.core.runtime import ButlerRuntime
+
 
 def run_cli():
     # 自愈自初始化机制：在任何 CLI 命令执行前，自动检测并补全 SQLite 数据表迁移，防止冷启动表不存在错误
@@ -21,9 +22,15 @@ def run_cli():
     subparsers = parser.add_subparsers(dest="command", help="可用的命令选项")
 
     # 1. start
-    start_parser = subparsers.add_parser("start", help="启动 Butler 核心运行时服务及 REST API 高安全网关")
-    start_parser.add_argument("--port", type=int, default=None, help="API 网关绑定的端口（默认读取 api_gateway.port）")
-    start_parser.add_argument("--host", default=None, help="绑定的主机地址（默认读取 api_gateway.host）")
+    start_parser = subparsers.add_parser(
+        "start", help="启动 Butler 核心运行时服务及 REST API 高安全网关"
+    )
+    start_parser.add_argument(
+        "--port", type=int, default=None, help="API 网关绑定的端口（默认读取 api_gateway.port）"
+    )
+    start_parser.add_argument(
+        "--host", default=None, help="绑定的主机地址（默认读取 api_gateway.host）"
+    )
 
     # 2. package
     package_parser = subparsers.add_parser("package", help="管理扩展的 AI 技能和数字员工包")
@@ -33,13 +40,17 @@ def run_cli():
     install_sub.add_argument("path", help="包含有效 manifest.json 文件的本地文件夹路径")
 
     # 3. agent
-    agent_parser = subparsers.add_parser("agent", help="管理并指派具体任务给数字员工（AI Employees）")
+    agent_parser = subparsers.add_parser(
+        "agent", help="管理并指派具体任务给数字员工（AI Employees）"
+    )
     agent_sub = agent_parser.add_subparsers(dest="subaction", help="对员工的操作")
     agent_sub.add_parser("list", help="列出当前系统所有可用的数字员工角色")
     run_sub = agent_sub.add_parser("run", help="委派一个具体任务给选定的数字员工角色")
     run_sub.add_argument("role", help="选定的员工名称/角色（例如: demo-agent）")
     run_sub.add_argument("task", help="委派的具体需求任务描述（例如: '读取紧急报价并整理汇报'）")
-    run_sub.add_argument("--session", default=None, help="会话 ID（checkpoint 落盘到 data/agent_sessions）")
+    run_sub.add_argument(
+        "--session", default=None, help="会话 ID（checkpoint 落盘到 data/agent_sessions）"
+    )
     run_sub.add_argument("--resume", action="store_true", help="从最近的 checkpoint 续跑")
 
     # 4. doctor
@@ -58,8 +69,7 @@ def run_cli():
         host = args.host or gateway.get("host") or "127.0.0.1"
         port = int(args.port or gateway.get("port") or 5001)
         print(f"🚀 正在拉起并初始化 Butler v2.0 Alpha 核心运行时，绑定地址: {host}:{port}...")
-        runtime = ButlerRuntime(host=host, port=port,
-                                use_ssl=bool(gateway.get("use_ssl", True)))
+        runtime = ButlerRuntime(host=host, port=port, use_ssl=bool(gateway.get("use_ssl", True)))
         try:
             runtime.start()
         except KeyboardInterrupt:

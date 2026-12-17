@@ -24,7 +24,7 @@ from __future__ import annotations
 import copy
 import math
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set
+from typing import Any
 
 from .discovery_tree import DiscoveryTree, Node
 
@@ -32,7 +32,7 @@ from .discovery_tree import DiscoveryTree, Node
 class ReplayView:
     """已揭示子树的只读视图：策略只能看到这里的内容。"""
 
-    def __init__(self, tree: DiscoveryTree, revealed: Set[str]):
+    def __init__(self, tree: DiscoveryTree, revealed: set[str]):
         self._tree = tree
         self._revealed = revealed
 
@@ -41,10 +41,10 @@ class ReplayView:
         return "root"
 
     @property
-    def baseline_score(self) -> Optional[float]:
+    def baseline_score(self) -> float | None:
         return self._tree.baseline_score
 
-    def revealed_ids(self) -> Set[str]:
+    def revealed_ids(self) -> set[str]:
         return set(self._revealed)
 
     def node(self, node_id: str) -> Node:
@@ -58,17 +58,16 @@ class ReplayView:
         view.children = [cid for cid in node.children if cid in self._revealed]
         return view
 
-    def nodes(self) -> List[Node]:
+    def nodes(self) -> list[Node]:
         return [self.node(nid) for nid in sorted(self._revealed)]
 
     def is_leaf_in_view(self, node_id: str) -> bool:
         """在已揭示视图中是否为叶子（可能仍有未揭示子节点）。"""
         if node_id not in self._revealed:
             return False
-        return all(cid not in self._revealed
-                   for cid in self._tree.nodes[node_id].children)
+        return all(cid not in self._revealed for cid in self._tree.nodes[node_id].children)
 
-    def eligible(self) -> List[str]:
+    def eligible(self) -> list[str]:
         """视图内的 A(T) = {根} ∪ {已揭示叶子}。"""
         out = []
         for nid in sorted(self._revealed):
@@ -76,31 +75,35 @@ class ReplayView:
                 out.append(nid)
         return out
 
-    def best_score(self) -> Optional[float]:
-        scores = [n.score for n in self.nodes()
-                  if not n.is_root and n.score is not None]
+    def best_score(self) -> float | None:
+        scores = [n.score for n in self.nodes() if not n.is_root and n.score is not None]
         return max(scores) if scores else None
 
     # ── 分支（网格）视图 ──
 
-    def opened_branch_ids(self) -> List[str]:
+    def opened_branch_ids(self) -> list[str]:
         """已揭示的根分支（工作区）id，按揭示集合稳定排序。"""
-        return [nid for nid in sorted(self._revealed)
-                if nid != self.root_id
-                and self._tree.nodes[nid].parent_id == self.root_id]
+        return [
+            nid
+            for nid in sorted(self._revealed)
+            if nid != self.root_id and self._tree.nodes[nid].parent_id == self.root_id
+        ]
 
-    def branch_of(self, node_id: str) -> Optional[str]:
+    def branch_of(self, node_id: str) -> str | None:
         if node_id not in self._revealed:
             return None
         root = self._tree.branch_root(node_id)
         return root if root in self._revealed else None
 
-    def branch_nodes(self, branch_id: str) -> List[Node]:
+    def branch_nodes(self, branch_id: str) -> list[Node]:
         """该分支已揭示的有序轨迹；未揭示节点不会出现。"""
-        return [self._sanitized(n) for n in self._tree.branch_trajectory(branch_id)
-                if n.id in self._revealed]
+        return [
+            self._sanitized(n)
+            for n in self._tree.branch_trajectory(branch_id)
+            if n.id in self._revealed
+        ]
 
-    def leaf_of_branch(self, branch_id: str) -> Optional[str]:
+    def leaf_of_branch(self, branch_id: str) -> str | None:
         nodes = self.branch_nodes(branch_id)
         if not nodes:
             return None
@@ -114,14 +117,13 @@ class ReplayView:
         node = self.node(node_id)
         return max(0, node.depth - 1)
 
-    def grid_support(self) -> Dict[str, int]:
+    def grid_support(self) -> dict[str, int]:
         """回放世界支持的分支/细化上限（当前已揭示部分）。"""
         branches = self.opened_branch_ids()
         max_attempts = 0
         for bid in branches:
             max_attempts = max(max_attempts, len(self.branch_nodes(bid)))
-        return {"branch_count": max(1, len(branches)),
-                "refine_count": max(0, max_attempts - 1)}
+        return {"branch_count": max(1, len(branches)), "refine_count": max(0, max_attempts - 1)}
 
 
 @dataclass
@@ -130,13 +132,13 @@ class ReplayResult:
 
     policy_name: str
     tree_id: str
-    value: float                      # 回放目标 V（公式 1）
-    max_score: Optional[float]        # 发现质量
-    n_attempts: int                   # N：揭示的非根节点数
-    rounds: int                       # k★：完成的决策轮数
-    revealed_ids: List[str]
-    trajectory: List[Dict[str, Any]] = field(default_factory=list)
-    best_curve: List[float] = field(default_factory=list)
+    value: float  # 回放目标 V（公式 1）
+    max_score: float | None  # 发现质量
+    n_attempts: int  # N：揭示的非根节点数
+    rounds: int  # k★：完成的决策轮数
+    revealed_ids: list[str]
+    trajectory: list[dict[str, Any]] = field(default_factory=list)
+    best_curve: list[float] = field(default_factory=list)
     effective_rounds: int = 0
     parallel_penalty: float = 0.0
     attainment_auc: float = 0.0
@@ -144,38 +146,43 @@ class ReplayResult:
 
     def feedback_text(self) -> str:
         """给策略开发 agent 的文本反馈（回放轨迹 + 分数 + 并行度）。"""
-        lines = [f"[{self.policy_name}] 树={self.tree_id} "
-                 f"V={self.value:.4f} 最佳={self.max_score} "
-                 f"尝试数={self.n_attempts} 轮数={self.rounds} "
-                 f"AUC={self.attainment_auc:.3f} "
-                 f"并行惩罚={self.parallel_penalty:.3f}"]
+        lines = [
+            f"[{self.policy_name}] 树={self.tree_id} "
+            f"V={self.value:.4f} 最佳={self.max_score} "
+            f"尝试数={self.n_attempts} 轮数={self.rounds} "
+            f"AUC={self.attainment_auc:.3f} "
+            f"并行惩罚={self.parallel_penalty:.3f}"
+        ]
         for t in self.trajectory:
             lines.append(
-                f"  第{t['round']}轮 选取={t['batch']} "
-                f"揭示={t['revealed']} 得分={t['scores']}"
+                f"  第{t['round']}轮 选取={t['batch']} 揭示={t['revealed']} 得分={t['scores']}"
             )
         return "\n".join(lines)
 
 
-def _attainment_auc(best_curve: List[float], ceiling: Optional[float]) -> float:
+def _attainment_auc(best_curve: list[float], ceiling: float | None) -> float:
     """归一化 attainment 曲线下面积：早达标接近 1，晚达标/未达标更低。"""
     if not best_curve or ceiling is None or ceiling <= 0:
         return 0.0
-    values = [max(0.0, min(float(s), float(ceiling))) / float(ceiling)
-              for s in best_curve]
+    values = [max(0.0, min(float(s), float(ceiling))) / float(ceiling) for s in best_curve]
     return sum(values) / len(values)
 
 
-def replay_policy(policy, tree: DiscoveryTree,
-                  W: int, K2: int,
-                  beta1: float = 0.1, beta2: float = 0.1,
-                  seed: int = 0,
-                  lambda_parallel: float = 0.1) -> ReplayResult:
+def replay_policy(
+    policy,
+    tree: DiscoveryTree,
+    W: int,
+    K2: int,
+    beta1: float = 0.1,
+    beta2: float = 0.1,
+    seed: int = 0,
+    lambda_parallel: float = 0.1,
+) -> ReplayResult:
     """在已录树上回放一个策略版本（从根开始，确定性揭示）。"""
     policy.reset()
-    revealed: Set[str] = {"root"}
-    trajectory: List[Dict[str, Any]] = []
-    best_curve: List[float] = []
+    revealed: set[str] = {"root"}
+    trajectory: list[dict[str, Any]] = []
+    best_curve: list[float] = []
     rounds = 0
     effective_rounds = 0
 
@@ -185,8 +192,8 @@ def replay_policy(policy, tree: DiscoveryTree,
         if not batch:
             break  # C = ∅：策略主动终止
 
-        newly: List[str] = []
-        scores: List[Optional[float]] = []
+        newly: list[str] = []
+        scores: list[float | None] = []
         for vid in batch:
             if vid not in revealed:
                 continue
@@ -200,8 +207,7 @@ def replay_policy(policy, tree: DiscoveryTree,
         rounds += 1
         if newly:
             effective_rounds += math.ceil(len(newly) / max(1, W))
-        trajectory.append({"round": k, "batch": list(batch),
-                           "revealed": newly, "scores": scores})
+        trajectory.append({"round": k, "batch": list(batch), "revealed": newly, "scores": scores})
         view_after = ReplayView(tree, revealed)
         best = view_after.best_score()
         if newly and best is not None:

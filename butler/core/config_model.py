@@ -82,15 +82,15 @@ PROVIDER_DEFAULTS = {
 # provider -> (config_manager 配置路径, 环境变量名, ApiConfig 字段名)
 # 单一数据源：被 nlu_service / config_manager / GUI 向导复用，避免多处重复维护。
 PROVIDER_KEY_PATHS = {
-    "deepseek":  ("api.deepseek_key",  "DEEPSEEK_API_KEY",   "deepseek_key"),
-    "openai":    ("api.openai_key",    "OPENAI_API_KEY",     "openai_key"),
-    "zhipu":     ("api.zhipu_key",     "ZHIPU_API_KEY",      "zhipu_key"),
-    "anthropic": ("api.anthropic_key", "ANTHROPIC_API_KEY",  "anthropic_key"),
-    "gemini":    ("api.gemini_key",    "GEMINI_API_KEY",      "gemini_key"),
-    "dashscope": ("api.dashscope_key", "DASHSCOPE_API_KEY",   "dashscope_key"),
-    "qianfan":   ("api.qianfan_key",   "QIANFAN_API_KEY",     "qianfan_key"),
-    "ollama":    ("api.ollama_key",    "OLLAMA_API_KEY",      "ollama_key"),
-    "custom":    ("api.custom_key",    "CUSTOM_API_KEY",     "custom_key"),
+    "deepseek": ("api.deepseek_key", "DEEPSEEK_API_KEY", "deepseek_key"),
+    "openai": ("api.openai_key", "OPENAI_API_KEY", "openai_key"),
+    "zhipu": ("api.zhipu_key", "ZHIPU_API_KEY", "zhipu_key"),
+    "anthropic": ("api.anthropic_key", "ANTHROPIC_API_KEY", "anthropic_key"),
+    "gemini": ("api.gemini_key", "GEMINI_API_KEY", "gemini_key"),
+    "dashscope": ("api.dashscope_key", "DASHSCOPE_API_KEY", "dashscope_key"),
+    "qianfan": ("api.qianfan_key", "QIANFAN_API_KEY", "qianfan_key"),
+    "ollama": ("api.ollama_key", "OLLAMA_API_KEY", "ollama_key"),
+    "custom": ("api.custom_key", "CUSTOM_API_KEY", "custom_key"),
 }
 
 
@@ -167,7 +167,7 @@ class VoiceConfig(BaseModel):
 class ReadingConfig(BaseModel):
     """小说朗读配置。"""
 
-    backend: str = "edge"                 # edge | native
+    backend: str = "edge"  # edge | native
     female_voices: list[str] = Field(
         default_factory=lambda: [
             "zh-CN-XiaoxiaoNeural",
@@ -184,23 +184,23 @@ class ReadingConfig(BaseModel):
     )
     narrator_voice: str = "zh-CN-XiaoxiaoNeural"
     default_rate: float = 1.0
-    ai_analysis: bool = False             # 是否允许用 LLM 推断角色/情绪（消耗 token）
+    ai_analysis: bool = False  # 是否允许用 LLM 推断角色/情绪（消耗 token）
 
 
 class ScannerConfig(BaseModel):
     """文档扫描配置。"""
 
-    default_mode: str = "color"           # color | gray | bw | pencil | charcoal
-    keep_ink: bool = True                 # 保留彩色笔迹
+    default_mode: str = "color"  # color | gray | bw | pencil | charcoal
+    keep_ink: bool = True  # 保留彩色笔迹
     pdf_dpi: int = 200
-    ocr_backend: str = "auto"             # auto | paddle | tesseract
+    ocr_backend: str = "auto"  # auto | paddle | tesseract
 
 
 class VersioningConfig(BaseModel):
     """Git 式版本管理配置。"""
 
     enabled: bool = True
-    text_backend: str = "auto"            # auto（就地/影子）| shadow
+    text_backend: str = "auto"  # auto（就地/影子）| shadow
     max_artifact_mb: int = 512
     prune_keep: int = 50
 
@@ -273,6 +273,7 @@ class RunnerServerConfig(BaseModel):
 
 class ApiGatewayConfig(BaseModel):
     """REST API 安全网关配置。"""
+
     host: str = "127.0.0.1"
     port: int = 5001
     use_ssl: bool = True
@@ -311,14 +312,14 @@ class ApiGatewayConfig(BaseModel):
 class AgentRuntimeConfig(BaseModel):
     """原生 Agent 运行时（LLM tool-calling 循环）配置。"""
 
-    runtime: bool = True          # 聊天主路径是否走 AgentRuntime（False 回退旧意图循环）
-    max_turns: int = 25           # 单个任务最大工具调用轮次
-    max_skill_tools: int = 40     # 最多把多少个技能暴露为工具（0 = 不限制）
+    runtime: bool = True  # 聊天主路径是否走 AgentRuntime（False 回退旧意图循环）
+    max_turns: int = 25  # 单个任务最大工具调用轮次
+    max_skill_tools: int = 40  # 最多把多少个技能暴露为工具（0 = 不限制）
     permission_mode: str = "default"  # default | accept_edits | auto | plan | bypass_permissions
-    auto_confirm: bool = True     # 无 UI 时是否自动批准非只读工具
+    auto_confirm: bool = True  # 无 UI 时是否自动批准非只读工具
     expose_intents: bool = False  # 是否额外把 IntentRegistry 的意图注册为工具
-    memory: bool = True           # 任务经验自动沉淀 / 召回
-    memory_limit: int = 3         # 每次召回的历史经验条数
+    memory: bool = True  # 任务经验自动沉淀 / 召回
+    memory_limit: int = 3  # 每次召回的历史经验条数
     memory_file: str | None = None  # 经验落盘路径（默认 butler/data/butler_memory/MEMORY.md）
     scheduler_autostart: bool = False  # Butler 启动时是否运行主动代理调度器
 

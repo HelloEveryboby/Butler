@@ -1,7 +1,7 @@
-import logging
 import json
 import re
-from typing import Dict, Any, Optional
+from typing import Any
+
 from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger("SelfHealing")
@@ -54,11 +54,13 @@ _FALLBACK_RULES: list[dict[str, Any]] = [
 ]
 
 
-def _match_rules(error_msg: str) -> Optional[dict[str, Any]]:
+def _match_rules(error_msg: str) -> dict[str, Any] | None:
     """通过正则模式匹配错误，返回规则匹配结果或 None。"""
     for rule in _FALLBACK_RULES:
         if re.search(rule["pattern"], error_msg):
-            logger.info(f"规则匹配命中: strategy={rule['strategy']}, pattern={rule['pattern'][:40]}")
+            logger.info(
+                f"规则匹配命中: strategy={rule['strategy']}, pattern={rule['pattern'][:40]}"
+            )
             return {
                 "strategy": rule["strategy"],
                 "parameters": rule["parameters"],
@@ -80,7 +82,7 @@ class SelfHealing:
     def __init__(self, butler_app):
         self.butler = butler_app
 
-    def analyze_failure(self, error_msg: str, context: Dict[str, Any]) -> Dict[str, Any]:
+    def analyze_failure(self, error_msg: str, context: dict[str, Any]) -> dict[str, Any]:
         """
         分析失败并返回自愈策略。
 
@@ -97,7 +99,7 @@ class SelfHealing:
         # Phase 2: LLM 深度分析
         return self._llm_analyze(error_msg, context)
 
-    def _llm_analyze(self, error_msg: str, context: Dict[str, Any]) -> Dict[str, Any]:
+    def _llm_analyze(self, error_msg: str, context: dict[str, Any]) -> dict[str, Any]:
         """使用 LLM 进行深度错误分析。"""
         prompt = (
             f"Butler 系统在执行任务时遇到了错误：\n"
@@ -125,12 +127,15 @@ class SelfHealing:
 
     def add_rule(self, pattern: str, strategy: str, parameters: dict, explanation: str) -> None:
         """运行时动态添加自愈规则。"""
-        _FALLBACK_RULES.append({
-            "pattern": pattern,
-            "strategy": strategy,
-            "parameters": parameters,
-            "explanation": explanation,
-        })
+        _FALLBACK_RULES.append(
+            {
+                "pattern": pattern,
+                "strategy": strategy,
+                "parameters": parameters,
+                "explanation": explanation,
+            }
+        )
         logger.info(f"新增自愈规则: pattern={pattern[:40]}, strategy={strategy}")
 
-self_healing = None # Initialized in Butler
+
+self_healing = None  # Initialized in Butler

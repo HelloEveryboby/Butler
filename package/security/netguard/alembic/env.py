@@ -4,23 +4,12 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import pool
-from sqlalchemy.ext.asyncio import async_engine_from_config
-
 from app.config import get_settings
 from app.database import Base
 
 # 导入所有模型以注册到 metadata
-from app.models import (
-    user,
-    threat,
-    scan,
-    traffic,
-    protection,
-    blacklist,
-    schedule,
-    task,
-)  # noqa: F401
+from sqlalchemy import pool
+from sqlalchemy.ext.asyncio import async_engine_from_config
 
 config = context.config
 settings = get_settings()

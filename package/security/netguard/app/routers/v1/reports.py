@@ -1,9 +1,10 @@
 """报告导出路由"""
 
+import io
+
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-import io
 
 from app.database import get_db
 from app.deps import get_current_user

@@ -16,12 +16,16 @@ from butler.core.agent_runtime.repo_context import (
 def _make_repo(tmp_path):
     (tmp_path / "README.md").write_text("# 示范仓库\n\n说明。\n", encoding="utf-8")
     (tmp_path / "main.py").write_text("print('hi')\n", encoding="utf-8")
-    (tmp_path / "Makefile").write_text("build:\n\techo build\n\ntest:\n\techo test\n", encoding="utf-8")
+    (tmp_path / "Makefile").write_text(
+        "build:\n\techo build\n\ntest:\n\techo test\n", encoding="utf-8"
+    )
     (tmp_path / "pkg").mkdir()
     (tmp_path / "pkg" / "a.py").write_text("A = 1\n", encoding="utf-8")
     (tmp_path / "pkg" / "b.py").write_text("B = 2\n", encoding="utf-8")
     (tmp_path / "tests").mkdir()
-    (tmp_path / "tests" / "test_x.py").write_text("def test_x():\n    assert True\n", encoding="utf-8")
+    (tmp_path / "tests" / "test_x.py").write_text(
+        "def test_x():\n    assert True\n", encoding="utf-8"
+    )
     (tmp_path / ".git").mkdir()
     (tmp_path / ".git" / "index").write_bytes(b"fake-index")
     return tmp_path
@@ -31,11 +35,11 @@ def test_build_extracts_structure(tmp_path):
     repo = _make_repo(tmp_path)
     text = build(repo)
     assert "# 仓库上下文" in text
-    assert "示范仓库" in text            # README 一级标题
-    assert "pkg/" in text                 # 目录规模
-    assert "main.py" in text              # 入口
-    assert "make build" in text           # 命令
-    assert "tests/" in text               # 测试位置
+    assert "示范仓库" in text  # README 一级标题
+    assert "pkg/" in text  # 目录规模
+    assert "main.py" in text  # 入口
+    assert "make build" in text  # 命令
+    assert "tests/" in text  # 测试位置
 
 
 def test_load_reuses_cache(tmp_path):

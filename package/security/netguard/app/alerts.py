@@ -1,6 +1,5 @@
 """WebSocket 实时告警管理器"""
 
-import json
 from datetime import datetime, timezone
 
 from fastapi import WebSocket

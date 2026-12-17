@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ToolBridge — 技能与工具注册表的桥接层。
 
@@ -19,21 +18,18 @@ ToolBridge — 技能与工具注册表的桥接层。
 
 from __future__ import annotations
 
-import json
+import builtins
 import logging
-import os
-import subprocess
-import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from .agent_runtime.tool_registry import ToolRegistry, PermissionLevel
 from .agent_runtime.builtin_tools import register_builtin_tools
+from .agent_runtime.tool_registry import ToolRegistry
 
 logger = logging.getLogger("ToolBridge")
 
-_default_registry: Optional[ToolRegistry] = None
-_default_workspace: Optional[Path] = None
+_default_registry: ToolRegistry | None = None
+_default_workspace: Path | None = None
 
 
 def _ensure_workspace() -> Path:
@@ -83,9 +79,11 @@ class ToolContext:
     def __getattr__(self, name: str):
         executor = self._registry.get(name)
         if executor is None:
-            raise AttributeError(f"Tool '{name}' not found. Available: {self._registry.list_names()}")
+            raise AttributeError(
+                f"Tool '{name}' not found. Available: {self._registry.list_names()}"
+            )
 
-        def _call(**kwargs) -> Dict[str, Any]:
+        def _call(**kwargs) -> dict[str, Any]:
             result = executor.execute(arguments=kwargs)
             return {
                 "success": result.success,
@@ -93,12 +91,13 @@ class ToolContext:
                 "error": result.error,
                 "metadata": result.metadata or {},
             }
+
         return _call
 
-    def list(self) -> List[str]:
+    def list(self) -> builtins.list[str]:
         return self._registry.list_names()
 
-    def info(self, name: str) -> Optional[Dict[str, Any]]:
+    def info(self, name: str) -> dict[str, Any] | None:
         executor = self._registry.get(name)
         if executor is None:
             return None
@@ -107,13 +106,15 @@ class ToolContext:
             "name": d.name,
             "description": d.description,
             "parameters_schema": d.parameters_schema,
-            "permission_level": d.permission_level.value if hasattr(d.permission_level, 'value') else str(d.permission_level),
+            "permission_level": d.permission_level.value
+            if hasattr(d.permission_level, "value")
+            else str(d.permission_level),
             "is_read_only": d.is_read_only,
             "is_destructive": d.is_destructive,
             "is_concurrency_safe": d.is_concurrency_safe,
         }
 
-    def execute(self, name: str, **arguments) -> Dict[str, Any]:
+    def execute(self, name: str, **arguments) -> dict[str, Any]:
         executor = self._registry.get(name)
         if executor is None:
             return {"success": False, "error": f"Tool '{name}' not found"}
@@ -130,29 +131,33 @@ def get_tools() -> ToolContext:
     return ToolContext()
 
 
-def list_tools() -> List[Dict[str, Any]]:
+def list_tools() -> list[dict[str, Any]]:
     registry = get_registry()
     tools = []
     for name in registry.list_names():
         info = registry.get(name)
         if info:
             d = info.definition
-            tools.append({
-                "name": d.name,
-                "description": d.description,
-                "parameters_schema": d.parameters_schema,
-                "permission_level": d.permission_level.value if hasattr(d.permission_level, 'value') else str(d.permission_level),
-                "is_read_only": d.is_read_only,
-                "is_destructive": d.is_destructive,
-            })
+            tools.append(
+                {
+                    "name": d.name,
+                    "description": d.description,
+                    "parameters_schema": d.parameters_schema,
+                    "permission_level": d.permission_level.value
+                    if hasattr(d.permission_level, "value")
+                    else str(d.permission_level),
+                    "is_read_only": d.is_read_only,
+                    "is_destructive": d.is_destructive,
+                }
+            )
     return tools
 
 
-def execute_tool(name: str, **arguments) -> Dict[str, Any]:
+def execute_tool(name: str, **arguments) -> dict[str, Any]:
     return ToolContext().execute(name, **arguments)
 
 
-def get_skill_tools(skill_meta: Dict[str, Any]) -> List[str]:
+def get_skill_tools(skill_meta: dict[str, Any]) -> list[str]:
     """
     获取技能声明需要的工具列表。
 
@@ -161,7 +166,7 @@ def get_skill_tools(skill_meta: Dict[str, Any]) -> List[str]:
     return skill_meta.get("tools", [])
 
 
-def create_skill_tools_context(skill_meta: Dict[str, Any]) -> ToolContext:
+def create_skill_tools_context(skill_meta: dict[str, Any]) -> ToolContext:
     """
     为技能创建限定的工具上下文。
 
@@ -184,8 +189,7 @@ def create_skill_tools_context(skill_meta: Dict[str, Any]) -> ToolContext:
         def __getattr__(self, name):
             if name not in self._allowed:
                 raise AttributeError(
-                    f"Tool '{name}' not declared for this skill. "
-                    f"Allowed: {sorted(self._allowed)}"
+                    f"Tool '{name}' not declared for this skill. Allowed: {sorted(self._allowed)}"
                 )
             return super().__getattr__(name)
 

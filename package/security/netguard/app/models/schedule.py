@@ -1,9 +1,14 @@
 """定时扫描模型"""
 
-from sqlalchemy import Integer, ForeignKey, JSON, String, Boolean
+from typing import TYPE_CHECKING
+
+from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:  # 仅用于 relationship 的前向引用
+    from app.models.user import User
 
 
 class ScheduledScan(TimestampMixin, Base):

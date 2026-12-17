@@ -1,14 +1,19 @@
-import tkinter as tk
-from tkinter import ttk
-import subprocess
-import threading
+import contextlib
 import os
 import shlex
-# try:
-#     from tkinterdnd2 import DND_FILES, TkinterDnD
-#     HAS_DND = True
-# except ImportError:
-HAS_DND = False
+import subprocess
+import threading
+import tkinter as tk
+from tkinter import ttk
+
+try:  # 可选依赖：装了 tkinterdnd2 才启用拖放
+    from tkinterdnd2 import DND_FILES, TkinterDnD
+
+    HAS_DND = True
+except ImportError:  # 没装就安静降级
+    DND_FILES = "DND_Files"
+    TkinterDnD = None
+    HAS_DND = False
 
 
 class TerminalTab(tk.Frame):
@@ -41,7 +46,7 @@ class TerminalTab(tk.Frame):
         if HAS_DND:
             try:
                 self.command_input.drop_target_register(DND_FILES)
-                self.command_input.dnd_bind('<<Drop>>', self.on_file_drop)
+                self.command_input.dnd_bind("<<Drop>>", self.on_file_drop)
             except Exception:
                 pass
 
@@ -81,11 +86,13 @@ class TerminalTab(tk.Frame):
                     path = command_parts[1]
                     os.chdir(path)
                     self.current_directory = os.getcwd()
-                    self.output_area.insert(tk.END, f"Changed directory to: {self.current_directory}\n")
+                    self.output_area.insert(
+                        tk.END, f"Changed directory to: {self.current_directory}\n"
+                    )
                 except IndexError:
                     self.output_area.insert(tk.END, "cd: missing operand\n")
                 except FileNotFoundError:
-                    self.output_area.insert(tk.END, f"cd: no such file or directory\n")
+                    self.output_area.insert(tk.END, "cd: no such file or directory\n")
             elif command_parts[0] == "ls":
                 try:
                     files = os.listdir(self.current_directory)
@@ -97,15 +104,44 @@ class TerminalTab(tk.Frame):
             else:
                 # For safety, we prefer using list-based Popen which avoids the shell
                 # unless special shell characters are detected.
-                shell_chars = {'|', '&', ';', '<', '>', '$', '*', '?', '(', ')', '[', ']', '!', '#', '~'}
+                shell_chars = {
+                    "|",
+                    "&",
+                    ";",
+                    "<",
+                    ">",
+                    "$",
+                    "*",
+                    "?",
+                    "(",
+                    ")",
+                    "[",
+                    "]",
+                    "!",
+                    "#",
+                    "~",
+                }
                 has_shell_meta = any(char in command for char in shell_chars)
 
                 if not has_shell_meta:
                     # Simple command, run directly
-                    process = subprocess.Popen(command_parts, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=self.current_directory)
+                    process = subprocess.Popen(
+                        command_parts,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        text=True,
+                        cwd=self.current_directory,
+                    )
                 else:
                     # Complex command, use shell but with caution
-                    process = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=self.current_directory)
+                    process = subprocess.Popen(
+                        command,
+                        shell=True,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        text=True,
+                        cwd=self.current_directory,
+                    )
 
                 for line in process.stdout:
                     self.output_area.insert(tk.END, line)
@@ -118,18 +154,16 @@ class TerminalTab(tk.Frame):
         self.output_area.see(tk.END)
 
     def on_file_drop(self, event):
-        file_path = event.data.strip('{}')
+        file_path = event.data.strip("{}")
         self.command_input.insert(tk.END, file_path)
+
 
 class TerminalApp(tk.Tk):
     def __init__(self):
         super().__init__()
         if HAS_DND:
-            try:
-                # Try to initialize DnD if available
+            with contextlib.suppress(Exception):  # 拖放初始化失败就用普通窗口
                 self.TkdndVersion = TkinterDnD._require(self)
-            except Exception:
-                pass
         self.title("Terminal Panel")
         self.geometry("800x600")
         self.notebook = ttk.Notebook(self)
@@ -144,12 +178,13 @@ class TerminalApp(tk.Tk):
 
     def add_terminal_tab(self):
         new_tab = TerminalTab(self.notebook)
-        self.notebook.add(new_tab, text=f"Tab {len(self.notebook.tabs())+1}")
+        self.notebook.add(new_tab, text=f"Tab {len(self.notebook.tabs()) + 1}")
 
 
 def run(*args, **kwargs):
     app = TerminalApp()
     app.mainloop()
+
 
 if __name__ == "__main__":
     app = TerminalApp()

@@ -1,9 +1,10 @@
 import os
-import shutil
-import sqlite3
-import pytest
 import unittest.mock
-from butler.core.memory.memory_engine import SQLiteLongMemory, LongMemoryItem
+
+import pytest
+
+from butler.core.memory.memory_engine import LongMemoryItem, SQLiteLongMemory
+
 
 @pytest.fixture
 def temp_db_dir(tmp_path):
@@ -11,13 +12,16 @@ def temp_db_dir(tmp_path):
     db_dir.mkdir(parents=True, exist_ok=True)
     return db_dir
 
+
 def test_memory_write(temp_db_dir):
     db_path = str(temp_db_dir / "long_memory.db")
     memory = SQLiteLongMemory(collection_name="test_collection_write")
 
     with unittest.mock.patch("os.path.normpath", return_value=db_path):
         memory.init()
-        item = LongMemoryItem.new(content="Hello Butler Memory", id="test_1", metadata={"ts": 123456})
+        item = LongMemoryItem.new(
+            content="Hello Butler Memory", id="test_1", metadata={"ts": 123456}
+        )
         memory.save([item])
 
         # Verify it exists
@@ -25,6 +29,7 @@ def test_memory_write(temp_db_dir):
         assert len(items) == 1
         assert items[0].content == "Hello Butler Memory"
         assert items[0].id == "test_1"
+
 
 def test_memory_read(temp_db_dir):
     db_path = str(temp_db_dir / "long_memory.db")
@@ -40,6 +45,7 @@ def test_memory_read(temp_db_dir):
         results = memory.search("world", 10)
         assert len(results) >= 1
         assert results[0].content == "Hello world"
+
 
 def test_memory_recovery(temp_db_dir):
     db_path = str(temp_db_dir / "long_memory.db")

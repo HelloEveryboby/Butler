@@ -2,11 +2,9 @@
 
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Optional
 
 import bcrypt
 import jwt
-from fastapi import HTTPException, status
 
 from app.config import get_settings
 
@@ -26,9 +24,7 @@ def create_api_key() -> str:
     return secrets.token_urlsafe(48)
 
 
-def create_access_token(
-    data: dict, expires_delta: Optional[timedelta] = None
-) -> str:
+def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     """创建 JWT Token"""
     settings = get_settings()
     to_encode = data.copy()
@@ -39,12 +35,10 @@ def create_access_token(
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
-def decode_token(token: str) -> Optional[dict]:
+def decode_token(token: str) -> dict | None:
     """解码 JWT Token，失败返回 None"""
     settings = get_settings()
     try:
-        return jwt.decode(
-            token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
-        )
+        return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
     except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
         return None

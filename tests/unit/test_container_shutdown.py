@@ -1,8 +1,6 @@
 """AppContainer shutdown_all 生命周期管理测试。"""
 
-import pytest
-
-from butler.core.container import AppContainer, ServiceSpec
+from butler.core.container import AppContainer
 
 
 class ServiceWithShutdown:

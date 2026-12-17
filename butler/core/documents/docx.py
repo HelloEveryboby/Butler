@@ -6,6 +6,7 @@ from docx.shared import Inches
 
 logger = logging.getLogger("DocxProSkill")
 
+
 def handle_request(action, **kwargs):
     """
     Handle requests for advanced Word processing.
@@ -34,6 +35,7 @@ def handle_request(action, **kwargs):
 
     return f"Error: Action '{action}' not supported."
 
+
 def read_docx(file_path):
     if not file_path or not os.path.exists(file_path):
         return "Error: File not found."
@@ -46,6 +48,7 @@ def read_docx(file_path):
     except Exception as e:
         return f"Error: {str(e)}"
 
+
 def create_docx(title, content, output_path):
     try:
         doc = Document()
@@ -55,6 +58,7 @@ def create_docx(title, content, output_path):
         return f"Successfully created {output_path}"
     except Exception as e:
         return f"Error: {str(e)}"
+
 
 def edit_docx(file_path, old_text, new_text, output_path):
     if not file_path or not os.path.exists(file_path):
@@ -70,6 +74,7 @@ def edit_docx(file_path, old_text, new_text, output_path):
         return f"Successfully edited and saved to {output_path}"
     except Exception as e:
         return f"Error: {str(e)}"
+
 
 def get_metadata(file_path):
     if not file_path or not os.path.exists(file_path):
@@ -91,11 +96,12 @@ def get_metadata(file_path):
             "modified": str(props.modified),
             "subject": props.subject,
             "title": props.title,
-            "version": props.version
+            "version": props.version,
         }
         return str(metadata)
     except Exception as e:
         return f"Error: {str(e)}"
+
 
 def add_image(file_path, image_path, output_path):
     if not file_path or not os.path.exists(file_path):

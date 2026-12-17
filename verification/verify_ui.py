@@ -1,5 +1,7 @@
 import os
+
 from playwright.sync_api import sync_playwright
+
 
 def run_verification(page):
     # Since we can't easily start the whole Butler app (which requires multiple dependencies and maybe hardware emulation)
@@ -52,12 +54,12 @@ def run_verification(page):
     page.screenshot(path="verification/screenshots/final_state.png")
     print("Saved final_state.png")
 
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
-            record_video_dir="verification/videos",
-            viewport={'width': 1280, 'height': 800}
+            record_video_dir="verification/videos", viewport={"width": 1280, "height": 800}
         )
         page = context.new_page()
         try:

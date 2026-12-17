@@ -58,7 +58,7 @@ def load_config(config_path: str = None) -> dict:
 
     if os.path.isfile(config_path):
         try:
-            with open(config_path, encoding='utf-8') as f:
+            with open(config_path, encoding="utf-8") as f:
                 user_config = json.load(f)
             # 深度合并
             _deep_merge(default_config, user_config)
@@ -94,7 +94,9 @@ def setup_video_player(butler_app=None, config: dict = None):
     from .library import MediaLibrary
 
     # 初始化数据库
-    db_path = os.path.expanduser(config.get("cache", {}).get("db_path", "~/.butler/data/video_library.db"))
+    db_path = os.path.expanduser(
+        config.get("cache", {}).get("db_path", "~/.butler/data/video_library.db")
+    )
     db = VideoDatabase(db_path)
     logger.info(f"视频数据库: {db_path}")
 
@@ -109,6 +111,7 @@ def setup_video_player(butler_app=None, config: dict = None):
     ws_handler = None
     try:
         from .api import create_api_blueprint, create_ws_handler
+
         api_blueprint = create_api_blueprint(controller, library, db, config)
         ws_handler = create_ws_handler(controller)
     except ImportError:
@@ -117,7 +120,7 @@ def setup_video_player(butler_app=None, config: dict = None):
     # 如果有 Butler 应用实例，注册 Blueprint
     if butler_app and api_blueprint:
         try:
-            if hasattr(butler_app, 'register_blueprint'):
+            if hasattr(butler_app, "register_blueprint"):
                 butler_app.register_blueprint(api_blueprint)
                 logger.info("Video Player API 已注册到 Butler")
         except Exception as e:
@@ -145,11 +148,25 @@ def get_skill_info() -> dict:
         "version": SKILL_VERSION,
         "description": SKILL_DESCRIPTION,
         "trigger_keywords": [
-            "播放视频", "看电影", "看片", "播放",
-            "视频库", "媒体库", "影片",
-            "暂停", "快进", "快退", "下一集", "上一集",
-            "字幕", "音轨", "倍速", "音量", "截图",
-            "扫描视频", "添加视频",
+            "播放视频",
+            "看电影",
+            "看片",
+            "播放",
+            "视频库",
+            "媒体库",
+            "影片",
+            "暂停",
+            "快进",
+            "快退",
+            "下一集",
+            "上一集",
+            "字幕",
+            "音轨",
+            "倍速",
+            "音量",
+            "截图",
+            "扫描视频",
+            "添加视频",
         ],
         "dependencies": {
             "python": ["python-mpv>=1.0.5", "watchdog>=3.0"],

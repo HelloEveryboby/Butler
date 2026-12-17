@@ -71,9 +71,7 @@ class ArtifactStore:
             raise FileNotFoundError(f"文件不存在: {src}")
         size = src.stat().st_size
         if max_mb and size > max_mb * 1024 * 1024:
-            raise ValueError(
-                f"文件超过快照上限 {max_mb}MB: {src} ({size / 1024 / 1024:.1f}MB)"
-            )
+            raise ValueError(f"文件超过快照上限 {max_mb}MB: {src} ({size / 1024 / 1024:.1f}MB)")
         sha = self.hash_file(src)
         target = self.path_for(sha)
         if target.exists():

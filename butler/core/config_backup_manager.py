@@ -7,16 +7,17 @@
 - 安全重置
 """
 
-import os
+import json
 import shutil
 import zipfile
-import json
 from datetime import datetime
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import Any
+
 from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger(__name__)
+
 
 class ConfigBackupManager:
     """配置备份与恢复管理器"""
@@ -39,25 +40,25 @@ class ConfigBackupManager:
         if not self.metadata_file.exists():
             self._save_metadata({})
 
-    def _get_metadata(self) -> Dict[str, Any]:
+    def _get_metadata(self) -> dict[str, Any]:
         """获取备份元数据"""
         try:
             if self.metadata_file.exists():
-                with open(self.metadata_file, 'r', encoding='utf-8') as f:
+                with open(self.metadata_file, encoding="utf-8") as f:
                     return json.load(f)
         except Exception as e:
             logger.error(f"读取备份元数据失败: {e}")
         return {}
 
-    def _save_metadata(self, metadata: Dict[str, Any]):
+    def _save_metadata(self, metadata: dict[str, Any]):
         """保存备份元数据"""
         try:
-            with open(self.metadata_file, 'w', encoding='utf-8') as f:
+            with open(self.metadata_file, "w", encoding="utf-8") as f:
                 json.dump(metadata, f, indent=4, ensure_ascii=False)
         except Exception as e:
             logger.error(f"保存备份元数据失败: {e}")
 
-    def create_backup(self, description: str = "Manual Backup") -> Optional[str]:
+    def create_backup(self, description: str = "Manual Backup") -> str | None:
         """创建配置备份"""
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         backup_name = f"backup_{timestamp}"
@@ -87,7 +88,7 @@ class ConfigBackupManager:
             metadata[backup_name] = {
                 "timestamp": timestamp,
                 "description": description,
-                "files": backed_up_files
+                "files": backed_up_files,
             }
             self._save_metadata(metadata)
 
@@ -99,7 +100,7 @@ class ConfigBackupManager:
                 shutil.rmtree(backup_path)
             return None
 
-    def list_backups(self) -> List[Dict[str, Any]]:
+    def list_backups(self) -> list[dict[str, Any]]:
         """列出所有备份"""
         metadata = self._get_metadata()
         backups = []
@@ -122,10 +123,7 @@ class ConfigBackupManager:
             for filename in [".env", "config.yaml", "system_config.json"]:
                 src = backup_path / filename
                 if src.exists():
-                    if filename == ".env":
-                        dest = self.env_file
-                    else:
-                        dest = self.config_dir / filename
+                    dest = self.env_file if filename == ".env" else self.config_dir / filename
 
                     shutil.copy2(src, dest)
                     logger.info(f"已恢复文件: {filename}")
@@ -157,7 +155,7 @@ class ConfigBackupManager:
     def export_config(self, export_path: str) -> bool:
         """导出配置为 ZIP"""
         try:
-            with zipfile.ZipFile(export_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
+            with zipfile.ZipFile(export_path, "w", zipfile.ZIP_DEFLATED) as zipf:
                 if self.env_file.exists():
                     zipf.write(self.env_file, arcname=".env")
                 if self.config_yaml.exists():
@@ -173,7 +171,7 @@ class ConfigBackupManager:
     def import_config(self, zip_path: str) -> bool:
         """从 ZIP 导入配置"""
         try:
-            with zipfile.ZipFile(zip_path, 'r') as zipf:
+            with zipfile.ZipFile(zip_path, "r") as zipf:
                 # 验证 ZIP 内容
                 names = zipf.namelist()
                 valid_configs = [".env", "config.yaml", "system_config.json"]
@@ -187,10 +185,7 @@ class ConfigBackupManager:
                 # 解压
                 for name in names:
                     if name in valid_configs:
-                        if name == ".env":
-                            dest = self.env_file
-                        else:
-                            dest = self.config_dir / name
+                        dest = self.env_file if name == ".env" else self.config_dir / name
 
                         with zipf.open(name) as src, open(dest, "wb") as f:
                             shutil.copyfileobj(src, f)
@@ -230,6 +225,7 @@ class ConfigBackupManager:
         except Exception as e:
             logger.error(f"重置配置失败: {e}")
             return False
+
 
 if __name__ == "__main__":
     # 简单测试

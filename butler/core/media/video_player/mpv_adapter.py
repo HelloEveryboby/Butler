@@ -49,6 +49,7 @@ class MpvAdapter(PlayerAdapter):
         """检测 mpv 是否可用"""
         try:
             import mpv
+
             self._mpv_module = mpv
             # 尝试创建一个临时实例来验证
             test = mpv.MPV(vo="null", ao="null")
@@ -62,6 +63,7 @@ class MpvAdapter(PlayerAdapter):
         """初始化 mpv 播放器实例"""
         if self._mpv_module is None:
             import mpv
+
             self._mpv_module = mpv
 
         self._config = config
@@ -73,32 +75,26 @@ class MpvAdapter(PlayerAdapter):
             vo=mpv_config.get("vo", "gpu"),
             hwdec=mpv_config.get("hwdec", "auto"),
             gpu_api=mpv_config.get("gpu_api", "auto"),
-
             # ── 窗口控制 ──
             title="Butler Video Player",
             keep_open=mpv_config.get("keep_open", "yes"),
             cursor_autohide=mpv_config.get("cursor_autohide", 1000),
-
             # ── 字幕 ──
             sub_auto=mpv_config.get("sub_auto", "fuzzy"),
             sub_font_size=mpv_config.get("sub_font_size", 42),
             sub_color="#FFFFFF",
             sub_border_size=2,
             sub_shadow_offset=1,
-
             # ── 音频 ──
             audio_channels=mpv_config.get("audio_channels", "stereo"),
             volume=playback_config.get("default_volume", 80),
-
             # ── 缓冲 ──
             cache=mpv_config.get("cache", "yes"),
             demuxer_max_bytes=mpv_config.get("demuxer_max_bytes", "150M"),
             demuxer_max_back_bytes=mpv_config.get("demuxer_max_back_bytes", "75M"),
-
             # ── OSD ──
             osd_level=1,
             osd_duration=2000,
-
             # ── 输入绑定 ──
             input_default_bindings=False,
             input_vo_keyboard=False,
@@ -110,7 +106,7 @@ class MpvAdapter(PlayerAdapter):
     def _bind_events(self) -> None:
         """绑定 mpv 属性观察者，转换为统一事件"""
 
-        @self._player.property_observer('time-pos')
+        @self._player.property_observer("time-pos")
         def _on_position(_name, value):
             if value is not None:
                 duration = self._player.duration or 0
@@ -120,7 +116,7 @@ class MpvAdapter(PlayerAdapter):
                     except Exception as e:
                         logger.error(f"position_update 回调错误: {e}")
 
-        @self._player.property_observer('pause')
+        @self._player.property_observer("pause")
         def _on_pause(_name, value):
             if value is None:
                 return
@@ -129,7 +125,7 @@ class MpvAdapter(PlayerAdapter):
                 self._state = new_state
                 self._fire_state_change(new_state)
 
-        @self._player.property_observer('eof-reached')
+        @self._player.property_observer("eof-reached")
         def _on_eof(_name, value):
             if value:
                 self._state = PlayerState.ENDED
@@ -140,13 +136,13 @@ class MpvAdapter(PlayerAdapter):
                     except Exception as e:
                         logger.error(f"end_reached 回调错误: {e}")
 
-        @self._player.property_observer('idle-active')
+        @self._player.property_observer("idle-active")
         def _on_idle(_name, value):
             if value and self._state != PlayerState.IDLE:
                 self._state = PlayerState.IDLE
                 self._fire_state_change(PlayerState.IDLE)
 
-        @self._player.property_observer('paused-for-cache')
+        @self._player.property_observer("paused-for-cache")
         def _on_buffering(_name, value):
             if value:
                 self._state = PlayerState.BUFFERING
@@ -250,14 +246,16 @@ class MpvAdapter(PlayerAdapter):
             if track_list:
                 for track in track_list:
                     if track.get("type") == "audio":
-                        tracks.append(AudioTrack(
-                            index=track.get("id", 0),
-                            language=track.get("lang", "und"),
-                            title=track.get("title", ""),
-                            codec=track.get("codec", ""),
-                            channels=track.get("demux-channel-count", 2),
-                            default=track.get("default", False),
-                        ))
+                        tracks.append(
+                            AudioTrack(
+                                index=track.get("id", 0),
+                                language=track.get("lang", "und"),
+                                title=track.get("title", ""),
+                                codec=track.get("codec", ""),
+                                channels=track.get("demux-channel-count", 2),
+                                default=track.get("default", False),
+                            )
+                        )
         except Exception as e:
             logger.error(f"获取音轨列表失败: {e}")
         return tracks
@@ -279,14 +277,16 @@ class MpvAdapter(PlayerAdapter):
             if track_list:
                 for track in track_list:
                     if track.get("type") == "sub":
-                        tracks.append(SubtitleTrack(
-                            index=track.get("id", 0),
-                            language=track.get("lang", "und"),
-                            title=track.get("title", ""),
-                            codec=track.get("codec", ""),
-                            is_external=track.get("external", False),
-                            default=track.get("default", False),
-                        ))
+                        tracks.append(
+                            SubtitleTrack(
+                                index=track.get("id", 0),
+                                language=track.get("lang", "und"),
+                                title=track.get("title", ""),
+                                codec=track.get("codec", ""),
+                                is_external=track.get("external", False),
+                                default=track.get("default", False),
+                            )
+                        )
         except Exception as e:
             logger.error(f"获取字幕轨道列表失败: {e}")
         return tracks

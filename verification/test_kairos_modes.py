@@ -1,6 +1,4 @@
 import sys
-import os
-import time
 from pathlib import Path
 
 # Add project root to sys.path
@@ -9,7 +7,8 @@ if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
 from butler.core.battery_manager import battery_manager
-from butler.resource_manager import ResourceManager, PerformanceMode
+from butler.resource_manager import PerformanceMode, ResourceManager
+
 
 def test_performance_modes():
     print("--- Testing Performance Modes ---")
@@ -31,7 +30,9 @@ def test_performance_modes():
     res_mgr.set_mode(PerformanceMode.ECO)
     # Mock battery status
     import psutil
+
     original_battery = psutil.sensors_battery
+
     class MockBattery:
         def __init__(self, percent, plugged):
             self.percent = percent
@@ -44,6 +45,7 @@ def test_performance_modes():
 
     # Clean up
     psutil.sensors_battery = original_battery
+
 
 if __name__ == "__main__":
     test_performance_modes()

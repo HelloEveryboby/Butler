@@ -1,28 +1,30 @@
-# -*- coding: utf-8 -*-
+import logging
 import os
 import sys
 import threading
-import logging
-from typing import Dict, Any, Optional
+from typing import Any
 
-from butler.core.lifecycle import SystemLifecycle, LifecycleState
-from butler.core.scheduler import BackgroundScheduler
-from butler.core.db_migrations import run_all_migrations
-from butler.package_runtime.loader import PackageLoader
-from butler.memory.manager import MemoryManager
 from butler.agent.agent import Agent
-from butler.workflow.engine import WorkflowEngine
+from butler.core.db_migrations import run_all_migrations
+from butler.core.lifecycle import LifecycleState, SystemLifecycle
+from butler.core.scheduler import BackgroundScheduler
+from butler.memory.manager import MemoryManager
+from butler.package_runtime.loader import PackageLoader
 from butler.security.audit import SecurityAuditor
+from butler.workflow.engine import WorkflowEngine
 
 logger = logging.getLogger(__name__)
+
 
 class ButlerRuntime:
     """
     Butler v2.0 Alpha 的核心运行时协调器（Runtime Coordinator）。
     负责统一初始化数据库表迁移、技能包加载、长期/短期记忆加载、后台调度、并开启 REST API 网关。
     """
-    def __init__(self, db_path: str = None, host: str = "0.0.0.0", port: int = 5001,
-                 use_ssl: bool = True):
+
+    def __init__(
+        self, db_path: str = None, host: str = "0.0.0.0", port: int = 5001, use_ssl: bool = True
+    ):
         self.lifecycle = SystemLifecycle()
         self.scheduler = BackgroundScheduler()
         self.host = host
@@ -30,10 +32,10 @@ class ButlerRuntime:
         self.use_ssl = use_ssl
         self.db_path = db_path
 
-        self.loader: Optional[PackageLoader] = None
-        self.memory: Optional[MemoryManager] = None
-        self.agent: Optional[Agent] = None
-        self.workflow: Optional[WorkflowEngine] = None
+        self.loader: PackageLoader | None = None
+        self.memory: MemoryManager | None = None
+        self.agent: Agent | None = None
+        self.workflow: WorkflowEngine | None = None
         self.auditor = SecurityAuditor()
         self.dream_engine = None
 
@@ -135,14 +137,15 @@ class ButlerRuntime:
         启动用于连接 2x2 UI 交互前端的 FastAPI API 高安全网关。
         """
         try:
-            from fastapi import FastAPI, HTTPException, Header, Depends
             import uvicorn
+            from fastapi import Depends, FastAPI, Header, HTTPException
         except ImportError:
             logger.warning("FastAPI 或 Uvicorn 未安装，正在尝试自动热安装依赖...")
             import subprocess
+
             subprocess.run([sys.executable, "-m", "pip", "install", "fastapi", "uvicorn"])
-            from fastapi import FastAPI, HTTPException, Header, Depends
             import uvicorn
+            from fastapi import Depends, FastAPI, Header, HTTPException
 
         app = FastAPI(title="Butler AI Employee OS API Gateway", version="2.0.0-Alpha")
         runtime_instance = self
@@ -151,15 +154,20 @@ class ButlerRuntime:
         API_TOKEN = os.getenv("BUTLER_API_TOKEN")
         if not API_TOKEN or API_TOKEN == "BUTLER_TOKEN_PLACEHOLDER":
             import secrets as _secrets
+
             API_TOKEN = _secrets.token_hex(32)
             # 让挂载的 butler.core.api 使用同一 token，避免两个网关鉴权不一致。
             os.environ.setdefault("BUTLER_API_TOKEN", API_TOKEN)
-            logger.warning("[Security] BUTLER_API_TOKEN 未配置，已自动生成临时 token。"
-                           "建议设置环境变量 BUTLER_API_TOKEN 或通过 SecretVault 持久化。")
+            logger.warning(
+                "[Security] BUTLER_API_TOKEN 未配置，已自动生成临时 token。"
+                "建议设置环境变量 BUTLER_API_TOKEN 或通过 SecretVault 持久化。"
+            )
 
-        def verify_token(authorization: Optional[str] = Header(None)):
+        def verify_token(authorization: str | None = Header(None)):
             if not authorization:
-                raise HTTPException(status_code=401, detail="请求未携带 Authorization 头（缺失 Token）")
+                raise HTTPException(
+                    status_code=401, detail="请求未携带 Authorization 头（缺失 Token）"
+                )
             token = authorization.split(" ")[-1]
             if token != API_TOKEN:
                 raise HTTPException(status_code=403, detail="API Token 校验未通过，无权访问")
@@ -167,19 +175,18 @@ class ButlerRuntime:
 
         @app.get("/api/health")
         def health_check():
-            return {
-                "status": runtime_instance.lifecycle.state,
-                "version": "2.0.0-Alpha"
-            }
+            return {"status": runtime_instance.lifecycle.state, "version": "2.0.0-Alpha"}
 
         @app.post("/api/task")
-        def create_task(payload: Dict[str, Any], authenticated: bool = Depends(verify_token)):
+        def create_task(payload: dict[str, Any], authenticated: bool = Depends(verify_token)):
             task_input = payload.get("task")
             if not task_input:
                 raise HTTPException(status_code=400, detail="请求体中缺失必填的 'task' 字段。")
 
             task_id = f"task_{os.urandom(4).hex()}"
-            runtime_instance.auditor.log_action_permission("api-gateway", f"通过 API 创建任务: {task_input}", "approved")
+            runtime_instance.auditor.log_action_permission(
+                "api-gateway", f"通过 API 创建任务: {task_input}", "approved"
+            )
 
             # 开启后台线程非阻塞运行，防止 HTTP 请求堵塞
             def run():
@@ -190,10 +197,7 @@ class ButlerRuntime:
 
             threading.Thread(target=run, daemon=True).start()
 
-            return {
-                "id": task_id,
-                "status": "running"
-            }
+            return {"id": task_id, "status": "running"}
 
         @app.get("/api/packages")
         def list_packages(authenticated: bool = Depends(verify_token)):
@@ -206,7 +210,10 @@ class ButlerRuntime:
         # 应用层端到端加密（与 butler.core.api 共用 e2e_crypto）
         try:
             from butler.core.e2e_crypto import (
-                E2EError, decrypt_payload, encrypt_payload, envelope_key_id,
+                E2EError,
+                decrypt_payload,
+                encrypt_payload,
+                envelope_key_id,
             )
 
             @app.get("/api/e2e/info")
@@ -220,12 +227,13 @@ class ButlerRuntime:
                 }
 
             @app.post("/api/e2e/task")
-            def runtime_e2e_task(envelope: Dict[str, Any],
-                                 authenticated: bool = Depends(verify_token)):
+            def runtime_e2e_task(
+                envelope: dict[str, Any], authenticated: bool = Depends(verify_token)
+            ):
                 try:
                     payload = decrypt_payload(envelope, API_TOKEN, context="rest")
                 except E2EError as exc:
-                    raise HTTPException(status_code=400, detail=str(exc))
+                    raise HTTPException(status_code=400, detail=str(exc)) from exc
                 task_input = payload.get("task") if isinstance(payload, dict) else None
                 if not task_input:
                     return encrypt_payload({"error": "缺少 task"}, API_TOKEN)
@@ -258,6 +266,7 @@ class ButlerRuntime:
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"API TLS 证书生成失败，将使用 HTTP: {e}")
         scheme = "https" if ssl_kwargs else "http"
-        logger.info(f"正在启动 API Gateway 高性能网关，监听地址: {scheme}://{self.host}:{self.port}")
-        uvicorn.run(app, host=self.host, port=self.port, log_level="warning",
-                    **ssl_kwargs)
+        logger.info(
+            f"正在启动 API Gateway 高性能网关，监听地址: {scheme}://{self.host}:{self.port}"
+        )
+        uvicorn.run(app, host=self.host, port=self.port, log_level="warning", **ssl_kwargs)

@@ -14,6 +14,7 @@ from butler.core.dream import (
     AdaptivePolicy,
     DiscoveryForest,
     DiscoveryTree,
+    DreamConfig,
     Dreamer,
     DreamOrchestrator,
     ExplorationPolicy,
@@ -22,18 +23,17 @@ from butler.core.dream import (
     ParallelRefinePolicy,
     ParametricDeveloper,
     ReplayView,
-    DreamConfig,
     policy_from_dict,
     replay_policy,
+    signals,
 )
-from butler.core.dream import signals
 from butler.core.dream.discovery_tree import Node
 from butler.core.dream.orchestrator import AttemptResult
-
 
 # ─────────────────────────────────────────────
 # 测试辅助
 # ─────────────────────────────────────────────
+
 
 class DepthFirstPolicy(ExplorationPolicy):
     """测试脚本策略：优先续细化最深链尾，否则由根开新分支。"""
@@ -63,6 +63,7 @@ class RngAttempt:
 
     def __init__(self, seed=0, noise=0.15):
         import random
+
         self.rng = random.Random(seed)
         self.noise = noise
 
@@ -70,13 +71,15 @@ class RngAttempt:
         x = parent_ws.get("x", 0.0)
         x = max(0.0, min(1.0, x + self.rng.gauss(0.0, self.noise)))
         score = 1.0 - (x - 0.7) ** 2
-        return AttemptResult(workspace={"x": x}, score=score,
-                             artifact=x, diagnostics={"noise": self.noise})
+        return AttemptResult(
+            workspace={"x": x}, score=score, artifact=x, diagnostics={"noise": self.noise}
+        )
 
 
 # ─────────────────────────────────────────────
 # 发现树
 # ─────────────────────────────────────────────
+
 
 class TestDiscoveryTree:
     def test_eligible_is_root_plus_leaves(self):
@@ -84,11 +87,12 @@ class TestDiscoveryTree:
         eligible = tree.eligible_nodes()
         assert "root" in eligible
         # A 有子节点 A1 → 不可继续；叶子是 A2 与 B
-        assert set(eligible) == {"root", tree.nodes["root"].children[0] and
-                                 next(n.id for n in tree.nodes.values()
-                                      if n.score == 2.5),
-                                 next(n.id for n in tree.nodes.values()
-                                      if n.score == 2.0)}
+        assert set(eligible) == {
+            "root",
+            tree.nodes["root"].children[0]
+            and next(n.id for n in tree.nodes.values() if n.score == 2.5),
+            next(n.id for n in tree.nodes.values() if n.score == 2.0),
+        }
 
     def test_child_of_unique_and_none(self):
         tree = build_chain_tree()
@@ -119,13 +123,13 @@ class TestDiscoveryTree:
 # 回放模拟器
 # ─────────────────────────────────────────────
 
+
 class TestReplay:
     def test_objective_formula(self):
         """手工验证公式 1：V = max s − β1·N + β2·N/max{1,k★}。"""
         tree = build_chain_tree()
         # DepthFirst 策略依次揭示 A、A1、A2（N=3），第 4 轮无已录延续终止（k★=4）
-        result = replay_policy(DepthFirstPolicy(), tree, W=1, K2=10,
-                               beta1=0.1, beta2=0.1)
+        result = replay_policy(DepthFirstPolicy(), tree, W=1, K2=10, beta1=0.1, beta2=0.1)
         assert result.n_attempts == 3
         assert result.rounds == 4
         assert result.max_score == 2.5
@@ -137,7 +141,7 @@ class TestReplay:
         tree.add_child("root", {"x": 0.5}, score=2.0)  # 首个揭示结果即达标
         policy = AdaptivePolicy(stop_threshold=1.5)
         result = replay_policy(policy, tree, W=2, K2=10)
-        assert result.rounds == 1       # 第 1 轮揭示后，第 2 轮选空批次 → 终止
+        assert result.rounds == 1  # 第 1 轮揭示后，第 2 轮选空批次 → 终止
         assert result.n_attempts == 1
 
     def test_termination_when_no_recorded_continuation(self):
@@ -168,9 +172,9 @@ class TestReplay:
                 return [view.root_id] if view.root_id in view.eligible() else []
 
         result = replay_policy(RootOnly(), tree, W=1, K2=10)
-        assert result.n_attempts == 3          # 三个分支全部揭示
+        assert result.n_attempts == 3  # 三个分支全部揭示
         assert result.max_score == 3.0
-        assert result.rounds == 4              # 4 轮：3 次揭示 + 1 次无延续终止
+        assert result.rounds == 4  # 4 轮：3 次揭示 + 1 次无延续终止
 
     def test_policy_cannot_see_unrevealed_nodes(self):
         tree = build_chain_tree()
@@ -182,7 +186,7 @@ class TestReplay:
                 return super().select_batch(view, W, round_idx)
 
         replay_policy(Spy(), tree, W=1, K2=10)
-        assert seen[0] == {"root"}          # 初始只见根
+        assert seen[0] == {"root"}  # 初始只见根
         assert seen[1] == {"root", *seen[1] - {"root"}}  # 视图单调扩张
         assert all(len(seen[k]) <= len(tree.nodes) for k in seen)
 
@@ -197,7 +201,7 @@ class TestReplay:
                 return super().select_batch(view, W, round_idx)
 
         replay_policy(Spy(), tree, W=1, K2=10)
-        assert seen[0] == []                # 根的两个分支均未揭示
+        assert seen[0] == []  # 根的两个分支均未揭示
         assert all(cid in tree.nodes for ids in seen.values() for cid in ids)
 
 
@@ -205,21 +209,21 @@ class TestReplay:
 # 做梦（策略修订与选择）
 # ─────────────────────────────────────────────
 
+
 class TestDreamer:
     def _forest(self):
         f = DiscoveryForest()
         for seed in (1, 2, 3):
-            orch = DreamOrchestrator(RngAttempt(seed=seed),
-                                        DepthFirstPolicy(),
-                                        DreamConfig(K1=6, W=2, seed=seed))
+            orch = DreamOrchestrator(
+                RngAttempt(seed=seed), DepthFirstPolicy(), DreamConfig(K1=6, W=2, seed=seed)
+            )
             f.append(orch.online_rollout(root_workspace={"x": 0.0}))
         return f
 
     def test_selection_is_monotonic(self):
         """候选含当前策略 → best_value ≥ baseline_value（论文保证）。"""
         forest = self._forest()
-        dreamer = Dreamer(forest, W=2, K2=8, M=4,
-                          developer=ParametricDeveloper(seed=0))
+        dreamer = Dreamer(forest, W=2, K2=8, M=4, developer=ParametricDeveloper(seed=0))
         report = dreamer.dream(AdaptivePolicy(seed=3))
         assert report.best_value >= report.baseline_value - 1e-9
         assert len(report.evaluations) == 4
@@ -245,11 +249,14 @@ class TestDreamer:
 # 编排器：在线探索 ⟲ 做梦
 # ─────────────────────────────────────────────
 
+
 class TestOrchestrator:
     def test_end_to_end_loop(self):
         orch = DreamOrchestrator(
-            RngAttempt(seed=0), AdaptivePolicy(seed=0),
-            DreamConfig(K1=5, W=2, K2=5, M=2, dream_every=1))
+            RngAttempt(seed=0),
+            AdaptivePolicy(seed=0),
+            DreamConfig(K1=5, W=2, K2=5, M=2, dream_every=1),
+        )
         summary = orch.run(rounds=3, root_workspace={"x": 0.0})
 
         assert summary["rounds_done"] == 3
@@ -262,8 +269,7 @@ class TestOrchestrator:
         assert orch.policy is orch.last_dream_report.best_policy
 
     def test_budget_limits_attempts(self):
-        orch = DreamOrchestrator(RngAttempt(seed=0), DepthFirstPolicy(),
-                                    DreamConfig(K1=50, W=4))
+        orch = DreamOrchestrator(RngAttempt(seed=0), DepthFirstPolicy(), DreamConfig(K1=50, W=4))
         tree = orch.online_rollout(root_workspace={"x": 0.0}, budget=3)
         assert tree.non_root_count() == 3
 
@@ -276,8 +282,7 @@ class TestOrchestrator:
                 captured.append(len(batch))
                 return batch
 
-        orch = DreamOrchestrator(RngAttempt(seed=0), Capture(),
-                                    DreamConfig(K1=3, W=2))
+        orch = DreamOrchestrator(RngAttempt(seed=0), Capture(), DreamConfig(K1=3, W=2))
         orch.online_rollout(root_workspace={"x": 0.0})
         assert all(n <= 2 for n in captured)
 
@@ -289,8 +294,12 @@ class TestOrchestrator:
 
 class TestGridPlanning:
     def _context(self, **over):
-        base = dict(fallback_branch_count=4, fallback_refine_count=2,
-                    hard_max_branch_count=4, hard_max_refine_count=5)
+        base = {
+            "fallback_branch_count": 4,
+            "fallback_refine_count": 2,
+            "hard_max_branch_count": 4,
+            "hard_max_refine_count": 5,
+        }
         base.update(over)
         return GridPlanningContext(**base)
 
@@ -309,8 +318,7 @@ class TestGridPlanning:
 
     def test_stalled_history_increases_exploration(self):
         fresh = AdaptivePolicy(beta=0.6).plan_grid(self._context())
-        stalled = AdaptivePolicy(beta=0.6).plan_grid(
-            self._context(stalled_rounds=3))
+        stalled = AdaptivePolicy(beta=0.6).plan_grid(self._context(stalled_rounds=3))
         assert stalled.branch_count >= fresh.branch_count
         assert stalled.refine_count >= fresh.refine_count
 
@@ -332,14 +340,15 @@ class TestGridPlanning:
         tree.add_child("root", {"x": 2}, score=2.0)
         view = ReplayView(tree, set(tree.nodes))
         batch = policy.select_batch(view, W=2, round_idx=1)
-        assert "root" in batch            # 还差一条分支
+        assert "root" in batch  # 还差一条分支
         assert len(batch) == 2
-        assert len(set(batch)) == 2       # 根的重复只在开新分支时出现
+        assert len(set(batch)) == 2  # 根的重复只在开新分支时出现
 
     def test_hard_failure_branch_is_dropped(self):
         tree = DiscoveryTree()
-        a = tree.add_child("root", {"x": 1}, score=None,
-                           fail_class="dependency", error="missing lib")
+        a = tree.add_child(
+            "root", {"x": 1}, score=None, fail_class="dependency", error="missing lib"
+        )
         tree.add_child("root", {"x": 2}, score=2.0)
         policy = AdaptivePolicy(beta=0.6)
         policy.apply_plan(GridPlan(2, 2, "test"))
@@ -379,12 +388,11 @@ class TestReplayMetrics:
     def test_beta_sweep_returns_frontier(self):
         forest = DiscoveryForest()
         for seed in (1, 2):
-            orch = DreamOrchestrator(RngAttempt(seed=seed),
-                                     AdaptivePolicy(seed=seed),
-                                     DreamConfig(K1=4, W=2, seed=seed))
+            orch = DreamOrchestrator(
+                RngAttempt(seed=seed), AdaptivePolicy(seed=seed), DreamConfig(K1=4, W=2, seed=seed)
+            )
             forest.append(orch.online_rollout(root_workspace={"x": 0.0}))
-        dreamer = Dreamer(forest, W=2, K2=4, M=2,
-                          betas=[0.2, 0.6, 0.9])
+        dreamer = Dreamer(forest, W=2, K2=4, M=2, betas=[0.2, 0.6, 0.9])
         sweep = dreamer.sweep_beta(AdaptivePolicy(seed=0))
         assert len(sweep.points) == 3
         assert sweep.best.beta in (0.2, 0.6, 0.9)
@@ -394,10 +402,8 @@ class TestReplayMetrics:
 class TestObservationSignals:
     def test_failure_classification(self):
         ok = Node(id="ok", parent_id="root", score=1.0, fail_class="ok")
-        repairable = Node(id="r", parent_id="root", fail_class="compile_error",
-                          error="syntax")
-        hard = Node(id="h", parent_id="root", fail_class="dependency",
-                    error="missing")
+        repairable = Node(id="r", parent_id="root", fail_class="compile_error", error="syntax")
+        hard = Node(id="h", parent_id="root", fail_class="dependency", error="missing")
         assert signals.is_successful_observation(ok)
         assert signals.is_repairable_failure(repairable)
         assert not signals.is_hard_failure(repairable)
@@ -413,14 +419,20 @@ class TestObservationSignals:
 
     def test_observation_fields_persist(self, tmp_path):
         tree = DiscoveryTree()
-        tree.add_child("root", {"x": 1}, score=0.5,
-                       fail_class="runtime_error", error="boom",
-                       valid=False, n_valid=0, n_total=3)
+        tree.add_child(
+            "root",
+            {"x": 1},
+            score=0.5,
+            fail_class="runtime_error",
+            error="boom",
+            valid=False,
+            n_valid=0,
+            n_total=3,
+        )
         forest = DiscoveryForest([tree])
         path = tmp_path / "forest.json"
         forest.save(path)
-        node = DiscoveryForest.load(path).trees[0].nodes[
-            tree.nodes["root"].children[0]]
+        node = DiscoveryForest.load(path).trees[0].nodes[tree.nodes["root"].children[0]]
         assert node.fail_class == "runtime_error"
         assert node.error == "boom"
         assert node.valid is False
@@ -430,8 +442,7 @@ class TestObservationSignals:
 
 class TestPolicyPersistence:
     def test_policy_roundtrip(self):
-        policy = AdaptivePolicy(seed=3, beta=0.9, branch_count=2,
-                                refine_count=4)
+        policy = AdaptivePolicy(seed=3, beta=0.9, branch_count=2, refine_count=4)
         restored = policy_from_dict(policy.to_dict())
         assert isinstance(restored, AdaptivePolicy)
         assert restored.beta == 0.9
@@ -440,23 +451,26 @@ class TestPolicyPersistence:
 
     def test_old_policy_json_is_accepted(self):
         restored = policy_from_dict(
-            {"name": "adaptive", "params": {"seed": 1, "explore_weight": 0.5}})
+            {"name": "adaptive", "params": {"seed": 1, "explore_weight": 0.5}}
+        )
         assert restored.explore_weight == 0.5
 
     def test_orchestrator_saves_deployed_policy(self, tmp_path):
         state = tmp_path / "policy.json"
         orch = DreamOrchestrator(
-            RngAttempt(seed=0), AdaptivePolicy(seed=0),
+            RngAttempt(seed=0),
+            AdaptivePolicy(seed=0),
             DreamConfig(K1=3, W=2, K2=3, M=1, betas=[]),
-            state_path=state)
+            state_path=state,
+        )
         orch.run(rounds=1, root_workspace={"x": 0.0})
         assert state.exists()
-        restored = policy_from_dict(
-            __import__("json").loads(state.read_text(encoding="utf-8")))
+        restored = policy_from_dict(__import__("json").loads(state.read_text(encoding="utf-8")))
         assert restored.name == "adaptive"
 
     def test_adapter_save_load(self, tmp_path):
         from butler.core.dream import butler_adapter
+
         settings = {"data_dir": str(tmp_path), "seed": 0, "beta": 0.6}
         policy = AdaptivePolicy(seed=0, beta=0.8, branch_count=3)
         butler_adapter.save_policy(policy, settings)

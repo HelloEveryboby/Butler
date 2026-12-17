@@ -119,7 +119,9 @@ def test_agent_runs_tool_calling_loop_and_persists_task(tmp_path):
     assert result["plan"][0]["tool"] == "bash"
 
     conn = sqlite3.connect(str(db_path))
-    row = conn.execute("SELECT status, agent, output FROM tasks WHERE id = ?", (result["task_id"],)).fetchone()
+    row = conn.execute(
+        "SELECT status, agent, output FROM tasks WHERE id = ?", (result["task_id"],)
+    ).fetchone()
     conn.close()
     assert row[0] == "completed"
     assert row[1] == "supervisor"

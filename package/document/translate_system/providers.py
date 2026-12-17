@@ -10,7 +10,6 @@ import hashlib
 import re
 import time
 from abc import ABC, abstractmethod
-from typing import List, Optional, Tuple
 
 import requests
 
@@ -22,18 +21,18 @@ class TranslationProvider(ABC):
 
     id: str
     name: str
-    is_local: bool = False   # 是否本地源（离线模式下只允许本地源）
+    is_local: bool = False  # 是否本地源（离线模式下只允许本地源）
 
     # system prompt 追加片段（术语约束 / 专家预设 / 文档上下文），由引擎注入
     _prompt_extras: str = ""
     # few-shot 示例（TM 相似命中时注入）
-    _fewshot: List[Tuple[str, str]] = []
+    _fewshot: list[tuple[str, str]] = []
 
     def set_prompt_extras(self, extras: str) -> None:
         """注入 system prompt 追加片段（术语约束 / 预设 / 上下文）。"""
         self._prompt_extras = extras or ""
 
-    def set_fewshot(self, pairs: List[Tuple[str, str]]) -> None:
+    def set_fewshot(self, pairs: list[tuple[str, str]]) -> None:
         """注入 few-shot 翻译示例（来自翻译记忆库的相似命中）。"""
         self._fewshot = list(pairs or [])
 
@@ -42,15 +41,15 @@ class TranslationProvider(ABC):
         raise NotImplementedError(f"{self.name} does not support chat")
 
     @abstractmethod
-    def translate(self, text: str, from_lang: str, to_lang: str) -> str:
-        ...
+    def translate(self, text: str, from_lang: str, to_lang: str) -> str: ...
 
-    def translate_batch(self, texts: List[str], from_lang: str, to_lang: str) -> List[str]:
+    def translate_batch(self, texts: list[str], from_lang: str, to_lang: str) -> list[str]:
         """默认逐条翻译，支持批量的源可覆写。"""
         return [self.translate(t, from_lang, to_lang) for t in texts]
 
 
 # ---------- OpenAI 兼容（DeepSeek / GPT / Ollama 等） ----------
+
 
 class OpenAICompatProvider(TranslationProvider):
     id = "openai-compat"
@@ -67,15 +66,18 @@ class OpenAICompatProvider(TranslationProvider):
 
     def _system_prompt(self, from_lang: str, to_lang: str) -> str:
         from .languages import lang_name
-        base = self.prompt.replace("{from}", lang_name(from_lang)).replace("{to}", lang_name(to_lang))
+
+        base = self.prompt.replace("{from}", lang_name(from_lang)).replace(
+            "{to}", lang_name(to_lang)
+        )
         # 注入：专家预设 + 术语强制约束 + 文档上下文（由 engine 组合后传入）
         if self._prompt_extras:
             base = f"{self._prompt_extras}\n\n{base}"
         return base
 
-    def _fewshot_messages(self, text: str) -> List[dict]:
+    def _fewshot_messages(self, text: str) -> list[dict]:
         """把 TM 的相似翻译对组装成 few-shot 消息。"""
-        msgs: List[dict] = []
+        msgs: list[dict] = []
         for src, tgt in self._fewshot:
             msgs.append({"role": "user", "content": src})
             msgs.append({"role": "assistant", "content": tgt})
@@ -83,10 +85,12 @@ class OpenAICompatProvider(TranslationProvider):
 
     def chat(self, system_prompt: str, user_prompt: str) -> str:
         """直接对话调用（上下文构建 / 术语抽取）。"""
-        return self._post([
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ])
+        return self._post(
+            [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ]
+        )
 
     def _post(self, messages, max_tokens=4096, temperature=0.1):
         headers = {
@@ -125,7 +129,7 @@ class OpenAICompatProvider(TranslationProvider):
             content = content[1:-1]
         return content
 
-    def translate_batch(self, texts: List[str], from_lang: str, to_lang: str) -> List[str]:
+    def translate_batch(self, texts: list[str], from_lang: str, to_lang: str) -> list[str]:
         numbered = "\n\n".join(f"[{i}] {t}" for i, t in enumerate(texts))
         user_msg = (
             "请逐条翻译以下文本，保持编号格式不变，每条翻译后空一行。"
@@ -140,7 +144,7 @@ class OpenAICompatProvider(TranslationProvider):
             ],
             max_tokens=8192,
         )
-        results: List[Optional[str]] = [None] * len(texts)
+        results: list[str | None] = [None] * len(texts)
         current = -1
         for line in content.split("\n"):
             m = re.match(r"^\[(\d+)\]\s*(.*)", line)
@@ -164,11 +168,11 @@ class OpenAICompatProvider(TranslationProvider):
             if not single or not single.strip():
                 raise RuntimeError(f"批量翻译缺少第 {i} 条结果，且单条重试返回空")
             results[i] = single
-        return [value if value is not None else texts[i]
-                for value in results]
+        return [value if value is not None else texts[i] for value in results]
 
 
 # ---------- Google 免费翻译 ----------
+
 
 class GoogleFreeProvider(TranslationProvider):
     id = "google-free"
@@ -179,14 +183,18 @@ class GoogleFreeProvider(TranslationProvider):
             "https://translate.googleapis.com/translate_a/single"
             f"?client=gtx&sl={from_lang}&tl={to_lang}&dt=t&q={requests.utils.quote(text)}"
         )
-        resp = requests.get(url, timeout=30)
+        resp = requests.get(url, timeout=15)
+        if resp.status_code >= 500:
+            raise RuntimeError(
+                f"Google 免费翻译不可达（HTTP {resp.status_code}），通常是被网络阻断"
+            )
         resp.raise_for_status()
         data = resp.json()
         if not data or not data[0]:
             raise ValueError("Google translate: empty result")
         return "".join(item[0] for item in data[0])
 
-    def translate_batch(self, texts: List[str], from_lang: str, to_lang: str) -> List[str]:
+    def translate_batch(self, texts: list[str], from_lang: str, to_lang: str) -> list[str]:
         separator = "\n\n"
         joined = separator.join(texts)
         translated = self.translate(joined, from_lang, to_lang)
@@ -198,18 +206,23 @@ class GoogleFreeProvider(TranslationProvider):
 
 # ---------- 微软免费翻译 ----------
 
+
 class BingFreeProvider(TranslationProvider):
     id = "bing-free"
     name = "微软免费翻译"
 
     def __init__(self):
-        self._token: Optional[str] = None
+        self._token: str | None = None
         self._token_expiry = 0.0
 
     def _get_token(self) -> str:
         if self._token and time.time() < self._token_expiry:
             return self._token
-        resp = requests.get("https://edge.microsoft.com/translate/auth", timeout=30)
+        resp = requests.get("https://edge.microsoft.com/translate/auth", timeout=15)
+        if resp.status_code in (404, 410):
+            raise RuntimeError(
+                "微软免费翻译接口已下线（auth 返回 404），请改用 DeepSeek/DeepL/百度或本地 LLM"
+            )
         resp.raise_for_status()
         self._token = resp.text
         self._token_expiry = time.time() + 8 * 60
@@ -218,7 +231,7 @@ class BingFreeProvider(TranslationProvider):
     def translate(self, text: str, from_lang: str, to_lang: str) -> str:
         return self.translate_batch([text], from_lang, to_lang)[0]
 
-    def translate_batch(self, texts: List[str], from_lang: str, to_lang: str) -> List[str]:
+    def translate_batch(self, texts: list[str], from_lang: str, to_lang: str) -> list[str]:
         token = self._get_token()
         url = (
             "https://api-edge.cognitive.microsofttranslator.com/translate"
@@ -236,6 +249,7 @@ class BingFreeProvider(TranslationProvider):
 
 
 # ---------- DeepL ----------
+
 
 class DeepLProvider(TranslationProvider):
     id = "deepl"
@@ -261,7 +275,7 @@ class DeepLProvider(TranslationProvider):
     def translate(self, text: str, from_lang: str, to_lang: str) -> str:
         return self.translate_batch([text], from_lang, to_lang)[0]
 
-    def translate_batch(self, texts: List[str], from_lang: str, to_lang: str) -> List[str]:
+    def translate_batch(self, texts: list[str], from_lang: str, to_lang: str) -> list[str]:
         data = {"text": texts, "target_lang": self._lang(to_lang)}
         if from_lang != "auto":
             data["source_lang"] = self._lang(from_lang)
@@ -277,6 +291,7 @@ class DeepLProvider(TranslationProvider):
 
 
 # ---------- 百度翻译 ----------
+
 
 class BaiduProvider(TranslationProvider):
     id = "baidu"
@@ -334,7 +349,7 @@ class LocalLLMProvider(OpenAICompatProvider):
     id = "local-llm"
     is_local = True
 
-    def __init__(self, config: Optional[ProviderConfig] = None):
+    def __init__(self, config: ProviderConfig | None = None):
         config = config or ProviderConfig(id="local-llm", type="local-llm", name="本地 LLM")
         super().__init__(config)
         self.name = config.name or "本地 LLM"
@@ -343,15 +358,14 @@ class LocalLLMProvider(OpenAICompatProvider):
         self.model = config.model or "qwen2.5:7b"
 
 
-def list_local_models(endpoints: Optional[List[str]] = None,
-                      timeout: float = 3.0) -> List[dict]:
+def list_local_models(endpoints: list[str] | None = None, timeout: float = 3.0) -> list[dict]:
     """探测本地可用模型。
 
     依次请求各本地端点的 `/models`，返回
     `[{'endpoint':..., 'model':...}, ...]`；全部失败时返回空列表。
     """
-    found: List[dict] = []
-    for ep in (endpoints or list(LOCAL_LLM_ENDPOINTS)):
+    found: list[dict] = []
+    for ep in endpoints or list(LOCAL_LLM_ENDPOINTS):
         ep = ep.rstrip("/")
         try:
             resp = requests.get(f"{ep}/models", timeout=timeout)
@@ -368,10 +382,11 @@ def list_local_models(endpoints: Optional[List[str]] = None,
 
 # ---------- 降级链 ----------
 
+
 class FallbackProvider(TranslationProvider):
     """按优先级依次尝试多个翻译源。"""
 
-    def __init__(self, providers: List[TranslationProvider]):
+    def __init__(self, providers: list[TranslationProvider]):
         self.providers = providers
         self.id = providers[0].id if providers else "fallback"
         self.name = f"{providers[0].name}（含降级）" if providers else "Fallback"
@@ -388,7 +403,7 @@ class FallbackProvider(TranslationProvider):
             p.set_fewshot(pairs)
 
     def chat(self, system_prompt: str, user_prompt: str) -> str:
-        last_error: Optional[Exception] = None
+        last_error: Exception | None = None
         for provider in self.providers:
             try:
                 return provider.chat(system_prompt, user_prompt)
@@ -401,16 +416,20 @@ class FallbackProvider(TranslationProvider):
         raise NotImplementedError("No provider supports chat")
 
     def translate(self, text: str, from_lang: str, to_lang: str) -> str:
-        last_error: Optional[Exception] = None
+        last_error: Exception | None = None
+        reasons: list[str] = []
         for provider in self.providers:
             try:
                 return provider.translate(text, from_lang, to_lang)
             except Exception as e:  # noqa: BLE001
                 last_error = e
+                reasons.append(f"{provider.name}: {e}")
+        if reasons:
+            raise RuntimeError("所有翻译源都失败了 → " + "；".join(reasons))
         raise last_error or RuntimeError("All providers failed")
 
-    def translate_batch(self, texts: List[str], from_lang: str, to_lang: str) -> List[str]:
-        last_error: Optional[Exception] = None
+    def translate_batch(self, texts: list[str], from_lang: str, to_lang: str) -> list[str]:
+        last_error: Exception | None = None
         for provider in self.providers:
             try:
                 return provider.translate_batch(texts, from_lang, to_lang)

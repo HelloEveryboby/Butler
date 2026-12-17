@@ -91,11 +91,26 @@ class TestContainerBootstrap:
 
         assert isinstance(container, AppContainer)
         expected_services = [
-            "app", "config", "prompts", "logger", "resource_manager",
-            "long_memory", "nlu_service", "voice_service", "skill_manager",
-            "local_nlu", "task_manager", "message_bus", "team_manager",
-            "workflow_engine", "dream_engine", "proactive_agent",
-            "focus_mode", "self_healing", "runner_server", "secret_vault",
+            "app",
+            "config",
+            "prompts",
+            "logger",
+            "resource_manager",
+            "long_memory",
+            "nlu_service",
+            "voice_service",
+            "skill_manager",
+            "local_nlu",
+            "task_manager",
+            "message_bus",
+            "team_manager",
+            "workflow_engine",
+            "dream_engine",
+            "proactive_agent",
+            "focus_mode",
+            "self_healing",
+            "runner_server",
+            "secret_vault",
         ]
         for name in expected_services:
             assert container.has(name), f"服务 '{name}' 未注册"

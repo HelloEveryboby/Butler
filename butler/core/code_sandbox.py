@@ -17,7 +17,6 @@ import builtins as _builtins
 import io
 import logging
 import resource
-import signal
 import subprocess
 import sys
 import tempfile
@@ -30,8 +29,8 @@ logger = logging.getLogger(__name__)
 
 # 资源限制常量（仅 Unix 有效，Windows 下自动降级）
 _DEFAULT_MEMORY_LIMIT = 256 * 1024 * 1024  # 256 MB
-_DEFAULT_CPU_LIMIT = 5                       # 5 秒 CPU 时间
-_DEFAULT_WALL_TIMEOUT = 10                   # 10 秒墙钟超时
+_DEFAULT_CPU_LIMIT = 5  # 5 秒 CPU 时间
+_DEFAULT_WALL_TIMEOUT = 10  # 10 秒墙钟超时
 
 
 class SecurityViolationError(Exception):
@@ -47,17 +46,41 @@ class CodeSandbox:
     注意：沙箱不是绝对安全的容器。涉及系统操作的任务应走 BHL 二进制链路。
     """
 
-    FORBIDDEN_MODULES = frozenset({
-        "os", "sys", "subprocess", "shutil", "socket",
-        "ctypes", "multiprocessing", "signal", "asyncio.subprocess",
-        "importlib", "builtins",
-    })
+    FORBIDDEN_MODULES = frozenset(
+        {
+            "os",
+            "sys",
+            "subprocess",
+            "shutil",
+            "socket",
+            "ctypes",
+            "multiprocessing",
+            "signal",
+            "asyncio.subprocess",
+            "importlib",
+            "builtins",
+        }
+    )
 
-    FORBIDDEN_BUILTINS = frozenset({
-        "open", "exec", "eval", "compile", "__import__",
-        "globals", "locals", "vars", "dir", "getattr",
-        "setattr", "delattr", "breakpoint", "exit", "quit",
-    })
+    FORBIDDEN_BUILTINS = frozenset(
+        {
+            "open",
+            "exec",
+            "eval",
+            "compile",
+            "__import__",
+            "globals",
+            "locals",
+            "vars",
+            "dir",
+            "getattr",
+            "setattr",
+            "delattr",
+            "breakpoint",
+            "exit",
+            "quit",
+        }
+    )
 
     def __init__(
         self,
@@ -101,7 +124,13 @@ class CodeSandbox:
                 if isinstance(func, ast.Name) and func.id in forbidden:
                     return False, f"禁止调用内置函数: {func.id}"
 
-                if isinstance(func, ast.Attribute) and func.attr in {"system", "popen", "fork", "exec", "spawn"}:
+                if isinstance(func, ast.Attribute) and func.attr in {
+                    "system",
+                    "popen",
+                    "fork",
+                    "exec",
+                    "spawn",
+                }:
                     return False, f"禁止调用危险方法: {func.attr}"
 
             elif isinstance(node, ast.Attribute) and (
@@ -141,8 +170,7 @@ class CodeSandbox:
     def _execute_in_process(self, code: str, timeout: int) -> dict[str, Any]:
         """在当前进程中执行代码（不设置 RLIMIT，避免影响主进程）。"""
         safe_builtins = {
-            k: v for k, v in vars(_builtins).items()
-            if k not in self.FORBIDDEN_BUILTINS
+            k: v for k, v in vars(_builtins).items() if k not in self.FORBIDDEN_BUILTINS
         }
         print_buffer: list[str] = []
         safe_builtins["print"] = lambda *args, **kwargs: print_buffer.append(
@@ -228,6 +256,7 @@ class CodeSandbox:
                 timeout=timeout,
             )
             import json
+
             try:
                 output = json.loads(result.stdout.strip().split("\n")[-1])
                 output["stdout"] = result.stdout
@@ -256,8 +285,10 @@ class CodeSandbox:
                 resource.setrlimit(resource.RLIMIT_AS, (self._memory_limit, self._memory_limit))
             if hasattr(resource, "RLIMIT_CPU"):
                 resource.setrlimit(resource.RLIMIT_CPU, (self._cpu_limit, self._cpu_limit))
-            logger.debug(f"资源限制已设置: memory={self._memory_limit // 1024 // 1024}MB, cpu={self._cpu_limit}s")
-        except (ValueError, resource.error) as e:
+            logger.debug(
+                f"资源限制已设置: memory={self._memory_limit // 1024 // 1024}MB, cpu={self._cpu_limit}s"
+            )
+        except (OSError, ValueError) as e:
             logger.warning(f"无法设置资源限制（可能不支持）: {e}")
 
     def _make_safe_open(self):

@@ -3,11 +3,9 @@ Butler 测试共享 fixture。
 提供 mock container、mock LLM、临时数据库等基础设施。
 """
 
-import os
 import sys
-import tempfile
 from pathlib import Path
-from unittest.mock import MagicMock, AsyncMock
+from unittest.mock import MagicMock
 
 import pytest
 

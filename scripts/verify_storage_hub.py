@@ -1,6 +1,8 @@
-import os
 import asyncio
+import os
+
 from playwright.async_api import async_playwright
+
 
 async def run_verification():
     os.makedirs("verification/screenshots", exist_ok=True)
@@ -11,8 +13,7 @@ async def run_verification():
         browser = await p.chromium.launch(headless=True)
         # We can also record video of the complete journey!
         context = await browser.new_context(
-            viewport={"width": 1200, "height": 800},
-            record_video_dir="verification/videos"
+            viewport={"width": 1200, "height": 800}, record_video_dir="verification/videos"
         )
         page = await context.new_page()
 
@@ -41,7 +42,7 @@ async def run_verification():
         # 4. Fill in some WebDAV fields and submit the form to save config
         # By default, HTML form fields already have pre-populated values we wrote, so we can just submit!
         await page.click("#drive-config-form button[type='submit']")
-        await page.wait_for_timeout(1000) # Wait for drives list loading animation
+        await page.wait_for_timeout(1000)  # Wait for drives list loading animation
         await page.screenshot(path="verification/screenshots/workspace.png")
         print("Workspace loaded with drives captured.")
 
@@ -66,19 +67,21 @@ async def run_verification():
 
         # 8. Let's trigger cross-drive target chooser modal
         # We can simulate dropping a file or triggering the method directly
-        await page.evaluate("ui.showTargetChooser({ name: 'Ubuntu_24.04_LTS.iso', sourceDrive: 'alist_webdav' })")
+        await page.evaluate(
+            "ui.showTargetChooser({ name: 'Ubuntu_24.04_LTS.iso', sourceDrive: 'alist_webdav' })"
+        )
         await page.wait_for_timeout(500)
         await page.screenshot(path="verification/screenshots/target_chooser.png")
         print("Cross-drive target chooser modal captured.")
 
         # 9. Choose OneDrive to start asynchronous RAM-Pipe transfer simulation
         await page.click("text=传输到 Microsoft OneDrive")
-        await page.wait_for_timeout(1000) # Wait for progress to start incrementing
+        await page.wait_for_timeout(1000)  # Wait for progress to start incrementing
         await page.screenshot(path="verification/screenshots/transferring.png")
         print("Transferring progress screen captured.")
 
         # 10. Wait for complete transfer status completed
-        await page.wait_for_timeout(4000) # Wait for mock progress to hit 100%
+        await page.wait_for_timeout(4000)  # Wait for mock progress to hit 100%
         await page.screenshot(path="verification/screenshots/completed.png")
         print("Transfer completion screen captured.")
 
@@ -87,7 +90,10 @@ async def run_verification():
 
         await context.close()
         await browser.close()
-        print("Visual verification successfully completed! Screenshots are in verification/screenshots/, videos are in verification/videos/.")
+        print(
+            "Visual verification successfully completed! Screenshots are in verification/screenshots/, videos are in verification/videos/."
+        )
+
 
 if __name__ == "__main__":
     asyncio.run(run_verification())

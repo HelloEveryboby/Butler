@@ -22,9 +22,30 @@ from butler.core.constants import DATA_DIR
 logger = logging.getLogger("VersionStore")
 
 TEXT_EXTS = {
-    ".txt", ".md", ".markdown", ".rst", ".log", ".csv", ".tsv",
-    ".py", ".js", ".ts", ".tsx", ".jsx", ".json", ".yaml", ".yml",
-    ".toml", ".ini", ".cfg", ".conf", ".html", ".css", ".xml", ".sql", ".sh",
+    ".txt",
+    ".md",
+    ".markdown",
+    ".rst",
+    ".log",
+    ".csv",
+    ".tsv",
+    ".py",
+    ".js",
+    ".ts",
+    ".tsx",
+    ".jsx",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ".ini",
+    ".cfg",
+    ".conf",
+    ".html",
+    ".css",
+    ".xml",
+    ".sql",
+    ".sh",
 }
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff"}
 VIDEO_EXTS = {".mp4", ".mov", ".avi", ".mkv", ".webm", ".flv", ".wmv", ".m4v"}
@@ -70,9 +91,7 @@ class VersionStore:
         shadow_repo: Path | None = None,
         artifact: ArtifactStore | None = None,
     ):
-        self.db_path = (
-            Path(db_path) if db_path else DATA_DIR / "system_data" / "version_store.db"
-        )
+        self.db_path = Path(db_path) if db_path else DATA_DIR / "system_data" / "version_store.db"
         self.shadow_repo = (
             Path(shadow_repo) if shadow_repo else DATA_DIR / "system_data" / "version_repo"
         )
@@ -156,9 +175,7 @@ class VersionStore:
         self._insert(record)
         return record
 
-    def _snapshot_text(
-        self, path: Path, message: str, author: str, size: int
-    ) -> dict[str, Any]:
+    def _snapshot_text(self, path: Path, message: str, author: str, size: int) -> dict[str, Any]:
         repo_root = self._find_repo_root(path.parent)
         if repo_root is not None:
             rel = path.relative_to(repo_root).as_posix()
@@ -267,7 +284,9 @@ class VersionStore:
     # ── 对比 ────────────────────────────────────────────────
 
     def diff(
-        self, target: str | Path, rev_a: str | int | None = None,
+        self,
+        target: str | Path,
+        rev_a: str | int | None = None,
         rev_b: str | int | None = None,
     ) -> str:
         versions = self.list_versions(target)
@@ -292,9 +311,7 @@ class VersionStore:
 
         return self._diff_binary(left, right)
 
-    def _diff_text(
-        self, left: dict[str, Any], right: dict[str, Any] | None
-    ) -> str:
+    def _diff_text(self, left: dict[str, Any], right: dict[str, Any] | None) -> str:
         repo = Path(left["meta"].get("repo", ""))
         rel = left["meta"].get("rel", "")
         if not repo or not rel:
@@ -308,9 +325,7 @@ class VersionStore:
         proc = self._run_git(args, repo)
         return proc.stdout
 
-    def _diff_binary(
-        self, left: dict[str, Any], right: dict[str, Any] | None
-    ) -> str:
+    def _diff_binary(self, left: dict[str, Any], right: dict[str, Any] | None) -> str:
         lines = [f"# 二进制版本对比: {left['target']}", f"- 旧: {left['ref']}"]
         if right:
             lines.append(f"- 新: {right['ref']}")
@@ -362,9 +377,7 @@ class VersionStore:
 
         deleted = 0
         with self._connect() as conn:
-            targets = [
-                row[0] for row in conn.execute("SELECT DISTINCT target FROM versions")
-            ]
+            targets = [row[0] for row in conn.execute("SELECT DISTINCT target FROM versions")]
             for target in targets:
                 ids = [
                     row[0]
@@ -375,16 +388,12 @@ class VersionStore:
                 ]
                 stale = ids[keep:]
                 if stale:
-                    conn.executemany(
-                        "DELETE FROM versions WHERE id = ?", [(i,) for i in stale]
-                    )
+                    conn.executemany("DELETE FROM versions WHERE id = ?", [(i,) for i in stale])
                     deleted += len(stale)
 
             referenced = {
                 row[0]
-                for row in conn.execute(
-                    "SELECT ref FROM versions WHERE backend = 'artifact'"
-                )
+                for row in conn.execute("SELECT ref FROM versions WHERE backend = 'artifact'")
             }
         freed = self.artifact.prune(referenced)
         return {"deleted_records": deleted, "freed_bytes": freed}

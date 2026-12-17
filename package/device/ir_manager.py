@@ -1,12 +1,12 @@
 from package.device.stm32_hw_bridge import STM32HardwareBridge
-from butler.core.asset_loader import AssetLoader
-import os
+
 
 class IRManager:
     """
     High-level manager for IR operations via STM32.
     (NFC support removed in v2.0)
     """
+
     def __init__(self):
         self.bridge = STM32HardwareBridge()
         self._connected = False
@@ -23,6 +23,7 @@ class IRManager:
     def transmit_ir_code(self, code_id):
         self._ensure_connected()
         return self.bridge.call("ir_transmit", {"code_id": code_id})
+
 
 def run(intent=None, params=None):
     """
@@ -42,6 +43,7 @@ def run(intent=None, params=None):
         return "请指定红外代码 ID"
 
     return "红外管理器就绪，但未识别具体指令。"
+
 
 if __name__ == "__main__":
     # Quick manual test

@@ -1,7 +1,6 @@
 """IP 黑名单聚合服务"""
 
 import asyncio
-import time
 from datetime import datetime, timezone
 
 import httpx
@@ -107,4 +106,5 @@ class BlacklistService:
     @staticmethod
     def _is_valid_ip(ip: str) -> bool:
         import re
+
         return bool(re.match(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$", ip))

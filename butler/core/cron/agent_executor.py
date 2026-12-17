@@ -54,7 +54,7 @@ def _permit(parent_allows: bool) -> bool:
     return bool(_config_get("agent.schedule_auto_confirm", True))
 
 
-def build_default_agent(**kwargs: Any):
+def build_default_agent(**kwargs: Any) -> Any:
     """构造默认 Agent（延迟导入，避免把 LLM 依赖带进 cron 包）。"""
     from butler.agent.agent import Agent
 
@@ -126,10 +126,10 @@ class AgentTaskExecutor:
             )
 
         if "error" in holder:
-            exc = holder["error"]
+            failure = holder["error"]
             return ExecResult(
                 status=STATUS_FAILED,
-                error=f"{type(exc).__name__}: {exc}",
+                error=f"{type(failure).__name__}: {failure}",
                 session_id=task.session_id,
             )
 

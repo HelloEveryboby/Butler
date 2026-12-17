@@ -272,7 +272,9 @@ class PlaybackController:
             output_dir = os.path.expanduser(output_dir)
         os.makedirs(output_dir, exist_ok=True)
 
-        title = self._current_video.get("title", "screenshot") if self._current_video else "screenshot"
+        title = (
+            self._current_video.get("title", "screenshot") if self._current_video else "screenshot"
+        )
         pos = player.get_position()
         filename = f"{title}_{int(pos)}s.png"
         output_path = os.path.join(output_dir, filename)
@@ -333,12 +335,15 @@ class PlaybackController:
 
     def _on_position_update(self, position: float, duration: float):
         """播放位置更新"""
-        self._broadcast("position_update", {
-            "position": round(position, 2),
-            "duration": round(duration, 2),
-            "progress": round(position / duration * 100, 2) if duration > 0 else 0,
-            "speed": self._player.get_speed() if self._player else 1.0,
-        })
+        self._broadcast(
+            "position_update",
+            {
+                "position": round(position, 2),
+                "duration": round(duration, 2),
+                "progress": round(position / duration * 100, 2) if duration > 0 else 0,
+                "speed": self._player.get_speed() if self._player else 1.0,
+            },
+        )
 
     def _on_end_reached(self):
         """播放结束"""
@@ -352,8 +357,7 @@ class PlaybackController:
 
     def _on_playback_ended(self):
         """播放结束后自动下一集"""
-        if (self._current_playlist and
-            self.config.get("playback", {}).get("auto_play_next", True)):
+        if self._current_playlist and self.config.get("playback", {}).get("auto_play_next", True):
             self.play_next()
 
     # ══════════════════════════════════════════
@@ -371,9 +375,7 @@ class PlaybackController:
         """调度下一次进度保存"""
         if self._progress_timer:
             self._progress_timer.cancel()
-        self._progress_timer = threading.Timer(
-            self._progress_interval, self._progress_tick
-        )
+        self._progress_timer = threading.Timer(self._progress_interval, self._progress_tick)
         self._progress_timer.daemon = True
         self._progress_timer.start()
 
@@ -381,9 +383,7 @@ class PlaybackController:
         """进度保存定时回调"""
         self._save_current_progress()
         # 继续调度
-        if self._player and self._player.get_state() in (
-            PlayerState.PLAYING, PlayerState.PAUSED
-        ):
+        if self._player and self._player.get_state() in (PlayerState.PLAYING, PlayerState.PAUSED):
             self._schedule_progress_save()
 
     def _save_current_progress(self):
@@ -397,9 +397,7 @@ class PlaybackController:
                 # 只在进度变化 >2% 时保存（减少写入）
                 change = abs(position - self._last_saved_pos)
                 if change > duration * 0.02 or change > 10:
-                    self.db.save_progress(
-                        self._current_video["id"], position, duration
-                    )
+                    self.db.save_progress(self._current_video["id"], position, duration)
                     self._last_saved_pos = position
         except Exception as e:
             logger.error(f"保存进度失败: {e}")
@@ -453,13 +451,17 @@ class PlaybackController:
             "muted": player.is_muted(),
             "subtitle_visible": player.is_subtitle_visible(),
             "audio_tracks": [
-                {"index": t.index, "language": t.language, "title": t.title,
-                 "channels": t.channels}
+                {"index": t.index, "language": t.language, "title": t.title, "channels": t.channels}
                 for t in player.get_audio_tracks()
             ],
             "subtitle_tracks": [
-                {"index": t.index, "language": t.language, "title": t.title,
-                 "codec": t.codec, "is_external": t.is_external}
+                {
+                    "index": t.index,
+                    "language": t.language,
+                    "title": t.title,
+                    "codec": t.codec,
+                    "is_external": t.is_external,
+                }
                 for t in player.get_subtitle_tracks()
             ],
             "video": video_info,

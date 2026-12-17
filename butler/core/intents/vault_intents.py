@@ -10,6 +10,7 @@ from butler.core.intent_dispatcher import register_intent
 def _get_vault(container):
     """延迟导入 SecretVault 单例，避免循环依赖。"""
     from butler.core.secret_vault import secret_vault
+
     return secret_vault
 
 

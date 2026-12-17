@@ -1,11 +1,8 @@
 import asyncio
 import base64
 import math
-import os
 import platform
 import subprocess
-import shlex
-import shutil
 import tempfile
 import time
 from enum import StrEnum
@@ -15,6 +12,7 @@ from uuid import uuid4
 
 # 导入 PyAutoGUI 用于计算机控制
 import pyautogui
+
 try:
     from deepseek.types.beta import BetaToolComputerUse20241022Param  # DeepSeek API 类型
 except ImportError:
@@ -24,51 +22,57 @@ from .base import BaseDeepSeekTool, ToolError, ToolResult
 from .run import run
 
 # 常量定义
-OUTPUT_DIR = "/tmp/outputs"                  # 临时输出目录
-TYPING_DELAY_MS = 12                         # 打字延迟（毫秒）
-TYPING_GROUP_SIZE = 50                       # 分组打字大小
+OUTPUT_DIR = "/tmp/outputs"  # 临时输出目录
+TYPING_DELAY_MS = 12  # 打字延迟（毫秒）
+TYPING_GROUP_SIZE = 50  # 分组打字大小
 
 # 支持的操作类型枚举
 Action = Literal[
-    "key",                # 按键操作
-    "type",               # 文本输入
-    "mouse_move",         # 鼠标移动
-    "left_click",         # 左键单击
-    "left_click_drag",    # 左键拖拽
-    "right_click",        # 右键单击
-    "middle_click",       # 中键单击
-    "double_click",       # 双击
-    "screenshot",         # 截屏
-    "cursor_position",    # 获取光标位置
+    "key",  # 按键操作
+    "type",  # 文本输入
+    "mouse_move",  # 鼠标移动
+    "left_click",  # 左键单击
+    "left_click_drag",  # 左键拖拽
+    "right_click",  # 右键单击
+    "middle_click",  # 中键单击
+    "double_click",  # 双击
+    "screenshot",  # 截屏
+    "cursor_position",  # 获取光标位置
 ]
+
 
 # 分辨率类型定义
 class Resolution(TypedDict):
-    width: int   # 宽度
+    width: int  # 宽度
     height: int  # 高度
+
 
 # 最大缩放目标分辨率
 MAX_SCALING_TARGETS: dict[str, Resolution] = {
-    "XGA": Resolution(width=1024, height=768),    # 4:3 标准分辨率
-    "WXGA": Resolution(width=1280, height=800),   # 16:10 宽屏
+    "XGA": Resolution(width=1024, height=768),  # 4:3 标准分辨率
+    "WXGA": Resolution(width=1280, height=800),  # 16:10 宽屏
     "FWXGA": Resolution(width=1366, height=768),  # ~16:9 全高清
 }
+
 
 # 缩放来源枚举
 class ScalingSource(StrEnum):
     COMPUTER = "computer"  # 来自计算机
-    API = "api"            # 来自API
+    API = "api"  # 来自API
+
 
 # 计算机工具选项
 class ComputerToolOptions(TypedDict):
-    display_height_px: int      # 显示高度(像素)
-    display_width_px: int       # 显示宽度(像素)
+    display_height_px: int  # 显示高度(像素)
+    display_width_px: int  # 显示宽度(像素)
     display_number: int | None  # 显示器编号
+
 
 # 字符串分块函数
 def chunks(s: str, chunk_size: int) -> list[str]:
     """将字符串分割成指定大小的块"""
     return [s[i : i + chunk_size] for i in range(0, len(s), chunk_size)]
+
 
 # 平滑移动鼠标函数
 def smooth_move_to(x, y, duration=1.2):
@@ -102,6 +106,7 @@ def smooth_move_to(x, y, duration=1.2):
     # 确保到达目标位置
     pyautogui.moveTo(x, y)
 
+
 # 计算机工具类
 class ComputerTool(BaseDeepSeekTool):
     """DeepSeek计算机交互工具
@@ -117,14 +122,12 @@ class ComputerTool(BaseDeepSeekTool):
 
     # 配置参数
     _screenshot_delay = 2.0  # 截图延迟(秒)
-    _scaling_enabled = True   # 启用坐标缩放
+    _scaling_enabled = True  # 启用坐标缩放
 
     @property
     def options(self) -> ComputerToolOptions:
         """获取工具选项配置"""
-        width, height = self.scale_coordinates(
-            ScalingSource.COMPUTER, self.width, self.height
-        )
+        width, height = self.scale_coordinates(ScalingSource.COMPUTER, self.width, self.height)
         return {
             "display_width_px": width,
             "display_height_px": height,
@@ -161,9 +164,7 @@ class ComputerTool(BaseDeepSeekTool):
             if coordinate is None:
                 raise ToolError(f"{action}操作需要坐标参数")
             # 缩放坐标
-            x, y = self.scale_coordinates(
-                ScalingSource.API, coordinate[0], coordinate[1]
-            )
+            x, y = self.scale_coordinates(ScalingSource.API, coordinate[0], coordinate[1])
 
             if action == "mouse_move":
                 smooth_move_to(x, y)  # 平滑移动鼠标
@@ -206,7 +207,12 @@ class ComputerTool(BaseDeepSeekTool):
                         elif keystroke.lower() == "enter":
                             keystroke = "\n"
                         # Standardize modifiers for AppleScript
-                        mod_map = {"command": "command", "control": "control", "option": "option", "shift": "shift"}
+                        mod_map = {
+                            "command": "command",
+                            "control": "control",
+                            "option": "option",
+                            "shift": "shift",
+                        }
                         mods = [mod_map.get(m.lower(), m) for m in keys[:-1]]
                         mod_string = "{" + ", ".join([f"{m} down" for m in mods]) + "}"
 
@@ -266,11 +272,10 @@ class ComputerTool(BaseDeepSeekTool):
 
         # 缩放处理
         if self._scaling_enabled:
-            x, y = self.scale_coordinates(
-                ScalingSource.COMPUTER, self.width, self.height
-            )
+            x, y = self.scale_coordinates(ScalingSource.COMPUTER, self.width, self.height)
             # 使用PIL缩放图像
             from PIL import Image
+
             with Image.open(path) as img:
                 img = img.resize((x, y), Image.Resampling.LANCZOS)
                 img.save(path)

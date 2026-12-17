@@ -3,6 +3,7 @@ import logging
 
 logger = logging.getLogger("StorageBridge")
 
+
 class StorageBridge:
     """Python bridge to communicate with butler_runner's storage methods via Butler server"""
 
@@ -11,7 +12,14 @@ class StorageBridge:
         # But for high-perf IO, we might want a direct route or use the existing RunnerServer bridge.
         pass
 
-    async def transfer(self, src_url: str, dst_url: str, method: str = "PUT", src_headers: dict[str, str] = None, dst_headers: dict[str, str] = None):
+    async def transfer(
+        self,
+        src_url: str,
+        dst_url: str,
+        method: str = "PUT",
+        src_headers: dict[str, str] = None,
+        dst_headers: dict[str, str] = None,
+    ):
         """Delegate transfer to Go Runner"""
         from butler.core.runner_server import runner_server
 
@@ -20,13 +28,11 @@ class StorageBridge:
             "src_headers": src_headers or {},
             "dst_url": dst_url,
             "method": method,
-            "dst_headers": dst_headers or {}
+            "dst_headers": dst_headers or {},
         }
 
         success, msg = runner_server.send_command(
-            "default_runner",
-            "storage_transfer",
-            payload=json.dumps(payload)
+            "default_runner", "storage_transfer", payload=json.dumps(payload)
         )
         return success, msg
 
@@ -35,10 +41,9 @@ class StorageBridge:
         from butler.core.runner_server import runner_server
 
         success, code = runner_server.send_command(
-            "default_runner",
-            "storage_oauth_listen",
-            payload=str(port)
+            "default_runner", "storage_oauth_listen", payload=str(port)
         )
         return success, code
+
 
 storage_bridge = StorageBridge()

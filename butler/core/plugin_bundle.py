@@ -1,13 +1,12 @@
-# -*- coding: utf-8 -*-
 """
 DeepSeek Harness (dsh) / Claude Code 插件包的声明式兼容层。
 
 Butler 不运行 Cordis (TS/JS) 运行时，而是解析插件包中的声明式资产，
 把 ``skills/``、``commands/``、``agents/`` 导入现有的技能系统。
 """
+
 import json
 import logging
-import os
 import re
 import shutil
 import subprocess
@@ -16,7 +15,7 @@ import tempfile
 import zipfile
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 logger = logging.getLogger("PluginBundle")
 
@@ -36,7 +35,7 @@ def sanitize_name(name: str) -> str:
     return name.strip("-") or "plugin"
 
 
-def _read_json(path: Path) -> Dict[str, Any]:
+def _read_json(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
@@ -44,9 +43,9 @@ def _read_json(path: Path) -> Dict[str, Any]:
         return {}
 
 
-def _find_asset_dirs(root: Path, asset: str) -> List[Path]:
+def _find_asset_dirs(root: Path, asset: str) -> list[Path]:
     """在插件根目录附近查找声明式资产目录（浅层搜索，避免 node_modules）。"""
-    found: List[Path] = []
+    found: list[Path] = []
     seen: set = set()
 
     def _add(path: Path):
@@ -58,21 +57,23 @@ def _find_asset_dirs(root: Path, asset: str) -> List[Path]:
     _add(root / asset)
     if root.is_dir():
         for current in sorted(root.iterdir()):
-            if not current.is_dir() or current.name.startswith('.') or current.name in (
-                "node_modules", "__pycache__", "dist", "build", ".venv", "venv"
+            if (
+                not current.is_dir()
+                or current.name.startswith(".")
+                or current.name in ("node_modules", "__pycache__", "dist", "build", ".venv", "venv")
             ):
                 continue
             _add(current / asset)
             for nested in sorted(current.iterdir()):
-                if nested.is_dir() and not nested.name.startswith('.'):
+                if nested.is_dir() and not nested.name.startswith("."):
                     _add(nested / asset)
     return found
 
 
-def detect_bundle(root: Path) -> Dict[str, Any]:
+def detect_bundle(root: Path) -> dict[str, Any]:
     """解析插件包元数据与声明式资产。"""
     root = Path(root)
-    info: Dict[str, Any] = {
+    info: dict[str, Any] = {
         "name": None,
         "version": None,
         "description": "",
@@ -99,7 +100,9 @@ def detect_bundle(root: Path) -> Dict[str, Any]:
         info["description"] = package_json.get("description", "") or ""
         info["entry"] = package_json.get("main")
         info["keywords"] = package_json.get("keywords", []) or []
-        info["author"] = package_json.get("author", "") if isinstance(package_json.get("author"), str) else ""
+        info["author"] = (
+            package_json.get("author", "") if isinstance(package_json.get("author"), str) else ""
+        )
         dsh = package_json.get("dsh")
         if isinstance(dsh, dict) and isinstance(dsh.get("bundle"), dict):
             info["type"] = "dsh"
@@ -124,7 +127,7 @@ def detect_bundle(root: Path) -> Dict[str, Any]:
     return info
 
 
-def _quick_asset_dirs(root: Path) -> Dict[str, List[Path]]:
+def _quick_asset_dirs(root: Path) -> dict[str, list[Path]]:
     """不递归扫描的快速资产定位（用于运行时发现）。"""
     assets = {}
     for asset in ASSET_KINDS:
@@ -133,7 +136,7 @@ def _quick_asset_dirs(root: Path) -> Dict[str, List[Path]]:
     return assets
 
 
-def _asset_summary(root: Path, assets: Dict[str, List[Path]]) -> Dict[str, List[str]]:
+def _asset_summary(root: Path, assets: dict[str, list[Path]]) -> dict[str, list[str]]:
     summary = {}
     for kind, dirs in assets.items():
         rel = []
@@ -146,15 +149,15 @@ def _asset_summary(root: Path, assets: Dict[str, List[Path]]) -> Dict[str, List[
     return summary
 
 
-def discover_plugin_roots(plugins_dir: Path) -> List[Dict[str, Any]]:
+def discover_plugin_roots(plugins_dir: Path) -> list[dict[str, Any]]:
     """为 SkillManager 提供插件包内的技能根目录。"""
     plugins_dir = Path(plugins_dir)
     if not plugins_dir.is_dir():
         return []
 
-    roots: List[Dict[str, Any]] = []
+    roots: list[dict[str, Any]] = []
     for plugin_dir in sorted(plugins_dir.iterdir()):
-        if not plugin_dir.is_dir() or plugin_dir.name.startswith('.'):
+        if not plugin_dir.is_dir() or plugin_dir.name.startswith("."):
             continue
 
         marker = _read_json(plugin_dir / MARKER_FILE)
@@ -170,20 +173,22 @@ def discover_plugin_roots(plugins_dir: Path) -> List[Dict[str, Any]]:
                 path = plugin_dir / rel
                 if not path.is_dir():
                     continue
-                roots.append({
-                    "path": path,
-                    # 插件技能优先于项目外部目录，但低于 Butler 原生 skills/
-                    "rank": 50 if kind == "skills" else 51 if kind == "commands" else 52,
-                    "source": f"plugin:{name}",
-                    "kind": kind,
-                    "recursive": False,
-                    "prefix": None if kind == "skills" else f"{name}-",
-                })
+                roots.append(
+                    {
+                        "path": path,
+                        # 插件技能优先于项目外部目录，但低于 Butler 原生 skills/
+                        "rank": 50 if kind == "skills" else 51 if kind == "commands" else 52,
+                        "source": f"plugin:{name}",
+                        "kind": kind,
+                        "recursive": False,
+                        "prefix": None if kind == "skills" else f"{name}-",
+                    }
+                )
     return roots
 
 
 def _safe_extract_zip(zip_path: Path, target: Path):
-    with zipfile.ZipFile(zip_path, 'r') as zf:
+    with zipfile.ZipFile(zip_path, "r") as zf:
         for member in zf.infolist():
             member_path = Path(member.filename)
             if member_path.is_absolute() or ".." in member_path.parts:
@@ -192,7 +197,7 @@ def _safe_extract_zip(zip_path: Path, target: Path):
 
 
 def _safe_extract_tar(tar_path: Path, target: Path):
-    with tarfile.open(tar_path, 'r:*') as tf:
+    with tarfile.open(tar_path, "r:*") as tf:
         try:
             tf.extractall(target, filter="data")
         except TypeError:
@@ -204,7 +209,7 @@ def _copy_bundle(src: Path, dst: Path):
 
 
 def _github_to_git(spec: str) -> str:
-    return "https://github.com/" + spec[len("github:"):] + ".git"
+    return "https://github.com/" + spec[len("github:") :] + ".git"
 
 
 def _split_git_spec(spec: str) -> tuple:
@@ -230,10 +235,17 @@ def _materialize_source(source: str, tmp_dir: Path) -> Path:
 
     if git_url:
         clone_dir = tmp_dir / "repo"
-        subprocess.run(["git", "clone", "--depth", "1", git_url, str(clone_dir)],
-                       check=True, capture_output=True)
+        subprocess.run(
+            ["git", "clone", "--depth", "1", git_url, str(clone_dir)],
+            check=True,
+            capture_output=True,
+        )
         bundle_root = clone_dir / sub_path if sub_path else clone_dir
-        if not sub_path and not (bundle_root / "package.json").exists() and (clone_dir / "dsh-plugin").is_dir():
+        if (
+            not sub_path
+            and not (bundle_root / "package.json").exists()
+            and (clone_dir / "dsh-plugin").is_dir()
+        ):
             bundle_root = clone_dir / "dsh-plugin"
         return bundle_root
 
@@ -256,7 +268,9 @@ def _materialize_source(source: str, tmp_dir: Path) -> Path:
     pack_dir.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(
         ["npm", "pack", source, "--pack-destination", str(pack_dir), "--silent"],
-        check=True, capture_output=True, text=True
+        check=True,
+        capture_output=True,
+        text=True,
     )
     tarballs = sorted(pack_dir.glob("*.tgz"))
     if not tarballs:
@@ -268,8 +282,9 @@ def _materialize_source(source: str, tmp_dir: Path) -> Path:
     return package_dir if package_dir.is_dir() else extract_dir
 
 
-def install_plugin(source: str, name: str = None, plugins_dir: Path = None,
-                   force: bool = False) -> Dict[str, Any]:
+def install_plugin(
+    source: str, name: str = None, plugins_dir: Path = None, force: bool = False
+) -> dict[str, Any]:
     """安装 dsh / Claude / 技能包插件到 plugins/ 目录（仅导入声明式资产）。"""
     from butler.core.skill_registry import get_project_root
 
@@ -308,7 +323,9 @@ def install_plugin(source: str, name: str = None, plugins_dir: Path = None,
         )
 
     marker = {
-        "version": 1,
+        # 这个 1 是 marker 结构版本，插件的版本在下面单独一个 key，
+        # 两个同名 key 会让前者被静默覆盖（json 解析只看后者）。
+        "schema_version": 1,
         "name": resolved_name,
         "display_name": info.get("name") or resolved_name,
         "package_name": info.get("package_name"),
@@ -330,7 +347,7 @@ def install_plugin(source: str, name: str = None, plugins_dir: Path = None,
     return marker
 
 
-def list_plugins(plugins_dir: Path = None) -> List[Dict[str, Any]]:
+def list_plugins(plugins_dir: Path = None) -> list[dict[str, Any]]:
     from butler.core.skill_registry import get_project_root
 
     plugins_dir = Path(plugins_dir) if plugins_dir else get_project_root() / "plugins"
@@ -339,7 +356,7 @@ def list_plugins(plugins_dir: Path = None) -> List[Dict[str, Any]]:
 
     result = []
     for plugin_dir in sorted(plugins_dir.iterdir()):
-        if not plugin_dir.is_dir() or plugin_dir.name.startswith('.'):
+        if not plugin_dir.is_dir() or plugin_dir.name.startswith("."):
             continue
         marker = _read_json(plugin_dir / MARKER_FILE)
         if marker:
@@ -347,20 +364,22 @@ def list_plugins(plugins_dir: Path = None) -> List[Dict[str, Any]]:
             result.append(marker)
         else:
             info = detect_bundle(plugin_dir)
-            result.append({
-                "name": plugin_dir.name,
-                "display_name": info.get("name") or plugin_dir.name,
-                "type": info.get("type"),
-                "version": info.get("version"),
-                "description": info.get("description"),
-                "source": "directory-drop",
-                "installed_at": None,
-                "assets": _asset_summary(plugin_dir, _quick_asset_dirs(plugin_dir)),
-            })
+            result.append(
+                {
+                    "name": plugin_dir.name,
+                    "display_name": info.get("name") or plugin_dir.name,
+                    "type": info.get("type"),
+                    "version": info.get("version"),
+                    "description": info.get("description"),
+                    "source": "directory-drop",
+                    "installed_at": None,
+                    "assets": _asset_summary(plugin_dir, _quick_asset_dirs(plugin_dir)),
+                }
+            )
     return result
 
 
-def get_plugin(name: str, plugins_dir: Path = None) -> Optional[Dict[str, Any]]:
+def get_plugin(name: str, plugins_dir: Path = None) -> dict[str, Any] | None:
     name = sanitize_name(name)
     for plugin in list_plugins(plugins_dir):
         if sanitize_name(plugin.get("name")) == name:

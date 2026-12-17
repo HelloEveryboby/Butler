@@ -1,14 +1,17 @@
-import socket
 import logging
+import socket
+
 from zeroconf import ServiceInfo, Zeroconf
 
 logger = logging.getLogger("ButlerMDNS")
+
 
 class ButlerServiceDiscovery:
     """
     Butler 局域网服务发现与注册 (mDNS)。
     实现 Master 与 Agent 之间的零配置开箱即用发现。
     """
+
     def __init__(self, service_type="_butler._tcp.local."):
         self.service_type = service_type
         self.zeroconf = Zeroconf()
@@ -32,16 +35,17 @@ class ButlerServiceDiscovery:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             # doesn't even have to be reachable
-            s.connect(('10.255.255.255', 1))
+            s.connect(("10.255.255.255", 1))
             IP = s.getsockname()[0]
         except Exception:
-            IP = '127.0.0.1'
+            IP = "127.0.0.1"
         finally:
             s.close()
         return IP
 
     def close(self):
         self.zeroconf.close()
+
 
 class ServiceListener:
     def __init__(self, on_found_callback):
@@ -57,10 +61,12 @@ class ServiceListener:
             port = info.port
             self.on_found(name, address, port, info.properties)
 
+
 def browse_butler_services(callback):
     """持续监听局域网内的 Butler 服务"""
     zc = Zeroconf()
     listener = ServiceListener(callback)
     from zeroconf import ServiceBrowser
+
     browser = ServiceBrowser(zc, "_butler._tcp.local.", listener)
     return zc, browser

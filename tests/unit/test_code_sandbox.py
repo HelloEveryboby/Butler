@@ -1,6 +1,5 @@
 """CodeSandbox 受限执行环境单元测试。"""
 
-
 from butler.core.code_sandbox import CodeSandbox
 
 
@@ -96,12 +95,14 @@ class TestCodeSandboxExecution:
     def test_safe_open_with_allowed_paths(self):
         """配置 allowed_paths 后允许访问白名单内路径。"""
         import tempfile
+
         with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
             f.write("test content")
             f.flush()
             path = f.name
 
         import os
+
         sandbox = CodeSandbox(allowed_paths=[os.path.dirname(path)])
         code = f"data = open('{path}').read()\nresult = data\n"
         result = sandbox.execute(code)

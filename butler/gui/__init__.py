@@ -1,9 +1,11 @@
 """Butler GUI 模块"""
 
+import os
+
 from butler.gui.config_wizard_enhanced import EnhancedConfigWizard
 from butler.gui.config_wizard_enhanced_v2 import ConfigWizardV2
 from butler.gui.startup_wizard import StartupWizard, show_startup_wizard_if_needed
-import os
+
 
 def show_config_wizard_if_needed():
     """检查是否需要显示配置向导（V2版）"""
@@ -20,10 +22,11 @@ def show_config_wizard_if_needed():
 
     return False
 
+
 __all__ = [
-    'EnhancedConfigWizard',
-    'ConfigWizardV2',
-    'show_config_wizard_if_needed',
-    'StartupWizard', 
-    'show_startup_wizard_if_needed'
+    "EnhancedConfigWizard",
+    "ConfigWizardV2",
+    "show_config_wizard_if_needed",
+    "StartupWizard",
+    "show_startup_wizard_if_needed",
 ]

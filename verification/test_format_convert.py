@@ -1,9 +1,9 @@
-import os
-import sys
-import unittest
 import base64
 import io
+import os
+import sys
 import tempfile
+import unittest
 import zipfile
 
 # Ensure project root is in path
@@ -11,12 +11,14 @@ project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
+from butler.core.documents.core.reverse_converters import (
+    docx_to_markdown,
+    html_to_markdown,
+)
 from butler.core.documents.format_convert import handle_request
-from butler.core.documents.core.reverse_converters import html_to_markdown, docx_to_markdown, pdf_to_markdown
 
 
 class TestFormatConvertSkillLocal(unittest.TestCase):
-
     def test_markdown_to_html_local(self):
         md_text = """# Main Header
 * List item 1
@@ -29,14 +31,14 @@ This is **important** text."""
             input=md_text,
             from_fmt="MD",
             to_fmt="HTML",
-            options={"theme": "apple-light", "with_water": True}
+            options={"theme": "apple-light", "with_water": True},
         )
 
         self.assertIn('data-theme="apple-light"', result)
-        self.assertIn('<h1>Main Header</h1>', result)
-        self.assertIn('<li>List item 1</li>', result)
-        self.assertIn('<strong>important</strong>', result)
-        self.assertIn('Secure Watermarked Document', result)
+        self.assertIn("<h1>Main Header</h1>", result)
+        self.assertIn("<li>List item 1</li>", result)
+        self.assertIn("<strong>important</strong>", result)
+        self.assertIn("Secure Watermarked Document", result)
 
     def test_json_to_csv_local(self):
         json_data = """[
@@ -44,14 +46,9 @@ This is **important** text."""
             {"id": 20, "meta": {"owner": "Butler", "active": false}}
         ]"""
 
-        result = handle_request(
-            action="run",
-            input=json_data,
-            from_fmt="JSON",
-            to_fmt="CSV"
-        )
+        result = handle_request(action="run", input=json_data, from_fmt="JSON", to_fmt="CSV")
 
-        lines = result.strip().split('\r\n' if '\r\n' in result else '\n')
+        lines = result.strip().split("\r\n" if "\r\n" in result else "\n")
         self.assertEqual(len(lines), 3)
 
         # Keys should be flattened and sorted: id, meta.active, meta.owner
@@ -70,14 +67,9 @@ This is **important** text."""
     - 8080
 """
 
-        result = handle_request(
-            action="run",
-            input=yaml_data,
-            from_fmt="YAML",
-            to_fmt="CSV"
-        )
+        result = handle_request(action="run", input=yaml_data, from_fmt="YAML", to_fmt="CSV")
 
-        lines = result.strip().split('\r\n' if '\r\n' in result else '\n')
+        lines = result.strip().split("\r\n" if "\r\n" in result else "\n")
         self.assertEqual(len(lines), 3)
 
         # Keys should be sorted: name, ports.0, ports.1
@@ -90,12 +82,7 @@ This is **important** text."""
             {"id": 10, "name": "Auth Service"}
         ]"""
 
-        result = handle_request(
-            action="run",
-            input=json_data,
-            from_fmt="JSON",
-            to_fmt="XLSX"
-        )
+        result = handle_request(action="run", input=json_data, from_fmt="JSON", to_fmt="XLSX")
 
         # Should be a BOM-marked CSV
         self.assertTrue(result.startswith("\ufeff"))
@@ -109,12 +96,7 @@ This is **important** text."""
             {"Service": "Web", "Status": "Up|Active", "Details": "Online\nReady"}
         ]"""
 
-        result = handle_request(
-            action="run",
-            input=json_data,
-            from_fmt="JSON",
-            to_fmt="MD"
-        )
+        result = handle_request(action="run", input=json_data, from_fmt="JSON", to_fmt="MD")
 
         self.assertIn("| Details | Service | Status |", result)
         self.assertIn("Up\\|Active", result)
@@ -123,12 +105,7 @@ This is **important** text."""
     def test_csv_to_md_table_local(self):
         csv_data = "Name,Role,Status\nJules,Admin,Active|Online"
 
-        result = handle_request(
-            action="run",
-            input=csv_data,
-            from_fmt="CSV",
-            to_fmt="MD"
-        )
+        result = handle_request(action="run", input=csv_data, from_fmt="CSV", to_fmt="MD")
 
         self.assertIn("| Name | Role | Status |", result)
         self.assertIn("Active\\|Online", result)
@@ -143,7 +120,7 @@ This is **important** text."""
             input=dummy_gif_b64,
             from_fmt="PNG",
             to_fmt="BASE64",
-            options={"config": {"WithDataUri": True}}
+            options={"config": {"WithDataUri": True}},
         )
 
         self.assertTrue(result.startswith("data:image/png;base64,"))
@@ -154,18 +131,14 @@ This is **important** text."""
         # Create a tiny mock image in memory using PIL if possible, otherwise skip or verify output
         try:
             from PIL import Image
+
             # Create a 2x2 red image
-            img = Image.new('RGB', (2, 2), color='red')
+            img = Image.new("RGB", (2, 2), color="red")
             buf = io.BytesIO()
             img.save(buf, format="PNG")
-            img_b64 = base64.b64encode(buf.getvalue()).decode('utf-8')
+            img_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
 
-            result = handle_request(
-                action="run",
-                input=img_b64,
-                from_fmt="PNG",
-                to_fmt="WEBP"
-            )
+            result = handle_request(action="run", input=img_b64, from_fmt="PNG", to_fmt="WEBP")
 
             # WebP bytes returned in base64 encoding from main.py if no save_to is provided
             decoded_res = base64.b64decode(result)
@@ -183,22 +156,13 @@ This is a paragraph with **bold** text and *italic* text.
 """
         with tempfile.TemporaryDirectory() as tmpdir:
             save_path = os.path.join(tmpdir, "test.docx")
-            res = handle_request(
-                action="run",
-                input=md_text,
-                from_fmt="MD",
-                to_fmt="DOCX",
-                save_to=save_path
+            handle_request(
+                action="run", input=md_text, from_fmt="MD", to_fmt="DOCX", save_to=save_path
             )
             self.assertTrue(os.path.exists(save_path))
 
             # Reverse convert DOCX -> MD
-            rev_md = handle_request(
-                action="run",
-                input=save_path,
-                from_fmt="DOCX",
-                to_fmt="MD"
-            )
+            rev_md = handle_request(action="run", input=save_path, from_fmt="DOCX", to_fmt="MD")
             self.assertIn("Project Title", rev_md)
             self.assertIn("Subheading", rev_md)
             self.assertIn("List item 1", rev_md)
@@ -213,18 +177,14 @@ Welcome to the digital world.
 """
         with tempfile.TemporaryDirectory() as tmpdir:
             save_path = os.path.join(tmpdir, "test.epub")
-            res = handle_request(
-                action="run",
-                input=md_text,
-                from_fmt="MD",
-                to_fmt="EPUB",
-                save_to=save_path
+            handle_request(
+                action="run", input=md_text, from_fmt="MD", to_fmt="EPUB", save_to=save_path
             )
             self.assertTrue(os.path.exists(save_path))
 
             # Ensure zipfile signature of standard epub
             self.assertTrue(zipfile.is_zipfile(save_path))
-            with zipfile.ZipFile(save_path, 'r') as zf:
+            with zipfile.ZipFile(save_path, "r") as zf:
                 files = zf.namelist()
                 self.assertIn("mimetype", files)
                 self.assertIn("OEBPS/content.opf", files)
@@ -238,12 +198,8 @@ This is some drawing text to fit standard wrapping.
 """
         with tempfile.TemporaryDirectory() as tmpdir:
             save_path = os.path.join(tmpdir, "test.png")
-            res = handle_request(
-                action="run",
-                input=md_text,
-                from_fmt="MD",
-                to_fmt="PNG",
-                save_to=save_path
+            handle_request(
+                action="run", input=md_text, from_fmt="MD", to_fmt="PNG", save_to=save_path
             )
             self.assertTrue(os.path.exists(save_path))
 
@@ -269,12 +225,8 @@ This is some drawing text to fit standard wrapping.
 <p>This is a paragraph.</p>"""
         with tempfile.TemporaryDirectory() as tmpdir:
             save_path = os.path.join(tmpdir, "cross.docx")
-            res = handle_request(
-                action="run",
-                input=html_text,
-                from_fmt="HTML",
-                to_fmt="DOCX",
-                save_to=save_path
+            handle_request(
+                action="run", input=html_text, from_fmt="HTML", to_fmt="DOCX", save_to=save_path
             )
             self.assertTrue(os.path.exists(save_path))
 

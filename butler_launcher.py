@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Butler 统一命令入口调度器 (Cross-platform front door).
 
 用法 (通常经由 ``bin/butler`` / ``bin/butler.bat`` 或安装器注册的 ``butler`` 命令):
@@ -19,19 +18,43 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 
 # 属于 ``python -m butler`` (界面 / 服务 / 管理) 的命令
 MODE_COMMANDS = {
-    "", "help",
-    "tui", "gui", "web", "headless",
-    "start", "api",
-    "agent", "hybrid", "package", "config", "doctor", "dream", "download",
+    "",
+    "help",
+    "tui",
+    "gui",
+    "web",
+    "headless",
+    "start",
+    "api",
+    "agent",
+    "hybrid",
+    "package",
+    "config",
+    "doctor",
+    "dream",
+    # 这几个实现在 python -m butler 里（帮助文档的"内容与文档"一节），
+    # 漏登记会掉进 butler_cli.py 报 "invalid choice"
+    "read",
+    "scan",
+    "version",
+    "cmd",
+    "download",
     "init",
     # 兼容旧写法
-    "legacy", "下载",
+    "legacy",
+    "下载",
 }
 
 
 def main() -> None:
     argv = sys.argv[1:]
     first = argv[0] if argv else ""
+
+    if first == "cli":
+        # 帮助里写的是 `butler cli calculator ...`，这里把 "cli" 这层壳剥掉，
+        # 让下面的功能型命令直接落到 butler_cli.py。
+        argv = argv[1:]
+        first = argv[0] if argv else ""
 
     if first in MODE_COMMANDS or first.startswith("-"):
         target = [sys.executable, "-m", "butler", *argv]
@@ -40,6 +63,7 @@ def main() -> None:
 
     # 保证 butler 包 / package 包可被导入
     import os
+
     env = dict(os.environ)
     pp = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = str(PROJECT_ROOT) + (os.pathsep + pp if pp else "")

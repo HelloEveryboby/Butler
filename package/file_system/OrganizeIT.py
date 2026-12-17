@@ -1,8 +1,10 @@
-import os
 import hashlib
+import os
+
 from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger(__name__)
+
 
 def run(folder_path=None):
     logger.info("OrganizeIT tool started")
@@ -10,14 +12,16 @@ def run(folder_path=None):
         folder_path = input("Please enter the folder path to organize: ")
     organize_files(folder_path)
 
+
 def get_file_hash(file_path):
     """
     计算文件的SHA-256哈希值
     :param file_path: 文件路径
     :return: 文件的SHA-256哈希值
     """
-    with open(file_path, 'rb') as f:
+    with open(file_path, "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()
+
 
 def organize_files(folder_path):
     """
@@ -65,7 +69,9 @@ def organize_files(folder_path):
                     new_file_path = os.path.join(destination_folder, new_filename)
 
                 os.rename(file_path, new_file_path)
-                logger.info(f"Renamed duplicate file {filename} to {new_filename} in {destination_folder}")
+                logger.info(
+                    f"Renamed duplicate file {filename} to {new_filename} in {destination_folder}"
+                )
             else:
                 # 存储文件哈希值
                 file_hashes[file_hash] = filename
@@ -85,7 +91,9 @@ def organize_files(folder_path):
                         new_file_path = os.path.join(destination_folder, new_filename)
 
                     os.rename(file_path, new_file_path)
-                    logger.info(f"Renamed {filename} to {new_filename} in {destination_folder} due to existing file")
+                    logger.info(
+                        f"Renamed {filename} to {new_filename} in {destination_folder} due to existing file"
+                    )
                 else:
                     os.rename(file_path, new_file_path)
                     logger.info(f"Moved {filename} to {destination_folder}")

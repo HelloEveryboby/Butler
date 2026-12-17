@@ -1,11 +1,12 @@
-from pathlib import Path
-from butler.core.constants import PROJECT_ROOT, DATA_DIR
+from butler.core.constants import DATA_DIR, PROJECT_ROOT
+
 
 class AssetLoader:
     """
     资源加载器，模拟 STM32 内部/外部 Flash 访问逻辑。
     代码逻辑预期在 'Internal Flash'，资源文件在 'External Flash'。
     """
+
     def __init__(self):
         # 定位项目根目录
         self.project_root = PROJECT_ROOT
@@ -40,6 +41,7 @@ class AssetLoader:
         elif virtual_path.startswith("audio://"):
             return str(self.external_flash_base / "audio" / virtual_path[8:])
         return virtual_path
+
 
 # 单例模式供全局使用
 asset_loader = AssetLoader()

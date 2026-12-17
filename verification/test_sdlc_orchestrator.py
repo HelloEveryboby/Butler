@@ -1,19 +1,26 @@
-import pytest
 import importlib.util
 from pathlib import Path
 
 # Load handle_request dynamically to support hyphenated folder names
-path = Path(__file__).resolve().parent.parent / "skills" / "security" / "sdlc-security-orchestrator" / "main.py"
+path = (
+    Path(__file__).resolve().parent.parent
+    / "skills"
+    / "security"
+    / "sdlc-security-orchestrator"
+    / "main.py"
+)
 spec = importlib.util.spec_from_file_location("sdlc_security_orchestrator", str(path))
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 handle_request = module.handle_request
+
 
 def test_sdlc_run_self_audit():
     res = handle_request("run_self_audit")
     assert res["status"] == "success"
     assert res["score"] == "B+"
     assert "docs/SECURITY_AUDIT_REPORT.md" in res["message"]
+
 
 def test_sdlc_run_pipeline():
     res = handle_request("run_pipeline")

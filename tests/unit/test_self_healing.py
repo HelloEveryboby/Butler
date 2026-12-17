@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock
 
-from butler.core.self_healing import SelfHealing, _match_rules, _FALLBACK_RULES
+from butler.core.self_healing import SelfHealing, _match_rules
 
 
 class TestRuleEngine:

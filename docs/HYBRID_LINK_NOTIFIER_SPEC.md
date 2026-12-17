@@ -66,6 +66,7 @@ def handle_bhl_request(request_json):
     msg = json.loads(request_json)
     if msg.get("method") == "notify":
         from butler.core.notifier_system import notifier
+
         notifier.push(msg["params"])
 ```
 

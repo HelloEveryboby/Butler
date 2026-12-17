@@ -15,8 +15,14 @@ def _bridge(**kwargs) -> ControlBridge:
     return bridge
 
 
-def _auth(seq: int, path: str = "/control/link.status", method: str = "GET",
-          body: bytes = b"", secret: str = SECRET, client: str = CLIENT) -> dict:
+def _auth(
+    seq: int,
+    path: str = "/control/link.status",
+    method: str = "GET",
+    body: bytes = b"",
+    secret: str = SECRET,
+    client: str = CLIENT,
+) -> dict:
     return {"Authorization": f"BTL {client}:{seq}:{sign(secret, method, path, client, seq, body)}"}
 
 
@@ -71,8 +77,11 @@ def test_path_prefix_required():
 
 def test_registered_but_unbound():
     bridge = _bridge()
-    reply = bridge.handle("POST", "/control/m35.record.start",
-                          _auth(1, path="/control/m35.record.start", method="POST"))
+    reply = bridge.handle(
+        "POST",
+        "/control/m35.record.start",
+        _auth(1, path="/control/m35.record.start", method="POST"),
+    )
     assert reply.status == 501
 
 
@@ -120,9 +129,14 @@ def test_body_is_signed():
     bridge.register("host.session.status", lambda _p: {"ok": True})
     path = "/control/host.session.status"
     body = b'{"ask":"status"}'
-    assert bridge.handle("POST", path, _auth(1, path=path, method="POST", body=body), body).status == 200
+    assert (
+        bridge.handle("POST", path, _auth(1, path=path, method="POST", body=body), body).status
+        == 200
+    )
     # 换 body 不换签名必须失败
-    tampered = bridge.handle("POST", path, _auth(2, path=path, method="POST", body=body), b'{"ask":"x"}')
+    tampered = bridge.handle(
+        "POST", path, _auth(2, path=path, method="POST", body=body), b'{"ask":"x"}'
+    )
     assert tampered.status == 401
 
 

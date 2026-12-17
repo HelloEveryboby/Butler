@@ -12,12 +12,14 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import sys
 from pathlib import Path
 
 
 def _build_system(args):
     from . import get_default_system
+
     system = get_default_system()
     if getattr(args, "offline", False):
         system.config.offline_mode = True
@@ -41,13 +43,13 @@ def cmd_translate(args) -> int:
 
 def cmd_export(args) -> int:
     from .doc_export import export_bilingual
+
     system = _build_system(args)
     input_path = Path(args.input)
     if args.output:
         output_path = Path(args.output)
     else:
-        output_path = input_path.with_name(
-            f"{input_path.stem}.bilingual{input_path.suffix}")
+        output_path = input_path.with_name(f"{input_path.stem}.bilingual{input_path.suffix}")
 
     def _progress(done: int, total: int) -> None:
         if total:
@@ -58,22 +60,27 @@ def cmd_export(args) -> int:
 
     if getattr(args, "context", False):
         # 每篇文档一次 LLM 上下文调用，整篇共享
-        try:
-            system.begin_document(input_path.read_text(encoding="utf-8", errors="replace"),
-                                  to=args.to)
-        except Exception:  # noqa: BLE001
-            pass
+        with contextlib.suppress(Exception):  # 上下文不可用不该拦住导出
+            system.begin_document(
+                input_path.read_text(encoding="utf-8", errors="replace"), to=args.to
+            )
 
     out = export_bilingual(
-        str(input_path), str(output_path), args.to,
-        source_lang=args.source, engine=system,
-        progress_cb=_progress, use_context=getattr(args, "context", False))
+        str(input_path),
+        str(output_path),
+        args.to,
+        source_lang=args.source,
+        engine=system,
+        progress_cb=_progress,
+        use_context=getattr(args, "context", False),
+    )
     print(f"已导出双语文件: {out}")
     return 0
 
 
 def cmd_serve(args) -> int:
     from .server import TranslationBHPServer
+
     system = _build_system(args)
     server = TranslationBHPServer(system, host=args.host, port=args.port)
     print(f"翻译后端已启动: ws://{args.host}:{args.port}")
@@ -100,6 +107,7 @@ def cmd_tm(args) -> int:
 
 def cmd_providers(args) -> int:
     from .providers import create_provider
+
     system = _build_system(args)
 
     if args.providers_command == "list":

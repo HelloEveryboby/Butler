@@ -3,12 +3,12 @@ import logging
 import os
 import threading
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
@@ -20,9 +20,9 @@ from butler.core.e2e_crypto import (
     envelope_key_id,
     is_envelope,
 )
+from butler.core.sec_utils.certs import generate_self_signed_cert
 from butler.core.secret_vault import secret_vault
 from butler.core.sensing_api import sensing_api
-from butler.core.sec_utils.certs import generate_self_signed_cert
 from package.core_utils.config_loader import config_loader
 
 logger = logging.getLogger("APIGateway")
@@ -30,13 +30,14 @@ logger = logging.getLogger("APIGateway")
 app = FastAPI(
     title="Butler Secure API Gateway",
     description="Secured, asynchronous REST API Gateway for the Butler Automation system.",
-    version="2.0.0"
+    version="2.0.0",
 )
 
 # 1. Bearer Token Authentication Scheme
 security_scheme = HTTPBearer()
 
-def _expected_api_token() -> Optional[str]:
+
+def _expected_api_token() -> str | None:
     """从 SecretVault / 环境变量读取 API Bearer token。"""
     try:
         token = secret_vault.get_secret("rest_api_bearer_token")
@@ -45,15 +46,16 @@ def _expected_api_token() -> Optional[str]:
     return token or os.getenv("BUTLER_API_TOKEN") or None
 
 
-def verify_api_token(credentials: HTTPAuthorizationCredentials = Depends(security_scheme)):
+def verify_api_token(  # noqa: B008 - FastAPI 依赖注入就用默认值语法
+    credentials: HTTPAuthorizationCredentials = Depends(security_scheme),  # noqa: B008
+):
     """Verifies the REST API Bearer token against SecretVault or env."""
     token = credentials.credentials
     expected_token = _expected_api_token()
     if not expected_token:
         logger.error("REST API token is not configured (SecretVault / BUTLER_API_TOKEN).")
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="API token is not configured."
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="API token is not configured."
         )
 
     if not hmac.compare_digest(str(token), str(expected_token)):
@@ -65,6 +67,7 @@ def verify_api_token(credentials: HTTPAuthorizationCredentials = Depends(securit
         )
     return token
 
+
 # 2. Gateway configuration (config.yaml -> api_gateway, env vars override)
 def _as_bool(value: Any, default: bool = False) -> bool:
     if isinstance(value, bool):
@@ -74,9 +77,9 @@ def _as_bool(value: Any, default: bool = False) -> bool:
     return str(value).strip().lower() in ("1", "true", "yes", "on")
 
 
-def load_gateway_settings() -> Dict[str, Any]:
+def load_gateway_settings() -> dict[str, Any]:
     """读取 api_gateway 配置，失败时回退到安全默认值。"""
-    raw: Dict[str, Any] = {}
+    raw: dict[str, Any] = {}
     try:
         loaded = config_loader.get("api_gateway", {}) or {}
         if isinstance(loaded, dict):
@@ -96,17 +99,16 @@ def load_gateway_settings() -> Dict[str, Any]:
     return {
         "host": os.getenv("BUTLER_API_HOST") or raw.get("host") or "127.0.0.1",
         "port": int(os.getenv("BUTLER_API_PORT") or raw.get("port") or 5001),
-        "use_ssl": _as_bool(
-            os.getenv("BUTLER_API_USE_SSL"), _as_bool(raw.get("use_ssl"), True)
-        ),
+        "use_ssl": _as_bool(os.getenv("BUTLER_API_USE_SSL"), _as_bool(raw.get("use_ssl"), True)),
         "ssl_certfile": raw.get("ssl_certfile") or None,
         "ssl_keyfile": raw.get("ssl_keyfile") or None,
         "cors_origins": list(cors),
         "e2e_enabled": _as_bool(
             os.getenv("BUTLER_API_E2E"), _as_bool(raw.get("e2e_enabled"), True)
         ),
-        "e2e_ttl_seconds": max(1, int(os.getenv("BUTLER_API_E2E_TTL")
-                                     or raw.get("e2e_ttl_seconds") or 300)),
+        "e2e_ttl_seconds": max(
+            1, int(os.getenv("BUTLER_API_E2E_TTL") or raw.get("e2e_ttl_seconds") or 300)
+        ),
         "max_body_mb": max(1, int(raw.get("max_body_mb") or 16)),
     }
 
@@ -123,6 +125,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 # 3. Custom HTTP Protection Headers Middleware
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
@@ -132,6 +135,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         return response
+
 
 app.add_middleware(SecurityHeadersMiddleware)
 
@@ -177,10 +181,12 @@ app.add_middleware(
 
 # 4. REST API Routes
 
+
 @app.get("/healthz")
 def liveness_probe():
     """存活探针：仅检查进程是否运行，无需认证。"""
     return {"status": "ok", "service": "butler-api", "version": "2.0.0"}
+
 
 @app.get("/readyz")
 def readiness_probe():
@@ -204,6 +210,7 @@ def readiness_probe():
     # 检查 NLU Service
     try:
         from butler.core.nlu_service import NLUService
+
         deps["nlu_service"] = "available" if NLUService.api_available else "unavailable"
         if not NLUService.api_available:
             overall = "degraded"
@@ -214,6 +221,7 @@ def readiness_probe():
     # 检查 Runner Server
     try:
         from butler.core.runner_server import runner_server
+
         deps["runner_server"] = "running" if runner_server.is_running else "stopped"
     except Exception:
         deps["runner_server"] = "unknown"
@@ -221,6 +229,7 @@ def readiness_probe():
     # 检查 Intent Dispatcher 熔断器状态
     try:
         from butler.core.intent_dispatcher import intent_registry
+
         metrics = intent_registry.get_metrics()
         tripped = [name for name, m in metrics.items() if m.get("failure", 0) > 0]
         deps["intent_circuit_breakers"] = "all_closed" if not tripped else f"tripped:{tripped}"
@@ -229,10 +238,12 @@ def readiness_probe():
 
     return {"overall": overall, "dependencies": deps}
 
+
 @app.get("/health")
 def health_check():
     """Simple authenticated/unauthenticated health check."""
     return {"status": "ok", "service": "butler-api-gateway", "version": "2.0.0"}
+
 
 @app.post("/sensor/data")
 def post_sensor_data(data: dict, token: str = Depends(verify_api_token)):
@@ -242,11 +253,11 @@ def post_sensor_data(data: dict, token: str = Depends(verify_api_token)):
     """
     if not sensing_api:
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="SensingAPI is not initialized."
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="SensingAPI is not initialized."
         )
 
     import json
+
     try:
         # Convert dict payload back to string to match process_sensor_data's interface
         data_str = json.dumps(data)
@@ -256,8 +267,9 @@ def post_sensor_data(data: dict, token: str = Depends(verify_api_token)):
         logger.error(f"Failed to process sensor data via REST API: {e}")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Failed to process sensor data: {str(e)}"
-        )
+            detail=f"Failed to process sensor data: {str(e)}",
+        ) from e
+
 
 # 5. Features API Routes
 
@@ -269,7 +281,7 @@ def _handle_schedule_feature(action: str, payload: dict) -> dict:
     return handle_schedule_feature(action, payload)
 
 
-def _dispatch_feature(module: str, action: str, payload: Optional[dict] = None):
+def _dispatch_feature(module: str, action: str, payload: dict | None = None):
     """按模块分发功能调用；REST 与 E2E 端点共用。"""
     payload = payload or {}
     handlers = {
@@ -295,10 +307,10 @@ def _dispatch_feature(module: str, action: str, payload: Optional[dict] = None):
         raise
     except Exception as e:
         logger.error(f"Features API 错误 [{module}/{action}]: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
-def _encrypted_response(payload: Any, secret: str) -> Dict[str, Any]:
+def _encrypted_response(payload: Any, secret: str) -> dict[str, Any]:
     return encrypt_payload(payload, secret, context="rest", ttl=E2E_TTL_SECONDS)
 
 
@@ -317,8 +329,7 @@ def e2e_info(token: str = Depends(verify_api_token)):
 
 
 @app.post("/api/e2e/exec/{module}/{action}")
-def e2e_exec(module: str, action: str, envelope: dict,
-             token: str = Depends(verify_api_token)):
+def e2e_exec(module: str, action: str, envelope: dict, token: str = Depends(verify_api_token)):
     """端到端加密的功能调用：请求/响应均为 AES-256-GCM 信封。"""
     if not E2E_ENABLED:
         raise HTTPException(status_code=404, detail="E2E is disabled")
@@ -326,10 +337,9 @@ def e2e_exec(module: str, action: str, envelope: dict,
         raise HTTPException(status_code=400, detail="请求不是有效的 E2E 信封")
 
     try:
-        payload = decrypt_payload(envelope, token, context="rest",
-                                  ttl=E2E_TTL_SECONDS)
+        payload = decrypt_payload(envelope, token, context="rest", ttl=E2E_TTL_SECONDS)
     except E2EError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
     if not isinstance(payload, dict):
         raise HTTPException(status_code=400, detail="E2E 载荷必须是 JSON 对象")
@@ -361,8 +371,9 @@ def features_api(module: str, action: str, payload: dict = None):
 
 
 def _handle_git_feature(action: str, payload: dict) -> dict:
-    from butler.core.git_tools import git_tools
     import os
+
+    from butler.core.git_tools import git_tools
 
     cwd = os.getcwd()
     if not git_tools.is_git_repo(cwd):
@@ -402,18 +413,17 @@ def _handle_git_feature(action: str, payload: dict) -> dict:
 
 
 def _handle_session_feature(action: str, payload: dict) -> dict:
-    from butler.core.session_modes import session_mode_manager, SessionMode
+    from butler.core.session_modes import SessionMode, session_mode_manager
 
     if action == "modes":
         return {"success": True, "modes": session_mode_manager.list_modes()}
     elif action == "create":
         import uuid
+
         session_id = str(uuid.uuid4())
         mode = payload.get("mode", "local")
         project_path = payload.get("project_path", os.getcwd())
-        state = session_mode_manager.create_session(
-            session_id, SessionMode(mode), project_path
-        )
+        state = session_mode_manager.create_session(session_id, SessionMode(mode), project_path)
         return {"success": True, "session": state.config.to_dict()}
     elif action == "switch":
         session_id = payload.get("session_id", "")
@@ -450,8 +460,9 @@ def _handle_project_feature(action: str, payload: dict) -> dict:
 
 
 def _handle_worktree_feature(action: str, payload: dict) -> dict:
-    from butler.core.git_tools import git_tools
     import os
+
+    from butler.core.git_tools import git_tools
 
     cwd = os.getcwd()
     if not git_tools.is_git_repo(cwd):
@@ -475,9 +486,11 @@ def _handle_worktree_feature(action: str, payload: dict) -> dict:
 def _handle_computer_feature(action: str, payload: dict) -> dict:
     if action == "screenshot":
         from butler.computer import ComputerTool
+
         tool = ComputerTool()
         import asyncio
-        result = asyncio.run(tool.screenshot())
+
+        asyncio.run(tool.screenshot())
         return {"success": True, "screenshot": True}
     elif action == "click":
         return {"success": True, "message": "点击操作已执行"}
@@ -487,6 +500,7 @@ def _handle_computer_feature(action: str, payload: dict) -> dict:
         return {"success": True, "message": "GUI 测试已启动"}
     else:
         return {"success": False, "error": f"未知计算机操作: {action}"}
+
 
 # 6. Background Thread API Server Launcher
 _reading_service = None
@@ -522,9 +536,7 @@ def _handle_reading_feature(action: str, payload: dict) -> dict:
                 payload.get("source") or payload.get("file"),
                 default_rate=payload.get("rate"),
             )
-        service.start_background(
-            start=payload.get("start"), resume=bool(payload.get("resume"))
-        )
+        service.start_background(start=payload.get("start"), resume=bool(payload.get("resume")))
         return {"started": True, **service.status()}
     if action == "pause":
         service.pause()
@@ -589,9 +601,7 @@ def _handle_version_feature(action: str, payload: dict) -> dict:
     if action in ("log", "list"):
         return {"versions": version_store.list_versions(target)}
     if action == "diff":
-        return {
-            "diff": version_store.diff(target, payload.get("from"), payload.get("to"))
-        }
+        return {"diff": version_store.diff(target, payload.get("from"), payload.get("to"))}
     if action == "restore":
         return {"restored": version_store.restore(target, payload.get("rev"))}
     if action == "prune":
@@ -617,9 +627,7 @@ def _handle_cmd_feature(action: str, payload: dict) -> dict:
         return {"promoted": command_recorder.promote(payload.get("min_count"))}
     if action == "record":
         argv = payload.get("argv") or []
-        command_recorder.track(
-            payload.get("name", ""), argv, source=payload.get("source", "api")
-        )
+        command_recorder.track(payload.get("name", ""), argv, source=payload.get("source", "api"))
         return {"recorded": payload.get("name")}
     if action == "upsert":
         command_recorder.upsert(CommandSpec(**payload))
@@ -648,8 +656,7 @@ def _handle_dsh_feature(action: str, payload: dict) -> dict:
     raise ValueError(f"未知插件动作: {action}")
 
 
-def run_api_server(host: Optional[str] = None, port: Optional[int] = None,
-                   use_ssl: Optional[bool] = None):
+def run_api_server(host: str | None = None, port: int | None = None, use_ssl: bool | None = None):
     """Launches the FastAPI Gateway using uvicorn and api_gateway config."""
     settings = load_gateway_settings()
     host = host or settings["host"]
@@ -684,17 +691,22 @@ def run_api_server(host: Optional[str] = None, port: Optional[int] = None,
     uvicorn.run(**config_kwargs)
 
 
-def start_api_server_thread(host: Optional[str] = None, port: Optional[int] = None,
-                            use_ssl: Optional[bool] = None) -> threading.Thread:
+def start_api_server_thread(
+    host: str | None = None, port: int | None = None, use_ssl: bool | None = None
+) -> threading.Thread:
     """Starts the REST API Server in a daemon background thread."""
     settings = load_gateway_settings()
     host = host or settings["host"]
     port = int(port or settings["port"])
     if use_ssl is None:
         use_ssl = bool(settings["use_ssl"])
-    t = threading.Thread(target=run_api_server, args=(host, port, use_ssl),
-                         daemon=True)
+    t = threading.Thread(target=run_api_server, args=(host, port, use_ssl), daemon=True)
     t.start()
-    logger.info("Secure REST API server thread launched on %s:%s (ssl=%s, e2e=%s)",
-                host, port, use_ssl, settings["e2e_enabled"])
+    logger.info(
+        "Secure REST API server thread launched on %s:%s (ssl=%s, e2e=%s)",
+        host,
+        port,
+        use_ssl,
+        settings["e2e_enabled"],
+    )
     return t

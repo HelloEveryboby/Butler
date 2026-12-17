@@ -25,7 +25,7 @@ class ReconModule:
             # Use a more generic wordlist approach or allow user to specify
             wordlist = os.environ.get("SEC_WORDLIST", "/usr/share/wordlists/dirb/common.txt")
             if not os.path.exists(wordlist):
-                 return f"Error: Wordlist not found at {wordlist}. Please set SEC_WORDLIST env var."
+                return f"Error: Wordlist not found at {wordlist}. Please set SEC_WORDLIST env var."
             cmd = ["ffuf", "-u", f"{target}/FUZZ", "-w", wordlist]
         else:
             cmd = ["dirsearch", "-u", target, "-e", "php,html,js,json"]

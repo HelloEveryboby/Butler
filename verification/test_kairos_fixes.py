@@ -1,6 +1,5 @@
-import sys
 import os
-import time
+import sys
 from pathlib import Path
 
 # Add project root to sys.path
@@ -8,14 +7,16 @@ project_root = Path(__file__).resolve().parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from butler.core.cron_scheduler import cron_scheduler
 from butler.core.battery_manager import battery_manager
-from butler.resource_manager import ResourceManager, PerformanceMode
+from butler.core.cron_scheduler import cron_scheduler
+from butler.resource_manager import PerformanceMode, ResourceManager
+
 
 def test_cron_persistence():
     print("--- Testing Cron Persistence ---")
     tasks_file = "data/test_tasks.json"
-    if os.path.exists(tasks_file): os.remove(tasks_file)
+    if os.path.exists(tasks_file):
+        os.remove(tasks_file)
 
     scheduler = type(cron_scheduler)(tasks_file=tasks_file)
 
@@ -35,6 +36,7 @@ def test_cron_persistence():
     else:
         print(f"Cron Persistence test failed: {next_run_1} vs {next_run_2}")
 
+
 def test_eco_background_running():
     print("\n--- Testing ECO Background Running ---")
     res_mgr = ResourceManager()
@@ -42,7 +44,9 @@ def test_eco_background_running():
     res_mgr.set_mode(PerformanceMode.ECO)
 
     import psutil
+
     original_battery = psutil.sensors_battery
+
     class MockBattery:
         def __init__(self, percent, plugged):
             self.percent = percent
@@ -59,6 +63,7 @@ def test_eco_background_running():
     print(f"Can Run Background Task: {battery_manager.can_run_background_task()}")
 
     psutil.sensors_battery = original_battery
+
 
 if __name__ == "__main__":
     test_cron_persistence()

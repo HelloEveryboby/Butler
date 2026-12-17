@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """动词识别引擎 —— 把自然语言的动词/宾语精确归一到规范意图。
 
 解决的问题: "记录当前画面 / 记录当前眼前画面 / 截个屏 / 屏幕留个档" 是同一个动作,
@@ -22,7 +21,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import yaml
 
@@ -45,18 +44,19 @@ TARGET_RE = re.compile(r"(?:到|至|进|入)\s*([^\s，,。；;！!？?]+)")
 SOURCE_RE = re.compile(r"从\s*([^\s，,。；;！!？?]+)")
 NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 
-CONFIDENCE_AUTO = 0.85   # 直接执行
-CONFIDENCE_ASK = 0.60    # 执行但需确认 / 作为建议
-SEMANTIC_FLOOR = 0.35    # 语义通道低于此分视为未命中
+CONFIDENCE_AUTO = 0.85  # 直接执行
+CONFIDENCE_ASK = 0.60  # 执行但需确认 / 作为建议
+SEMANTIC_FLOOR = 0.35  # 语义通道低于此分视为未命中
 
 
 @dataclass
 class VerbMatch:
     """一次动词识别的结果。"""
+
     intent_id: str
     confidence: float
-    channel: str                      # 'rule' | 'semantic' | 'mixed'
-    slots: Dict[str, Any] = field(default_factory=dict)
+    channel: str  # 'rule' | 'semantic' | 'mixed'
+    slots: dict[str, Any] = field(default_factory=dict)
     text: str = ""
 
     @property
@@ -67,34 +67,34 @@ class VerbMatch:
 class VerbEngine:
     """同义词归一 + 意图匹配 + 槽位抽取。单例见模块底部 ``verb_engine``。"""
 
-    def __init__(self, lexicon_path: Optional[Path] = None):
+    def __init__(self, lexicon_path: Path | None = None):
         path = Path(lexicon_path or DEFAULT_LEXICON_PATH)
-        with open(path, "r", encoding="utf-8") as f:
-            self.lexicon: Dict[str, Any] = yaml.safe_load(f) or {}
-        self.actions: Dict[str, Dict[str, Any]] = self.lexicon.get("actions", {})
-        self.scopes: Dict[str, List[str]] = self.lexicon.get("scopes", {})
+        with open(path, encoding="utf-8") as f:
+            self.lexicon: dict[str, Any] = yaml.safe_load(f) or {}
+        self.actions: dict[str, dict[str, Any]] = self.lexicon.get("actions", {})
+        self.scopes: dict[str, list[str]] = self.lexicon.get("scopes", {})
         if not self.actions:
             raise ValueError(f"动词词典为空或格式错误: {path}")
 
     # ---------- 对外入口 ----------
 
-    def parse(self, text: str) -> List[VerbMatch]:
+    def parse(self, text: str) -> list[VerbMatch]:
         """识别一句话（可含复合指令），按出现顺序返回意图列表。"""
         text = (text or "").strip()
         if not text:
             return []
-        results: List[VerbMatch] = []
+        results: list[VerbMatch] = []
         for seg in self.split_segments(text):
             match = self._match_segment(seg)
             if match is not None:
                 results.append(match)
         return results
 
-    def split_segments(self, text: str) -> List[str]:
+    def split_segments(self, text: str) -> list[str]:
         """复合句拆分（标点 + 连接词），返回非空子句列表。"""
         return [seg.strip() for seg in SPLIT_RE.split(text or "") if seg.strip()]
 
-    def explain(self, text: str) -> List[Dict[str, Any]]:
+    def explain(self, text: str) -> list[dict[str, Any]]:
         """评测/调试用: 返回可读的匹配细节。"""
         return [
             {
@@ -116,12 +116,12 @@ class VerbEngine:
         s = INTERFIX_RE.sub("", s)
         return re.sub(r"\s+", "", s)
 
-    def _match_segment(self, seg: str) -> Optional[VerbMatch]:
+    def _match_segment(self, seg: str) -> VerbMatch | None:
         norm = self._normalize(seg)
-        rule = self._rule_match(norm)          # (intent_id, score, verb, obj) | None
-        sem = self._semantic_match(norm)       # (intent_id, score) | None
+        rule = self._rule_match(norm)  # (intent_id, score, verb, obj) | None
+        sem = self._semantic_match(norm)  # (intent_id, score) | None
 
-        intent_id: Optional[str] = None
+        intent_id: str | None = None
         confidence = 0.0
         channel = "rule"
 
@@ -158,10 +158,10 @@ class VerbEngine:
             text=seg,
         )
 
-    def _rule_match(self, norm: str) -> Optional[Tuple[str, float, str, str]]:
+    def _rule_match(self, norm: str) -> tuple[str, float, str, str] | None:
         """规则通道: 动词 0.55 + 宾语 0.45 (+范围词补充 0.3)，取最高分。"""
         scope_hit = any(w in norm for words in self.scopes.values() for w in words)
-        best: Optional[Tuple[str, float, str, str]] = None
+        best: tuple[str, float, str, str] | None = None
         best_key = (-1.0, -1)  # (score, matched-token-length)
         for action_id, spec in self.actions.items():
             verb = self._longest_hit(spec.get("verbs", []), norm)
@@ -178,9 +178,9 @@ class VerbEngine:
                 best = (action_id, score, verb or "", obj or "")
         return best
 
-    def _semantic_match(self, norm: str) -> Optional[Tuple[str, float]]:
+    def _semantic_match(self, norm: str) -> tuple[str, float] | None:
         """语义通道: 与示例句的最大字符余弦相似度。"""
-        best_id: Optional[str] = None
+        best_id: str | None = None
         best_score = -1.0
         for action_id, spec in self.actions.items():
             for example in spec.get("examples", []):
@@ -193,15 +193,15 @@ class VerbEngine:
         return best_id, best_score
 
     @staticmethod
-    def _longest_hit(words: List[str], norm: str) -> Optional[str]:
+    def _longest_hit(words: list[str], norm: str) -> str | None:
         """返回命中 norm 的最长同义词（长词更具体，优先）。"""
         hits = [w for w in words if w and str(w) in norm]
         return max(hits, key=len) if hits else None
 
     # ---------- 内部: 槽位 ----------
 
-    def _extract_slots(self, seg: str, norm: str, intent_id: str) -> Dict[str, Any]:
-        slots: Dict[str, Any] = {}
+    def _extract_slots(self, seg: str, norm: str, intent_id: str) -> dict[str, Any]:
+        slots: dict[str, Any] = {}
 
         # 范围 (screen.capture): 全屏/区域/窗口，缺省全屏
         for scope, words in self.scopes.items():

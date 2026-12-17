@@ -20,10 +20,34 @@ logger = logging.getLogger(__name__)
 
 # 支持关联的视频扩展名
 VIDEO_EXTENSIONS = [
-    ".mp4", ".mkv", ".avi", ".mov", ".wmv", ".flv", ".webm",
-    ".m4v", ".ts", ".m2ts", ".rmvb", ".rm", ".3gp", ".mpg",
-    ".mpeg", ".vob", ".asf", ".ogv", ".f4v", ".mts", ".mxf",
-    ".divx", ".ogm", ".wtv", ".m2v", ".m2t", ".tp", ".trp",
+    ".mp4",
+    ".mkv",
+    ".avi",
+    ".mov",
+    ".wmv",
+    ".flv",
+    ".webm",
+    ".m4v",
+    ".ts",
+    ".m2ts",
+    ".rmvb",
+    ".rm",
+    ".3gp",
+    ".mpg",
+    ".mpeg",
+    ".vob",
+    ".asf",
+    ".ogv",
+    ".f4v",
+    ".mts",
+    ".mxf",
+    ".divx",
+    ".ogm",
+    ".wtv",
+    ".m2v",
+    ".m2t",
+    ".tp",
+    ".trp",
 ]
 
 APP_NAME = "ButlerPlayer"
@@ -59,6 +83,7 @@ def get_icon_path() -> str:
 # Windows
 # ══════════════════════════════════════════
 
+
 def register_windows():
     """Windows 注册文件关联（通过注册表）"""
     try:
@@ -87,8 +112,7 @@ def register_windows():
             # HKCU\Software\Classes\<ext>\OpenWithProgids
             try:
                 key = winreg.CreateKey(
-                    winreg.HKEY_CURRENT_USER,
-                    f"Software\\Classes\\{ext}\\OpenWithProgids"
+                    winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{ext}\\OpenWithProgids"
                 )
                 winreg.SetValueEx(key, prog_id, 0, winreg.REG_SZ, "")
                 winreg.CloseKey(key)
@@ -96,17 +120,13 @@ def register_windows():
                 pass
 
             # HKCU\Software\Classes\<prog_id>
-            key = winreg.CreateKey(
-                winreg.HKEY_CURRENT_USER,
-                f"Software\\Classes\\{prog_id}"
-            )
+            key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{prog_id}")
             winreg.SetValueEx(key, "", 0, winreg.REG_SZ, f"{APP_DISPLAY_NAME} ({ext})")
             winreg.CloseKey(key)
 
             # HKCU\Software\Classes\<prog_id>\shell\open\command
             key = winreg.CreateKey(
-                winreg.HKEY_CURRENT_USER,
-                f"Software\\Classes\\{prog_id}\\shell\\open\\command"
+                winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{prog_id}\\shell\\open\\command"
             )
             winreg.SetValueEx(key, "", 0, winreg.REG_SZ, command)
             winreg.CloseKey(key)
@@ -114,8 +134,7 @@ def register_windows():
             # 图标
             if icon:
                 key = winreg.CreateKey(
-                    winreg.HKEY_CURRENT_USER,
-                    f"Software\\Classes\\{prog_id}\\DefaultIcon"
+                    winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{prog_id}\\DefaultIcon"
                 )
                 winreg.SetValueEx(key, "", 0, winreg.REG_SZ, icon)
                 winreg.CloseKey(key)
@@ -155,7 +174,8 @@ def unregister_windows():
                 key = winreg.OpenKey(
                     winreg.HKEY_CURRENT_USER,
                     f"Software\\Classes\\{ext}\\OpenWithProgids",
-                    0, winreg.KEY_SET_VALUE
+                    0,
+                    winreg.KEY_SET_VALUE,
                 )
                 winreg.DeleteValue(key, prog_id)
                 winreg.CloseKey(key)
@@ -165,29 +185,20 @@ def unregister_windows():
             # 删除 ProgID
             try:
                 winreg.DeleteKey(
-                    winreg.HKEY_CURRENT_USER,
-                    f"Software\\Classes\\{prog_id}\\shell\\open\\command"
+                    winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{prog_id}\\shell\\open\\command"
                 )
                 winreg.DeleteKey(
-                    winreg.HKEY_CURRENT_USER,
-                    f"Software\\Classes\\{prog_id}\\shell\\open"
+                    winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{prog_id}\\shell\\open"
                 )
-                winreg.DeleteKey(
-                    winreg.HKEY_CURRENT_USER,
-                    f"Software\\Classes\\{prog_id}\\shell"
-                )
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{prog_id}\\shell")
                 if get_icon_path():
                     try:
                         winreg.DeleteKey(
-                            winreg.HKEY_CURRENT_USER,
-                            f"Software\\Classes\\{prog_id}\\DefaultIcon"
+                            winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{prog_id}\\DefaultIcon"
                         )
                     except Exception:
                         pass
-                winreg.DeleteKey(
-                    winreg.HKEY_CURRENT_USER,
-                    f"Software\\Classes\\{prog_id}"
-                )
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{prog_id}")
             except Exception:
                 pass
 
@@ -201,6 +212,7 @@ def unregister_windows():
 # ══════════════════════════════════════════
 # macOS
 # ══════════════════════════════════════════
+
 
 def register_macos():
     """macOS 注册文件关联（通过 Info.plist + lsregister）"""
@@ -235,9 +247,9 @@ export PYTHONPATH="{Path(main_py).resolve().parent.parent.parent.parent}"
         doc_types.append(f"""
         <dict>
             <key>CFBundleTypeExtensions</key>
-            <array><string>{ext.lstrip('.')}</string></array>
+            <array><string>{ext.lstrip(".")}</string></array>
             <key>CFBundleTypeName</key>
-            <string>{ext.upper().lstrip('.')} Video</string>
+            <string>{ext.upper().lstrip(".")} Video</string>
             <key>CFBundleTypeRole</key>
             <string>Viewer</string>
             <key>LSItemContentTypes</key>
@@ -265,7 +277,7 @@ export PYTHONPATH="{Path(main_py).resolve().parent.parent.parent.parent}"
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleDocumentTypes</key>
-    <array>{''.join(doc_types)}
+    <array>{"".join(doc_types)}
     </array>
     <key>NSHighResolutionCapable</key>
     <true/>
@@ -277,14 +289,18 @@ export PYTHONPATH="{Path(main_py).resolve().parent.parent.parent.parent}"
     # 复制图标
     if icon:
         import shutil
+
         dest = resources_dir / Path(icon).name
         shutil.copy2(icon, dest)
 
     # 注册到 Launch Services
     try:
         subprocess.run(
-            ["/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister",
-             "-f", str(app_dir)],
+            [
+                "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister",
+                "-f",
+                str(app_dir),
+            ],
             capture_output=True,
             timeout=10,
         )
@@ -293,8 +309,10 @@ export PYTHONPATH="{Path(main_py).resolve().parent.parent.parent.parent}"
 
     logger.info("✅ macOS 文件关联注册成功")
     logger.info(f"   App 路径: {app_dir}")
-    logger.info("   请在 系统偏好设置 > 通用 > 默认网页浏览器 旁的"
-                "   \"默认应用\" 中设置视频文件的默认打开方式")
+    logger.info(
+        "   请在 系统偏好设置 > 通用 > 默认网页浏览器 旁的"
+        '   "默认应用" 中设置视频文件的默认打开方式'
+    )
     return True
 
 
@@ -310,6 +328,7 @@ def unregister_macos():
 # ══════════════════════════════════════════
 # Linux
 # ══════════════════════════════════════════
+
 
 def register_linux():
     """Linux 注册文件关联（通过 .desktop 文件 + xdg-mime）"""
@@ -347,11 +366,11 @@ def register_linux():
 Name={APP_DISPLAY_NAME}
 Comment={APP_DESCRIPTION}
 Exec={python_exe} "{main_py}" %f
-Icon={icon if icon else 'video-x-generic'}
+Icon={icon if icon else "video-x-generic"}
 Terminal=false
 Type=Application
 Categories=AudioVideo;Video;Player;
-MimeType={';'.join(mime_types)};
+MimeType={";".join(mime_types)};
 StartupNotify=true
 """
 
@@ -362,8 +381,7 @@ StartupNotify=true
     # 注册 MIME 类型
     try:
         subprocess.run(
-            ["xdg-mime", "default", f"{APP_NAME}.desktop"]
-            + mime_types,
+            ["xdg-mime", "default", f"{APP_NAME}.desktop"] + mime_types,
             capture_output=True,
             timeout=10,
         )
@@ -410,6 +428,7 @@ def unregister_linux():
 # ══════════════════════════════════════════
 # 统一入口
 # ══════════════════════════════════════════
+
 
 def register():
     """注册文件关联（自动检测平台）"""

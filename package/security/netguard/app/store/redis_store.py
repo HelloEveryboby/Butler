@@ -1,7 +1,6 @@
 """Redis 状态存储 — 生产环境，支持多 worker 共享"""
 
 import json
-import time
 from datetime import datetime, timezone
 
 from app.store.base import StateStore
@@ -25,7 +24,9 @@ class RedisStore(StateStore):
     async def get_blocked_ips(self) -> list[str]:
         keys = []
         async for key in self._r.scan_iter("blocked:*"):
-            keys.append(key.decode().split(":", 1)[1] if isinstance(key, bytes) else key.split(":", 1)[1])
+            keys.append(
+                key.decode().split(":", 1)[1] if isinstance(key, bytes) else key.split(":", 1)[1]
+            )
         return keys
 
     # ── 请求计数 ──
@@ -108,8 +109,7 @@ class RedisStore(StateStore):
         if not data:
             return None
         return {
-            k.decode() if isinstance(k, bytes) else k:
-            v.decode() if isinstance(v, bytes) else v
+            k.decode() if isinstance(k, bytes) else k: v.decode() if isinstance(v, bytes) else v
             for k, v in data.items()
         }
 
@@ -120,8 +120,9 @@ class RedisStore(StateStore):
             data = await self._r.hgetall(key)
             if data:
                 decoded = {
-                    k.decode() if isinstance(k, bytes) else k:
-                    v.decode() if isinstance(v, bytes) else v
+                    k.decode() if isinstance(k, bytes) else k: v.decode()
+                    if isinstance(v, bytes)
+                    else v
                     for k, v in data.items()
                 }
                 results.append(decoded)

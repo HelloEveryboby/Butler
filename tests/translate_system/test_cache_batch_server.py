@@ -23,8 +23,8 @@ from package.document.translate_system.server import TranslationBHPServer
 
 from .conftest import MockEngine
 
-
 # ---------- 缓存键 ----------
+
 
 def test_cache_key_uses_full_text(tmp_path):
     """前 120 字符与长度都相同、仅尾部不同 → 旧键会碰撞，新键必须区分。"""
@@ -48,6 +48,7 @@ def test_cache_key_distinguishes_provider_and_glossary(tmp_path):
 
 
 # ---------- 批量编号解析 ----------
+
 
 def _silent_provider() -> OpenAICompatProvider:
     return OpenAICompatProvider(
@@ -88,6 +89,7 @@ def test_batch_missing_and_retry_empty_raises():
 
 
 # ---------- BHL 服务端 export.pdf ----------
+
 
 class _FakeWS:
     def __init__(self):
@@ -133,6 +135,7 @@ def test_export_pdf_empty_payload_reports_error():
 
 
 # ---------- CLI serve ----------
+
 
 def test_cli_serve_subcommand():
     args = build_parser().parse_args(["serve", "--host", "0.0.0.0", "--port", "9999"])

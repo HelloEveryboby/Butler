@@ -54,6 +54,7 @@ def _get_monitor() -> SystemMonitor:
 
 # ---------------- 软件盘点 ----------------
 
+
 def list_software(kwargs: dict) -> dict:
     """列出已安装软件。"""
     try:
@@ -84,6 +85,7 @@ def _software_to_dict(sw) -> dict:
 
 # ---------------- 残留扫描 ----------------
 
+
 def scan_leftovers(kwargs: dict) -> dict:
     """扫描指定软件名的残留文件。"""
     name = kwargs.get("name", "").strip()
@@ -99,8 +101,7 @@ def scan_leftovers(kwargs: dict) -> dict:
             "total_size": total,
             "total_size_text": format_bytes(total),
             "items": [
-                {"kind": lf.kind, "path": lf.path, "size": lf.size,
-                 "size_text": lf.size_text}
+                {"kind": lf.kind, "path": lf.path, "size": lf.size, "size_text": lf.size_text}
                 for lf in leftovers
             ],
         }
@@ -110,6 +111,7 @@ def scan_leftovers(kwargs: dict) -> dict:
 
 
 # ---------------- 深度卸载 ----------------
+
 
 def uninstall(kwargs: dict) -> dict:
     """深度卸载指定软件:调用官方卸载程序 → 扫描残留 → 清理残留。
@@ -124,8 +126,7 @@ def uninstall(kwargs: dict) -> dict:
         un = _get_uninstaller()
         sw = un.find(name)
         if not sw:
-            return {"status": "not_found",
-                    "message": f"未找到匹配的软件: {name}"}
+            return {"status": "not_found", "message": f"未找到匹配的软件: {name}"}
         result = un.uninstall(sw, dry_run=dry_run)
         return {
             "status": "ok",
@@ -153,6 +154,7 @@ def uninstall(kwargs: dict) -> dict:
 
 # ---------------- 垃圾清理 ----------------
 
+
 def scan_junk(kwargs: dict) -> dict:
     """扫描系统垃圾文件。categories 可选逗号分隔字符串或列表。"""
     try:
@@ -167,8 +169,13 @@ def scan_junk(kwargs: dict) -> dict:
             "total_size": total,
             "total_size_text": format_bytes(total),
             "items": [
-                {"category": it.category, "description": it.description,
-                 "path": it.path, "size": it.size, "size_text": it.size_text}
+                {
+                    "category": it.category,
+                    "description": it.description,
+                    "path": it.path,
+                    "size": it.size,
+                    "size_text": it.size_text,
+                }
                 for it in items
             ],
         }
@@ -204,6 +211,7 @@ def clean_junk(kwargs: dict) -> dict:
 
 # ---------------- 系统监控 ----------------
 
+
 def system_info(kwargs: dict) -> dict:
     """返回系统静态信息 + 当前资源快照。"""
     try:
@@ -214,6 +222,7 @@ def system_info(kwargs: dict) -> dict:
         disks = mon.disks()
         net = mon.network()
         from .core.monitor import uptime_text
+
         return {
             "status": "ok",
             "system": info,
@@ -226,24 +235,36 @@ def system_info(kwargs: dict) -> dict:
                 "load_avg": list(cpu.load_avg),
             },
             "memory": {
-                "total": mem.total, "used": mem.used, "percent": round(mem.percent, 1),
+                "total": mem.total,
+                "used": mem.used,
+                "percent": round(mem.percent, 1),
                 "total_text": format_bytes(mem.total),
                 "used_text": format_bytes(mem.used),
-                "swap_total": mem.swap_total, "swap_used": mem.swap_used,
+                "swap_total": mem.swap_total,
+                "swap_used": mem.swap_used,
                 "swap_percent": round(mem.swap_percent, 1),
             },
             "disks": [
-                {"device": d.device, "mountpoint": d.mountpoint, "fstype": d.fstype,
-                 "total": d.total, "used": d.used, "free": d.free,
-                 "percent": round(d.percent, 1),
-                 "total_text": format_bytes(d.total), "used_text": format_bytes(d.used)}
+                {
+                    "device": d.device,
+                    "mountpoint": d.mountpoint,
+                    "fstype": d.fstype,
+                    "total": d.total,
+                    "used": d.used,
+                    "free": d.free,
+                    "percent": round(d.percent, 1),
+                    "total_text": format_bytes(d.total),
+                    "used_text": format_bytes(d.used),
+                }
                 for d in disks
             ],
             "network": {
-                "bytes_sent": net.bytes_sent, "bytes_recv": net.bytes_recv,
+                "bytes_sent": net.bytes_sent,
+                "bytes_recv": net.bytes_recv,
                 "bytes_sent_text": format_bytes(net.bytes_sent),
                 "bytes_recv_text": format_bytes(net.bytes_recv),
-                "packets_sent": net.packets_sent, "packets_recv": net.packets_recv,
+                "packets_sent": net.packets_sent,
+                "packets_recv": net.packets_recv,
             },
         }
     except Exception as e:  # noqa: BLE001
@@ -264,11 +285,16 @@ def top_processes(kwargs: dict) -> dict:
             "sort_by": sort_by,
             "count": len(procs),
             "items": [
-                {"pid": p.pid, "name": p.name, "username": p.username,
-                 "cpu_percent": round(p.cpu_percent, 1),
-                 "memory_percent": round(p.memory_percent, 1),
-                 "memory_text": format_size_short(p.memory_bytes),
-                 "status": p.status, "command": p.command}
+                {
+                    "pid": p.pid,
+                    "name": p.name,
+                    "username": p.username,
+                    "cpu_percent": round(p.cpu_percent, 1),
+                    "memory_percent": round(p.memory_percent, 1),
+                    "memory_text": format_size_short(p.memory_bytes),
+                    "status": p.status,
+                    "command": p.command,
+                }
                 for p in procs
             ],
         }
@@ -300,16 +326,21 @@ def handle_request(action: str, **kwargs) -> dict:
     """
     handler = _ACTIONS.get(action)
     if handler is None:
-        return {"status": "error", "message": f"Unknown action: {action}",
-                "available": list(_ACTIONS.keys())}
+        return {
+            "status": "error",
+            "message": f"Unknown action: {action}",
+            "available": list(_ACTIONS.keys()),
+        }
     logger.info("GeekUninstaller action=%s kwargs=%s", action, kwargs)
     return handler(kwargs or {})
 
 
 # ---------------- CLI 直跑(便于调试,与 sys_cleaner 一致) ----------------
 
+
 def _cli() -> int:
     import json
+
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
         print("Geek Uninstaller — Butler Skill")
         print("用法: python main.py <action> [key=value ...]")

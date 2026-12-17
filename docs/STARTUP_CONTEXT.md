@@ -37,7 +37,8 @@ python3 -m butler.core.agent_runtime.repo_context --rebuild --show
 
 ```python
 from butler.core.agent_runtime.repo_context import repo_context_block
-repo_section = repo_context_block()      # 失败一律返回 ""，不阻断主循环
+
+repo_section = repo_context_block()  # 失败一律返回 ""，不阻断主循环
 ```
 
 和记忆系统的分工：**记忆记"发生过什么"，预热包记"东西在哪"**。前者靠 `memory_search` 召回，
@@ -64,9 +65,9 @@ False（宁可多绕一次中继，也别错判成直连）。固件侧 `firmwar
 ```python
 from butler.core.voice.speed_match import match, tts_kwargs
 
-m = match("把这段对话的语速跟上来吧", 3.0)   # 12 字 / 3 秒 = 240 字/分
-m.speed        # 1.0（基准 240 字/分）
-tts_kwargs("把这段对话的语速跟上来吧", 3.0, engine="azure")   # {'rate': '+0%'}
+m = match("把这段对话的语速跟上来吧", 3.0)  # 12 字 / 3 秒 = 240 字/分
+m.speed  # 1.0（基准 240 字/分）
+tts_kwargs("把这段对话的语速跟上来吧", 3.0, engine="azure")  # {'rate': '+0%'}
 ```
 
 基准：中文 240 字/分、英文 150 词/分；倍率夹在 0.75–1.35 并量化到 0.05。夹紧的理由很实在——
@@ -85,7 +86,7 @@ bridge.register("m35.record.start", lambda p: {"ok": True})
 
 path = "/control/m35.record.start"
 hdr = {"Authorization": f"BTL phone:1:{sign('共享密钥', 'POST', path, 'phone', 1)}"}
-bridge.handle("POST", path, hdr).status      # 200
+bridge.handle("POST", path, hdr).status  # 200
 ```
 
 「天翼云屏」按用户口径 = **手机无障碍控制**：手机侧跑一个无障碍服务读屏、点屏，Butler 下发

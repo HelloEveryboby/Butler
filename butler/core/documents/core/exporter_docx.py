@@ -9,6 +9,7 @@ try:
     from docx.oxml import OxmlElement, parse_xml
     from docx.oxml.ns import nsdecls, qn
     from docx.shared import Inches, Pt, RGBColor
+
     DOCX_AVAILABLE = True
 except ImportError:
     DOCX_AVAILABLE = False
@@ -24,11 +25,11 @@ def _set_cell_background(cell, color_hex):
 def _set_cell_margins(cell, top=100, bottom=100, left=150, right=150):
     """Sets padding for a table cell in twentieths of a point (dxa)."""
     tc_pr = cell._tc.get_or_add_tcPr()
-    tc_mar = OxmlElement('w:tcMar')
-    for m, val in [('top', top), ('bottom', bottom), ('left', left), ('right', right)]:
-        node = OxmlElement(f'w:{m}')
-        node.set(qn('w:w'), str(val))
-        node.set(qn('w:type'), 'dxa')
+    tc_mar = OxmlElement("w:tcMar")
+    for m, val in [("top", top), ("bottom", bottom), ("left", left), ("right", right)]:
+        node = OxmlElement(f"w:{m}")
+        node.set(qn("w:w"), str(val))
+        node.set(qn("w:type"), "dxa")
         tc_mar.append(node)
     tc_pr.append(tc_mar)
 
@@ -41,7 +42,7 @@ def markdown_to_docx(md_text, output_path, opts=None):
     if not DOCX_AVAILABLE:
         # Graceful fallback: write basic structured text if docx package is missing
         logger.warning("python-docx is not installed. Saving formatted TXT file as a fallback.")
-        with open(output_path, 'w', encoding='utf-8') as f:
+        with open(output_path, "w", encoding="utf-8") as f:
             f.write("=== Fallback Document (python-docx not installed) ===\n\n")
             f.write(md_text)
         return output_path
@@ -79,21 +80,21 @@ def markdown_to_docx(md_text, output_path, opts=None):
 
     # Helper to style a run with SF Pro / PingFang style font
     def apply_font_run(run, size_pt, bold=False, italic=False, color=text_color):
-        run.font.name = 'PingFang SC'
+        run.font.name = "PingFang SC"
         run.font.size = Pt(size_pt)
         run.bold = bold
         run.italic = italic
         run.font.color.rgb = color
         # Set East Asia font specifically
         rPr = run._r.get_or_add_rPr()
-        rFonts = OxmlElement('w:rFonts')
-        rFonts.set(qn('w:eastAsia'), 'PingFang SC')
-        rFonts.set(qn('w:ascii'), 'SF Pro Text')
-        rFonts.set(qn('w:hAnsi'), 'SF Pro Text')
+        rFonts = OxmlElement("w:rFonts")
+        rFonts.set(qn("w:eastAsia"), "PingFang SC")
+        rFonts.set(qn("w:ascii"), "SF Pro Text")
+        rFonts.set(qn("w:hAnsi"), "SF Pro Text")
         rPr.append(rFonts)
 
     # Process block markdown
-    lines = md_text.split('\n')
+    lines = md_text.split("\n")
     i = 0
     while i < len(lines):
         line = lines[i]
@@ -104,17 +105,17 @@ def markdown_to_docx(md_text, output_path, opts=None):
             continue
 
         # Horizontal rule
-        if re.match(r'^(?:-{3,}|\*{3,}|\_{3,})$', stripped):
+        if re.match(r"^(?:-{3,}|\*{3,}|\_{3,})$", stripped):
             p = doc.add_paragraph()
             p_format = p.paragraph_format
             p_format.space_before = Pt(12)
             p_format.space_after = Pt(12)
-            pBdr = OxmlElement('w:pBdr')
-            bottom = OxmlElement('w:bottom')
-            bottom.set(qn('w:val'), 'single')
-            bottom.set(qn('w:sz'), '6')
-            bottom.set(qn('w:space'), '1')
-            bottom.set(qn('w:color'), 'E5E5EA')
+            pBdr = OxmlElement("w:pBdr")
+            bottom = OxmlElement("w:bottom")
+            bottom.set(qn("w:val"), "single")
+            bottom.set(qn("w:sz"), "6")
+            bottom.set(qn("w:space"), "1")
+            bottom.set(qn("w:color"), "E5E5EA")
             pBdr.append(bottom)
             p._p.get_or_add_pPr().append(pBdr)
             i += 1
@@ -128,7 +129,7 @@ def markdown_to_docx(md_text, output_path, opts=None):
             while i < len(lines) and not lines[i].strip().startswith("```"):
                 code_lines.append(lines[i])
                 i += 1
-            i += 1 # skip ending ```
+            i += 1  # skip ending ```
 
             # Render code block inside a styled 1x1 table (like a box)
             table = doc.add_table(rows=1, cols=1)
@@ -138,12 +139,12 @@ def markdown_to_docx(md_text, output_path, opts=None):
             _set_cell_margins(cell, top=140, bottom=140, left=200, right=200)
 
             # Set a light gray border for code block
-            tcBorders = OxmlElement('w:tcBorders')
-            for b_name in ['top', 'left', 'bottom', 'right']:
-                b_el = OxmlElement(f'w:{b_name}')
-                b_el.set(qn('w:val'), 'single')
-                b_el.set(qn('w:sz'), '4')
-                b_el.set(qn('w:color'), 'E5E5EA')
+            tcBorders = OxmlElement("w:tcBorders")
+            for b_name in ["top", "left", "bottom", "right"]:
+                b_el = OxmlElement(f"w:{b_name}")
+                b_el.set(qn("w:val"), "single")
+                b_el.set(qn("w:sz"), "4")
+                b_el.set(qn("w:color"), "E5E5EA")
                 tcBorders.append(b_el)
             cell._tc.get_or_add_tcPr().append(tcBorders)
 
@@ -153,11 +154,11 @@ def markdown_to_docx(md_text, output_path, opts=None):
             p.paragraph_format.line_spacing = 1.15
             run = p.add_run("\n".join(code_lines))
             apply_font_run(run, 9.5, color=RGBColor(0x3A, 0x3A, 0x3C))
-            run.font.name = 'Courier New'
+            run.font.name = "Courier New"
             continue
 
         # Headings
-        heading_match = re.match(r'^(#{1,6})\s+(.*)$', stripped)
+        heading_match = re.match(r"^(#{1,6})\s+(.*)$", stripped)
         if heading_match:
             level = len(heading_match.group(1))
             title_text = heading_match.group(2)
@@ -192,7 +193,7 @@ def markdown_to_docx(md_text, output_path, opts=None):
         if stripped.startswith(">"):
             quote_lines = []
             while i < len(lines) and lines[i].strip().startswith(">"):
-                quote_lines.append(re.sub(r'^>\s*', '', lines[i].strip()))
+                quote_lines.append(re.sub(r"^>\s*", "", lines[i].strip()))
                 i += 1
 
             # Quote block layout: 1x1 table with thick left border, gray background
@@ -202,15 +203,15 @@ def markdown_to_docx(md_text, output_path, opts=None):
             _set_cell_margins(cell, top=100, bottom=100, left=180, right=150)
 
             # Thick left border, none for others
-            tcBorders = OxmlElement('w:tcBorders')
-            left_b = OxmlElement('w:left')
-            left_b.set(qn('w:val'), 'single')
-            left_b.set(qn('w:sz'), '24') # 3pt
-            left_b.set(qn('w:color'), '007AFF') # Apple Blue accent
+            tcBorders = OxmlElement("w:tcBorders")
+            left_b = OxmlElement("w:left")
+            left_b.set(qn("w:val"), "single")
+            left_b.set(qn("w:sz"), "24")  # 3pt
+            left_b.set(qn("w:color"), "007AFF")  # Apple Blue accent
             tcBorders.append(left_b)
-            for b_name in ['top', 'bottom', 'right']:
-                b_el = OxmlElement(f'w:{b_name}')
-                b_el.set(qn('w:val'), 'none')
+            for b_name in ["top", "bottom", "right"]:
+                b_el = OxmlElement(f"w:{b_name}")
+                b_el.set(qn("w:val"), "none")
                 tcBorders.append(b_el)
             cell._tc.get_or_add_tcPr().append(tcBorders)
 
@@ -237,7 +238,7 @@ def markdown_to_docx(md_text, output_path, opts=None):
                 # Filter separator row (e.g. |---|---|)
                 clean_rows = []
                 for idx, r in enumerate(table_rows):
-                    if idx == 1 and all(re.match(r'^:?-+:?$', c) for c in r):
+                    if idx == 1 and all(re.match(r"^:?-+:?$", c) for c in r):
                         continue
                     clean_rows.append(r)
 
@@ -261,7 +262,9 @@ def markdown_to_docx(md_text, output_path, opts=None):
                                     # Header row
                                     _set_cell_background(cell, "F2F2F7")
                                     run = p.add_run(cell_val)
-                                    apply_font_run(run, 10, bold=True, color=RGBColor(0x1D, 0x1D, 0x1F))
+                                    apply_font_run(
+                                        run, 10, bold=True, color=RGBColor(0x1D, 0x1D, 0x1F)
+                                    )
                                 else:
                                     # Data row zebra striping
                                     if row_idx % 2 == 0:
@@ -270,19 +273,19 @@ def markdown_to_docx(md_text, output_path, opts=None):
                                     apply_font_run(run, 10, color=RGBColor(0x3A, 0x3A, 0x3C))
 
                                 # Apply borders to all cells
-                                tcBorders = OxmlElement('w:tcBorders')
-                                for b_name in ['top', 'left', 'bottom', 'right']:
-                                    b_el = OxmlElement(f'w:{b_name}')
-                                    b_el.set(qn('w:val'), 'single')
-                                    b_el.set(qn('w:sz'), '4')
-                                    b_el.set(qn('w:color'), 'E5E5EA')
+                                tcBorders = OxmlElement("w:tcBorders")
+                                for b_name in ["top", "left", "bottom", "right"]:
+                                    b_el = OxmlElement(f"w:{b_name}")
+                                    b_el.set(qn("w:val"), "single")
+                                    b_el.set(qn("w:sz"), "4")
+                                    b_el.set(qn("w:color"), "E5E5EA")
                                     tcBorders.append(b_el)
                                 cell._tc.get_or_add_tcPr().append(tcBorders)
             continue
 
         # Lists (unordered/ordered)
-        unordered_match = re.match(r'^([\-\*\+])\s+(.*)$', stripped)
-        ordered_match = re.match(r'^(\d+)\.\s+(.*)$', stripped)
+        unordered_match = re.match(r"^([\-\*\+])\s+(.*)$", stripped)
+        ordered_match = re.match(r"^(\d+)\.\s+(.*)$", stripped)
 
         if unordered_match or ordered_match:
             p = doc.add_paragraph()
@@ -332,22 +335,32 @@ def markdown_to_docx(md_text, output_path, opts=None):
 def _add_formatted_inline(paragraph, text, font_setter, text_color):
     """Parses and adds inline Markdown formats (bold, italic, inline-code)."""
     # Regex for bold (**text** or __text__), italic (*text* or _text_), inline code (`code`)
-    pattern = re.compile(r'(\*\*.*?\*\*|__.*?__|`.*?`|\*.*?\*|_.*?_)')
+    pattern = re.compile(r"(\*\*.*?\*\*|__.*?__|`.*?`|\*.*?\*|_.*?_)")
     parts = pattern.split(text)
 
     for part in parts:
         if not part:
             continue
-        if part.startswith("**") and part.endswith("**") or part.startswith("__") and part.endswith("__"):
+        if (
+            part.startswith("**")
+            and part.endswith("**")
+            or part.startswith("__")
+            and part.endswith("__")
+        ):
             run = paragraph.add_run(part[2:-2])
             font_setter(run, 11, bold=True, color=text_color)
-        elif part.startswith("*") and part.endswith("*") or part.startswith("_") and part.endswith("_"):
+        elif (
+            part.startswith("*")
+            and part.endswith("*")
+            or part.startswith("_")
+            and part.endswith("_")
+        ):
             run = paragraph.add_run(part[1:-1])
             font_setter(run, 11, italic=True, color=text_color)
         elif part.startswith("`") and part.endswith("`"):
             run = paragraph.add_run(part[1:-1])
-            font_setter(run, 10, color=RGBColor(0xC9, 0x3B, 0x75)) # Classic pink code block
-            run.font.name = 'Courier New'
+            font_setter(run, 10, color=RGBColor(0xC9, 0x3B, 0x75))  # Classic pink code block
+            run.font.name = "Courier New"
         else:
             run = paragraph.add_run(part)
             font_setter(run, 11, color=text_color)

@@ -15,6 +15,7 @@ from typing import Any
 
 try:
     from pydantic import BaseModel, Field
+
     _HAS_PYDANTIC = True
 except ImportError:
     _HAS_PYDANTIC = False
@@ -180,6 +181,7 @@ class Event:
 
 
 if _HAS_PYDANTIC:
+
     class ToolDefinition(BaseModel):
         """
         工具定义（JSON Schema 驱动）。
@@ -190,9 +192,7 @@ if _HAS_PYDANTIC:
 
         name: str = Field(description="工具名称（唯一标识符）")
         description: str = Field(description="工具描述，供 LLM 理解何时使用")
-        parameters_schema: dict[str, Any] = Field(
-            description="JSON Schema 格式的参数定义"
-        )
+        parameters_schema: dict[str, Any] = Field(description="JSON Schema 格式的参数定义")
         permission_level: PermissionLevel = Field(
             default=PermissionLevel.REQUIRE_CONFIRM,
             description="工具权限层级",
@@ -214,6 +214,7 @@ if _HAS_PYDANTIC:
                 },
             }
 else:
+
     @dataclass
     class ToolDefinition:
         name: str = ""

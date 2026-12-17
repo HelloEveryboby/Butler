@@ -15,7 +15,6 @@ import base64
 import io
 import logging
 from dataclasses import dataclass, field
-from typing import List, Optional
 
 logger = logging.getLogger("butler.translate.ocr")
 
@@ -35,7 +34,7 @@ class OCRWord:
 class OCRResult:
     text: str
     confidence: float = 0.0
-    words: List[OCRWord] = field(default_factory=list)
+    words: list[OCRWord] = field(default_factory=list)
 
 
 class OcrEngine:
@@ -43,7 +42,7 @@ class OcrEngine:
 
     def __init__(self) -> None:
         self._engine = None
-        self._kind: Optional[str] = None
+        self._kind: str | None = None
 
     @property
     def available(self) -> bool:
@@ -54,7 +53,7 @@ class OcrEngine:
             return False
 
     @property
-    def kind(self) -> Optional[str]:
+    def kind(self) -> str | None:
         self._ensure()
         return self._kind
 
@@ -116,9 +115,9 @@ class OcrEngine:
         img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
         result = self._engine.ocr(np.array(img), cls=True)
 
-        words: List[OCRWord] = []
-        lines: List[str] = []
-        confs: List[float] = []
+        words: list[OCRWord] = []
+        lines: list[str] = []
+        confs: list[float] = []
 
         for page in result or []:
             for item in page or []:
@@ -153,11 +152,13 @@ class OcrEngine:
         from PIL import Image  # type: ignore
 
         img = Image.open(io.BytesIO(image_bytes))
-        data = pytesseract.image_to_data(img, lang="chi_sim+eng", output_type=pytesseract.Output.DICT)
+        data = pytesseract.image_to_data(
+            img, lang="chi_sim+eng", output_type=pytesseract.Output.DICT
+        )
 
-        words: List[OCRWord] = []
-        lines: List[str] = []
-        confs: List[float] = []
+        words: list[OCRWord] = []
+        lines: list[str] = []
+        confs: list[float] = []
 
         for i, text in enumerate(data.get("text", [])):
             text = (text or "").strip()

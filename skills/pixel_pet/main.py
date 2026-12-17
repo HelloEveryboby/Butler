@@ -1,10 +1,11 @@
-import os
-import sys
+import contextlib
 import json
-import socket
-import threading
-import subprocess
 import logging
+import os
+import socket
+import subprocess
+import sys
+import threading
 import time
 
 logger = logging.getLogger("PixelPet")
@@ -14,6 +15,7 @@ UDP_HOST = "127.0.0.1"
 UDP_PORT = 50007
 SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
 _context = None
+
 
 def send_udp_event(payload):
     """Sends a JSON-encoded event over UDP to port 50007."""
@@ -25,8 +27,10 @@ def send_udp_event(payload):
     except Exception as e:
         logger.debug(f"Failed to send UDP event: {e}")
 
+
 class EventThrottler:
     """Throttles high-frequency streaming events to prevent UI and socket flooding."""
+
     def __init__(self, interval=0.1):
         self.interval = interval
         self.last_sent = 0.0
@@ -69,11 +73,14 @@ class EventThrottler:
             self.pending_payload = None
             self.last_sent = time.time()
 
+
 throttler = EventThrottler(interval=0.1)
+
 
 def on_pet_event(payload):
     """Callback for global event_bus events."""
     throttler.throttle(payload)
+
 
 def initialize_core(context) -> None:
     """
@@ -90,15 +97,19 @@ def initialize_core(context) -> None:
     # 2. Spawn the transparent UI window in a separate Python subprocess to avoid webview thread lock conflicts.
     try:
         entry_script = os.path.join(SKILL_DIR, "main.py")
-        proc = subprocess.Popen([sys.executable, entry_script, str(os.getpid())], cwd=SKILL_DIR, start_new_session=True)
+        proc = subprocess.Popen(
+            [sys.executable, entry_script, str(os.getpid())], cwd=SKILL_DIR, start_new_session=True
+        )
         try:
             from butler.core.window_registry import window_registry
+
             window_registry.register_window("win:pixel_pet", "电子宠物", pid=proc.pid)
         except Exception:
             pass
         logger.info("Pixel Pet UI subprocess spawned successfully.")
     except Exception as e:
         logger.error(f"Failed to spawn Pixel Pet UI subprocess: {e}")
+
 
 def handle_request(action: str, **kwargs):
     """Fallback execution handler and API launcher."""
@@ -110,9 +121,14 @@ def handle_request(action: str, **kwargs):
     elif action in ("open", "launch"):
         try:
             entry_script = os.path.join(SKILL_DIR, "main.py")
-            proc = subprocess.Popen([sys.executable, entry_script, str(os.getpid())], cwd=SKILL_DIR, start_new_session=True)
+            proc = subprocess.Popen(
+                [sys.executable, entry_script, str(os.getpid())],
+                cwd=SKILL_DIR,
+                start_new_session=True,
+            )
             try:
                 from butler.core.window_registry import window_registry
+
                 window_registry.register_window("win:pixel_pet", "电子宠物", pid=proc.pid)
             except Exception:
                 pass
@@ -124,8 +140,10 @@ def handle_request(action: str, **kwargs):
 
 # --- UI Subprocess Code ---
 
+
 class PetAPI:
     """Javascript API exposed to pywebview window."""
+
     def __init__(self):
         self.window = None
 
@@ -140,6 +158,7 @@ class PetAPI:
 
         try:
             import webview
+
             self.window.resize(w, h)
             # Re-position slightly to keep it in the bottom right corner of the screen
             screens = webview.screens
@@ -152,6 +171,7 @@ class PetAPI:
         except Exception as e:
             logger.error(f"Failed to resize/move window: {e}")
             return {"status": "error", "message": str(e)}
+
 
 def start_udp_listener(window):
     """Runs inside the UI subprocess to receive events and evaluate JS on the webview window."""
@@ -172,11 +192,14 @@ def start_udp_listener(window):
             payload = json.loads(data.decode("utf-8"))
 
             # Forward event to UI
-            js_code = f"if (window.ButlerPet) {{ window.ButlerPet.onEvent({json.dumps(payload)}); }}"
+            js_code = (
+                f"if (window.ButlerPet) {{ window.ButlerPet.onEvent({json.dumps(payload)}); }}"
+            )
             window.evaluate_js(js_code)
         except Exception as e:
             logger.error(f"Error in UDP receiver loop: {e}")
             time.sleep(1)
+
 
 def run_ui(parent_pid=None):
     """Builds and runs the transparent PyWebview desktop window."""
@@ -200,10 +223,10 @@ def run_ui(parent_pid=None):
         transparent=True,
         frameless=True,
         on_top=True,
-        background_color='#000000',
+        background_color="#000000",
         width=w_width,
         height=w_height,
-        js_api=api
+        js_api=api,
     )
     api.window = window
 
@@ -213,10 +236,11 @@ def run_ui(parent_pid=None):
 
     # Start the Parent PID Survival Monitor daemon thread
     if parent_pid is not None:
+
         def monitor_parent():
             logger.info(f"Subprocess started with Parent PID Monitor for PID: {parent_pid}")
             import os
-            import signal
+
             while True:
                 time.sleep(1.0)
                 # Check if parent is still alive
@@ -225,9 +249,12 @@ def run_ui(parent_pid=None):
                     if sys.platform == "win32":
                         # Windows PID checking using tasklist or ctypes openprocess
                         import ctypes
+
                         kernel32 = ctypes.windll.kernel32
                         PROCESS_QUERY_INFORMATION = 0x0400
-                        process_handle = kernel32.OpenProcess(PROCESS_QUERY_INFORMATION, False, parent_pid)
+                        process_handle = kernel32.OpenProcess(
+                            PROCESS_QUERY_INFORMATION, False, parent_pid
+                        )
                         if process_handle:
                             # If we can query, it exists
                             kernel32.CloseHandle(process_handle)
@@ -240,11 +267,11 @@ def run_ui(parent_pid=None):
                     alive = False
 
                 if not alive:
-                    logger.warning(f"Parent process PID {parent_pid} has died. Self-terminating Subprocess...")
-                    try:
+                    logger.warning(
+                        f"Parent process PID {parent_pid} has died. Self-terminating Subprocess..."
+                    )
+                    with contextlib.suppress(Exception):
                         window.destroy()
-                    except Exception:
-                        pass
                     # Hard exit to prevent any leaks
                     os._exit(0)
 
@@ -269,15 +296,14 @@ def run_ui(parent_pid=None):
     # Run PyWebview main thread blocking loop
     webview.start(debug=True)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     # Initialize basic logging for standalone execution
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
     parent_pid = None
     if len(sys.argv) > 1:
-        try:
+        with contextlib.suppress(ValueError):
             parent_pid = int(sys.argv[1])
-        except ValueError:
-            pass
 
     run_ui(parent_pid=parent_pid)

@@ -1,21 +1,92 @@
 """Butler Password Generator Skill - Cryptographically secure password/passphrase/PIN generator."""
+
+import re
 import secrets
 import string
-import re
-from typing import Any, Dict, List
+from typing import Any
 
 # 易记口令词库（精选常用英文单词，避免歧义和敏感词）
-_WORDLIST: List[str] = [
-    "apple", "ocean", "river", "mountain", "forest", "cloud", "storm", "light",
-    "shadow", "stone", "flower", "garden", "window", "bridge", "harbor", "meadow",
-    "canyon", "island", "desert", "jungle", "valley", "glacier", "meadow", "summit",
-    "crystal", "amber", "jasper", "marble", "obsidian", "quartz", "sapphire", "emerald",
-    "falcon", "dolphin", "phoenix", "tiger", "eagle", "panda", "koala", "otter",
-    "willow", "cedar", "maple", "bamboo", "cypress", "oak", "pine", "birch",
-    "nova", "comet", "meteor", "nebula", "galaxy", "planet", "aurora", "zenith",
-    "ember", "frost", "dew", "breeze", "gale", "thunder", "rain", "snow",
-    "canvas", "melody", "rhythm", "sonnet", "ballad", "harbor", "lantern", "beacon",
-    "cobalt", "crimson", "azure", "violet", "scarlet", "indigo", "magenta", "jade",
+_WORDLIST: list[str] = [
+    "apple",
+    "ocean",
+    "river",
+    "mountain",
+    "forest",
+    "cloud",
+    "storm",
+    "light",
+    "shadow",
+    "stone",
+    "flower",
+    "garden",
+    "window",
+    "bridge",
+    "harbor",
+    "meadow",
+    "canyon",
+    "island",
+    "desert",
+    "jungle",
+    "valley",
+    "glacier",
+    "meadow",
+    "summit",
+    "crystal",
+    "amber",
+    "jasper",
+    "marble",
+    "obsidian",
+    "quartz",
+    "sapphire",
+    "emerald",
+    "falcon",
+    "dolphin",
+    "phoenix",
+    "tiger",
+    "eagle",
+    "panda",
+    "koala",
+    "otter",
+    "willow",
+    "cedar",
+    "maple",
+    "bamboo",
+    "cypress",
+    "oak",
+    "pine",
+    "birch",
+    "nova",
+    "comet",
+    "meteor",
+    "nebula",
+    "galaxy",
+    "planet",
+    "aurora",
+    "zenith",
+    "ember",
+    "frost",
+    "dew",
+    "breeze",
+    "gale",
+    "thunder",
+    "rain",
+    "snow",
+    "canvas",
+    "melody",
+    "rhythm",
+    "sonnet",
+    "ballad",
+    "harbor",
+    "lantern",
+    "beacon",
+    "cobalt",
+    "crimson",
+    "azure",
+    "violet",
+    "scarlet",
+    "indigo",
+    "magenta",
+    "jade",
 ]
 
 _CHAR_LOWER = string.ascii_lowercase
@@ -24,11 +95,13 @@ _CHAR_DIGITS = string.digits
 _CHAR_SYMBOLS = "!@#$%^&*()-_=+[]{};:,.<>?"
 
 
-def generate_password(length: int = 16,
-                      use_upper: bool = True,
-                      use_lower: bool = True,
-                      use_digits: bool = True,
-                      use_symbols: bool = True) -> str:
+def generate_password(
+    length: int = 16,
+    use_upper: bool = True,
+    use_lower: bool = True,
+    use_digits: bool = True,
+    use_symbols: bool = True,
+) -> str:
     """生成密码学安全的随机密码。"""
     length = max(4, min(int(length), 128))
 
@@ -68,8 +141,9 @@ def generate_password(length: int = 16,
     return "".join(all_chars)
 
 
-def generate_passphrase(word_count: int = 5, separator: str = "-",
-                        include_number: bool = True) -> str:
+def generate_passphrase(
+    word_count: int = 5, separator: str = "-", include_number: bool = True
+) -> str:
     """生成易记的口令短语。"""
     word_count = max(3, min(int(word_count), 12))
     words = [secrets.choice(_WORDLIST) for _ in range(word_count)]
@@ -87,7 +161,7 @@ def generate_pin(length: int = 6) -> str:
     return "".join(str(secrets.randbelow(10)) for _ in range(length))
 
 
-def evaluate_strength(password: str) -> Dict[str, Any]:
+def evaluate_strength(password: str) -> dict[str, Any]:
     """评估密码强度。"""
     if not password:
         return {"score": 0, "level": "极弱", "suggestions": ["密码不能为空。"]}
@@ -112,13 +186,14 @@ def evaluate_strength(password: str) -> Dict[str, Any]:
         pool += len(_CHAR_SYMBOLS)
 
     import math
+
     entropy = length * math.log2(pool) if pool > 0 else 0
 
     # 常见弱模式检测
     common_patterns = [
-        r"(.)\1{2,}",          # 连续重复字符
+        r"(.)\1{2,}",  # 连续重复字符
         r"(012|123|234|345|456|567|678|789|890)",  # 连续数字
-        r"(abc|bcd|cde|def|efg|fgh|ghi|hij)",       # 连续字母
+        r"(abc|bcd|cde|def|efg|fgh|ghi|hij)",  # 连续字母
     ]
     has_pattern = any(re.search(p, password.lower()) for p in common_patterns)
 
@@ -182,12 +257,16 @@ def handle_request(action: str, **kwargs) -> Any:
         if not pwd:
             return "错误：请提供 password 参数。"
         result = evaluate_strength(pwd)
-        lines = [f"### 🔐 密码强度评估", f"",
-                 f"- 长度：{result['length']} 位",
-                 f"- 字符种类：{result['variety']}/4",
-                 f"- 信息熵：{result['entropy']} bits",
-                 f"- 强度等级：**{result['level']}**",
-                 f"", f"**建议**："]
+        lines = [
+            "### 🔐 密码强度评估",
+            "",
+            f"- 长度：{result['length']} 位",
+            f"- 字符种类：{result['variety']}/4",
+            f"- 信息熵：{result['entropy']} bits",
+            f"- 强度等级：**{result['level']}**",
+            "",
+            "**建议**：",
+        ]
         for s in result["suggestions"]:
             lines.append(f"  - {s}")
         return "\n".join(lines)

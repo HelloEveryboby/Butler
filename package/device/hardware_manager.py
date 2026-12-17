@@ -3,14 +3,16 @@
 负责与 STM32 硬件进行串口通信，遵循 HCP v1 协议。
 支持控制指令、状态查询和报警。
 """
-import time
-import json
+
 import threading
-from typing import Optional, Callable
+import time
+from collections.abc import Callable
+
 try:
     import serial
 except ImportError:
     serial = None
+
 
 class HardwareManager:
     PROTOCOL_HEADER = 0xAA
@@ -33,25 +35,26 @@ class HardwareManager:
     def __init__(self, port: str = "/dev/ttyUSB0", baudrate: int = 115200):
         self.port = port
         self.baudrate = baudrate
-        self.ser: Optional[serial.Serial] = None
+        self.ser: serial.Serial | None = None
         self.running = False
-        self.callback: Optional[Callable] = None
+        self.callback: Callable | None = None
 
         # Subscribe to Notifier volume sync requests
         try:
             from butler.core.event_bus import event_bus
+
             event_bus.subscribe("NOTIFIER_PRE_ALERT_VOLUME_SYNC", self._update_adaptive_volume)
         except ImportError:
             pass
 
         # Audio Adaptive State
-        self.volume_mode = "manual" # "manual" or "auto"
+        self.volume_mode = "manual"  # "manual" or "auto"
         self.manual_volume = 50
         self.presets = {"low": 20, "medium": 50, "high": 80}
 
         # Environmental Parameters
         self.env_noise_freq = 0.0
-        self.env_distance = 100.0 # cm
+        self.env_distance = 100.0  # cm
 
     def connect(self) -> bool:
         if not serial:
@@ -80,14 +83,9 @@ class HardwareManager:
             return
 
         # Data 拆分为 4 字节 (Big-Endian)
-        data_bytes = data.to_bytes(4, byteorder='big')
+        data_bytes = data.to_bytes(4, byteorder="big")
 
-        packet = bytearray([
-            self.PROTOCOL_HEADER,
-            cmd_type,
-            device,
-            action
-        ])
+        packet = bytearray([self.PROTOCOL_HEADER, cmd_type, device, action])
         packet.extend(data_bytes)
 
         # 计算 CheckSum (前 8 位异或)
@@ -123,14 +121,14 @@ class HardwareManager:
         cmd_type = packet_rest[0]
         device = packet_rest[1]
         action = packet_rest[2]
-        data = int.from_bytes(packet_rest[3:7], byteorder='big')
+        data = int.from_bytes(packet_rest[3:7], byteorder="big")
 
         # Handle Sensor Data for Adaptive Algorithm
         if device == self.DEV_SENSOR:
-            if action == 0x01: # Noise Frequency
+            if action == 0x01:  # Noise Frequency
                 self.env_noise_freq = float(data)
                 self._update_adaptive_volume()
-            elif action == 0x02: # Distance
+            elif action == 0x02:  # Distance
                 self.env_distance = float(data)
                 self._update_adaptive_volume()
 
@@ -149,8 +147,8 @@ class HardwareManager:
         # Simple heuristic:
         # Distance (0-200cm), Frequency (20-20000Hz)
         base = 50
-        dist_factor = max(0, (100 - self.env_distance) / 100.0) # 0 to 1
-        freq_factor = min(1.0, self.env_noise_freq / 5000.0) # 0 to 1
+        dist_factor = max(0, (100 - self.env_distance) / 100.0)  # 0 to 1
+        freq_factor = min(1.0, self.env_noise_freq / 5000.0)  # 0 to 1
 
         target_vol = int(base + (dist_factor * 30) + (freq_factor * 20))
         target_vol = max(0, min(100, target_vol))
@@ -162,7 +160,7 @@ class HardwareManager:
         self.send_command(self.CMD_CONTROL, self.DEV_AUDIO, 0x01, volume)
 
     def set_volume_mode(self, mode: str):
-        self.volume_mode = mode # "auto" or "manual"
+        self.volume_mode = mode  # "auto" or "manual"
 
     def set_preset(self, level: str):
         vol = self.presets.get(level, 50)
@@ -174,17 +172,18 @@ class HardwareManager:
 
     # 快捷方法
     def blink_green(self):
-        self.send_command(self.CMD_CONTROL, self.DEV_LED, 0x01, 0x00FF00) # Green LED
+        self.send_command(self.CMD_CONTROL, self.DEV_LED, 0x01, 0x00FF00)  # Green LED
 
     def alarm_red(self):
-        self.send_command(self.CMD_ALARM, self.DEV_SYSTEM, 0x01, 0xFF0000) # Red Alarm
+        self.send_command(self.CMD_ALARM, self.DEV_SYSTEM, 0x01, 0xFF0000)  # Red Alarm
 
     def lock_hardware(self):
         self.send_command(self.CMD_CONTROL, self.DEV_SYSTEM, 0x00, 0xDEADBEEF)
 
+
 if __name__ == "__main__":
     # 模拟测试
-    mgr = HardwareManager(port="COM3") # 替换为实际串口
+    mgr = HardwareManager(port="COM3")  # 替换为实际串口
     if mgr.connect():
         print("连接成功，尝试闪烁绿灯...")
         mgr.blink_green()

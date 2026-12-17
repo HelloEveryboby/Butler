@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """api_key_manager — 模型 API Key 配套自动化（需求 4）。
 
 目标
@@ -40,7 +39,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .llm_providers import _PROVIDER_TABLE, resolve_llm_config, LLMConfig
+from .llm_providers import _PROVIDER_TABLE, LLMConfig, resolve_llm_config
 
 logger = logging.getLogger("ApiKeyManager")
 
@@ -63,9 +62,7 @@ _PLACEHOLDER_MARKERS = ("YOUR_", "<", "xxx", "sk-your", "your_")
 
 
 def _provider_meta(provider: str) -> dict[str, Any]:
-    endpoint, default_model, key_env = _PROVIDER_TABLE.get(
-        provider, _PROVIDER_TABLE["deepseek"]
-    )
+    endpoint, default_model, key_env = _PROVIDER_TABLE.get(provider, _PROVIDER_TABLE["deepseek"])
     return {
         "name": provider,
         "endpoint": endpoint,
@@ -103,7 +100,11 @@ class ApiKeyManager:
 
     def _write_env(self, updates: dict[str, str]) -> None:
         """把 key=value 写回 .env（覆盖同名项，保留其余与注释）。"""
-        lines = self.env_path.read_text(encoding="utf-8").splitlines() if self.env_path.is_file() else []
+        lines = (
+            self.env_path.read_text(encoding="utf-8").splitlines()
+            if self.env_path.is_file()
+            else []
+        )
         result: list[str] = []
         written: set[str] = set()
         for line in lines:
@@ -136,7 +137,11 @@ class ApiKeyManager:
         meta = _provider_meta(provider)
         if meta["key_env"] is None:
             return ""
-        return (os.getenv(meta["key_env"]) or self._read_env().get(meta["key_env"]) or "").strip().strip('"')
+        return (
+            (os.getenv(meta["key_env"]) or self._read_env().get(meta["key_env"]) or "")
+            .strip()
+            .strip('"')
+        )
 
     def has_key(self, provider: str) -> bool:
         key = self.get_key(provider)
@@ -178,8 +183,16 @@ class ApiKeyManager:
                 # 200 成功；401/403 说明端点可达但 Key 无效
                 if resp.status_code == 200:
                     return {"ok": True, "provider": provider, "message": "Key 校验通过"}
-                return {"ok": False, "provider": provider, "message": f"Key 被拒绝（HTTP {resp.status_code}）"}
-            return {"ok": True, "provider": provider, "message": f"端点可达（HTTP {resp.status_code}），Key 格式有效"}
+                return {
+                    "ok": False,
+                    "provider": provider,
+                    "message": f"Key 被拒绝（HTTP {resp.status_code}）",
+                }
+            return {
+                "ok": True,
+                "provider": provider,
+                "message": f"端点可达（HTTP {resp.status_code}），Key 格式有效",
+            }
         except Exception as exc:
             # 网络不可达时无法确定，不判死
             return {"ok": None, "provider": provider, "message": f"无法连接端点：{exc}"}
@@ -194,11 +207,13 @@ class ApiKeyManager:
         providers = []
         for p in _PROVIDER_TABLE:
             meta = _provider_meta(p)
-            providers.append({
-                "name": p,
-                "key_env": meta["key_env"],
-                "configured": self.has_key(p) if meta["key_env"] else True,
-            })
+            providers.append(
+                {
+                    "name": p,
+                    "key_env": meta["key_env"],
+                    "configured": self.has_key(p) if meta["key_env"] else True,
+                }
+            )
         return {
             "active_provider": cfg.provider,
             "active_model": cfg.model,
@@ -239,8 +254,8 @@ def _quote(val: str) -> str:
 
 
 if __name__ == "__main__":
-    import sys
     import json
+    import sys
 
     mgr = ApiKeyManager()
     args = sys.argv[1:]

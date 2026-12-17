@@ -1,18 +1,21 @@
-import os
 import json
-import sys
+import os
 import subprocess
+import sys
 import time
+
 
 def playsound(path):
     # 1. 尝试导入第三方包 playsound 或 playsound3
     try:
         from playsound import playsound as ps
+
         ps(path)
         return
     except ImportError:
         try:
             from playsound3 import playsound as ps3
+
             ps3(path)
             return
         except ImportError:
@@ -22,8 +25,9 @@ def playsound(path):
     try:
         if sys.platform == "win32":
             import winsound
+
             # winsound.PlaySound 只支持 WAV 文件
-            if path.lower().endswith('.wav'):
+            if path.lower().endswith(".wav"):
                 winsound.PlaySound(path, winsound.SND_FILENAME)
                 return
             else:
@@ -38,6 +42,7 @@ def playsound(path):
             # 优先尝试 pygame
             try:
                 import pygame
+
                 if not pygame.mixer.get_init():
                     pygame.mixer.init()
                 pygame.mixer.music.load(path)
@@ -51,7 +56,12 @@ def playsound(path):
             # 尝试各种常见系统播放命令
             for cmd in ["paplay", "aplay", "play", "mpg123", "xdg-open"]:
                 try:
-                    subprocess.run([cmd, path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+                    subprocess.run(
+                        [cmd, path],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        check=True,
+                    )
                     return
                 except Exception:
                     continue
@@ -61,7 +71,9 @@ def playsound(path):
     # 3. 最终虚拟/模拟播放降级
     print(f"[模拟播放] {path}")
 
+
 MUSIC_LIBRARY_FILE = "music_library.json"
+
 
 # 音乐播放器函数
 def music_player():
@@ -70,7 +82,7 @@ def music_player():
     # 从文件中加载音乐库
     def load_music_library():
         try:
-            with open(MUSIC_LIBRARY_FILE, "r") as f:
+            with open(MUSIC_LIBRARY_FILE) as f:
                 return json.load(f)
         except FileNotFoundError:
             return []
@@ -85,7 +97,7 @@ def music_player():
         search_path = os.getcwd()
         for root, _, files in os.walk(search_path):
             for file in files:
-                if file.endswith(('.mp3', '.wav', '.ogg')):
+                if file.endswith((".mp3", ".wav", ".ogg")):
                     music_library.append(os.path.join(root, file))
 
     # 加载音乐库，如果文件不存在则构建
@@ -130,7 +142,9 @@ def music_player():
     def text_input_control():
         global current_song_index
         while True:
-            user_input = input("请输入命令 (播放, 下一首, 上一首, 搜索 <关键词>, 播放列表, 退出): ").strip()
+            user_input = input(
+                "请输入命令 (播放, 下一首, 上一首, 搜索 <关键词>, 播放列表, 退出): "
+            ).strip()
             if user_input:
                 if "播放" in user_input:
                     play_music(current_song_index)
@@ -156,7 +170,7 @@ def music_player():
                 # 模拟语音输入，因为 butler.butler.takecommand 不存在
                 print("语音输入模式暂不可用，请使用文字模式。")
                 return
-                command = None # takecommand()
+                command = None  # takecommand()
                 if command:
                     if "播放" in command:
                         play_music(current_song_index)
@@ -201,11 +215,13 @@ def music_player():
         else:
             print("未知命令，请重新输入。")
 
+
 def run(*args, **kwargs):
     """
     运行音乐播放器插件。
     """
     music_player()
+
 
 if __name__ == "__main__":
     music_player()

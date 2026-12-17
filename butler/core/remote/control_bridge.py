@@ -58,8 +58,9 @@ def body_digest(body: bytes) -> str:
     return hashlib.sha256(body or b"").hexdigest()[:16]
 
 
-def sign(secret: bytes | str, method: str, path: str, client: str, seq: int | str,
-         body: bytes = b"") -> str:
+def sign(
+    secret: bytes | str, method: str, path: str, client: str, seq: int | str, body: bytes = b""
+) -> str:
     key = secret.encode() if isinstance(secret, str) else secret
     canon = f"{method.upper()}\n{path}\n{client}\n{seq}\n{body_digest(body)}"
     return hmac.new(key, canon.encode(), hashlib.sha256).hexdigest()
@@ -132,8 +133,9 @@ class ControlBridge:
         return client
 
     # ---------------------------------------------------------------- 入口
-    def handle(self, method: str, path: str, headers: dict | None = None,
-               body: bytes = b"") -> BridgeReply:
+    def handle(
+        self, method: str, path: str, headers: dict | None = None, body: bytes = b""
+    ) -> BridgeReply:
         method = (method or "GET").upper()
         clean_path = (path or "").split("?", 1)[0]
         body = body or b""
@@ -141,7 +143,7 @@ class ControlBridge:
             return BridgeReply(413, {"err": "body_too_large"})
         if not clean_path.startswith("/control/"):
             return BridgeReply(404, {"err": "not_found"})
-        command = clean_path[len("/control/"):].strip("/")
+        command = clean_path[len("/control/") :].strip("/")
         if command not in DEFAULT_COMMANDS:
             # 未登记命令一律 404，且不回显输入，避免被当成探测器
             return BridgeReply(404, {"err": "unknown_command"})

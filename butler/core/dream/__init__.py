@@ -16,29 +16,70 @@ Dream: Recursive Self-Improvement through Evolving Worlds（Butler 实现）。
 """
 
 from .discovery_tree import DiscoveryForest, DiscoveryTree, Node
-from .dreamer import (BetaSweep, BetaSweepPoint, Dreamer, DreamReport,
-                      LLMDeveloper, ParametricDeveloper, PolicyDeveloper,
-                      PolicyEvaluation)
+from .dreamer import (
+    BetaSweep,
+    BetaSweepPoint,
+    Dreamer,
+    DreamReport,
+    LLMDeveloper,
+    ParametricDeveloper,
+    PolicyDeveloper,
+    PolicyEvaluation,
+)
 from .grid import GridPlan, GridPlanningContext, clamp_plan, fallback_plan
 from .orchestrator import AttemptResult, DreamConfig, DreamOrchestrator
-from .policy import (AdaptivePolicy, ExplorationPolicy, ParallelRefinePolicy,
-                     RandomPolicy, policy_from_dict)
+from .policy import (
+    AdaptivePolicy,
+    ExplorationPolicy,
+    ParallelRefinePolicy,
+    RandomPolicy,
+    policy_from_dict,
+)
 from .replay import ReplayResult, ReplayView, replay_policy
-from .signals import (branch_failed_hard, branch_promising, is_hard_failure,
-                      is_repairable_failure, is_successful_observation,
-                      probe_improved_vs_baseline, probe_improved_vs_parent,
-                      successful_anchor)
+from .signals import (
+    branch_failed_hard,
+    branch_promising,
+    is_hard_failure,
+    is_repairable_failure,
+    is_successful_observation,
+    probe_improved_vs_baseline,
+    probe_improved_vs_parent,
+    successful_anchor,
+)
 
 __all__ = [
-    "Node", "DiscoveryTree", "DiscoveryForest",
-    "GridPlan", "GridPlanningContext", "clamp_plan", "fallback_plan",
-    "ExplorationPolicy", "ParallelRefinePolicy", "AdaptivePolicy", "RandomPolicy",
+    "Node",
+    "DiscoveryTree",
+    "DiscoveryForest",
+    "GridPlan",
+    "GridPlanningContext",
+    "clamp_plan",
+    "fallback_plan",
+    "ExplorationPolicy",
+    "ParallelRefinePolicy",
+    "AdaptivePolicy",
+    "RandomPolicy",
     "policy_from_dict",
-    "ReplayView", "ReplayResult", "replay_policy",
-    "PolicyDeveloper", "ParametricDeveloper", "LLMDeveloper",
-    "PolicyEvaluation", "BetaSweep", "BetaSweepPoint", "Dreamer", "DreamReport",
-    "AttemptResult", "DreamConfig", "DreamOrchestrator",
-    "is_successful_observation", "is_repairable_failure", "is_hard_failure",
-    "successful_anchor", "branch_promising", "branch_failed_hard",
-    "probe_improved_vs_parent", "probe_improved_vs_baseline",
+    "ReplayView",
+    "ReplayResult",
+    "replay_policy",
+    "PolicyDeveloper",
+    "ParametricDeveloper",
+    "LLMDeveloper",
+    "PolicyEvaluation",
+    "BetaSweep",
+    "BetaSweepPoint",
+    "Dreamer",
+    "DreamReport",
+    "AttemptResult",
+    "DreamConfig",
+    "DreamOrchestrator",
+    "is_successful_observation",
+    "is_repairable_failure",
+    "is_hard_failure",
+    "successful_anchor",
+    "branch_promising",
+    "branch_failed_hard",
+    "probe_improved_vs_parent",
+    "probe_improved_vs_baseline",
 ]

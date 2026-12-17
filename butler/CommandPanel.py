@@ -27,14 +27,14 @@ import re
 import sys
 import tempfile
 import threading
-import time
-from dataclasses import dataclass, field
-from queue import Queue, Empty
-from typing import Any, Callable
+from collections.abc import Callable
+from dataclasses import dataclass
+from queue import Empty, Queue
+from typing import Any
 
-try:
-    from pygments import lex
-    from pygments.lexers import get_lexer_by_name, guess_lexer
+try:  # 只用 pygments 做可选着色，具体 lexer 在用到时再导入
+    import pygments  # noqa: F401 - 探测可选依赖是否可用
+
     PYGMENTS_INSTALLED = True
 except ImportError:
     PYGMENTS_INSTALLED = False
@@ -46,39 +46,35 @@ except ImportError:  # pragma: no cover - textual 依赖 rich，理论上必在
     RichMarkdown = None
     Syntax = None
 
-from textual import on, work
+import contextlib
+
+from textual import on
 from textual.app import App, ComposeResult
 from textual.containers import (
     Container,
     Horizontal,
     Vertical,
-    VerticalScroll,
-    HorizontalScroll,
 )
+from textual.events import Mount
+from textual.reactive import reactive
 from textual.widgets import (
     Button,
-    DataTable,
     Footer,
     Header,
     Input,
     Label,
     ListItem,
     ListView,
-    Markdown,
     RadioButton,
     RadioSet,
     RichLog,
     Static,
-    Tab,
-    Tabs,
     Tree,
 )
 from textual.widgets.tree import TreeNode
-from textual.reactive import reactive
-from textual.events import Mount
 
-from package.core_utils.log_manager import LogManager
 from butler.core.event_bus import event_bus
+from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger(__name__)
 
@@ -96,6 +92,7 @@ DISPLAY_MODE_LABELS = {"host": "主机", "usb": "USB", "both": "双显"}
 @dataclass
 class _ResponseBlock:
     """流式响应片段缓冲。"""
+
     buffer: str = ""
     rendered_len: int = 0
 
@@ -222,7 +219,7 @@ class CommandPanel(App):
         self.command_callback = command_callback
         self.program_mapping = program_mapping or {}
         self.programs = programs or {}
-        self.all_program_names = sorted(list(self.programs.keys()))
+        self.all_program_names = sorted(self.programs)
 
         self.msg_queue: Queue[tuple[str, Any]] = Queue()
         self._stop_event = threading.Event()
@@ -326,7 +323,9 @@ class CommandPanel(App):
     def set_on_exit(self, cb: Callable[[], None]) -> None:
         self._on_exit_cb = cb
 
-    def append_to_history(self, text: str, tag: str = "ai_response", response_id: str | None = None) -> None:
+    def append_to_history(
+        self, text: str, tag: str = "ai_response", response_id: str | None = None
+    ) -> None:
         """追加一条消息到输出区域（线程安全，内部转发到 UI 线程）。"""
         self.call_from_thread(self._append_history_ui, text, tag, response_id)
 
@@ -360,7 +359,8 @@ class CommandPanel(App):
 
         async def _ask():
             from textual.screen import Screen
-            from textual.widgets import Label as TLabel, Button as TButton
+            from textual.widgets import Button as TButton
+            from textual.widgets import Label as TLabel
 
             class ConfirmScreen(Screen[bool]):
                 def compose(self):
@@ -390,6 +390,7 @@ class CommandPanel(App):
         # 从任意线程都能安全推入 UI 调度
         try:
             import asyncio
+
             self.call_from_thread(lambda: asyncio.ensure_future(_ask()))
         except Exception:
             logger.exception("show_update_dialog 桥接失败")
@@ -402,10 +403,8 @@ class CommandPanel(App):
         python = sys.executable
         self.exit()
         if self._on_exit_cb:
-            try:
+            with contextlib.suppress(Exception):
                 self._on_exit_cb()
-            except Exception:
-                pass
         os.execl(python, python, *sys.argv)
 
     # ------------------------ UI 线程内的实际操作 ------------------------ #
@@ -445,7 +444,7 @@ class CommandPanel(App):
     def _append_history_ui(self, text: str, tag: str, response_id: str | None) -> None:
         log = self.query_one("#output-log", RichLog)
         style = TAG_STYLES.get(tag, {})
-        color = style.get("color")
+        style.get("color")
 
         if response_id:
             # 流式首块：登记缓冲，先放普通文本
@@ -458,7 +457,7 @@ class CommandPanel(App):
         code_block_pattern = re.compile(r"```(\w*)\n(.*?)```", re.DOTALL)
         last_end = 0
         for m in code_block_pattern.finditer(text):
-            pre = text[last_end:m.start()]
+            pre = text[last_end : m.start()]
             if pre.strip():
                 self._write_rich(log, pre, tag)
             language = m.group(1) or "text"
@@ -523,7 +522,7 @@ class CommandPanel(App):
         safe = code.replace("[", r"\[").replace("]", r"\]")
         log.write(f"[#888][dim]``` {language}[/dim][/#888]")
         log.write(f"[#dcdcaa]{safe}[/ #dcdcaa]")
-        log.write(f"[#888][dim]```[/dim][/#888]")
+        log.write("[#888][dim]```[/dim][/#888]")
 
     def _set_input_text_ui(self, text: str) -> None:
         inp = self.query_one("#command-input", Input)
@@ -576,7 +575,7 @@ class CommandPanel(App):
                         found = ch
                         break
                 if found is None:
-                    leaf = (i == len(parts) - 1)
+                    leaf = i == len(parts) - 1
                     node = node.add(p, expand=not leaf, data=c if leaf else None)
                 else:
                     node = found
@@ -624,14 +623,17 @@ class CommandPanel(App):
 
     def _apply_nostalgia_theme_ui(self) -> None:
         self.nostalgia = True
-        self.stylesheet = """
+        self.stylesheet = (
+            """
         $panel: #2b261d;
         $surface: #1a1610;
         $primary: #8b4513;
         $accent: #deb887;
         $text: #d4c5a1;
         Screen { background: $panel; color: $text; }
-        """ + self.CSS
+        """
+            + self.CSS
+        )
         self._append_history_ui("--- 怀旧模式已开启：一中往事 ---", "system_message", None)
 
     def _update_link_display(self) -> None:
@@ -642,7 +644,7 @@ class CommandPanel(App):
             dev = f"({self.link_device})" if self.link_device else ""
             st.update(f"[green]●[/green] 数据链：已连接 {dev}")
         else:
-            st.update(f"[dim]●[/dim] 数据链：未连接")
+            st.update("[dim]●[/dim] 数据链：未连接")
 
     def _update_listen_btn(self) -> None:
         btn = self.query_existing("#btn-listen", Button)
@@ -724,7 +726,7 @@ class CommandPanel(App):
         from textual.containers import Container as C
         from textual.screen import ModalScreen
 
-        font_size = reactive("medium")
+        reactive("medium")
 
         class SettingsScreen(ModalScreen[None]):
             def compose(self):
@@ -840,9 +842,7 @@ class CommandPanel(App):
             if self._dispatch_slash_command(cmd):
                 inp.value = ""
                 return
-            self._append_history_ui(
-                f"未知命令: {cmd}（输入 /help 查看可用命令）", "error", None
-            )
+            self._append_history_ui(f"未知命令: {cmd}（输入 /help 查看可用命令）", "error", None)
             inp.value = ""
             return
 
@@ -872,9 +872,7 @@ class CommandPanel(App):
                 self._fire("manual_action", {"action": "left_click", "coordinate": coord})
                 return True
             except Exception:
-                self._append_history_ui(
-                    "用法: /click <x>,<y>  例: /click 100,200", "error", None
-                )
+                self._append_history_ui("用法: /click <x>,<y>  例: /click 100,200", "error", None)
                 return True
         if name == "left_click":
             self._fire("manual_action", {"action": "left_click"})
@@ -901,9 +899,7 @@ class CommandPanel(App):
                     f"显示模式已切换: {DISPLAY_MODE_LABELS[mode]}", "system_message", None
                 )
                 return True
-            self._append_history_ui(
-                f"无效模式: {arg}（可选: host/usb/both）", "error", None
-            )
+            self._append_history_ui(f"无效模式: {arg}（可选: host/usb/both）", "error", None)
             return True
         if name == "program" and arg:
             self._on_program_selected(arg)
@@ -913,9 +909,7 @@ class CommandPanel(App):
             search_input.value = arg
             lv = self.query_one("#program-list", ProgramList)
             lv.filter(arg)
-            self._append_history_ui(
-                f"已过滤程序列表: '{arg}'", "system_message", None
-            )
+            self._append_history_ui(f"已过滤程序列表: '{arg}'", "system_message", None)
             return True
         if name in ("exit", "quit", "q"):
             self.exit()

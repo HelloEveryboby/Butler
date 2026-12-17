@@ -94,15 +94,16 @@ def _safe_path(path_str: str, ws_root: Path) -> Path:
         temp_dir = Path(tempfile.gettempdir()).resolve()
         try:
             path.relative_to(temp_dir)
-        except ValueError:
+        except ValueError as exc:
             raise PermissionError(
                 f"Path '{path_str}' is outside workspace root '{ws_root}'"
-            )
+            ) from exc
 
     return path
 
 
 # ── Read 工具 ──────────────────────────────────────────────
+
 
 def _register_read_tool(registry: ToolRegistry, ws_root: Path) -> None:
     """注册 read 工具。"""
@@ -182,6 +183,7 @@ def _register_read_tool(registry: ToolRegistry, ws_root: Path) -> None:
 
 # ── Write 工具 ─────────────────────────────────────────────
 
+
 def _register_write_tool(registry: ToolRegistry, ws_root: Path) -> None:
     """注册 write 工具。"""
 
@@ -226,6 +228,7 @@ def _register_write_tool(registry: ToolRegistry, ws_root: Path) -> None:
 
 
 # ── Edit (str_replace) 工具 ────────────────────────────────
+
 
 def _register_edit_tool(registry: ToolRegistry, ws_root: Path) -> None:
     """注册 edit 工具（精确字符串匹配替换）。"""
@@ -303,6 +306,7 @@ def _register_edit_tool(registry: ToolRegistry, ws_root: Path) -> None:
 
 
 # ── MultiEdit 工具 ─────────────────────────────────────────
+
 
 def _register_multi_edit_tool(registry: ToolRegistry, ws_root: Path) -> None:
     """注册 multi_edit 工具（单文件批量编辑）。"""
@@ -386,6 +390,7 @@ def _register_multi_edit_tool(registry: ToolRegistry, ws_root: Path) -> None:
 
 # ── Glob 工具 ──────────────────────────────────────────────
 
+
 def _register_glob_tool(registry: ToolRegistry, ws_root: Path) -> None:
     """注册 glob 工具（文件模式匹配）。"""
 
@@ -444,6 +449,7 @@ def _register_glob_tool(registry: ToolRegistry, ws_root: Path) -> None:
 
 # ── Grep 工具 ──────────────────────────────────────────────
 
+
 def _register_grep_tool(registry: ToolRegistry, ws_root: Path) -> None:
     """注册 grep 工具（内容搜索）。"""
 
@@ -478,7 +484,11 @@ def _register_grep_tool(registry: ToolRegistry, ws_root: Path) -> None:
 
                     for i, line in enumerate(content.splitlines(), 1):
                         if regex.search(line):
-                            rel = file_path.relative_to(ws_root) if file_path.is_relative_to(ws_root) else file_path
+                            rel = (
+                                file_path.relative_to(ws_root)
+                                if file_path.is_relative_to(ws_root)
+                                else file_path
+                            )
                             matches.append(f"{rel}:{i}: {line.strip()[:200]}")
 
                             if len(matches) >= 200:
@@ -486,7 +496,10 @@ def _register_grep_tool(registry: ToolRegistry, ws_root: Path) -> None:
                                 return {
                                     "success": True,
                                     "content": "\n".join(matches),
-                                    "metadata": {"count": len(matches), "files_searched": files_searched},
+                                    "metadata": {
+                                        "count": len(matches),
+                                        "files_searched": files_searched,
+                                    },
                                 }
                 except Exception:
                     continue
@@ -530,6 +543,7 @@ def _register_grep_tool(registry: ToolRegistry, ws_root: Path) -> None:
 
 
 # ── LS 工具 ────────────────────────────────────────────────
+
 
 def _register_ls_tool(registry: ToolRegistry, ws_root: Path) -> None:
     """注册 ls 工具（列出目录内容）。"""
@@ -583,6 +597,7 @@ def _register_ls_tool(registry: ToolRegistry, ws_root: Path) -> None:
 
 # ── Delete 工具 ────────────────────────────────────────────
 
+
 def _register_delete_tool(registry: ToolRegistry, ws_root: Path) -> None:
     """注册 delete 工具（删除文件或目录，目录递归删除）。"""
 
@@ -624,6 +639,7 @@ def _register_delete_tool(registry: ToolRegistry, ws_root: Path) -> None:
 
 
 # ── Move 工具 ──────────────────────────────────────────────
+
 
 def _register_move_tool(registry: ToolRegistry, ws_root: Path) -> None:
     """注册 move 工具（移动或重命名文件/目录）。"""
@@ -674,6 +690,7 @@ def _register_move_tool(registry: ToolRegistry, ws_root: Path) -> None:
 
 
 # ── Copy 工具 ──────────────────────────────────────────────
+
 
 def _register_copy_tool(registry: ToolRegistry, ws_root: Path) -> None:
     """注册 copy 工具（复制文件或目录，目录递归复制）。"""
@@ -727,6 +744,7 @@ def _register_copy_tool(registry: ToolRegistry, ws_root: Path) -> None:
 
 
 # ── Bash 工具（持久 Shell 会话）─────────────────────────────
+
 
 class PersistentShell:
     """

@@ -11,8 +11,8 @@ from package.document.translate_system.doc_export import (
     export_bilingual_html,
 )
 
-
 # ---------- TXT ----------
+
 
 def test_txt_paragraph_interleaving(tmp_path, mock_engine):
     src = tmp_path / "in.txt"
@@ -30,6 +30,7 @@ def test_txt_paragraph_interleaving(tmp_path, mock_engine):
 
 
 # ---------- Markdown ----------
+
 
 def test_markdown_headings_and_code_blocks(tmp_path, mock_engine):
     md = (
@@ -62,8 +63,12 @@ def test_markdown_headings_and_code_blocks(tmp_path, mock_engine):
     assert "def foo():" not in "".join(mock_engine.calls)
     # 段落交错
     assert text.index("Intro paragraph here.") < text.index("译文:Intro paragraph here.")
-    assert mock_engine.calls == ["Doc Title", "Intro paragraph here.",
-                                 "Section Two", "Final paragraph."]
+    assert mock_engine.calls == [
+        "Doc Title",
+        "Intro paragraph here.",
+        "Section Two",
+        "Final paragraph.",
+    ]
 
 
 # ---------- SRT ----------
@@ -100,8 +105,7 @@ def test_srt_timeline_unchanged(tmp_path, mock_engine):
 
 def test_srt_multiline_cue(tmp_path, mock_engine):
     src = tmp_path / "in.srt"
-    src.write_text(
-        "1\n00:00:01,000 --> 00:00:04,000\nLine one\nLine two\n", encoding="utf-8")
+    src.write_text("1\n00:00:01,000 --> 00:00:04,000\nLine one\nLine two\n", encoding="utf-8")
     out = tmp_path / "out.srt"
     export_bilingual(str(src), str(out), "zh-CN", engine=mock_engine)
     text = out.read_text(encoding="utf-8")
@@ -138,6 +142,7 @@ def test_vtt_header_and_cue_settings_kept(tmp_path, mock_engine):
 
 # ---------- HTML ----------
 
+
 def test_html_bilingual_interleave(mock_engine):
     html = (
         "<html><head><title>T</title></head><body>"
@@ -162,8 +167,9 @@ def test_html_bilingual_interleave(mock_engine):
     assert "译文:raw_code()" not in result
     assert "raw_code()" not in "".join(mock_engine.calls)
     # 列表项交错（译文在 li 内，不破坏列表结构）
-    assert "<li>Item one<br/><span class=\"bt-translation\">译文:Item one</span></li>" in result \
-        or ("<li>Item one" in result and "译文:Item one" in result)
+    assert '<li>Item one<br/><span class="bt-translation">译文:Item one</span></li>' in result or (
+        "<li>Item one" in result and "译文:Item one" in result
+    )
     # 原有 title 保留
     assert "<title>T</title>" in result
 
@@ -175,6 +181,7 @@ def test_html_fragment_gets_skeleton(mock_engine):
 
 
 # ---------- EPUB ----------
+
 
 def _build_minimal_epub(path):
     from ebooklib import epub
@@ -190,8 +197,10 @@ def _build_minimal_epub(path):
     c2.content = "<p>Second chapter body.</p>"
     book.add_item(c1)
     book.add_item(c2)
-    book.toc = (epub.Link("ch1.xhtml", "Chapter One", "c1"),
-                epub.Link("ch2.xhtml", "Chapter Two", "c2"))
+    book.toc = (
+        epub.Link("ch1.xhtml", "Chapter One", "c1"),
+        epub.Link("ch2.xhtml", "Chapter Two", "c2"),
+    )
     book.add_item(epub.EpubNcx())
     book.add_item(epub.EpubNav())
     book.spine = ["nav", c1, c2]
@@ -243,16 +252,15 @@ def test_epub_bilingual_keeps_structure(tmp_path, mock_engine):
 
 # ---------- PDF ----------
 
+
 def test_pdf_bilingual_export(tmp_path, mock_engine):
     fitz = pytest.importorskip("pymupdf", reason="需要 pymupdf")
 
     src = tmp_path / "in.pdf"
     doc = fitz.open()
     page = doc.new_page(width=595, height=842)
-    page.insert_text((50, 100), "Hello world paragraph one.",
-                     fontname="helv", fontsize=12)
-    page.insert_text((50, 140), "Second line of text here.",
-                     fontname="helv", fontsize=12)
+    page.insert_text((50, 100), "Hello world paragraph one.", fontname="helv", fontsize=12)
+    page.insert_text((50, 140), "Second line of text here.", fontname="helv", fontsize=12)
     doc.save(str(src))
     doc.close()
 
@@ -278,8 +286,9 @@ def test_pdf_overflow_flows_to_next_page(tmp_path, mock_engine):
     doc = fitz.open()
     page = doc.new_page(width=595, height=842)
     for i in range(25):
-        page.insert_text((50, 60 + i * 20), f"Filler line number {i:02d} here.",
-                         fontname="helv", fontsize=12)
+        page.insert_text(
+            (50, 60 + i * 20), f"Filler line number {i:02d} here.", fontname="helv", fontsize=12
+        )
     doc.save(str(src))
     doc.close()
 
@@ -318,13 +327,18 @@ def test_pdf_cjk_text(tmp_path, mock_engine):
 
 # ---------- 进度回调 / 分派 ----------
 
+
 def test_progress_callback(tmp_path, mock_engine):
     src = tmp_path / "in.txt"
     src.write_text("One.\n\nTwo.\n", encoding="utf-8")
     calls = []
-    export_bilingual(str(src), str(tmp_path / "out.txt"), "zh-CN",
-                     engine=mock_engine,
-                     progress_cb=lambda done, total: calls.append((done, total)))
+    export_bilingual(
+        str(src),
+        str(tmp_path / "out.txt"),
+        "zh-CN",
+        engine=mock_engine,
+        progress_cb=lambda done, total: calls.append((done, total)),
+    )
     assert calls == [(1, 2), (2, 2)]
 
 
@@ -338,5 +352,6 @@ def test_unknown_extension_treated_as_txt(tmp_path, mock_engine):
 
 def test_missing_input_raises(tmp_path, mock_engine):
     with pytest.raises(FileNotFoundError):
-        export_bilingual(str(tmp_path / "nope.pdf"), str(tmp_path / "out.pdf"),
-                         "zh-CN", engine=mock_engine)
+        export_bilingual(
+            str(tmp_path / "nope.pdf"), str(tmp_path / "out.pdf"), "zh-CN", engine=mock_engine
+        )

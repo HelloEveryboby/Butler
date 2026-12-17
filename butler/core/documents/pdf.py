@@ -8,6 +8,7 @@ from reportlab.pdfgen import canvas
 
 logger = logging.getLogger("PDFProSkill")
 
+
 def handle_request(action, **kwargs):
     """
     Handle requests for advanced PDF processing.
@@ -39,6 +40,7 @@ def handle_request(action, **kwargs):
 
     return f"Error: Action '{action}' not supported."
 
+
 def extract_text(file_path):
     if not file_path or not os.path.exists(file_path):
         return "Error: File not found."
@@ -51,6 +53,7 @@ def extract_text(file_path):
     except Exception as e:
         return f"Error: {str(e)}"
 
+
 def extract_tables(file_path):
     if not file_path or not os.path.exists(file_path):
         return "Error: File not found."
@@ -60,7 +63,7 @@ def extract_tables(file_path):
             for i, page in enumerate(pdf.pages):
                 tables = page.extract_tables()
                 if tables:
-                    results.append(f"--- Page {i+1} ---")
+                    results.append(f"--- Page {i + 1} ---")
                     for table in tables:
                         for row in table:
                             results.append(" | ".join([str(cell) if cell else "" for cell in row]))
@@ -68,6 +71,7 @@ def extract_tables(file_path):
         return "\n".join(results) if results else "No tables found."
     except Exception as e:
         return f"Error: {str(e)}"
+
 
 def merge_pdfs(files, output_path):
     if not files:
@@ -85,6 +89,7 @@ def merge_pdfs(files, output_path):
     except Exception as e:
         return f"Error: {str(e)}"
 
+
 def split_pdf(file_path, output_dir):
     if not file_path or not os.path.exists(file_path):
         return "Error: File not found."
@@ -94,11 +99,12 @@ def split_pdf(file_path, output_dir):
         for i, page in enumerate(reader.pages):
             writer = PdfWriter()
             writer.add_page(page)
-            with open(os.path.join(output_dir, f"page_{i+1}.pdf"), "wb") as out:
+            with open(os.path.join(output_dir, f"page_{i + 1}.pdf"), "wb") as out:
                 writer.write(out)
         return f"Successfully split {len(reader.pages)} pages into {output_dir}"
     except Exception as e:
         return f"Error: {str(e)}"
+
 
 def create_pdf(text, output_path):
     try:
@@ -109,6 +115,7 @@ def create_pdf(text, output_path):
     except Exception as e:
         return f"Error: {str(e)}"
 
+
 def get_metadata(file_path):
     if not file_path or not os.path.exists(file_path):
         return "Error: File not found."
@@ -118,6 +125,7 @@ def get_metadata(file_path):
         return str(meta)
     except Exception as e:
         return f"Error: {str(e)}"
+
 
 def rotate_pages(file_path, degrees, output_path):
     if not file_path or not os.path.exists(file_path):

@@ -10,6 +10,7 @@ from .base_adapter import BaseDriveAdapter
 
 logger = logging.getLogger("OneDriveAdapter")
 
+
 class OneDriveAdapter(BaseDriveAdapter):
     AUTH_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
     TOKEN_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
@@ -29,7 +30,7 @@ class OneDriveAdapter(BaseDriveAdapter):
         return {
             "access_token": access_token,
             "refresh_token": refresh_token,
-            "expires_at": float(expires_at) if expires_at else 0
+            "expires_at": float(expires_at) if expires_at else 0,
         }
 
     def _save_tokens(self, data: dict[str, Any]):
@@ -55,7 +56,7 @@ class OneDriveAdapter(BaseDriveAdapter):
             "client_id": self.client_id,
             "client_secret": self.client_secret,
             "refresh_token": refresh_token,
-            "grant_type": "refresh_token"
+            "grant_type": "refresh_token",
         }
         resp = requests.post(self.TOKEN_URL, data=payload)
         if resp.status_code == 200:
@@ -85,13 +86,15 @@ class OneDriveAdapter(BaseDriveAdapter):
         children = resp.json().get("value", [])
         results = []
         for item in children:
-            results.append({
-                "name": item["name"],
-                "size": item.get("size", 0),
-                "is_dir": "folder" in item,
-                "id": item["id"],
-                "path": item.get("parentReference", {}).get("path", "") + "/" + item["name"]
-            })
+            results.append(
+                {
+                    "name": item["name"],
+                    "size": item.get("size", 0),
+                    "is_dir": "folder" in item,
+                    "id": item["id"],
+                    "path": item.get("parentReference", {}).get("path", "") + "/" + item["name"],
+                }
+            )
         return results
 
     def get_download_link(self, file_id: str) -> str:
@@ -110,10 +113,7 @@ class OneDriveAdapter(BaseDriveAdapter):
         resp = requests.get(url, headers=headers)
         if resp.status_code == 200:
             quota = resp.json().get("quota", {})
-            return {
-                "total": quota.get("total", 0),
-                "used": quota.get("used", 0)
-            }
+            return {"total": quota.get("total", 0), "used": quota.get("used", 0)}
         return {"total": 0, "used": 0}
 
     def get_upload_params(self, remote_path: str) -> dict[str, Any]:
@@ -122,14 +122,14 @@ class OneDriveAdapter(BaseDriveAdapter):
         return {
             "url": url,
             "method": "PUT",
-            "headers": {"Authorization": f"Bearer {tokens['access_token']}"}
+            "headers": {"Authorization": f"Bearer {tokens['access_token']}"},
         }
 
     def _get_item_url(self, item_ref: str) -> str:
         """Helper to get correct item URL by ID or Path."""
-        if '/' in item_ref:
-            if not item_ref.startswith('/'):
-                item_ref = '/' + item_ref
+        if "/" in item_ref:
+            if not item_ref.startswith("/"):
+                item_ref = "/" + item_ref
             return f"{self.API_BASE}/drive/root:{item_ref}"
         else:
             return f"{self.API_BASE}/drive/items/{item_ref}"
@@ -153,7 +153,7 @@ class OneDriveAdapter(BaseDriveAdapter):
         tokens = self._get_stored_tokens()
         headers = {
             "Authorization": f"Bearer {tokens['access_token']}",
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
         }
         url = self._get_item_url(remote_path)
         try:
@@ -169,21 +169,19 @@ class OneDriveAdapter(BaseDriveAdapter):
         tokens = self._get_stored_tokens()
         headers = {
             "Authorization": f"Bearer {tokens['access_token']}",
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
         }
 
-        parts = dst_path.rstrip('/').split('/')
+        parts = dst_path.rstrip("/").split("/")
         new_name = parts[-1]
-        parent_dir = '/'.join(parts[:-1])
+        parent_dir = "/".join(parts[:-1])
         if not parent_dir:
-            parent_dir = '/'
+            parent_dir = "/"
 
         url = self._get_item_url(src_path) + "/copy"
         body = {
-            "parentReference": {
-                "path": f"/drive/root:{parent_dir.rstrip('/')}"
-            },
-            "name": new_name
+            "parentReference": {"path": f"/drive/root:{parent_dir.rstrip('/')}"},
+            "name": new_name,
         }
         try:
             resp = requests.post(url, headers=headers, json=body, timeout=15)
@@ -198,21 +196,19 @@ class OneDriveAdapter(BaseDriveAdapter):
         tokens = self._get_stored_tokens()
         headers = {
             "Authorization": f"Bearer {tokens['access_token']}",
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
         }
 
-        parts = dst_path.rstrip('/').split('/')
+        parts = dst_path.rstrip("/").split("/")
         new_name = parts[-1]
-        parent_dir = '/'.join(parts[:-1])
+        parent_dir = "/".join(parts[:-1])
         if not parent_dir:
-            parent_dir = '/'
+            parent_dir = "/"
 
         url = self._get_item_url(src_path)
         body = {
-            "parentReference": {
-                "path": f"/drive/root:{parent_dir.rstrip('/')}"
-            },
-            "name": new_name
+            "parentReference": {"path": f"/drive/root:{parent_dir.rstrip('/')}"},
+            "name": new_name,
         }
         try:
             resp = requests.patch(url, headers=headers, json=body, timeout=15)
@@ -227,25 +223,21 @@ class OneDriveAdapter(BaseDriveAdapter):
         tokens = self._get_stored_tokens()
         headers = {
             "Authorization": f"Bearer {tokens['access_token']}",
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
         }
 
-        parts = remote_path.rstrip('/').split('/')
+        parts = remote_path.rstrip("/").split("/")
         folder_name = parts[-1]
-        parent_dir = '/'.join(parts[:-1])
+        parent_dir = "/".join(parts[:-1])
         if not parent_dir:
-            parent_dir = '/'
+            parent_dir = "/"
 
         if parent_dir == "/":
             url = f"{self.API_BASE}/drive/root/children"
         else:
             url = f"{self.API_BASE}/drive/root:{parent_dir}:/children"
 
-        body = {
-            "name": folder_name,
-            "folder": {},
-            "@microsoft.graph.conflictBehavior": "rename"
-        }
+        body = {"name": folder_name, "folder": {}, "@microsoft.graph.conflictBehavior": "rename"}
         try:
             resp = requests.post(url, headers=headers, json=body, timeout=15)
             return resp.status_code in [200, 201]

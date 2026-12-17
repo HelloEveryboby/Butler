@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional
-
 
 # 翻译源类型
 PROVIDER_TYPES = (
@@ -27,10 +24,10 @@ class ProviderConfig:
     id: str
     type: str  # PROVIDER_TYPES 之一
     name: str
-    endpoint: Optional[str] = None
-    api_key: Optional[str] = None
-    model: Optional[str] = None
-    prompt: Optional[str] = None
+    endpoint: str | None = None
+    api_key: str | None = None
+    model: str | None = None
+    prompt: str | None = None
     enabled: bool = True
 
     def to_dict(self) -> dict:
@@ -46,7 +43,7 @@ class ProviderConfig:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "ProviderConfig":
+    def from_dict(cls, data: dict) -> ProviderConfig:
         return cls(
             id=data["id"],
             type=data["type"],
@@ -59,9 +56,9 @@ class ProviderConfig:
         )
 
 
-def _default_providers() -> List[ProviderConfig]:
+def _default_providers() -> list[ProviderConfig]:
     """默认翻译源列表：DeepSeek（主）+ Google / Bing 免费降级。"""
-    providers: List[ProviderConfig] = [
+    providers: list[ProviderConfig] = [
         ProviderConfig(
             id="deepseek-default",
             type="deepseek",
@@ -97,10 +94,10 @@ class TranslateSystemConfig:
     """翻译系统的全局配置。"""
 
     target_lang: str = "zh-CN"
-    fallback_chain: List[str] = field(
+    fallback_chain: list[str] = field(
         default_factory=lambda: ["deepseek-default", "google-free", "bing-free"]
     )
-    providers: List[ProviderConfig] = field(default_factory=_default_providers)
+    providers: list[ProviderConfig] = field(default_factory=_default_providers)
 
     # 缓存
     cache_enabled: bool = True
@@ -119,7 +116,7 @@ class TranslateSystemConfig:
     def active_provider_id(self) -> str:
         return self.fallback_chain[0] if self.fallback_chain else ""
 
-    def get_provider(self, provider_id: str) -> Optional[ProviderConfig]:
+    def get_provider(self, provider_id: str) -> ProviderConfig | None:
         for p in self.providers:
             if p.id == provider_id:
                 return p
@@ -138,11 +135,13 @@ class TranslateSystemConfig:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "TranslateSystemConfig":
+    def from_dict(cls, data: dict) -> TranslateSystemConfig:
         providers = [ProviderConfig.from_dict(p) for p in data.get("providers", [])]
         return cls(
             target_lang=data.get("target_lang", "zh-CN"),
-            fallback_chain=data.get("fallback_chain", ["deepseek-default", "google-free", "bing-free"]),
+            fallback_chain=data.get(
+                "fallback_chain", ["deepseek-default", "google-free", "bing-free"]
+            ),
             providers=providers or _default_providers(),
             cache_enabled=data.get("cache_enabled", True),
             cache_max_size=data.get("cache_max_size", 2000),

@@ -117,26 +117,39 @@ def build_parser() -> argparse.ArgumentParser:
     p_scan = sub.add_parser("scan", add_help=False, aliases=["image"])
     p_scan.add_argument("images", nargs="+", help="一张或多张图片路径（'-' 表示标准输入不可用）")
     p_scan.add_argument("-o", "--out", default=None, help="输出 PDF 路径（默认 scan_output.pdf）")
-    p_scan.add_argument("-m", "--mode", default="color",
-                        choices=["color", "gray", "bw", "pencil", "charcoal"],
-                        help="增强模式（默认 color）")
-    p_scan.add_argument("-k", "--keep-ink", dest="keep_ink", action="store_true", default=True,
-                        help="保留彩色笔迹（默认开启）")
-    p_scan.add_argument("-K", "--no-keep-ink", dest="keep_ink", action="store_false",
-                        help="不保留彩色笔迹")
+    p_scan.add_argument(
+        "-m",
+        "--mode",
+        default="color",
+        choices=["color", "gray", "bw", "pencil", "charcoal"],
+        help="增强模式（默认 color）",
+    )
+    p_scan.add_argument(
+        "-k",
+        "--keep-ink",
+        dest="keep_ink",
+        action="store_true",
+        default=True,
+        help="保留彩色笔迹（默认开启）",
+    )
+    p_scan.add_argument(
+        "-K", "--no-keep-ink", dest="keep_ink", action="store_false", help="不保留彩色笔迹"
+    )
     p_scan.add_argument("-d", "--dpi", type=int, default=200, help="输出 DPI（默认 200）")
     p_scan.add_argument("-C", "--no-correct", action="store_true", help="跳过透视矫正")
     p_scan.add_argument("-O", "--ocr", action="store_true", help="追加 OCR 文本")
-    p_scan.add_argument("-t", "--to", default="txt", choices=["txt", "md", "docx"],
-                        help="OCR 文本输出格式")
+    p_scan.add_argument(
+        "-t", "--to", default="txt", choices=["txt", "md", "docx"], help="OCR 文本输出格式"
+    )
     p_scan.add_argument("-h", "--help", action="store_true")
     p_scan.set_defaults(func=cmd_scan)
 
     p_cam = sub.add_parser("camera", add_help=False)
     p_cam.add_argument("-o", "--out", default=None, help="输出 PDF 路径（默认 scan_camera.pdf）")
     p_cam.add_argument("-i", "--camera", type=int, default=0, help="摄像头索引（默认 0）")
-    p_cam.add_argument("-m", "--mode", default="color",
-                       choices=["color", "gray", "bw", "pencil", "charcoal"])
+    p_cam.add_argument(
+        "-m", "--mode", default="color", choices=["color", "gray", "bw", "pencil", "charcoal"]
+    )
     p_cam.add_argument("-k", "--keep-ink", dest="keep_ink", action="store_true", default=True)
     p_cam.add_argument("-K", "--no-keep-ink", dest="keep_ink", action="store_false")
     p_cam.add_argument("-d", "--dpi", type=int, default=200)

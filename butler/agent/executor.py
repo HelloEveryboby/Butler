@@ -32,7 +32,9 @@ class Executor:
         self._registry = get_registry()
         return self._registry
 
-    def execute_step(self, step: dict[str, Any], previous_results: dict[str, Any]) -> dict[str, Any]:
+    def execute_step(
+        self, step: dict[str, Any], previous_results: dict[str, Any]
+    ) -> dict[str, Any]:
         """执行单个步骤，返回 ``{"status", "result"|"error"}``。"""
         action = str(step.get("action") or "")
         if not action:
@@ -46,7 +48,9 @@ class Executor:
 
         resolved_input = self._resolve_dependencies(step.get("input") or {}, previous_results)
 
-        if self._skill_manager is not None and action in getattr(self._skill_manager, "manifests", {}):
+        if self._skill_manager is not None and action in getattr(
+            self._skill_manager, "manifests", {}
+        ):
             try:
                 result = self._skill_manager.execute(
                     action,
@@ -76,7 +80,9 @@ class Executor:
         return {"status": "success", "result": tool_result.content}
 
     @staticmethod
-    def _resolve_dependencies(step_input: dict[str, Any], previous_results: dict[str, Any]) -> dict[str, Any]:
+    def _resolve_dependencies(
+        step_input: dict[str, Any], previous_results: dict[str, Any]
+    ) -> dict[str, Any]:
         """把 ``{"source_step": "1"}`` 替换为上游步骤的真实结果。"""
         resolved: dict[str, Any] = {}
         for key, value in step_input.items():

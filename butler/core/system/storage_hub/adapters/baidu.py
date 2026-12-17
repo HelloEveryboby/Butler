@@ -10,6 +10,7 @@ from .base_adapter import BaseDriveAdapter
 
 logger = logging.getLogger("BaiduAdapter")
 
+
 class BaiduAdapter(BaseDriveAdapter):
     def __init__(self, drive_id: str):
         super().__init__(drive_id)
@@ -18,8 +19,8 @@ class BaiduAdapter(BaseDriveAdapter):
 
     def _restore_bypy_json(self) -> bool:
         """Backup local bypy.json to SecretVault or restore it if missing."""
-        auth_dir = os.path.expanduser('~/.bypy')
-        auth_file = os.path.join(auth_dir, 'bypy.json')
+        auth_dir = os.path.expanduser("~/.bypy")
+        auth_file = os.path.join(auth_dir, "bypy.json")
 
         # Backup to SecretVault if it exists on disk
         if os.path.exists(auth_file):
@@ -57,7 +58,7 @@ class BaiduAdapter(BaseDriveAdapter):
         except Exception:
             pass
 
-        auth_file = os.path.expanduser('~/.bypy/bypy.json')
+        auth_file = os.path.expanduser("~/.bypy/bypy.json")
         if os.path.exists(auth_file):
             try:
                 with open(auth_file, encoding="utf-8") as f:
@@ -81,6 +82,7 @@ class BaiduAdapter(BaseDriveAdapter):
         # Capture the tab-separated stdout
         import contextlib
         import io
+
         f = io.StringIO()
         with contextlib.redirect_stdout(f):
             try:
@@ -94,26 +96,22 @@ class BaiduAdapter(BaseDriveAdapter):
             line = line.strip()
             if not line:
                 continue
-            parts = line.split('\t')
+            parts = line.split("\t")
             if len(parts) >= 3:
                 t, name, size_str = parts[0], parts[1], parts[2]
-                is_dir = (t == 'D')
+                is_dir = t == "D"
                 try:
                     size = int(size_str)
                 except ValueError:
                     size = 0
 
                 path = f"{remote_path.rstrip('/')}/{name}"
-                if not path.startswith('/'):
-                    path = '/' + path
+                if not path.startswith("/"):
+                    path = "/" + path
 
-                results.append({
-                    "name": name,
-                    "size": size,
-                    "is_dir": is_dir,
-                    "id": path,
-                    "path": path
-                })
+                results.append(
+                    {"name": name, "size": size, "is_dir": is_dir, "id": path, "path": path}
+                )
         return results
 
     def get_download_link(self, file_id: str) -> str:
@@ -134,14 +132,12 @@ class BaiduAdapter(BaseDriveAdapter):
 
         try:
             import requests
+
             url = f"https://pcs.baidu.com/rest/2.0/pcs/quota?method=info&access_token={token}"
             resp = requests.get(url, timeout=5)
             if resp.status_code == 200:
                 data = resp.json()
-                return {
-                    "total": data.get("quota", -1),
-                    "used": data.get("used", -1)
-                }
+                return {"total": data.get("quota", -1), "used": data.get("used", -1)}
         except Exception as e:
             logger.error(f"Failed to query Baidu Netdisk quota: {e}")
         return {"total": -1, "used": -1}
@@ -152,16 +148,13 @@ class BaiduAdapter(BaseDriveAdapter):
         quoted_path = quote(pcs_path)
 
         url = f"https://c.pcs.baidu.com/rest/2.0/pcs/file?method=upload&access_token={token}&path={quoted_path}&ondup=overwrite"
-        return {
-            "url": url,
-            "method": "POST",
-            "headers": {}
-        }
+        return {"url": url, "method": "POST", "headers": {}}
 
     def delete_file(self, remote_path: str) -> bool:
         self._restore_bypy_json()
         try:
             from bypy import ByPy
+
             bp = ByPy(quit_when_fail=False)
             bp.delete(remote_path)
             return True
@@ -170,9 +163,9 @@ class BaiduAdapter(BaseDriveAdapter):
             return False
 
     def rename_file(self, remote_path: str, new_name: str) -> bool:
-        parent_dir = '/'.join(remote_path.rstrip('/').split('/')[:-1])
+        parent_dir = "/".join(remote_path.rstrip("/").split("/")[:-1])
         if not parent_dir:
-            parent_dir = '/'
+            parent_dir = "/"
         new_path = f"{parent_dir.rstrip('/')}/{new_name}"
         return self.move_file(remote_path, new_path)
 
@@ -183,10 +176,11 @@ class BaiduAdapter(BaseDriveAdapter):
             if not token:
                 return False
             import requests
+
             url = f"https://pcs.baidu.com/rest/2.0/pcs/file?method=copy&access_token={token}"
             payload = {
                 "from": f"/apps/bypy/{src_path.lstrip('/')}",
-                "to": f"/apps/bypy/{dst_path.lstrip('/')}"
+                "to": f"/apps/bypy/{dst_path.lstrip('/')}",
             }
             resp = requests.post(url, data=payload, timeout=15)
             return resp.status_code == 200
@@ -201,10 +195,11 @@ class BaiduAdapter(BaseDriveAdapter):
             if not token:
                 return False
             import requests
+
             url = f"https://pcs.baidu.com/rest/2.0/pcs/file?method=move&access_token={token}"
             payload = {
                 "from": f"/apps/bypy/{src_path.lstrip('/')}",
-                "to": f"/apps/bypy/{dst_path.lstrip('/')}"
+                "to": f"/apps/bypy/{dst_path.lstrip('/')}",
             }
             resp = requests.post(url, data=payload, timeout=15)
             return resp.status_code == 200
@@ -216,6 +211,7 @@ class BaiduAdapter(BaseDriveAdapter):
         self._restore_bypy_json()
         try:
             from bypy import ByPy
+
             bp = ByPy(quit_when_fail=False)
             bp.mkdir(remote_path)
             return True

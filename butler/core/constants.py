@@ -1,6 +1,5 @@
-from pathlib import Path
-import os
 import logging
+from pathlib import Path
 
 # I like Mi Jingzi.
 
@@ -28,7 +27,7 @@ PROGRAMS_DIR = PROJECT_ROOT / "programs"
 # Data Subdirectories
 AUDIT_LOGS_DIR = DATA_DIR / "audit_logs"
 BUTLER_MEMORY_DIR = DATA_DIR / "butler_memory"
-MEMORY_DB = BUTLER_MEMORY_DIR / "long_memory.db"   # 记忆数据库唯一路径
+MEMORY_DB = BUTLER_MEMORY_DIR / "long_memory.db"  # 记忆数据库唯一路径
 TEAM_DIR = DATA_DIR / "team"
 INBOX_DIR = TEAM_DIR / "inbox"
 NOTIFICATIONS_DB = DATA_DIR / "notifications.db"
@@ -42,7 +41,15 @@ SYSTEM_CONFIG_JSON = CONFIG_DIR / "system_config.json"  # Legacy
 SKILLS_LOCK_JSON = PROJECT_ROOT / "skills-lock.json"
 
 # Ensure essential directories exist (defensive)
-for _dir in [DATA_DIR, CONFIG_DIR, LOGS_DIR, AUDIT_LOGS_DIR, SKILLS_DIR, CORE_PLUGINS_DIR, THIRD_PARTY_DIR]:
+for _dir in [
+    DATA_DIR,
+    CONFIG_DIR,
+    LOGS_DIR,
+    AUDIT_LOGS_DIR,
+    SKILLS_DIR,
+    CORE_PLUGINS_DIR,
+    THIRD_PARTY_DIR,
+]:
     try:
         _dir.mkdir(parents=True, exist_ok=True)
         logging.getLogger(__name__).info(f"[Constants] Ensured directory exists: {_dir}")

@@ -23,11 +23,9 @@ Headless CLI — 纯命令行入口，不初始化 GUI/语音。
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 import os
 import sys
-from pathlib import Path
 from typing import Any
 
 from .agent_runtime import AgentConfig, AgentRuntime
@@ -35,7 +33,6 @@ from .builtin_tools import register_builtin_tools
 from .context_manager import ContextManager
 from .event_stream import EventStream
 from .permission import PermissionMode, PermissionSystem
-from .subagent_manager import SubagentManager
 from .tool_registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
@@ -183,11 +180,11 @@ def run_interactive(
     )
 
     ws = workspace_root or os.getcwd()
-    print(f"Butler Agent Runtime (headless)")
+    print("Butler Agent Runtime (headless)")
     print(f"Workspace: {ws}")
     print(f"Tools: {', '.join(runtime.tools.list_names())}")
     print(f"Permission mode: {runtime.permissions.mode.value}")
-    print(f"Type /help for commands, /exit to quit.\n")
+    print("Type /help for commands, /exit to quit.\n")
 
     # 事件打印回调（只订阅一次，避免内存泄漏）
     _printed_events: set[int] = set()
@@ -308,28 +305,33 @@ def main():
         help="Command to execute (omit for interactive mode)",
     )
     parser.add_argument(
-        "-i", "--interactive",
+        "-i",
+        "--interactive",
         action="store_true",
         help="Start interactive mode",
     )
     parser.add_argument(
-        "-w", "--workspace",
+        "-w",
+        "--workspace",
         default=None,
         help="Workspace root directory (default: current directory)",
     )
     parser.add_argument(
-        "-m", "--mode",
+        "-m",
+        "--mode",
         default="default",
         choices=[m.value for m in PermissionMode],
         help="Permission mode (default: default)",
     )
     parser.add_argument(
-        "-y", "--auto-confirm",
+        "-y",
+        "--auto-confirm",
         action="store_true",
         help="Automatically confirm all permission requests",
     )
     parser.add_argument(
-        "-v", "--verbose",
+        "-v",
+        "--verbose",
         action="store_true",
         help="Verbose output (show events)",
     )
@@ -420,15 +422,13 @@ def _create_llm_handler():
             logger.warning("No API key configured, LLM calls will return empty")
             return None
 
-        endpoint = (
-            config_loader.get("api.deepseek.endpoint")
-            or "https://api.deepseek.com/v1"
-        )
+        endpoint = config_loader.get("api.deepseek.endpoint") or "https://api.deepseek.com/v1"
         model = config_loader.get("api.deepseek.model") or "deepseek-chat"
 
         # 从用户配置读取采样参数（界面设置的 temperature / max_tokens）
         try:
             from butler.core.config_manager import config_manager
+
             default_temp = float(config_manager.get("api.temperature", 0.7) or 0.7)
             default_max_tokens = int(config_manager.get("api.max_tokens", 4096) or 4096)
         except Exception:

@@ -15,15 +15,12 @@ Windows 原生沙箱 — 在 Windows 上提供原生沙箱支持。
 from __future__ import annotations
 
 import ctypes
-import json
 import logging
 import os
 import platform
 import subprocess
-import sys
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +64,7 @@ class SandboxSession:
     session_id: str
     config: SandboxConfig
     is_running: bool = False
-    process_id: Optional[int] = None
+    process_id: int | None = None
     started_at: float = 0.0
     workspace_path: str = ""
 
@@ -117,9 +114,12 @@ class WindowsSandbox:
         """检查 Windows Sandbox 功能是否已启用。"""
         try:
             result = subprocess.run(
-                ["powershell", "-Command",
-                 "Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Sandbox-VM | "
-                 "Select-Object -ExpandProperty State"],
+                [
+                    "powershell",
+                    "-Command",
+                    "Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Sandbox-VM | "
+                    "Select-Object -ExpandProperty State",
+                ],
                 capture_output=True,
                 text=True,
                 timeout=10,
@@ -258,7 +258,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Restricted
 Set-Location "{session.workspace_path}"
 
 # 限制文件系统访问
-$allowedPaths = @({', '.join(f'"{p}"' for p in session.config.allowed_paths)})
+$allowedPaths = @({", ".join(f'"{p}"' for p in session.config.allowed_paths)})
 
 Function Test-PathAccess {{
     param([string]$Path)
@@ -287,15 +287,15 @@ Write-Host "Workspace: {session.workspace_path}"
         """生成 Windows Sandbox 配置文件。"""
         config = session.config
         return f"""<Configuration>
-  <VGpu>{'Enable' if config.allow_gpu else 'Disable'}</VGpu>
-  <Networking>{'Enable' if config.allow_network else 'Disable'}</Networking>
+  <VGpu>{"Enable" if config.allow_gpu else "Disable"}</VGpu>
+  <Networking>{"Enable" if config.allow_network else "Disable"}</Networking>
   <MemoryInMB>{config.memory_in_mb}</MemoryInMB>
   <Processor>
     <NumberOfCores>{config.vcpu_count}</NumberOfCores>
   </Processor>
-  <ClipboardRedirection>{'Enable' if config.clipboard_redirection else 'Disable'}</ClipboardRedirection>
-  <PrinterRedirection>{'Enable' if config.printer_redirection else 'Disable'}</PrinterRedirection>
-  <AudioInputRedirection>{'Enable' if config.allow_audio else 'Disable'}</AudioInputRedirection>
+  <ClipboardRedirection>{"Enable" if config.clipboard_redirection else "Disable"}</ClipboardRedirection>
+  <PrinterRedirection>{"Enable" if config.printer_redirection else "Disable"}</PrinterRedirection>
+  <AudioInputRedirection>{"Enable" if config.allow_audio else "Disable"}</AudioInputRedirection>
   <FolderMappings>
     <Folder>
       <FolderPath>{session.workspace_path}</FolderPath>

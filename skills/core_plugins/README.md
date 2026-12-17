@@ -82,6 +82,7 @@ import logging
 logger = logging.getLogger("hello_core")
 _context = None
 
+
 def initialize_core(context):
     """特权注入钩子"""
     global _context
@@ -91,8 +92,10 @@ def initialize_core(context):
     # 示范：订阅事件
     _context.event_bus.subscribe("system:tick", on_tick)
 
+
 def on_tick():
     logger.info("Tick event received inside Hello Core!")
+
 
 def handle_request(action, **kwargs):
     """标准执行入口"""

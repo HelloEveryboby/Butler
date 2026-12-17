@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Butler 数字员工（Agent）— 基于 AgentRuntime 的原生工具调用循环。
 
 历史问题
@@ -24,8 +23,9 @@ import os
 import re
 import sqlite3
 import uuid
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -81,15 +81,17 @@ class Agent:
         role: str = "supervisor",
         db_path: str = None,
         use_mock: bool = None,
-        llm_call_handler: Optional[Callable[..., Dict[str, Any]]] = None,
+        llm_call_handler: Callable[..., dict[str, Any]] | None = None,
         skill_manager: Any = None,
-        max_turns: Optional[int] = None,
-        workspace_root: Optional[str] = None,
+        max_turns: int | None = None,
+        workspace_root: str | None = None,
         memory: Any = None,
     ):
         self.role = role
         if db_path is None:
-            self.db_path = Path(__file__).resolve().parent.parent / "data" / "system_data" / "long_memory.db"
+            self.db_path = (
+                Path(__file__).resolve().parent.parent / "data" / "system_data" / "long_memory.db"
+            )
         else:
             self.db_path = Path(db_path)
 
@@ -98,8 +100,10 @@ class Agent:
         self._llm_call_handler = llm_call_handler
         self.max_turns = max_turns or _as_int(_config_get("agent.max_turns", 25), 25)
         self.workspace_root = str(workspace_root or os.getcwd())
-        self.skill_manager = skill_manager if skill_manager is not None else self._load_skill_manager()
-        self.skill_tool_map: Dict[str, str] = {}
+        self.skill_manager = (
+            skill_manager if skill_manager is not None else self._load_skill_manager()
+        )
+        self.skill_tool_map: dict[str, str] = {}
         self._runtime = None
         self.subagent_manager = self._load_subagents()
         self.memory = memory if memory is not None else self._load_memory()
@@ -211,7 +215,7 @@ class Agent:
             logger.warning("未知权限模式 '%s'，使用 default", mode_name)
         return permissions
 
-    def _auto_confirm(self, tool_name: str, arguments: Dict[str, Any]) -> bool:
+    def _auto_confirm(self, tool_name: str, arguments: dict[str, Any]) -> bool:
         """无 UI 场景的权限决策：默认放行，但拦截明显的自毁命令。"""
         command = str(arguments.get("command") or "")
         for pattern in _DANGEROUS_COMMAND_PATTERNS:
@@ -220,7 +224,9 @@ class Agent:
                 return False
         return bool(_config_get("agent.auto_confirm", True))
 
-    def _default_llm_handler(self, messages: List[dict], tools: List[dict], **kwargs) -> Dict[str, Any]:
+    def _default_llm_handler(
+        self, messages: list[dict], tools: list[dict], **kwargs
+    ) -> dict[str, Any]:
         from butler.core.llm_providers import chat_completions, resolve_llm_config
 
         cfg = resolve_llm_config(_config_get)
@@ -274,9 +280,9 @@ class Agent:
     def run_task(
         self,
         task_input: str,
-        session_id: Optional[str] = None,
+        session_id: str | None = None,
         resume: bool = False,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """执行一个任务，返回最终报告；全过程写入 tasks 表。"""
         task_id = f"task_{uuid.uuid4().hex[:8]}"
         self._update_task_db(task_id, "running", task_input)
@@ -344,7 +350,9 @@ class Agent:
         elif stop_reason == "error":
             status = "failed"
             detail = self._last_error(raw.get("events") or [])
-            report = f"运行失败: {detail}" if detail else (response or "任务失败（LLM 或工具链异常）。")
+            report = (
+                f"运行失败: {detail}" if detail else (response or "任务失败（LLM 或工具链异常）。")
+            )
         else:
             status = "failed"
             report = response or f"任务失败（stop_reason={stop_reason}）。"
@@ -358,10 +366,10 @@ class Agent:
         logger.info("[%s] 任务 %s 结束: %s (%d 轮)", self.role, task_id, status, turns)
         return self._result(task_id, status, plan, results, report, stop_reason, turns)
 
-    def _extract_trace(self, runtime) -> tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    def _extract_trace(self, runtime) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """从最终对话状态里提取「计划 = 工具调用序列」和「工具结果」。"""
-        plan: List[Dict[str, Any]] = []
-        results: Dict[str, Any] = {}
+        plan: list[dict[str, Any]] = []
+        results: dict[str, Any] = {}
         state = getattr(runtime, "state", None)
         if not state:
             return plan, results
@@ -370,7 +378,9 @@ class Agent:
             for call in getattr(message, "tool_calls", []) or []:
                 plan.append({"tool": call.name, "arguments": dict(call.arguments or {})})
             if getattr(message, "role", "") == "tool":
-                results[getattr(message, "tool_call_id", "") or f"result_{len(results)}"] = message.content
+                results[getattr(message, "tool_call_id", "") or f"result_{len(results)}"] = (
+                    message.content
+                )
 
         return plan, results
 
@@ -388,12 +398,12 @@ class Agent:
         self,
         task_id: str,
         status: str,
-        plan: List[Dict[str, Any]],
-        results: Dict[str, Any],
+        plan: list[dict[str, Any]],
+        results: dict[str, Any],
         report: str,
         stop_reason: str,
         turns: int,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         return {
             "task_id": task_id,
             "status": status,
@@ -405,7 +415,9 @@ class Agent:
             "turns": turns,
         }
 
-    def _update_task_db(self, task_id: str, status: str, input_str: str, output_str: Optional[str] = None) -> None:
+    def _update_task_db(
+        self, task_id: str, status: str, input_str: str, output_str: str | None = None
+    ) -> None:
         """写入/更新任务状态；失败只记日志，不影响任务本身。"""
         try:
             conn = sqlite3.connect(str(self.db_path))
@@ -418,7 +430,7 @@ class Agent:
         except Exception as exc:
             logger.error("写入 tasks 表失败: %s", exc)
 
-    def list_tasks(self) -> List[Dict[str, Any]]:
+    def list_tasks(self) -> list[dict[str, Any]]:
         """读取历史任务归档。"""
         try:
             conn = sqlite3.connect(str(self.db_path))

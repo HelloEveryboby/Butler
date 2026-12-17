@@ -1,17 +1,18 @@
-# -*- coding: utf-8 -*-
-from typing import Dict, Any, List
+from typing import Any
+
 
 class WorkflowState:
     """
     跟踪并管理活跃运行工作流的状态机流转。
     """
-    def __init__(self, workflow_name: str, steps: List[Dict[str, Any]]):
+
+    def __init__(self, workflow_name: str, steps: list[dict[str, Any]]):
         self.workflow_name = workflow_name
         self.steps = steps
-        self.status = "INIT" # INIT -> RUNNING -> SUCCESS / FAILED
+        self.status = "INIT"  # INIT -> RUNNING -> SUCCESS / FAILED
         self.current_step_index = 0
-        self.step_outputs: Dict[int, Any] = {}
-        self.errors: List[str] = []
+        self.step_outputs: dict[int, Any] = {}
+        self.errors: list[str] = []
 
     def start(self):
         self.status = "RUNNING"

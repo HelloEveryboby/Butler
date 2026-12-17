@@ -42,8 +42,19 @@ MAX_WAIT_MS = 30_000
 
 #: 出现这些词就拒绝输入，宁可让用户手动打，也不让密码从远端流过去。
 SENSITIVE_WORDS = (
-    "password", "passwd", "密码", "验证码", "动态码", "支付", "付款", "转账",
-    "otp", "cvv", "wallet", "bank", "身份证",
+    "password",
+    "passwd",
+    "密码",
+    "验证码",
+    "动态码",
+    "支付",
+    "付款",
+    "转账",
+    "otp",
+    "cvv",
+    "wallet",
+    "bank",
+    "身份证",
 )
 
 #: 这些包不放行：让 Agent 操作系统设置等于让它自己给自己开权限。
@@ -139,8 +150,11 @@ def validate(raw: dict | bytes | str) -> UiCommand:
     selector = raw.get("selector") or {}
     if selector and not isinstance(selector, dict):
         raise UiCommandError("bad_selector", "selector 必须是对象")
-    selector = {k: str(v)[:200] for k, v in selector.items()
-                if k in ("text", "desc", "id", "class") and str(v)}
+    selector = {
+        k: str(v)[:200]
+        for k, v in selector.items()
+        if k in ("text", "desc", "id", "class") and str(v)
+    }
 
     cmd = UiCommand(action=action, selector=selector, package=package)
 
@@ -173,8 +187,9 @@ def validate(raw: dict | bytes | str) -> UiCommand:
 
     elif action == "read":
         if not selector and raw.get("full") is not True:
-            raise UiCommandError("target_required",
-                                 "read 需要 selector，或显式 full=true 读整屏（会脱敏）")
+            raise UiCommandError(
+                "target_required", "read 需要 selector，或显式 full=true 读整屏（会脱敏）"
+            )
 
     elif action == "find":
         if not selector:

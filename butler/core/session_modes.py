@@ -16,9 +16,9 @@ import logging
 import os
 import subprocess
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -53,9 +53,9 @@ class SessionConfig:
 
     mode: SessionMode = SessionMode.LOCAL
     project_path: str = ""
-    worktree_path: Optional[str] = None
-    cloud_endpoint: Optional[str] = None
-    cloud_env: Optional[str] = None
+    worktree_path: str | None = None
+    cloud_endpoint: str | None = None
+    cloud_env: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -75,7 +75,7 @@ class SessionState:
     config: SessionConfig
     is_active: bool = False
     created_at: float = 0.0
-    worktree_name: Optional[str] = None
+    worktree_name: str | None = None
 
 
 class SessionModeManager:
@@ -91,7 +91,7 @@ class SessionModeManager:
 
     def __init__(self):
         self._sessions: dict[str, SessionState] = {}
-        self._active_session_id: Optional[str] = None
+        self._active_session_id: str | None = None
         self._cloud_available = self._check_cloud_availability()
 
     def _check_cloud_availability(self) -> bool:
@@ -148,7 +148,9 @@ class SessionModeManager:
         self._sessions[session_id] = state
         self._active_session_id = session_id
 
-        logger.info(f"会话已创建: {session_id}, 模式: {mode.display_name}, 路径: {config.project_path}")
+        logger.info(
+            f"会话已创建: {session_id}, 模式: {mode.display_name}, 路径: {config.project_path}"
+        )
         return state
 
     def _create_worktree(self, project_path: str, worktree_name: str) -> str:
@@ -186,7 +188,7 @@ class SessionModeManager:
             logger.warning("Git 未找到。Worktree 功能需要 Git 安装。")
             return str(project)
         except subprocess.TimeoutExpired:
-            raise RuntimeError("Worktree 创建超时")
+            raise RuntimeError("Worktree 创建超时") from None
 
     def remove_session(self, session_id: str) -> bool:
         """
@@ -207,7 +209,7 @@ class SessionModeManager:
         logger.info(f"会话已移除: {session_id}")
         return True
 
-    def _remove_worktree(self, project_path: str, worktree_name: Optional[str]):
+    def _remove_worktree(self, project_path: str, worktree_name: str | None):
         """移除 worktree。"""
         if not worktree_name:
             return
@@ -216,7 +218,15 @@ class SessionModeManager:
             wt_path = Path(project_path)
             if wt_path.exists():
                 result = subprocess.run(
-                    ["git", "-C", str(Path(project_path).parent), "worktree", "remove", str(wt_path), "--force"],
+                    [
+                        "git",
+                        "-C",
+                        str(Path(project_path).parent),
+                        "worktree",
+                        "remove",
+                        str(wt_path),
+                        "--force",
+                    ],
                     capture_output=True,
                     text=True,
                     timeout=15,
@@ -255,13 +265,13 @@ class SessionModeManager:
         logger.info(f"会话 {session_id} 模式已切换: {old_mode} -> {new_mode}")
         return state
 
-    def get_active_session(self) -> Optional[SessionState]:
+    def get_active_session(self) -> SessionState | None:
         """获取当前活跃会话。"""
         if self._active_session_id:
             return self._sessions.get(self._active_session_id)
         return None
 
-    def get_session(self, session_id: str) -> Optional[SessionState]:
+    def get_session(self, session_id: str) -> SessionState | None:
         """获取指定会话。"""
         return self._sessions.get(session_id)
 

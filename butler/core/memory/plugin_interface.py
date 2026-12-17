@@ -1,11 +1,13 @@
-from abc import ABCMeta, abstractmethod
-from datetime import datetime
-from typing import Any, Optional, Dict, List
 import logging
 import os
+from abc import ABCMeta, abstractmethod
+from datetime import datetime
+from typing import Any
+
+from butler.core.hybrid_link import HybridLinkClient
 from butler.data_storage import DataStorageManager
 from package.core_utils.log_manager import LogManager
-from butler.core.hybrid_link import HybridLinkClient
+
 
 class PluginResult:
     def __init__(self):
@@ -27,10 +29,18 @@ class PluginResult:
         self.additional_data = {}
         # Timestamp of completion
         self.timestamp = datetime.now()
-        
+
     @staticmethod
-    def new(result: Any, need_call_brain: bool = False, success: bool = True, error_message: str = None,
-            execution_time: float = None, metadata: dict = None, status: str = None, additional_data: dict = None):
+    def new(
+        result: Any,
+        need_call_brain: bool = False,
+        success: bool = True,
+        error_message: str = None,
+        execution_time: float = None,
+        metadata: dict = None,
+        status: str = None,
+        additional_data: dict = None,
+    ):
         r = PluginResult()
         r.result = result
         r.need_call_brain = need_call_brain
@@ -42,7 +52,7 @@ class PluginResult:
         r.additional_data = additional_data if additional_data else {}
         r.timestamp = datetime.now()
         return r
-        
+
     def is_success(self):
         return self.success
 
@@ -56,22 +66,25 @@ class PluginResult:
         return self.metadata.get(key)
 
     def __str__(self):
-        return (f"PluginResult(result={self.result}, need_call_brain={self.need_call_brain}, "
-                f"success={self.success}, error_message={self.error_message}, execution_time={self.execution_time}, "
-                f"metadata={self.metadata}, status={self.status}, additional_data={self.additional_data})")
+        return (
+            f"PluginResult(result={self.result}, need_call_brain={self.need_call_brain}, "
+            f"success={self.success}, error_message={self.error_message}, execution_time={self.execution_time}, "
+            f"metadata={self.metadata}, status={self.status}, additional_data={self.additional_data})"
+        )
+
 
 class AbstractPlugin(metaclass=ABCMeta):
     def __init__(self):
-        self.data_storage: Optional[DataStorageManager] = None
+        self.data_storage: DataStorageManager | None = None
         self.logger = LogManager.get_logger(self.__class__.__name__)
-        self._hybrid_clients: Dict[str, HybridLinkClient] = {}
+        self._hybrid_clients: dict[str, HybridLinkClient] = {}
 
     def get_root_dir(self) -> str:
         """Returns the project root directory."""
         # plugin/plugin_interface.py -> plugin -> project_root
         return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-    def get_hybrid_client(self, module_name: str) -> Optional[HybridLinkClient]:
+    def get_hybrid_client(self, module_name: str) -> HybridLinkClient | None:
         """
         Returns a HybridLinkClient for the specified native module.
         Automatically resolves the executable path based on the module's manifest.json.
@@ -88,7 +101,8 @@ class AbstractPlugin(metaclass=ABCMeta):
 
         try:
             import json
-            with open(manifest_path, 'r', encoding='utf-8') as f:
+
+            with open(manifest_path, encoding="utf-8") as f:
                 manifest = json.load(f)
 
             executable_rel_path = manifest.get("executable")
@@ -120,6 +134,7 @@ class AbstractPlugin(metaclass=ABCMeta):
         build_sh = os.path.join(module_dir, "build.sh")
 
         import subprocess
+
         if os.path.exists(build_sh):
             try:
                 self.logger.info(f"Running build.sh for {module_name}...")
@@ -131,7 +146,8 @@ class AbstractPlugin(metaclass=ABCMeta):
             manifest_path = os.path.join(module_dir, "manifest.json")
             try:
                 import json
-                with open(manifest_path, 'r', encoding='utf-8') as f:
+
+                with open(manifest_path, encoding="utf-8") as f:
                     manifest = json.load(f)
                 build_cmd = manifest.get("build")
                 if build_cmd:
@@ -165,13 +181,13 @@ class AbstractPlugin(metaclass=ABCMeta):
         """Brief description of the plugin."""
         return ""
 
-    def get_parameters(self) -> Dict[str, str]:
+    def get_parameters(self) -> dict[str, str]:
         """Description of the parameters this plugin accepts."""
         return {}
 
     def on_startup(self):
-        """Called when the plugin system starts up."""
-        pass
+        """Called when the plugin system starts up.（默认不做事；插件按需覆写。）"""
+        return None
 
     def on_shutdown(self):
         """Called when the plugin system shuts down."""
@@ -180,13 +196,13 @@ class AbstractPlugin(metaclass=ABCMeta):
             client.stop()
 
     def on_pause(self):
-        """Called when the plugin is paused."""
-        pass
+        """Called when the plugin is paused.（默认不做事；插件按需覆写。）"""
+        return None
 
     def on_resume(self):
-        """Called when the plugin is resumed."""
-        pass
-        
+        """Called when the plugin is resumed.（默认不做事；插件按需覆写。）"""
+        return None
+
     @abstractmethod
     def run(self, command: str, args: dict) -> PluginResult:
         """Main execution entry point for the plugin."""
@@ -197,17 +213,17 @@ class AbstractPlugin(metaclass=ABCMeta):
         return None
 
     def cleanup(self):
-        """Perform cleanup before unloading."""
-        pass
+        """Perform cleanup before unloading.（默认不做事，插件按需覆写。）"""
+        return None
 
     def status(self) -> Any:
         """Return the current status of the plugin."""
         return "running"
 
-    def get_commands(self) -> List[str]:
+    def get_commands(self) -> list[str]:
         """Returns a list of commands that this plugin can handle."""
         return []
 
     def get_match_type(self) -> str:
         """Returns the match type for the commands: 'exact', 'prefix', or 'contains'."""
-        return 'contains'
+        return "contains"

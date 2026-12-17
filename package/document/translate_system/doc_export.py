@@ -18,20 +18,21 @@
 
 from __future__ import annotations
 
+import contextlib
 import posixpath
 import re
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, List, Optional, Tuple
 
 # 进度回调：progress_cb(done, total)
-ProgressCb = Optional[Callable[[int, int], None]]
+ProgressCb = Callable[[int, int], None] | None
 
 # 译文样式常量
-TRANS_COLOR = (0.4, 0.4, 0.4)   # 浅灰 #666
-TRANS_SCALE = 0.8               # 译文字号 = 原文的 0.8 倍
-TRANS_GAP = 2.0                 # 原文与译文的间距（PDF）
-PARA_GAP = 6.0                  # 段落之间的间距（PDF）
-PAGE_MARGIN = 36.0              # 页边距（PDF 重排版）
+TRANS_COLOR = (0.4, 0.4, 0.4)  # 浅灰 #666
+TRANS_SCALE = 0.8  # 译文字号 = 原文的 0.8 倍
+TRANS_GAP = 2.0  # 原文与译文的间距（PDF）
+PARA_GAP = 6.0  # 段落之间的间距（PDF）
+PAGE_MARGIN = 36.0  # 页边距（PDF 重排版）
 
 # 双语 HTML / EPUB 的 CSS（写进 epub stylesheet / html <style>）
 BT_CSS = (
@@ -48,44 +49,57 @@ BT_CSS = (
 )
 
 # HTML 里参与双语交错的块级标签
-BLOCK_TAGS = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "li",
-              "blockquote", "dd", "figcaption", "summary"]
+BLOCK_TAGS = [
+    "p",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "li",
+    "blockquote",
+    "dd",
+    "figcaption",
+    "summary",
+]
 # 这些标签内部不翻译
 SKIP_TAGS = {"script", "style", "noscript", "template", "textarea", "pre", "code"}
 
 
 # ---------- 可选依赖惰性导入 ----------
 
+
 def _import_pymupdf():
     """惰性导入 pymupdf，未安装时抛出带说明的 RuntimeError。"""
     try:
         import pymupdf as fitz  # 新版包名
+
         return fitz
     except ImportError:
         pass
     try:
         import fitz  # 旧版包名
+
         return fitz
     except ImportError as e:
-        raise RuntimeError(
-            "导出双语 PDF 需要 pymupdf，请先安装：pip install pymupdf"
-        ) from e
+        raise RuntimeError("导出双语 PDF 需要 pymupdf，请先安装：pip install pymupdf") from e
 
 
 def _import_ebooklib():
     try:
-        from ebooklib import epub
         import ebooklib
+        from ebooklib import epub
+
         return epub, ebooklib
     except ImportError as e:
-        raise RuntimeError(
-            "导出双语 EPUB 需要 ebooklib，请先安装：pip install ebooklib"
-        ) from e
+        raise RuntimeError("导出双语 EPUB 需要 ebooklib，请先安装：pip install ebooklib") from e
 
 
 def _import_bs4():
     try:
         from bs4 import BeautifulSoup
+
         return BeautifulSoup
     except ImportError as e:
         raise RuntimeError(
@@ -94,6 +108,7 @@ def _import_bs4():
 
 
 # ---------- 翻译适配 ----------
+
 
 def _call_translate(engine, text: str, to: str, use_context: bool = False) -> str:
     """调用 engine.translate，对不同签名的 mock engine 保持兼容。"""
@@ -109,8 +124,14 @@ def _call_translate(engine, text: str, to: str, use_context: bool = False) -> st
 class _Translator:
     """统一的段落翻译器：包一层 engine，提供进度回调与空段跳过。"""
 
-    def __init__(self, engine, target_lang: str, source_lang: str = "auto",
-                 use_context: bool = False, progress_cb: ProgressCb = None):
+    def __init__(
+        self,
+        engine,
+        target_lang: str,
+        source_lang: str = "auto",
+        use_context: bool = False,
+        progress_cb: ProgressCb = None,
+    ):
         self.engine = engine
         self.target_lang = target_lang
         self.source_lang = source_lang
@@ -128,10 +149,8 @@ class _Translator:
             result = _call_translate(self.engine, text, self.target_lang, self.use_context)
         self._done += 1
         if self.progress_cb:
-            try:
+            with contextlib.suppress(Exception):  # 进度回调失败不影响翻译
                 self.progress_cb(self._done, self._total)
-            except Exception:  # noqa: BLE001
-                pass
         return result
 
 
@@ -139,10 +158,12 @@ def _get_engine(engine=None):
     if engine is not None:
         return engine
     from . import get_default_system
+
     return get_default_system()
 
 
 # ---------- 统一入口 ----------
+
 
 def export_bilingual(
     input_path: str,
@@ -175,8 +196,13 @@ def export_bilingual(
     elif ext in (".html", ".htm"):
         html = src.read_text(encoding="utf-8", errors="replace")
         out_html = export_bilingual_html(
-            html, target_lang, source_lang, engine=engine,
-            progress_cb=progress_cb, use_context=use_context)
+            html,
+            target_lang,
+            source_lang,
+            engine=engine,
+            progress_cb=progress_cb,
+            use_context=use_context,
+        )
         dst.write_text(out_html, encoding="utf-8")
     elif ext in (".md", ".markdown"):
         _export_markdown(src, dst, translator)
@@ -190,7 +216,8 @@ def export_bilingual(
 
 # ---------- 双语 TXT / Markdown ----------
 
-def _split_paragraphs(text: str) -> List[str]:
+
+def _split_paragraphs(text: str) -> list[str]:
     """按空行切段，保留非空段落原文。"""
     return [p for p in re.split(r"\n\s*\n", text) if p.strip()]
 
@@ -200,7 +227,7 @@ def _export_txt(src: Path, dst: Path, translator: _Translator) -> None:
     text = src.read_text(encoding="utf-8", errors="replace")
     paragraphs = _split_paragraphs(text)
     translator.set_total(len(paragraphs))
-    out: List[str] = []
+    out: list[str] = []
     for para in paragraphs:
         source = para.strip()
         trans = translator.translate(source)
@@ -240,8 +267,8 @@ def _export_markdown(src: Path, dst: Path, translator: _Translator) -> None:
         seg_count += 1
     translator.set_total(max(seg_count, 1))
 
-    out: List[str] = []
-    para_buf: List[str] = []
+    out: list[str] = []
+    para_buf: list[str] = []
     in_fence = False
 
     def flush_para() -> None:
@@ -293,7 +320,8 @@ def _export_markdown(src: Path, dst: Path, translator: _Translator) -> None:
 
 # ---------- 双语 SRT / VTT ----------
 
-def _parse_subtitles(content: str, fmt: str) -> Tuple[Optional[str], List[dict]]:
+
+def _parse_subtitles(content: str, fmt: str) -> tuple[str | None, list[dict]]:
     """解析字幕，返回 (WEBVTT 头, cue 列表)。
 
     cue 结构：{"cue_id": str|None, "timing": str, "text_lines": [..]}
@@ -301,8 +329,8 @@ def _parse_subtitles(content: str, fmt: str) -> Tuple[Optional[str], List[dict]]
     """
     content = content.replace("\r\n", "\n").replace("\r", "\n")
     blocks = re.split(r"\n\s*\n", content.strip())
-    header: Optional[str] = None
-    cues: List[dict] = []
+    header: str | None = None
+    cues: list[dict] = []
     if fmt == "vtt" and blocks and blocks[0].startswith("WEBVTT"):
         header = blocks[0]
         blocks = blocks[1:]
@@ -310,8 +338,8 @@ def _parse_subtitles(content: str, fmt: str) -> Tuple[Optional[str], List[dict]]
         if not block.strip():
             continue
         lines = block.split("\n")
-        cue_id: Optional[str] = None
-        timing: Optional[str] = None
+        cue_id: str | None = None
+        timing: str | None = None
         text_start = 0
         if "-->" in lines[0]:
             timing = lines[0]
@@ -324,11 +352,13 @@ def _parse_subtitles(content: str, fmt: str) -> Tuple[Optional[str], List[dict]]
             # NOTE / STYLE / 注释块：原样保留
             cues.append({"verbatim": block})
             continue
-        cues.append({
-            "cue_id": cue_id,
-            "timing": timing,  # 时间轴行完全不动（含 VTT cue 设置）
-            "text_lines": lines[text_start:],
-        })
+        cues.append(
+            {
+                "cue_id": cue_id,
+                "timing": timing,  # 时间轴行完全不动（含 VTT cue 设置）
+                "text_lines": lines[text_start:],
+            }
+        )
     return header, cues
 
 
@@ -340,7 +370,7 @@ def _export_subtitle(src: Path, dst: Path, translator: _Translator, fmt: str) ->
     real_cues = [c for c in cues if "verbatim" not in c]
     translator.set_total(len(real_cues))
 
-    out_blocks: List[str] = []
+    out_blocks: list[str] = []
     if header:
         out_blocks.append(header)
 
@@ -350,7 +380,7 @@ def _export_subtitle(src: Path, dst: Path, translator: _Translator, fmt: str) ->
             continue
         source_text = "\n".join(cue["text_lines"]).strip()
         trans = translator.translate(source_text)
-        block_lines: List[str] = []
+        block_lines: list[str] = []
         if cue["cue_id"] is not None:
             block_lines.append(cue["cue_id"])
         block_lines.append(cue["timing"])
@@ -363,6 +393,7 @@ def _export_subtitle(src: Path, dst: Path, translator: _Translator, fmt: str) ->
 
 
 # ---------- 双语 HTML / EPUB（共享 DOM 交错逻辑） ----------
+
 
 def _is_skipped(tag) -> bool:
     """判断该标签是否应跳过翻译（代码/脚本内，或已是译文）。"""
@@ -402,14 +433,13 @@ def _bilingualize_soup(soup, translator: _Translator, li_inline: bool = True):
     return soup
 
 
-def _ensure_bt_style(soup, href: Optional[str] = None) -> None:
+def _ensure_bt_style(soup, href: str | None = None) -> None:
     """确保 <head> 里有双语样式：href 给定时用 <link>（EPUB 共享 stylesheet）。"""
     head = soup.head
     if head is None:
         return
     if href:
-        link = soup.new_tag("link", attrs={
-            "rel": "stylesheet", "type": "text/css", "href": href})
+        link = soup.new_tag("link", attrs={"rel": "stylesheet", "type": "text/css", "href": href})
         head.append(link)
     else:
         style = soup.new_tag("style")
@@ -418,7 +448,7 @@ def _ensure_bt_style(soup, href: Optional[str] = None) -> None:
 
 
 _HTML_SKELETON = (
-    "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n"
+    '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n'
     "<title>{title}</title>\n</head>\n<body>\n{body}\n</body>\n</html>\n"
 )
 
@@ -441,8 +471,7 @@ def export_bilingual_html(
         soup = BeautifulSoup(html_str, "html.parser")
     else:
         # 片段：补一个最小骨架，保证双击可直接打开
-        soup = BeautifulSoup(
-            _HTML_SKELETON.format(title="双语对照", body=html_str), "html.parser")
+        soup = BeautifulSoup(_HTML_SKELETON.format(title="双语对照", body=html_str), "html.parser")
 
     # 去掉脚本/样式干扰（保留 <style> 以便原有样式生效）
     for tag in soup.find_all(["script", "noscript", "template", "textarea"]):
@@ -455,13 +484,17 @@ def export_bilingual_html(
 
 # ---------- 双语 EPUB ----------
 
+
 def _export_epub(src: Path, dst: Path, translator: _Translator) -> None:
     """双语 EPUB：保留原结构（目录 / 封面 / spine / metadata），内容交错。"""
     epub, ebooklib = _import_ebooklib()
     BeautifulSoup = _import_bs4()
 
-    book = epub.read_epub(str(src), {"ignore_ncx": False}) if _supports_read_options() \
+    book = (
+        epub.read_epub(str(src), {"ignore_ncx": False})
+        if _supports_read_options()
         else epub.read_epub(str(src))
+    )
 
     # 共享 stylesheet（写进 epub 的 css 文件，逐文档 <link> 引用）
     style_item = epub.EpubItem(
@@ -495,13 +528,16 @@ def _export_epub(src: Path, dst: Path, translator: _Translator) -> None:
 def _supports_read_options() -> bool:
     try:
         import inspect
+
         from ebooklib import epub
+
         return "options" in inspect.signature(epub.read_epub).parameters
     except Exception:  # noqa: BLE001
         return False
 
 
 # ---------- 双语 PDF（pymupdf 重排版） ----------
+
 
 def _pick_font(text: str) -> str:
     """按字符集选择内置字体（原文/译文通用）。"""
@@ -533,10 +569,11 @@ class _FontMetrics:
             return len(text) * fontsize * 0.5
 
 
-def _wrap_text(text: str, fontname: str, fontsize: float,
-               max_width: float, metrics: _FontMetrics) -> List[str]:
+def _wrap_text(
+    text: str, fontname: str, fontsize: float, max_width: float, metrics: _FontMetrics
+) -> list[str]:
     """按可用宽度折行（拉丁按词、CJK 按字）。"""
-    lines: List[str] = []
+    lines: list[str] = []
     for para in text.split("\n"):
         if not para:
             lines.append("")
@@ -549,7 +586,7 @@ def _wrap_text(text: str, fontname: str, fontsize: float,
                 cut = cur.rfind(" ")
                 if cut > 0 and not re.search(r"[\u4e00-\u9fff]", para):
                     lines.append(cur[:cut])
-                    cur = cur[cut + 1:] + ch
+                    cur = cur[cut + 1 :] + ch
                 else:
                     lines.append(cur)
                     cur = ch
@@ -597,15 +634,16 @@ def _export_pdf(src: Path, dst: Path, translator: _Translator) -> None:
     for page in src_doc:
         blocks = sorted(
             page.get_text("dict").get("blocks", []),
-            key=lambda b: (round(b.get("bbox", (0, 0, 0, 0))[1], 1),
-                           b.get("bbox", (0, 0, 0, 0))[0]),
+            key=lambda b: (
+                round(b.get("bbox", (0, 0, 0, 0))[1], 1),
+                b.get("bbox", (0, 0, 0, 0))[0],
+            ),
         )
         page_blocks.append(blocks)
-        total += sum(1 for b in blocks
-                     if b.get("type") == 0 and _block_text(b).strip())
+        total += sum(1 for b in blocks if b.get("type") == 0 and _block_text(b).strip())
     translator.set_total(total)
 
-    for page, blocks in zip(src_doc, page_blocks):
+    for page, blocks in zip(src_doc, page_blocks, strict=False):
         page_w, page_h = page.rect.width, page.rect.height
         layout = _PdfLayout(out_doc, page_w, page_h)
 
@@ -620,8 +658,8 @@ def _export_pdf(src: Path, dst: Path, translator: _Translator) -> None:
                 img_h = y1 - y0
                 layout.ensure(img_h)
                 layout.page.insert_image(
-                    fitz.Rect(x0, layout.y, x0 + block_w, layout.y + img_h),
-                    stream=block["image"])
+                    fitz.Rect(x0, layout.y, x0 + block_w, layout.y + img_h), stream=block["image"]
+                )
                 layout.y += img_h + PARA_GAP
                 continue
 
@@ -640,13 +678,15 @@ def _export_pdf(src: Path, dst: Path, translator: _Translator) -> None:
                     continue
                 size = max(s.get("size", 11.0) for s in spans)
                 origin_y = spans[0].get("origin", (x0, y0))[1]
-                line_infos.append({
-                    "text": line_text,
-                    "size": size,
-                    "x": line.get("bbox", (x0, 0, 0, 0))[0],
-                    "origin_y": origin_y,
-                    "font": _pick_font(line_text),
-                })
+                line_infos.append(
+                    {
+                        "text": line_text,
+                        "size": size,
+                        "x": line.get("bbox", (x0, 0, 0, 0))[0],
+                        "origin_y": origin_y,
+                        "font": _pick_font(line_text),
+                    }
+                )
             if not line_infos:
                 continue
 
@@ -656,10 +696,13 @@ def _export_pdf(src: Path, dst: Path, translator: _Translator) -> None:
             trans_text = translator.translate(text)
             # 译文字体按译文内容选（zh-CN 等语言代码本身不含 CJK 字符）
             trans_font = _pick_font(trans_text if trans_text.strip() else translator.target_lang)
-            trans_lines = _wrap_text(trans_text, trans_font, trans_size, max_w, metrics) \
-                if trans_text.strip() else []
+            trans_lines = (
+                _wrap_text(trans_text, trans_font, trans_size, max_w, metrics)
+                if trans_text.strip()
+                else []
+            )
             line_h = trans_size * 1.35
-            h_trans = len(trans_lines) * line_h
+            len(trans_lines) * line_h
 
             # 原文块 + 译文至少首行尽量同页
             layout.ensure(h_orig + (line_h if trans_lines else 0.0))
@@ -671,8 +714,12 @@ def _export_pdf(src: Path, dst: Path, translator: _Translator) -> None:
                     layout.new_page()
                     baseline = layout.y + (li["origin_y"] - y0)
                 layout.page.insert_text(
-                    (li["x"], baseline), li["text"],
-                    fontname=li["font"], fontsize=li["size"], color=(0, 0, 0))
+                    (li["x"], baseline),
+                    li["text"],
+                    fontname=li["font"],
+                    fontsize=li["size"],
+                    color=(0, 0, 0),
+                )
             layout.y += h_orig + TRANS_GAP
 
             # ---- 写译文（0.8 倍、浅灰、同 x；溢出流到下一页） ----
@@ -681,8 +728,8 @@ def _export_pdf(src: Path, dst: Path, translator: _Translator) -> None:
                     layout.new_page()
                 baseline = layout.y + trans_size * 0.95
                 layout.page.insert_text(
-                    (x0, baseline), tl,
-                    fontname=trans_font, fontsize=trans_size, color=TRANS_COLOR)
+                    (x0, baseline), tl, fontname=trans_font, fontsize=trans_size, color=TRANS_COLOR
+                )
                 layout.y += line_h
             layout.y += PARA_GAP
 

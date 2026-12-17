@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """任务规划器 — 用真实 LLM 把目标拆成可执行的工具步骤。
 
 注意：``Agent.run_task`` 现在直接驱动 ``AgentRuntime`` 的 tool calling 循环，
@@ -11,7 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +23,7 @@ class Planner:
         self.use_mock = bool(use_mock)
         self._llm_call_handler = llm_call_handler
 
-    def create_plan(self, task_input: str, tools: Optional[List[dict]] = None) -> List[Dict[str, Any]]:
+    def create_plan(self, task_input: str, tools: list[dict] | None = None) -> list[dict[str, Any]]:
         """生成步骤清单。"""
         if self.use_mock:
             return self._single_step(task_input, reason="已禁用 LLM 规划")
@@ -36,7 +35,7 @@ class Planner:
             return self._single_step(task_input, reason=str(exc))
 
     @staticmethod
-    def _single_step(task_input: str, reason: str) -> List[Dict[str, Any]]:
+    def _single_step(task_input: str, reason: str) -> list[dict[str, Any]]:
         """诚实的兜底：一步，交给 Agent 循环自主决定用哪个工具。"""
         return [
             {
@@ -47,7 +46,7 @@ class Planner:
             }
         ]
 
-    def _create_llm_plan(self, task_input: str, tools: List[dict]) -> List[Dict[str, Any]]:
+    def _create_llm_plan(self, task_input: str, tools: list[dict]) -> list[dict[str, Any]]:
         """调用 LLM 生成 JSON 步骤列表，并校验 action 是否真实存在。"""
         from butler.core.llm_providers import chat_completions, resolve_llm_config
 

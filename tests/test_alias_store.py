@@ -1,7 +1,4 @@
-# -*- coding: utf-8 -*-
 """别名层测试：中文显示名 / 英文真实名映射 + 命名策略。"""
-
-import sqlite3
 
 import pytest
 
@@ -16,6 +13,7 @@ def store(tmp_path):
 
 # ---------- AliasStore ----------
 
+
 def test_set_get_roundtrip(store):
     store.set_alias("data/docs", "文档")
     record = store.get("data/docs")
@@ -23,7 +21,7 @@ def test_set_get_roundtrip(store):
 
 
 def test_resolve_display_fallback(store):
-    assert store.resolve_display("data/docs", "docs") == "docs"   # 无别名回退原名
+    assert store.resolve_display("data/docs", "docs") == "docs"  # 无别名回退原名
     store.set_alias("data/docs", "文档")
     assert store.resolve_display("data/docs", "docs") == "文档"
 
@@ -52,7 +50,8 @@ def test_persistence_across_instances(tmp_path):
 
 def test_find_by_display_disambiguation(store, tmp_path):
     d1, d2 = tmp_path / "a", tmp_path / "b"
-    d1.mkdir(); d2.mkdir()
+    d1.mkdir()
+    d2.mkdir()
     store.set_alias(str(d1 / "x"), "同名")
     store.set_alias(str(d2 / "x"), "同名")
     assert len(store.find_by_display("同名")) == 2
@@ -62,7 +61,7 @@ def test_find_by_display_disambiguation(store, tmp_path):
 def test_batch_suggest_and_apply(store, tmp_path):
     (tmp_path / "data_backup.zip").write_bytes(b"x")
     (tmp_path / "meeting_notes.txt").write_text("x")
-    (tmp_path / "zzqqxx.unknown").write_text("x")   # 无法翻译 → 不建议
+    (tmp_path / "zzqqxx.unknown").write_text("x")  # 无法翻译 → 不建议
 
     suggestions = store.batch_suggest(str(tmp_path))
     names = {s["real_name"]: s["suggested"] for s in suggestions}
@@ -81,6 +80,7 @@ def test_empty_display_name_rejected(store):
 
 
 # ---------- naming_policy ----------
+
 
 def test_make_real_name_chinese_is_ascii():
     name = make_real_name("周报.docx")

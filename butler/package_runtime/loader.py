@@ -1,19 +1,21 @@
-# -*- coding: utf-8 -*-
-import os
-import sys
-import json
+import contextlib
 import importlib.util
+import json
 import shutil
+import sys
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import Any
+
 from butler.package_runtime.manifest import PackageManifest
 from butler.package_runtime.registry import PackageRegistry
+
 
 class PackageLoader:
     """
     负责 AI 技能和数字员工包的安装、动态热加载和卸载管理。
     所有包被保存在本地磁盘目录 `butler/data/installed_packages/` 中。
     """
+
     def __init__(self, storage_dir: str = None, db_path: str = None):
         current_dir = Path(__file__).resolve().parent
 
@@ -43,9 +45,11 @@ class PackageLoader:
                 "type": "agent",
                 "permissions": ["filesystem.read", "network"],
                 "entry": "main.py",
-                "dependencies": {}
+                "dependencies": {},
             }
-            (demo_agent_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+            (demo_agent_dir / "manifest.json").write_text(
+                json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
 
             entry_code = """# -*- coding: utf-8 -*-
 def run(input_data=None, **kwargs):
@@ -69,9 +73,11 @@ def run(input_data=None, **kwargs):
                 "type": "skill",
                 "permissions": ["network"],
                 "entry": "main.py",
-                "dependencies": {}
+                "dependencies": {},
             }
-            (email_reader_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+            (email_reader_dir / "manifest.json").write_text(
+                json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
 
             entry_code = """# -*- coding: utf-8 -*-
 def run(input_data=None, **kwargs):
@@ -143,13 +149,11 @@ def run(input_data=None, **kwargs):
         """
         target_dir = self.storage_dir / name
         if target_dir.exists():
-            try:
+            with contextlib.suppress(Exception):
                 shutil.rmtree(target_dir)
-            except Exception:
-                pass
         return self.registry.unregister(name)
 
-    def get_manifest(self, name: str) -> Optional[PackageManifest]:
+    def get_manifest(self, name: str) -> PackageManifest | None:
         """
         读取并加载包配置。
         """
@@ -190,6 +194,8 @@ def run(input_data=None, **kwargs):
 
         # 调用模块中的 run 入口函数
         if not hasattr(module, "run"):
-            raise AttributeError(f"模块 '{module_name}' 必须定义 'run(input_data=None, **kwargs)' 接口。")
+            raise AttributeError(
+                f"模块 '{module_name}' 必须定义 'run(input_data=None, **kwargs)' 接口。"
+            )
 
         return module.run(input_data, **kwargs)

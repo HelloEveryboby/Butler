@@ -1,12 +1,15 @@
 import os
-import pandas as pd
-from docx import Document
-from pypdf import PdfReader, PdfWriter
-from package.core_utils.log_manager import LogManager
 import platform
 import subprocess
 
+import pandas as pd
+from docx import Document
+from pypdf import PdfReader, PdfWriter
+
+from package.core_utils.log_manager import LogManager
+
 logger = LogManager.get_logger(__name__)
+
 
 def open_in_native_app(file_path):
     """Opens a file in its default application."""
@@ -15,26 +18,24 @@ def open_in_native_app(file_path):
         return False
 
     try:
-        if platform.system() == 'Windows':
+        if platform.system() == "Windows":
             os.startfile(file_path)
-        elif platform.system() == 'Darwin':
-            subprocess.run(['open', file_path], shell=False)
+        elif platform.system() == "Darwin":
+            subprocess.run(["open", file_path], shell=False)
         else:
-            subprocess.run(['xdg-open', file_path], shell=False)
+            subprocess.run(["xdg-open", file_path], shell=False)
         return True
     except Exception as e:
         logger.error(f"Error opening file {file_path}: {e}")
         return False
+
 
 class OfficeAutomator:
     @staticmethod
     def create_excel_report(data, output_path, sheet_name="Report"):
         """Creates an Excel report from a list of dicts or a DataFrame."""
         try:
-            if isinstance(data, pd.DataFrame):
-                df = data
-            else:
-                df = pd.DataFrame(data)
+            df = data if isinstance(data, pd.DataFrame) else pd.DataFrame(data)
 
             df.to_excel(output_path, index=False, sheet_name=sheet_name)
             logger.info(f"Excel report created at {output_path}")
@@ -75,6 +76,7 @@ class OfficeAutomator:
         """Creates a simple PDF document with the given content."""
         try:
             from fpdf import FPDF
+
             pdf = FPDF()
             pdf.add_page()
             pdf.set_font("Helvetica", size=12)
@@ -123,5 +125,6 @@ class OfficeAutomator:
         except Exception as e:
             logger.error(f"Failed to fill PDF: {e}")
             return False
+
 
 automator = OfficeAutomator()

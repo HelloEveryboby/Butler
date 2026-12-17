@@ -9,23 +9,19 @@ Butler 语音服务 — 多引擎架构（原生设备 + 厂商 API + 本地模�
 录音层统一使用 sounddevice / pyaudio，不再依赖 Picovoice。
 """
 
-import os
-import sys
-import time
-import json
-import threading
-import tempfile
-import wave
-import struct
 import io
+import os
 import platform
-import subprocess
-import shutil
-from typing import Optional, Callable, Dict, Any, List
-from dotenv import load_dotenv
-from package.core_utils.log_manager import LogManager
-from package.core_utils.config_loader import config_loader
+import struct
+import tempfile
+import threading
+import time
+import wave
+from collections.abc import Callable
+
 from butler.core.asset_loader import asset_loader
+from package.core_utils.config_loader import config_loader
+from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger(__name__)
 
@@ -41,8 +37,9 @@ def detect_and_configure_gpu_device() -> str:
     """检测 CUDA 可用性，显存不足自动降级到 CPU。"""
     try:
         import torch
+
         if torch.cuda.is_available():
-            vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
+            vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
             logger.info(f"[GPU] CUDA available. VRAM: {vram_gb:.2f} GB")
             if vram_gb >= 6.0:
                 return "cuda"
@@ -75,19 +72,25 @@ class AudioRecorder:
         devices = []
         try:
             import sounddevice as sd
+
             for i, d in enumerate(sd.query_devices()):
                 if d["max_input_channels"] > 0:
-                    devices.append({"index": i, "name": d["name"], "channels": d["max_input_channels"]})
+                    devices.append(
+                        {"index": i, "name": d["name"], "channels": d["max_input_channels"]}
+                    )
         except ImportError:
             pass
         if not devices:
             try:
                 import pyaudio
+
                 p = pyaudio.PyAudio()
                 for i in range(p.get_device_count()):
                     info = p.get_device_info_by_index(i)
                     if info["maxInputChannels"] > 0:
-                        devices.append({"index": i, "name": info["name"], "channels": info["maxInputChannels"]})
+                        devices.append(
+                            {"index": i, "name": info["name"], "channels": info["maxInputChannels"]}
+                        )
                 p.terminate()
             except ImportError:
                 pass
@@ -98,8 +101,9 @@ class AudioRecorder:
         return len(AudioRecorder.list_devices()) > 0
 
     @staticmethod
-    def record(is_listening_fn: Callable[[], bool] = lambda: True,
-               on_start: Callable = None) -> bytes | None:
+    def record(
+        is_listening_fn: Callable[[], bool] = lambda: True, on_start: Callable = None
+    ) -> bytes | None:
         audio_data = AudioRecorder._record_sounddevice(is_listening_fn, on_start)
         if audio_data is None:
             audio_data = AudioRecorder._record_pyaudio(is_listening_fn, on_start)
@@ -111,8 +115,8 @@ class AudioRecorder:
     @staticmethod
     def _record_sounddevice(is_listening_fn, on_start) -> list | None:
         try:
+            import numpy as np  # noqa: F401 - 与 sounddevice 一起作为录音依赖探测
             import sounddevice as sd
-            import numpy as np
         except ImportError:
             return None
         try:
@@ -126,7 +130,7 @@ class AudioRecorder:
                     raise sd.CallbackStop()
                 frames_chunk = indata[:, 0].tolist()
                 frames.extend(frames_chunk)
-                rms = (sum(f ** 2 for f in frames_chunk) / len(frames_chunk)) ** 0.5
+                rms = (sum(f**2 for f in frames_chunk) / len(frames_chunk)) ** 0.5
                 if not started and rms > AudioRecorder.SILENCE_THRESHOLD:
                     started = True
                     if on_start:
@@ -140,7 +144,7 @@ class AudioRecorder:
             with sd.InputStream(
                 samplerate=AudioRecorder.SAMPLE_RATE,
                 channels=AudioRecorder.CHANNELS,
-                dtype='int16',
+                dtype="int16",
                 blocksize=512,
                 callback=callback,
             ):
@@ -178,9 +182,9 @@ class AudioRecorder:
                 if not is_listening_fn():
                     break
                 data = stream.read(512, exception_on_overflow=False)
-                frame = struct.unpack('<' + 'h' * (len(data) // 2), data)
+                frame = struct.unpack("<" + "h" * (len(data) // 2), data)
                 audio_data.extend(frame)
-                rms = (sum(f ** 2 for f in frame) / len(frame)) ** 0.5
+                rms = (sum(f**2 for f in frame) / len(frame)) ** 0.5
                 if not started and rms > AudioRecorder.SILENCE_THRESHOLD:
                     started = True
                     if on_start:
@@ -203,11 +207,11 @@ class AudioRecorder:
     @staticmethod
     def _to_wav(audio_data: list) -> bytes:
         buf = io.BytesIO()
-        with wave.open(buf, 'wb') as wf:
+        with wave.open(buf, "wb") as wf:
             wf.setnchannels(AudioRecorder.CHANNELS)
             wf.setsampwidth(2)
             wf.setframerate(AudioRecorder.SAMPLE_RATE)
-            wf.writeframes(struct.pack('<' + 'h' * len(audio_data), *audio_data))
+            wf.writeframes(struct.pack("<" + "h" * len(audio_data), *audio_data))
         return buf.getvalue()
 
 
@@ -247,14 +251,15 @@ def _get_native_tts_engine():
     """获取原生 TTS 引擎（pyttsx3），失败返回 None。"""
     try:
         import pyttsx3
+
         engine = pyttsx3.init()
-        voices = engine.getProperty('voices')
+        voices = engine.getProperty("voices")
         for v in voices:
-            if 'chinese' in v.name.lower() or 'zh' in v.id.lower():
-                engine.setProperty('voice', v.id)
+            if "chinese" in v.name.lower() or "zh" in v.id.lower():
+                engine.setProperty("voice", v.id)
                 break
-        engine.setProperty('rate', 180)
-        engine.setProperty('volume', 0.9)
+        engine.setProperty("rate", 180)
+        engine.setProperty("volume", 0.9)
         return engine
     except Exception as e:
         logger.debug(f"原生 TTS (pyttsx3) 不可用: {e}")
@@ -287,7 +292,7 @@ class NativeVoiceEngine(VoiceEngine):
     category = "native"
 
     def __init__(self):
-        self._sr = None          # speech_recognition 库
+        self._sr = None  # speech_recognition 库
         self._tts_engine = None  # pyttsx3
         self._sapi_available = False
         self._available = False
@@ -297,11 +302,14 @@ class NativeVoiceEngine(VoiceEngine):
         # STT: speech_recognition 库（跨平台音频采集 + 多后端识别）
         try:
             import speech_recognition as sr
+
             self._sr = sr
             self._available = True
             logger.info(f"[Voice:native] speech_recognition 就绪 ({PLATFORM})")
         except ImportError:
-            logger.warning("[Voice:native] speech_recognition 未安装: pip install SpeechRecognition")
+            logger.warning(
+                "[Voice:native] speech_recognition 未安装: pip install SpeechRecognition"
+            )
 
         # Windows SAPI 原生 STT 检测（通过 win32com）
         if PLATFORM == "Windows":
@@ -317,6 +325,7 @@ class NativeVoiceEngine(VoiceEngine):
         """检测 Windows SAPI 是否可用。"""
         try:
             import win32com.client
+
             win32com.client.Dispatch("SAPI.SpVoice")
             return True
         except Exception:
@@ -335,7 +344,7 @@ class NativeVoiceEngine(VoiceEngine):
             return ""
         try:
             recognizer = self._sr.Recognizer()
-            with tempfile.NamedTemporaryFile(delete=False, suffix='.wav') as f:
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as f:
                 f.write(wav_data)
                 temp_path = f.name
 
@@ -360,10 +369,9 @@ class NativeVoiceEngine(VoiceEngine):
             logger.error(f"[Voice:native] STT 错误: {e}")
             return ""
 
-    def _get_stt_backends(self) -> List[tuple]:
+    def _get_stt_backends(self) -> list[tuple]:
         """返回 STT 后端列表（按优先级），各平台不同。"""
         backends = []
-        sr = self._sr
 
         if PLATFORM == "Windows":
             # Windows：优先尝试 SAPI（通过 speech_recognition 的 recognize_sphinx 离线），
@@ -405,6 +413,7 @@ class WhisperVoiceEngine(VoiceEngine):
         # STT: Faster-Whisper
         try:
             from faster_whisper import WhisperModel
+
             model_size = config_loader.get("voice.local_stt_model", "base")
             dev_mode = detect_and_configure_gpu_device()
             compute_type = "float16" if dev_mode == "cuda" else "int8"
@@ -412,7 +421,9 @@ class WhisperVoiceEngine(VoiceEngine):
             self._available = True
             logger.info(f"[Voice:local] Whisper {model_size} 就绪 ({dev_mode})")
         except ImportError:
-            logger.warning("[Voice:local] faster_whisper 未安装: pip install faster-whisper")
+            logger.info(
+                "[Voice:local] faster_whisper 未安装（语音识别可选）: pip install faster-whisper"
+            )
         except Exception as e:
             logger.error(f"[Voice:local] Whisper 初始化失败: {e}")
 
@@ -430,7 +441,7 @@ class WhisperVoiceEngine(VoiceEngine):
         if not self.stt_model:
             return ""
         try:
-            with tempfile.NamedTemporaryFile(delete=False, suffix='.wav') as f:
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as f:
                 f.write(wav_data)
                 temp_path = f.name
             segments, info = self.stt_model.transcribe(temp_path, beam_size=5)
@@ -463,6 +474,7 @@ class BaiduVoiceEngine(VoiceEngine):
     def _init_client(self):
         try:
             from aip import AipSpeech
+
             app_id = config_loader.get("api.baidu.app_id") or os.getenv("BAIDU_APP_ID")
             api_key = config_loader.get("api.baidu.api_key") or os.getenv("BAIDU_API_KEY")
             secret_key = config_loader.get("api.baidu.secret_key") or os.getenv("BAIDU_SECRET_KEY")
@@ -473,7 +485,7 @@ class BaiduVoiceEngine(VoiceEngine):
             else:
                 logger.warning("[Voice:baidu] 百度 API Key 未配置")
         except ImportError:
-            logger.warning("[Voice:baidu] baidu-aip 未安装: pip install baidu-aip")
+            logger.info("[Voice:baidu] baidu-aip 未安装: pip install baidu-aip")
 
     def is_available(self) -> bool:
         return self._available and self.client is not None
@@ -482,7 +494,7 @@ class BaiduVoiceEngine(VoiceEngine):
         if not self.client:
             return None
         try:
-            result = self.client.synthesis(text, 'zh', 1, {'vol': 5, 'per': 4})
+            result = self.client.synthesis(text, "zh", 1, {"vol": 5, "per": 4})
             if not isinstance(result, dict):
                 return result
             logger.error(f"[Voice:baidu] TTS 错误: {result}")
@@ -494,9 +506,9 @@ class BaiduVoiceEngine(VoiceEngine):
         if not self.client:
             return ""
         try:
-            res = self.client.asr(wav_data, 'wav', 16000, {'dev_pid': 1537})
-            if res.get('err_no') == 0:
-                return res.get('result', [""])[0]
+            res = self.client.asr(wav_data, "wav", 16000, {"dev_pid": 1537})
+            if res.get("err_no") == 0:
+                return res.get("result", [""])[0]
             logger.error(f"[Voice:baidu] ASR 错误: {res}")
         except Exception as e:
             logger.error(f"[Voice:baidu] ASR 异常: {e}")
@@ -526,6 +538,7 @@ class GoogleCloudVoiceEngine(VoiceEngine):
         # STT
         try:
             from google.cloud import speech
+
             self._stt_client = speech.SpeechClient()
             logger.info("[Voice:google] Google Cloud STT 就绪")
         except ImportError:
@@ -536,6 +549,7 @@ class GoogleCloudVoiceEngine(VoiceEngine):
         # TTS
         try:
             from google.cloud import texttospeech
+
             self._tts_client = texttospeech.TextToSpeechClient()
             logger.info("[Voice:google] Google Cloud TTS 就绪")
         except ImportError:
@@ -553,14 +567,13 @@ class GoogleCloudVoiceEngine(VoiceEngine):
             return None
         try:
             from google.cloud import texttospeech
+
             synthesis_input = texttospeech.SynthesisInput(text=text)
             voice = texttospeech.VoiceSelectionParams(
                 language_code="zh-CN",
                 ssml_gender=texttospeech.SsmlVoiceGender.NEUTRAL,
             )
-            audio_config = texttospeech.AudioConfig(
-                audio_encoding=texttospeech.AudioEncoding.MP3
-            )
+            audio_config = texttospeech.AudioConfig(audio_encoding=texttospeech.AudioEncoding.MP3)
             response = self._tts_client.synthesize_speech(
                 input=synthesis_input, voice=voice, audio_config=audio_config
             )
@@ -574,6 +587,7 @@ class GoogleCloudVoiceEngine(VoiceEngine):
             return ""
         try:
             from google.cloud import speech
+
             audio = speech.RecognitionAudio(content=wav_data)
             config = speech.RecognitionConfig(
                 encoding=speech.RecognitionConfig.AudioEncoding.LINEAR16,
@@ -610,6 +624,7 @@ class AzureVoiceEngine(VoiceEngine):
     def _init(self):
         try:
             import azure.cognitiveservices.speech as speechsdk
+
             key = os.getenv("AZURE_SPEECH_KEY")
             region = os.getenv("AZURE_SPEECH_REGION", "eastus")
             if key and "YOUR_" not in key:
@@ -620,7 +635,7 @@ class AzureVoiceEngine(VoiceEngine):
             else:
                 logger.warning("[Voice:azure] AZURE_SPEECH_KEY 未配置")
         except ImportError:
-            logger.warning("[Voice:azure] azure-cognitiveservices-speech 未安装")
+            logger.info("[Voice:azure] azure-cognitiveservices-speech 未安装")
         except Exception as e:
             logger.debug(f"[Voice:azure] 初始化失败: {e}")
 
@@ -632,6 +647,7 @@ class AzureVoiceEngine(VoiceEngine):
             return None
         try:
             import azure.cognitiveservices.speech as speechsdk
+
             self._speech_config.speech_synthesis_voice_name = "zh-CN-XiaoxiaoNeural"
             synthesizer = speechsdk.SpeechSynthesizer(speech_config=self._speech_config)
             result = synthesizer.speak_text_async(text).get()
@@ -647,8 +663,9 @@ class AzureVoiceEngine(VoiceEngine):
             return ""
         try:
             import azure.cognitiveservices.speech as speechsdk
+
             # Azure 需要音频流输入
-            with tempfile.NamedTemporaryFile(delete=False, suffix='.wav') as f:
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as f:
                 f.write(wav_data)
                 temp_path = f.name
             audio_config = speechsdk.audio.AudioConfig(filename=temp_path)
@@ -690,9 +707,12 @@ LEGACY_MODE_MAP = {
 class VoiceService:
     """Butler 语音服务主控。管理多引擎、录音、TTS 播放、自动降级。"""
 
-    def __init__(self, on_command_received: Callable[[str], None],
-                 ui_print_func: Callable,
-                 on_status_change: Optional[Callable[[bool], None]] = None):
+    def __init__(
+        self,
+        on_command_received: Callable[[str], None],
+        ui_print_func: Callable,
+        on_status_change: Callable[[bool], None] | None = None,
+    ):
         self.on_command_received = on_command_received
         self.ui_print = ui_print_func
         self.on_status_change = on_status_change
@@ -704,7 +724,7 @@ class VoiceService:
         self.mode = LEGACY_MODE_MAP.get(raw_mode, raw_mode)
 
         # 初始化所有引擎
-        self.engines: Dict[str, VoiceEngine] = {}
+        self.engines: dict[str, VoiceEngine] = {}
         for name, engine_cls in ENGINE_REGISTRY:
             try:
                 self.engines[name] = engine_cls()
@@ -746,11 +766,13 @@ class VoiceService:
         speaker_ok = False
         try:
             import pygame
+
             pygame.mixer.init()
             speaker_ok = True
         except Exception:
             try:
                 import sounddevice as sd
+
                 sd.query_devices()
                 speaker_ok = True
             except Exception:
@@ -789,15 +811,17 @@ class VoiceService:
         result = []
         for name, _ in ENGINE_REGISTRY:
             engine = self.engines.get(name)
-            result.append({
-                "name": name,
-                "display_name": engine.display_name if engine else name,
-                "available": engine.is_available() if engine else False,
-                "active": name == self.mode,
-                "category": engine.category if engine else "native",
-                "requires_install": engine.requires_install if engine else False,
-                "requires_api_key": engine.requires_api_key if engine else False,
-            })
+            result.append(
+                {
+                    "name": name,
+                    "display_name": engine.display_name if engine else name,
+                    "available": engine.is_available() if engine else False,
+                    "active": name == self.mode,
+                    "category": engine.category if engine else "native",
+                    "requires_install": engine.requires_install if engine else False,
+                    "requires_api_key": engine.requires_api_key if engine else False,
+                }
+            )
         return result
 
     # ── 语音合成 (TTS) ──
@@ -805,7 +829,7 @@ class VoiceService:
     def speak(self, text: str):
         """语音播报。"""
         if not self.voice_available:
-            self.ui_print(text, tag='ai_response')
+            self.ui_print(text, tag="ai_response")
             return
 
         engine = self.get_engine()
@@ -813,7 +837,7 @@ class VoiceService:
 
         # 引擎返回 audio bytes（如百度/Azure/Google TTS）则播放
         if audio_bytes:
-            with tempfile.NamedTemporaryFile(delete=False, suffix='.mp3') as f:
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as f:
                 f.write(audio_bytes)
                 temp_file = f.name
             self._play_audio(temp_file)
@@ -823,6 +847,7 @@ class VoiceService:
     def _play_audio(self, file_path: str):
         try:
             import pygame
+
             if not pygame.mixer.get_init():
                 pygame.mixer.init()
             pygame.mixer.music.load(file_path)
@@ -841,7 +866,7 @@ class VoiceService:
     def start_listening(self):
         """开始语音监听。"""
         if not self.voice_available:
-            self.ui_print("⚠️ 语音模块不可用，请使用纯文本控制。", tag='error')
+            self.ui_print("⚠️ 语音模块不可用，请使用纯文本控制。", tag="error")
             return
         if self.is_listening:
             return
@@ -859,7 +884,7 @@ class VoiceService:
     def _listen_loop(self):
         """录音 → 识别 → 回调。"""
         try:
-            self.ui_print(f"正在录音 ({self.get_engine().display_name})...", tag='system_message')
+            self.ui_print(f"正在录音 ({self.get_engine().display_name})...", tag="system_message")
             self.play_activation_sound()
 
             wav_data = AudioRecorder.record(
@@ -868,21 +893,21 @@ class VoiceService:
             )
 
             if not wav_data:
-                self.ui_print("未检测到语音输入。", tag='error')
+                self.ui_print("未检测到语音输入。", tag="error")
                 return
 
-            self.ui_print("正在识别...", tag='system_message')
+            self.ui_print("正在识别...", tag="system_message")
             engine = self.get_engine()
             result_text = engine.transcribe(wav_data)
 
             if result_text:
-                self.ui_print(f"识别到指令: {result_text}", tag='user_input')
+                self.ui_print(f"识别到指令: {result_text}", tag="user_input")
                 self.on_command_received(result_text)
             else:
-                self.ui_print("未能识别语音内容。", tag='error')
+                self.ui_print("未能识别语音内容。", tag="error")
 
         except Exception as e:
-            self.ui_print(f"语音识别错误: {e}", tag='error')
+            self.ui_print(f"语音识别错误: {e}", tag="error")
             logger.exception("[Voice] Listen loop error")
         finally:
             self.is_listening = False
@@ -899,16 +924,16 @@ class VoiceService:
         if mode == "text":
             self.mode = "text"
             self.voice_available = False
-            self.ui_print("已切换为纯文本模式。", tag='system_message')
+            self.ui_print("已切换为纯文本模式。", tag="system_message")
             config_loader.save({"voice": {"mode": "text"}})
             return True
 
         if mode == "auto":
             self.mode = "auto"
             self._resolve_mode()
-            self.voice_available = (self.mode != "text")
+            self.voice_available = self.mode != "text"
             engine = self.get_engine()
-            self.ui_print(f"自动选择引擎: {engine.display_name}", tag='system_message')
+            self.ui_print(f"自动选择引擎: {engine.display_name}", tag="system_message")
             config_loader.save({"voice": {"mode": "auto"}})
             return True
 
@@ -917,13 +942,16 @@ class VoiceService:
             self.mode = mode
             self.voice_available = True
             config_loader.save({"voice": {"mode": mode}})
-            self.ui_print(f"已切换语音引擎: {engine.display_name}", tag='system_message')
+            self.ui_print(f"已切换语音引擎: {engine.display_name}", tag="system_message")
             logger.info(f"[Voice] 切换到: {mode}")
             return True
         else:
-            available = [n for n, _ in ENGINE_REGISTRY
-                         if self.engines.get(n) and self.engines[n].is_available()]
-            self.ui_print(f"引擎 {mode} 不可用。可用: {', '.join(available)}", tag='error')
+            available = [
+                n
+                for n, _ in ENGINE_REGISTRY
+                if self.engines.get(n) and self.engines[n].is_available()
+            ]
+            self.ui_print(f"引擎 {mode} 不可用。可用: {', '.join(available)}", tag="error")
             return False
 
     def get_status(self) -> dict:

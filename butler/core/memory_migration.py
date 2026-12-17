@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """memory_migration — 记忆数据迁移（需求 7）。
 
 目标
@@ -38,7 +37,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from .constants import PROJECT_ROOT, DATA_DIR, BUTLER_DIR
+from .constants import BUTLER_DIR, DATA_DIR, PROJECT_ROOT
 
 logger = logging.getLogger("MemoryMigration")
 
@@ -48,8 +47,11 @@ ARCHIVE_FORMAT = "butler-memory"
 # 需要迁移的记忆相关路径（目录递归打包，文件单独打包）
 _MEMORY_ENTRIES: list[tuple[str, Path]] = [
     ("butler/data/butler_memory", BUTLER_DIR / "data" / "butler_memory"),
-    ("butler/data/system_data/long_memory.db", BUTLER_DIR / "data" / "system_data" / "long_memory.db"),
-    ("data/butler_memory", DATA_DIR / "butler_memory"),          # MEMORY.md + 每日日志
+    (
+        "butler/data/system_data/long_memory.db",
+        BUTLER_DIR / "data" / "system_data" / "long_memory.db",
+    ),
+    ("data/butler_memory", DATA_DIR / "butler_memory"),  # MEMORY.md + 每日日志
     ("data/butler_memory/long_memory.db", DATA_DIR / "butler_memory" / "long_memory.db"),
     ("data/system_data/long_memory.db", DATA_DIR / "system_data" / "long_memory.db"),
     ("data/system_data/command_registry.db", DATA_DIR / "system_data" / "command_registry.db"),
@@ -101,11 +103,13 @@ def export_memory(output: str | Path, *, include_secrets: bool = False) -> dict[
         for rel, path in files:
             data = path.read_bytes()
             zf.writestr(str(rel), data)
-            manifest_entries.append({
-                "rel": str(rel),
-                "size": len(data),
-                "sha256": _sha256(data),
-            })
+            manifest_entries.append(
+                {
+                    "rel": str(rel),
+                    "size": len(data),
+                    "sha256": _sha256(data),
+                }
+            )
 
         manifest = {
             "format": ARCHIVE_FORMAT,
@@ -124,7 +128,8 @@ def export_memory(output: str | Path, *, include_secrets: bool = False) -> dict[
         "size_bytes": output.stat().st_size,
         "include_secrets": include_secrets,
         "warning": "注意：归档含个人记忆，请妥善保管，勿外传。"
-        if not include_secrets else "注意：本归档包含机密库 secrets.db，请加密保管，勿外传！",
+        if not include_secrets
+        else "注意：本归档包含机密库 secrets.db，请加密保管，勿外传！",
     }
 
 
@@ -215,10 +220,17 @@ if __name__ == "__main__":
 
     args = sys.argv[1:]
     if not args:
-        print("用法: export <out.zip> [--include-secrets] | import <in.zip> | list | inspect <in.zip>")
+        print(
+            "用法: export <out.zip> [--include-secrets] | import <in.zip> | list | inspect <in.zip>"
+        )
     elif args[0] == "export" and len(args) >= 2:
-        print(json.dumps(export_memory(args[1], include_secrets="--include-secrets" in args),
-                         ensure_ascii=False, indent=2))
+        print(
+            json.dumps(
+                export_memory(args[1], include_secrets="--include-secrets" in args),
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
     elif args[0] == "import" and len(args) >= 2:
         print(json.dumps(import_memory(args[1]), ensure_ascii=False, indent=2))
     elif args[0] == "inspect" and len(args) >= 2:

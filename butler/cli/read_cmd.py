@@ -60,8 +60,10 @@ def cmd_read(args: argparse.Namespace) -> int:
 
     if args.show_script:
         for segment in service.book["segments"]:
-            print(f"   [{segment.index}] {segment.speaker} | {segment.kind}"
-                  f" | 停顿 {segment.pause_before_ms}ms | x{segment.rate} | {segment.text}")
+            print(
+                f"   [{segment.index}] {segment.speaker} | {segment.kind}"
+                f" | 停顿 {segment.pause_before_ms}ms | x{segment.rate} | {segment.text}"
+            )
 
     export_only = args.dry_run or bool(args.out)
     if not (export_only or args.resume or args.start is not None or args.play):
@@ -94,7 +96,9 @@ def cmd_voices(args: argparse.Namespace) -> int:
     if voices:
         print("可用中文音色（edge-tts）：")
         for voice in voices:
-            print(f"  {voice.get('ShortName')}  {voice.get('Gender')}  {voice.get('FriendlyName', '')}")
+            print(
+                f"  {voice.get('ShortName')}  {voice.get('Gender')}  {voice.get('FriendlyName', '')}"
+            )
         return 0
 
     print("warning: edge-tts 不可用（未安装或离线），以下为配置中的本地音色池：")
@@ -140,8 +144,12 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
     p_read = sub.add_parser("read", add_help=False, aliases=["play"])
-    p_read.add_argument("file", nargs="?", default=None,
-                        help="文件路径（txt/md/docx/pdf/epub/xlsx/pptx 等）/ 网页 URL / '-'")
+    p_read.add_argument(
+        "file",
+        nargs="?",
+        default=None,
+        help="文件路径（txt/md/docx/pdf/epub/xlsx/pptx 等）/ 网页 URL / '-'",
+    )
     p_read.add_argument("-t", "--text", default=None, help="直接朗读一段文本")
     p_read.add_argument("-c", "--clipboard", action="store_true", help="朗读剪贴板内容")
     p_read.add_argument("-r", "--resume", action="store_true", help="从上次位置继续")

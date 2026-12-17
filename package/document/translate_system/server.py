@@ -22,7 +22,6 @@ import json
 import logging
 import tempfile
 from pathlib import Path
-from typing import Optional
 
 try:
     import websockets
@@ -37,8 +36,9 @@ logger = logging.getLogger("butler.translate.bhl")
 class TranslationBHPServer:
     """翻译系统的 WebSocket 服务端。"""
 
-    def __init__(self, system: Optional[TranslationSystem] = None,
-                 host: str = "127.0.0.1", port: int = 8765):
+    def __init__(
+        self, system: TranslationSystem | None = None, host: str = "127.0.0.1", port: int = 8765
+    ):
         if websockets is None:
             raise RuntimeError("websockets library is required for the BHL server")
         self.system = system or TranslationSystem()
@@ -61,21 +61,37 @@ class TranslationBHPServer:
             elif action == "export.pdf":
                 await self._handle_export_pdf(websocket, payload)
             elif action == "glossary.list":
-                await websocket.send(json.dumps({
-                    "action": "glossary.data",
-                    "payload": {"terms": self.system.glossary.all()},
-                }, ensure_ascii=False))
+                await websocket.send(
+                    json.dumps(
+                        {
+                            "action": "glossary.data",
+                            "payload": {"terms": self.system.glossary.all()},
+                        },
+                        ensure_ascii=False,
+                    )
+                )
             elif action == "glossary.add":
                 self.system.glossary.add(payload.get("source", ""), payload.get("target", ""))
                 await websocket.send(json.dumps({"action": "ok"}))
             elif action == "history.list":
-                entries = [e.to_dict() for e in self.system.history.all(limit=payload.get("limit", 50))]
-                await websocket.send(json.dumps({
-                    "action": "history.data",
-                    "payload": {"entries": entries},
-                }, ensure_ascii=False))
+                entries = [
+                    e.to_dict() for e in self.system.history.all(limit=payload.get("limit", 50))
+                ]
+                await websocket.send(
+                    json.dumps(
+                        {
+                            "action": "history.data",
+                            "payload": {"entries": entries},
+                        },
+                        ensure_ascii=False,
+                    )
+                )
             else:
-                await websocket.send(json.dumps({"action": "error", "payload": {"message": f"unknown action: {action}"}}))
+                await websocket.send(
+                    json.dumps(
+                        {"action": "error", "payload": {"message": f"unknown action: {action}"}}
+                    )
+                )
 
     async def _handle_translate(self, websocket, payload):
         req_id = payload.get("id")
@@ -83,19 +99,27 @@ class TranslationBHPServer:
         from_lang = payload.get("from", "auto")
         to_lang = payload.get("to", "zh-CN")
         try:
-            translated = await asyncio.to_thread(
-                self.system.translate, text, to_lang, from_lang
+            translated = await asyncio.to_thread(self.system.translate, text, to_lang, from_lang)
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "translate.result",
+                        "payload": {"id": req_id, "translated": translated},
+                    },
+                    ensure_ascii=False,
+                )
             )
-            await websocket.send(json.dumps({
-                "action": "translate.result",
-                "payload": {"id": req_id, "translated": translated},
-            }, ensure_ascii=False))
         except Exception as e:  # noqa: BLE001
             logger.exception("translate.text failed")
-            await websocket.send(json.dumps({
-                "action": "translate.error",
-                "payload": {"id": req_id, "error": str(e)},
-            }, ensure_ascii=False))
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "translate.error",
+                        "payload": {"id": req_id, "error": str(e)},
+                    },
+                    ensure_ascii=False,
+                )
+            )
 
     async def _handle_translate_image(self, websocket, payload):
         """图片翻译：本地 OCR + 翻译，供扩展的截图翻译调用。
@@ -107,26 +131,34 @@ class TranslationBHPServer:
         from_lang = payload.get("from", "auto")
         to_lang = payload.get("to", "zh-CN")
         try:
-            from .ocr import OCRUnavailable, ocr_engine
+            from .ocr import ocr_engine
 
             result = await asyncio.to_thread(ocr_engine.recognize_base64, payload.get("base64", ""))
             text = (result.text or "").strip()
             if not text:
                 raise RuntimeError("OCR 未识别到文字")
 
-            translated = await asyncio.to_thread(
-                self.system.translate, text, to_lang, from_lang
+            translated = await asyncio.to_thread(self.system.translate, text, to_lang, from_lang)
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "translate.image.result",
+                        "payload": {"id": req_id, "text": text, "translated": translated},
+                    },
+                    ensure_ascii=False,
+                )
             )
-            await websocket.send(json.dumps({
-                "action": "translate.image.result",
-                "payload": {"id": req_id, "text": text, "translated": translated},
-            }, ensure_ascii=False))
         except Exception as e:  # noqa: BLE001
             logger.exception("translate.image failed")
-            await websocket.send(json.dumps({
-                "action": "translate.error",
-                "payload": {"id": req_id, "error": str(e)},
-            }, ensure_ascii=False))
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "translate.error",
+                        "payload": {"id": req_id, "error": str(e)},
+                    },
+                    ensure_ascii=False,
+                )
+            )
 
     async def _handle_export_pdf(self, websocket, payload):
         """双语 PDF 导出：base64 → 临时文件 → doc_export → data URL。
@@ -161,20 +193,30 @@ class TranslationBHPServer:
             out_bytes = await asyncio.to_thread(_export)
             b64 = base64.b64encode(out_bytes).decode("ascii")
             out_name = f"{Path(filename).stem or 'document'}.bilingual.pdf"
-            await websocket.send(json.dumps({
-                "action": "export.pdf.result",
-                "payload": {
-                    "id": req_id,
-                    "dataUrl": f"data:application/pdf;base64,{b64}",
-                    "filename": out_name,
-                },
-            }, ensure_ascii=False))
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "export.pdf.result",
+                        "payload": {
+                            "id": req_id,
+                            "dataUrl": f"data:application/pdf;base64,{b64}",
+                            "filename": out_name,
+                        },
+                    },
+                    ensure_ascii=False,
+                )
+            )
         except Exception as e:  # noqa: BLE001
             logger.exception("export.pdf failed")
-            await websocket.send(json.dumps({
-                "action": "export.pdf.error",
-                "payload": {"id": req_id, "message": str(e)},
-            }, ensure_ascii=False))
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "export.pdf.error",
+                        "payload": {"id": req_id, "message": str(e)},
+                    },
+                    ensure_ascii=False,
+                )
+            )
 
     async def serve_forever(self):
         async with websockets.serve(self._handler, self.host, self.port):

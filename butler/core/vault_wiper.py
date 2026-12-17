@@ -1,10 +1,10 @@
 import ctypes
-import os
-import sys
-import logging
 import gc
+import logging
+import os
 
 logger = logging.getLogger("VaultWiper")
+
 
 def physical_wipe(key: str):
     """
@@ -24,7 +24,7 @@ def physical_wipe(key: str):
 
         # getenv returns a pointer to the value string in the environment block
         libc.getenv.restype = ctypes.c_void_p
-        ptr = libc.getenv(key.encode('utf-8'))
+        ptr = libc.getenv(key.encode("utf-8"))
 
         if ptr:
             # Overwrite the memory with 0x00 physically
@@ -38,6 +38,7 @@ def physical_wipe(key: str):
         del os.environ[key]
 
     gc.collect()
+
 
 def wipe_all_sensitive():
     """Wipe all Vault and Token related environment variables."""

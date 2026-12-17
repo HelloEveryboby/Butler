@@ -67,12 +67,16 @@ def html_to_markdown(html_text):
 
         return md(html_text)
     except ImportError:
-        logger.info("markdownify not installed. Running high-strength HTML to Markdown fallback regex parser.")
+        logger.info(
+            "markdownify not installed. Running high-strength HTML to Markdown fallback regex parser."
+        )
 
         text = html_text
 
         # Strip head, scripts, styling metadata
-        text = re.sub(r"<(style|script|head)\b[^>]*>([\s\S]*?)<\/\1>", "", text, flags=re.IGNORECASE)
+        text = re.sub(
+            r"<(style|script|head)\b[^>]*>([\s\S]*?)<\/\1>", "", text, flags=re.IGNORECASE
+        )
 
         # Headings mapping
         text = re.sub(r"<h1\b[^>]*>(.*?)</h1>", r"# \1\n\n", text, flags=re.IGNORECASE)
@@ -85,7 +89,10 @@ def html_to_markdown(html_text):
 
         # Code blocks mapping
         text = re.sub(
-            r"<pre\b[^>]*><code\b[^>]*>([\s\S]*?)</code></pre>", r"```\n\1\n```\n\n", text, flags=re.IGNORECASE
+            r"<pre\b[^>]*><code\b[^>]*>([\s\S]*?)</code></pre>",
+            r"```\n\1\n```\n\n",
+            text,
+            flags=re.IGNORECASE,
         )
         text = re.sub(r"<code\b[^>]*>(.*?)</code>", r"`\1`", text, flags=re.IGNORECASE)
 
@@ -101,7 +108,12 @@ def html_to_markdown(html_text):
         text = re.sub(r"<[^>]+>", "", text)
 
         # Decode standard entities
-        text = text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"')
+        text = (
+            text.replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", '"')
+        )
 
         return text.strip()
 
@@ -181,8 +193,8 @@ def pdf_to_markdown(pdf_path_or_bytes):
     # Try pypdf
     try:
         from pypdf import PdfReader
-    except ImportError:
-        raise ImportError("pypdf is required for reverse PDF -> MD conversion.")
+    except ImportError as exc:
+        raise ImportError("pypdf is required for reverse PDF -> MD conversion.") from exc
 
     import io
 

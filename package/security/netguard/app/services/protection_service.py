@@ -36,8 +36,11 @@ class ProtectionService:
         count = await self.store.increment_counter(f"ddos:{source_ip}", window)
         if count >= threshold:
             return {
-                "detected": True, "attack_type": "DDoS",
-                "request_count": count, "threshold": threshold, "action": "block",
+                "detected": True,
+                "attack_type": "DDoS",
+                "request_count": count,
+                "threshold": threshold,
+                "action": "block",
             }
         return {"detected": False}
 
@@ -46,8 +49,11 @@ class ProtectionService:
         count = await self.store.increment_counter(f"scan:{source_ip}:{target_port}", 300)
         if count >= threshold:
             return {
-                "detected": True, "attack_type": "Port Scan",
-                "ports_attempted": count, "threshold": threshold, "action": "block",
+                "detected": True,
+                "attack_type": "Port Scan",
+                "ports_attempted": count,
+                "threshold": threshold,
+                "action": "block",
             }
         return {"detected": False}
 
@@ -57,8 +63,11 @@ class ProtectionService:
         count = await self.store.increment_counter(f"bf:{source_ip}", window)
         if count >= threshold:
             return {
-                "detected": True, "attack_type": "Brute Force",
-                "attempt_count": count, "threshold": threshold, "action": "block",
+                "detected": True,
+                "attack_type": "Brute Force",
+                "attempt_count": count,
+                "threshold": threshold,
+                "action": "block",
             }
         return {"detected": False}
 
@@ -75,8 +84,10 @@ class ProtectionService:
         for pattern in patterns:
             if re.search(pattern, payload):
                 return {
-                    "detected": True, "attack_type": "SQL Injection",
-                    "matched_pattern": pattern, "action": "block",
+                    "detected": True,
+                    "attack_type": "SQL Injection",
+                    "matched_pattern": pattern,
+                    "action": "block",
                 }
         return {"detected": False}
 
@@ -95,8 +106,10 @@ class ProtectionService:
         for pattern in patterns:
             if re.search(pattern, payload):
                 return {
-                    "detected": True, "attack_type": "XSS",
-                    "matched_pattern": pattern, "action": "block",
+                    "detected": True,
+                    "attack_type": "XSS",
+                    "matched_pattern": pattern,
+                    "action": "block",
                 }
         return {"detected": False}
 
@@ -157,12 +170,15 @@ class ProtectionService:
 
         # WebSocket 告警
         if blocked:
-            await alert_manager.send_alert(user_id, {
-                "type": "attack_blocked",
-                "source_ip": source_ip,
-                "attacks": [d["attack_type"] for d in detections],
-                "action": "block",
-            })
+            await alert_manager.send_alert(
+                user_id,
+                {
+                    "type": "attack_blocked",
+                    "source_ip": source_ip,
+                    "attacks": [d["attack_type"] for d in detections],
+                    "action": "block",
+                },
+            )
 
         return {
             "source_ip": source_ip,

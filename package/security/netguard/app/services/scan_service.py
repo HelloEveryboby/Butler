@@ -1,6 +1,7 @@
 """扫描服务 — 全异步"""
 
 import asyncio
+import contextlib
 import time
 
 from sqlalchemy import select
@@ -13,9 +14,7 @@ from app.utils.network import COMMON_PORTS, parse_port_range, validate_scan_targ
 async def _scan_port(target: str, port: int, timeout: float = 2.0) -> dict:
     """异步扫描单个端口"""
     try:
-        _, writer = await asyncio.wait_for(
-            asyncio.open_connection(target, port), timeout=timeout
-        )
+        _, writer = await asyncio.wait_for(asyncio.open_connection(target, port), timeout=timeout)
         writer.close()
         await writer.wait_closed()
         return {"port": port, "status": "open", "service": COMMON_PORTS.get(port, "unknown")}
@@ -56,10 +55,8 @@ async def _detect_banner(target: str, port: int, timeout: float = 3.0) -> dict:
             banner = await asyncio.wait_for(reader.read(1024), timeout=timeout)
             service = "MySQL"
         else:
-            try:
+            with contextlib.suppress(asyncio.TimeoutError):
                 banner = await asyncio.wait_for(reader.read(256), timeout=1.0)
-            except asyncio.TimeoutError:
-                pass
 
         writer.close()
         await writer.wait_closed()
@@ -101,9 +98,7 @@ class ScanService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def port_scan(
-        self, target: str, port_range: str, user_id: int
-    ) -> dict:
+    async def port_scan(self, target: str, port_range: str, user_id: int) -> dict:
         """端口扫描"""
         target = validate_scan_target(target)
         start_time = time.time()
@@ -141,9 +136,7 @@ class ScanService:
 
         return scan_result
 
-    async def vulnerability_probe(
-        self, target: str, user_id: int
-    ) -> dict:
+    async def vulnerability_probe(self, target: str, user_id: int) -> dict:
         """漏洞探测"""
         target = validate_scan_target(target)
 
@@ -163,15 +156,19 @@ class ScanService:
             port = banner_info["port"]
 
             if port in (21, 23):
-                vulnerabilities.append({
-                    "severity": "high",
-                    "issue": f"Unencrypted protocol ({service}) on port {port}",
-                })
+                vulnerabilities.append(
+                    {
+                        "severity": "high",
+                        "issue": f"Unencrypted protocol ({service}) on port {port}",
+                    }
+                )
             if service in ("MySQL", "PostgreSQL", "Redis", "MongoDB"):
-                vulnerabilities.append({
-                    "severity": "medium",
-                    "issue": f"Database service ({service}) exposed on port {port}",
-                })
+                vulnerabilities.append(
+                    {
+                        "severity": "medium",
+                        "issue": f"Database service ({service}) exposed on port {port}",
+                    }
+                )
 
         result = {
             "target": target,

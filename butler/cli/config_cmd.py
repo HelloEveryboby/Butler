@@ -1,17 +1,16 @@
-# -*- coding: utf-8 -*-
 """交互式 AI 提供商配置命令 (`butler config`).
 
 在终端中以问答方式选择 AI 服务商、填写 API 地址/模型/密钥，
 并持久化写入 .env。与 GUI 向导、安装脚本共享同一套 PROVIDER_DEFAULTS。
 """
-import os
+
 import getpass
+import os
 from pathlib import Path
 
-from dotenv import set_key, load_dotenv
+from dotenv import load_dotenv, set_key
 
-from butler.core.config_model import PROVIDER_DEFAULTS, PROVIDER_KEY_PATHS
-
+from butler.core.config_model import PROVIDER_DEFAULTS
 
 # 终端配色
 _CY = "\033[36m"
@@ -40,7 +39,11 @@ def _show_current():
     model = os.getenv("MODEL_NAME", "") or defaults["model_name"]
     key_env = defaults["key_env"]
     key_val = os.getenv(key_env, "") or ""
-    masked = (key_val[:4] + "***" + key_val[-4:]) if len(key_val) > 10 else ("***" if key_val else "未配置")
+    masked = (
+        (key_val[:4] + "***" + key_val[-4:])
+        if len(key_val) > 10
+        else ("***" if key_val else "未配置")
+    )
 
     name = f"{defaults['display_name']}" + (f"（{label}）" if label else "")
     print(f"{_BD}─── 当前 AI 配置 ───{_NC}")
@@ -71,7 +74,6 @@ def _pick_provider() -> str:
 
 def _check_config():
     """配置健康检查：文件清单、重复键冲突、密钥缺失（butler config check）。"""
-    from butler.core.errors import format_error
 
     root = Path(__file__).resolve().parent.parent.parent
     cfg_dir = root / "config"
@@ -85,7 +87,7 @@ def _check_config():
         (cfg_dir / "system_config.json", "系统内部配置"),
         (cfg_dir / "portable_config.json", "便携模式配置"),
     ]
-    print(f"  📁 配置文件清单:")
+    print("  📁 配置文件清单:")
     for f, role in files:
         mark = "✅" if f.exists() else "—"
         print(f"     {mark} {f.relative_to(root)}  {role}")
@@ -114,16 +116,18 @@ def _check_config():
         except Exception as e:
             print(f"  {_YE}⚠️ 跳过重复键检测（YAML 解析不可用）: {e}{_NC}")
 
-    print(f"\n  🔍 重复键冲突 (config.yaml ∩ settings.yaml):")
+    print("\n  🔍 重复键冲突 (config.yaml ∩ settings.yaml):")
     if conflicts:
         for k in conflicts:
             print(f"     ⚠️ {k}")
-        print(f"     {_YE}处理原则：一律以 config.yaml 为准；settings.yaml 中的同名键将被忽略。{_NC}")
+        print(
+            f"     {_YE}处理原则：一律以 config.yaml 为准；settings.yaml 中的同名键将被忽略。{_NC}"
+        )
     else:
         print("     ✅ 无冲突")
 
     # ③ 密钥状态
-    print(f"\n  🔑 AI 密钥状态:")
+    print("\n  🔑 AI 密钥状态:")
     env = _env_path()
     if not env.exists():
         print("     ❌ 未找到 .env")
@@ -143,7 +147,9 @@ def _check_config():
     if not (root / ".env").exists():
         fixes.append(".env 缺失 → 运行 butler init（3 分钟配置向导）")
     if conflicts:
-        fixes.append("配置文件重复键 → 以 config.yaml 为准，清理 settings.yaml 同名键（或删除 settings.yaml 中已废弃段落）")
+        fixes.append(
+            "配置文件重复键 → 以 config.yaml 为准，清理 settings.yaml 同名键（或删除 settings.yaml 中已废弃段落）"
+        )
     if not (root / ".env").exists() or not key_val or "YOUR_" in key_val:
         fixes.append("AI 密钥未配置 → 运行 butler init 或 butler config")
 
@@ -198,7 +204,13 @@ def run_config(subaction: str = ""):
     else:
         base_url = ""
         model_name = ""
-        override = input(f"是否覆盖默认地址/模型？(默认 {defaults['base_url']} / {defaults['model_name']}) [y/N]: ").strip().lower()
+        override = (
+            input(
+                f"是否覆盖默认地址/模型？(默认 {defaults['base_url']} / {defaults['model_name']}) [y/N]: "
+            )
+            .strip()
+            .lower()
+        )
         if override == "y":
             base_url = input("🌐 API 基础地址 (留空用默认): ").strip()
             model_name = input("📋 模型名称 (留空用默认): ").strip()
@@ -206,7 +218,11 @@ def run_config(subaction: str = ""):
     # ③ 输入密钥
     key_env = defaults["key_env"]
     existing_key = os.getenv(key_env, "") or ""
-    hint = f"（当前: {existing_key[:4]}***，直接回车保留）" if existing_key and "YOUR_" not in existing_key else ""
+    hint = (
+        f"（当前: {existing_key[:4]}***，直接回车保留）"
+        if existing_key and "YOUR_" not in existing_key
+        else ""
+    )
     print(f"\n{_BD}🔑 请输入 {defaults['display_name']} API Key{hint}：{_NC}")
     api_key = getpass.getpass("(输入内容将被隐藏): ").strip()
     if not api_key and existing_key and "YOUR_" not in existing_key:

@@ -18,10 +18,38 @@ SUPPORTED_FORMATS = (
 )
 
 _PLAIN_SUFFIXES = {
-    ".txt", ".text", ".md", ".markdown", ".rst", ".log", ".csv", ".tsv",
-    ".json", ".yaml", ".yml", ".ini", ".cfg", ".conf", ".toml", ".py",
-    ".js", ".ts", ".java", ".c", ".h", ".cpp", ".go", ".rs", ".sql",
-    ".sh", ".bat", ".ps1", ".srt", ".vtt", ".tex", ".xml",
+    ".txt",
+    ".text",
+    ".md",
+    ".markdown",
+    ".rst",
+    ".log",
+    ".csv",
+    ".tsv",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".ini",
+    ".cfg",
+    ".conf",
+    ".toml",
+    ".py",
+    ".js",
+    ".ts",
+    ".java",
+    ".c",
+    ".h",
+    ".cpp",
+    ".go",
+    ".rs",
+    ".sql",
+    ".sh",
+    ".bat",
+    ".ps1",
+    ".srt",
+    ".vtt",
+    ".tex",
+    ".xml",
 }
 
 
@@ -59,8 +87,7 @@ def _read_text_file(path: Path) -> str:
     raw = path.read_bytes()
     if raw.count(b"\x00") > max(8, len(raw) // 100):
         raise ValueError(
-            f"无法直接读取二进制文件: {path.suffix or path.name}；"
-            f"支持格式: {SUPPORTED_FORMATS}"
+            f"无法直接读取二进制文件: {path.suffix or path.name}；支持格式: {SUPPORTED_FORMATS}"
         )
     for encoding in ("utf-8-sig", "utf-8", "gb18030"):
         try:
@@ -114,9 +141,7 @@ def _pdf_text(path: Path) -> str:
         from pypdf import PdfReader
 
         reader = PdfReader(str(path))
-        text = "\n\n".join(
-            (page.extract_text() or "").strip() for page in reader.pages
-        )
+        text = "\n\n".join((page.extract_text() or "").strip() for page in reader.pages)
     except Exception as exc:
         logger.debug("pypdf 提取失败: %s", exc)
         text = ""
@@ -159,7 +184,9 @@ def _xlsx_text(path: Path) -> str:
     for sheet in workbook.worksheets:
         lines = [f"工作表：{sheet.title}"]
         for row in sheet.iter_rows(values_only=True):
-            cells = [str(value).strip() for value in row if value is not None and str(value).strip()]
+            cells = [
+                str(value).strip() for value in row if value is not None and str(value).strip()
+            ]
             if cells:
                 lines.append(" | ".join(cells))
         if len(lines) > 1:
@@ -251,6 +278,4 @@ def read_clipboard() -> str:
         finally:
             root.destroy()
     except Exception as exc:
-        raise RuntimeError(
-            "无法读取剪贴板（无图形环境或权限不足），请改用文件/URL/--text"
-        ) from exc
+        raise RuntimeError("无法读取剪贴板（无图形环境或权限不足），请改用文件/URL/--text") from exc

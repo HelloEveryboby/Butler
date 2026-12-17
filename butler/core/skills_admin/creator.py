@@ -9,12 +9,14 @@
 4. 迭代优化技能质量
 5. 快速生成符合 Butler 规范的新技能模板
 """
+
 import json
 import logging
 import os
 from pathlib import Path
 
 logger = logging.getLogger("SkillCreator")
+
 
 def create_skill(skill_id, name=None, description=None):
     """
@@ -46,7 +48,7 @@ def create_skill(skill_id, name=None, description=None):
             "description": description or f"这是 {skill_id} 技能的描述。",
             "version": "0.1.0",
             "actions": ["init"],
-            "keywords": [skill_id]
+            "keywords": [skill_id],
         }
         with open(skill_path / "manifest.json", "w", encoding="utf-8") as f:
             json.dump(manifest, f, indent=4, ensure_ascii=False)
@@ -118,6 +120,7 @@ def handle_request(action, **kwargs):
     except Exception as e:
         logger.error(f"创建技能失败: {e}", exc_info=True)
         return f"❌ 创建技能失败: {str(e)}"
+
 
 def handle_request(action, **kwargs):
     """

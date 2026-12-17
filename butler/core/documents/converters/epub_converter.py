@@ -13,7 +13,7 @@ def convert_epub(file_path: str) -> str:
         full_text = []
 
         for item in book.get_items_of_type(ebooklib.ITEM_DOCUMENT):
-            soup = BeautifulSoup(item.get_content(), 'html.parser')
+            soup = BeautifulSoup(item.get_content(), "html.parser")
             # Remove script and style elements
             for script in soup(["script", "style"]):
                 script.extract()
@@ -22,6 +22,6 @@ def convert_epub(file_path: str) -> str:
             markdown_content = md(html_content, heading_style="ATX")
             full_text.append(markdown_content)
 
-        return '\n\n'.join(full_text)
+        return "\n\n".join(full_text)
     except Exception as e:
         return f"Error converting EPub file: {e}"

@@ -11,7 +11,9 @@ try:
     import websockets
 except ImportError:
     websockets = None
-from typing import Any, Callable, Dict, List, Optional, Tuple
+import contextlib
+from collections.abc import Callable
+from typing import Any
 
 
 def _e2e_crypto():
@@ -26,7 +28,7 @@ class RunnerInfo:
     用于追踪已连接 Runner 状态的数据类
     """
 
-    def __init__(self, runner_id: str, websocket, ip: str, env_info: Dict[str, Any] = None):
+    def __init__(self, runner_id: str, websocket, ip: str, env_info: dict[str, Any] = None):
         self.runner_id = runner_id
         self.websocket = websocket
         self.ip = ip
@@ -34,7 +36,7 @@ class RunnerInfo:
         self.last_seen = time.time()
         self.env_info = env_info or {}
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "runner_id": self.runner_id,
             "ip": self.ip,
@@ -59,8 +61,8 @@ class RunnerServer:
         use_ssl: bool = True,
         e2e_enabled: bool = True,
         max_message_mb: int = 2,
-        ssl_certfile: Optional[str] = None,
-        ssl_keyfile: Optional[str] = None,
+        ssl_certfile: str | None = None,
+        ssl_keyfile: str | None = None,
     ):
         self.host = host
         self.port = port
@@ -74,12 +76,12 @@ class RunnerServer:
         self.logger = logging.getLogger("RunnerServer")
 
         # 核心数据结构重构：存储 RunnerInfo 实例
-        self.runners: Dict[str, RunnerInfo] = {}
+        self.runners: dict[str, RunnerInfo] = {}
 
-        self._loop: Optional[asyncio.AbstractEventLoop] = None
-        self._server_thread: Optional[threading.Thread] = None
-        self._event_callbacks: List[Callable[[str, Dict[str, Any]], None]] = []
-        self._pending_requests: Dict[str, asyncio.Future] = {}
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._server_thread: threading.Thread | None = None
+        self._event_callbacks: list[Callable[[str, dict[str, Any]], None]] = []
+        self._pending_requests: dict[str, asyncio.Future] = {}
         self._request_counts = {}
 
         # 心跳超时时间 (单位: 秒)，默认60秒
@@ -95,11 +97,9 @@ class RunnerServer:
             return False
         if len(token) < 16:
             return False
-        if token in ["BUTLER_SECRET_2026", "your_strong_token"]:
-            return False
-        return True
+        return token not in ["BUTLER_SECRET_2026", "your_strong_token"]
 
-    def _calculate_signature(self, data: Dict[str, Any], token: str) -> str:
+    def _calculate_signature(self, data: dict[str, Any], token: str) -> str:
         """根据消息内容和 Token 计算 HMAC-SHA256 签名[cite: 1]"""
         # 为确保签名一致性，排除可能携带的旧签名，将 payload 或关键字段转为规范 JSON 字符串
         # 也可以对核心 payload + request_id + timestamp 进行加签
@@ -111,16 +111,18 @@ class RunnerServer:
 
         # 结合关键字段防篡改
         msg_sig_source = f"{data.get('type', '')}:{data.get('request_id', '')}:{payload_str}"
-        return hmac.new(token.encode("utf-8"), msg_sig_source.encode("utf-8"), hashlib.sha256).hexdigest()
+        return hmac.new(
+            token.encode("utf-8"), msg_sig_source.encode("utf-8"), hashlib.sha256
+        ).hexdigest()
 
-    def _verify_signature(self, data: Dict[str, Any], received_sig: str, token: str) -> bool:
+    def _verify_signature(self, data: dict[str, Any], received_sig: str, token: str) -> bool:
         """使用恒定时间比较防止时序攻击[cite: 1]"""
         if not received_sig:
             return False
         expected_sig = self._calculate_signature(data, token)
         return hmac.compare_digest(expected_sig, received_sig)
 
-    def _get_active_token(self) -> Optional[str]:
+    def _get_active_token(self) -> str | None:
         """获取当前有效 runner token（SecretVault 优先，回退到初始化 token）。"""
         from butler.core.secret_vault import secret_vault
 
@@ -129,7 +131,7 @@ class RunnerServer:
         except Exception:
             return self.token
 
-    def _encode_outbound(self, payload: Dict[str, Any], token: Optional[str]) -> str:
+    def _encode_outbound(self, payload: dict[str, Any], token: str | None) -> str:
         """序列化出站消息；E2E 开启时统一包成 {"type":"enc","e2e":<信封>}。"""
         if not self.e2e_enabled:
             return json.dumps(payload)
@@ -140,7 +142,7 @@ class RunnerServer:
         envelope = crypto.encrypt_payload(payload, token, context="runner")
         return json.dumps({"type": "enc", "e2e": envelope})
 
-    def _decode_inbound(self, data: Any, token: Optional[str]) -> Dict[str, Any]:
+    def _decode_inbound(self, data: Any, token: str | None) -> dict[str, Any]:
         """入站消息解包：E2E 信封用当前 token 解密，返回内层业务消息。
 
         - E2E 开启：必须是合法信封，明文一律拒绝（防止降级攻击）；
@@ -170,11 +172,11 @@ class RunnerServer:
             raise ValueError("E2E 内层消息不是 JSON 对象")
         return plain
 
-    async def _send_json(self, websocket, payload: Dict[str, Any], token: Optional[str]):
+    async def _send_json(self, websocket, payload: dict[str, Any], token: str | None):
         """统一的出站发送入口：按 e2e_enabled 决定封装后发送。"""
         await websocket.send(self._encode_outbound(payload, token))
 
-    def register_event_callback(self, callback: Callable[[str, Dict[str, Any]], None]):
+    def register_event_callback(self, callback: Callable[[str, dict[str, Any]], None]):
         """Registers a callback for messages from runners (e.g., screenshots)."""
         self._event_callbacks.append(callback)
 
@@ -202,18 +204,24 @@ class RunnerServer:
                     self.logger.warning(f"Rejected E2E message from {ip}: {e}")
                     try:
                         await self._send_json(
-                            websocket, {"status": "error", "error": "E2E decryption failed"}, expected_token
+                            websocket,
+                            {"status": "error", "error": "E2E decryption failed"},
+                            expected_token,
                         )
                     except Exception as send_err:
                         self.logger.error(f"Failed to send E2E error response: {send_err}")
                     continue
 
                 # 滑动窗口限流 (1s)
-                self._request_counts[ip] = [t for t in self._request_counts.get(ip, []) if now - t < 1.0]
+                self._request_counts[ip] = [
+                    t for t in self._request_counts.get(ip, []) if now - t < 1.0
+                ]
                 if len(self._request_counts[ip]) > 50:
                     self.logger.warning(f"Rate limit exceeded for IP: {ip}. Dropping request.")
                     await self._send_json(
-                        websocket, {"status": "error", "error": "Rate limit exceeded"}, expected_token
+                        websocket,
+                        {"status": "error", "error": "Rate limit exceeded"},
+                        expected_token,
                     )
                     continue
                 self._request_counts[ip].append(now)
@@ -232,13 +240,15 @@ class RunnerServer:
 
                 # 2. 验证 HMAC-SHA256 签名 (代替明文 Token 校验)[cite: 1]
                 if not self._verify_signature(data, received_sig, expected_token):
-                    self.logger.warning(f"Unauthorized connection signature from {websocket.remote_address}[cite: 1]")
-                    try:
+                    self.logger.warning(
+                        f"Unauthorized connection signature from {websocket.remote_address}[cite: 1]"
+                    )
+                    with contextlib.suppress(Exception):
                         await self._send_json(
-                            websocket, {"status": "error", "error": "Unauthorized signature"}, expected_token
+                            websocket,
+                            {"status": "error", "error": "Unauthorized signature"},
+                            expected_token,
                         )
-                    except Exception:
-                        pass
                     await websocket.close(1008, "Invalid HMAC Signature")
                     return
 
@@ -246,8 +256,12 @@ class RunnerServer:
                 if msg_type == "register":
                     runner_id = msg_runner_id
                     env_info = data.get("data") if isinstance(data.get("data"), dict) else {}
-                    self.runners[runner_id] = RunnerInfo(runner_id, websocket, ip, env_info=env_info)
-                    self.logger.info(f"Runner registered: {runner_id} from {websocket.remote_address}")
+                    self.runners[runner_id] = RunnerInfo(
+                        runner_id, websocket, ip, env_info=env_info
+                    )
+                    self.logger.info(
+                        f"Runner registered: {runner_id} from {websocket.remote_address}"
+                    )
 
                     # 返回注册成功消息
                     resp = {"status": "ok", "data": f"Registered as {runner_id}"}
@@ -266,7 +280,8 @@ class RunnerServer:
                     self._loop.call_soon_threadsafe(
                         lambda r_id=req_id, d=data: (
                             self._pending_requests[r_id].set_result(d)
-                            if r_id in self._pending_requests and not self._pending_requests[r_id].done()
+                            if r_id in self._pending_requests
+                            and not self._pending_requests[r_id].done()
                             else None
                         )
                     )
@@ -295,17 +310,17 @@ class RunnerServer:
             dead_runners = []
             for rid, info in list(self.runners.items()):
                 if now - info.last_seen > self.heartbeat_timeout:
-                    self.logger.warning(f"Runner {rid} heartbeat timeout. Closing connection.[cite: 1]")
+                    self.logger.warning(
+                        f"Runner {rid} heartbeat timeout. Closing connection.[cite: 1]"
+                    )
                     dead_runners.append(rid)
-                    try:
+                    with contextlib.suppress(Exception):
                         await info.websocket.close(1011, "Heartbeat Timeout")
-                    except Exception:
-                        pass
             for rid in dead_runners:
                 if rid in self.runners:
                     del self.runners[rid]
 
-    async def _broadcast_metrics_coro(self, stats: Dict[str, Any]):
+    async def _broadcast_metrics_coro(self, stats: dict[str, Any]):
         """Internal coroutine for broadcasting metrics with signatures."""
         if not self.runners:
             return
@@ -322,9 +337,11 @@ class RunnerServer:
         except Exception as e:
             self.logger.error(f"Failed to encode metrics broadcast: {e}")
             return
-        await asyncio.gather(*(info.websocket.send(msg) for info in self.runners.values()), return_exceptions=True)
+        await asyncio.gather(
+            *(info.websocket.send(msg) for info in self.runners.values()), return_exceptions=True
+        )
 
-    def broadcast_metrics(self, stats: Dict[str, Any]):
+    def broadcast_metrics(self, stats: dict[str, Any]):
         """Thread-safe way to broadcast metrics to all connected clients."""
         cpu = stats.get("cpu", 0)
         if cpu > 90 and time.time() % 2 < 1:  # 50% frame skip in red zone
@@ -374,7 +391,9 @@ class RunnerServer:
                     ssl_context.load_cert_chain(ssl_cert, ssl_key)
                     self.logger.info("RunnerServer starting with SSL (wss://) enabled.[cite: 1]")
                 except Exception as e:
-                    self.logger.error(f"Failed to load SSL context for RunnerServer, falling back to plain ws: {e}")
+                    self.logger.error(
+                        f"Failed to load SSL context for RunnerServer, falling back to plain ws: {e}"
+                    )
                     ssl_context = None
             else:
                 self.logger.info("RunnerServer starting without SSL (ws://) because use_ssl=False.")
@@ -394,8 +413,13 @@ class RunnerServer:
             self.logger.error(f"RunnerServer loop crash: {e}")
 
     def send_command(
-        self, runner_id: str, cmd_type: str, payload: str, skill_config: dict = None, request_id: str = None
-    ) -> Tuple[bool, str]:
+        self,
+        runner_id: str,
+        cmd_type: str,
+        payload: str,
+        skill_config: dict = None,
+        request_id: str = None,
+    ) -> tuple[bool, str]:
         """Sends a command to a specific runner with automatic signature generation[cite: 1]."""
         if runner_id not in self.runners:
             return False, f"Runner {runner_id} not connected"
@@ -430,8 +454,13 @@ class RunnerServer:
             return False, str(e)
 
     async def send_command_async(
-        self, runner_id: str, cmd_type: str, payload: str, request_id: str = None, timeout: float = 30.0
-    ) -> Dict[str, Any]:
+        self,
+        runner_id: str,
+        cmd_type: str,
+        payload: str,
+        request_id: str = None,
+        timeout: float = 30.0,
+    ) -> dict[str, Any]:
         """Asynchronously sends a command and waits for a response containing the same request_id."""
         if runner_id not in self.runners:
             return {"status": "fail", "error": f"Runner {runner_id} not connected"}
@@ -455,13 +484,18 @@ class RunnerServer:
             result = await asyncio.wait_for(future, timeout=timeout)
             return result
         except asyncio.TimeoutError:
-            return {"status": "fail", "error": f"Request {request_id} timed out after {timeout} seconds"}
+            return {
+                "status": "fail",
+                "error": f"Request {request_id} timed out after {timeout} seconds",
+            }
         except Exception as e:
             return {"status": "fail", "error": str(e)}
         finally:
             self._pending_requests.pop(request_id, None)
 
-    def send_command_sync(self, runner_id: str, cmd_type: str, payload: str, timeout: float = 30.0) -> Dict[str, Any]:
+    def send_command_sync(
+        self, runner_id: str, cmd_type: str, payload: str, timeout: float = 30.0
+    ) -> dict[str, Any]:
         """Synchronously sends a command and blocks the calling thread."""
         if not self._loop:
             return {"status": "fail", "error": "RunnerServer event loop is not running"}
@@ -483,16 +517,16 @@ class RunnerServer:
             results[rid] = (success, msg)
         return results
 
-    def list_runners(self) -> List[str]:
+    def list_runners(self) -> list[str]:
         return list(self.runners.keys())
 
-    def get_all_runners_info(self) -> List[Dict[str, Any]]:
+    def get_all_runners_info(self) -> list[dict[str, Any]]:
         """
         获取所有已注册 Runner 的详细跟踪状态数据[cite: 1]
         """
         return [info.to_dict() for info in self.runners.values()]
 
-    def health_check(self) -> Dict[str, Any]:
+    def health_check(self) -> dict[str, Any]:
         """
         服务端健康度及状态自检[cite: 1]
         """
@@ -512,7 +546,7 @@ class RunnerServer:
 
 
 # v2 废弃初始化即实例化的不安全做法，提供延迟初始化方法[cite: 1]
-_global_server: Optional[RunnerServer] = None
+_global_server: RunnerServer | None = None
 
 
 def init_runner_server(
@@ -522,8 +556,8 @@ def init_runner_server(
     use_ssl: bool = True,
     e2e_enabled: bool = True,
     max_message_mb: int = 2,
-    ssl_certfile: Optional[str] = None,
-    ssl_keyfile: Optional[str] = None,
+    ssl_certfile: str | None = None,
+    ssl_keyfile: str | None = None,
 ) -> RunnerServer:
     """初始化并配置全局 RunnerServer 实例[cite: 1]"""
     global _global_server
@@ -540,7 +574,7 @@ def init_runner_server(
     return _global_server
 
 
-def get_runner_server() -> Optional[RunnerServer]:
+def get_runner_server() -> RunnerServer | None:
     """获取全局配置的 RunnerServer 实例[cite: 1]"""
     return _global_server
 

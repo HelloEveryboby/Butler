@@ -21,9 +21,7 @@ class MediaLibrary:
     def __init__(self, db: VideoDatabase, config: dict):
         self.db = db
         self.config = config
-        self.metadata = MetadataExtractor(
-            ffprobe_path=config.get("ffprobe_path", "ffprobe")
-        )
+        self.metadata = MetadataExtractor(ffprobe_path=config.get("ffprobe_path", "ffprobe"))
         self.scanner = VideoScanner(
             scan_dirs=config.get("library", {}).get("scan_dirs", []),
             recursive=config.get("library", {}).get("scan_recursive", True),

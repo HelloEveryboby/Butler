@@ -1,22 +1,17 @@
 import os
 import shutil
-from typing import List, Tuple
+
 from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger(__name__)
+
 
 class FileSystemGuard:
     """
     Protects core system files and directories from accidental deletion.
     """
-    PROTECTED_PATHS = [
-        "butler",
-        "package",
-        "config",
-        "assets/sounds",
-        "requirements.txt",
-        ".env"
-    ]
+
+    PROTECTED_PATHS = ["butler", "package", "config", "assets/sounds", "requirements.txt", ".env"]
 
     @classmethod
     def is_protected(cls, path: str) -> bool:
@@ -32,7 +27,7 @@ class FileSystemGuard:
                 return True
         return False
 
-    def safe_delete(self, path: str) -> Tuple[bool, str]:
+    def safe_delete(self, path: str) -> tuple[bool, str]:
         """
         Attempts to delete a file or directory only if it's not protected.
         """

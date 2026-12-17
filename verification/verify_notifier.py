@@ -1,12 +1,16 @@
-from playwright.sync_api import sync_playwright
-import os
-import time
 import subprocess
+import time
+
+from playwright.sync_api import sync_playwright
+
 
 def run_verification():
     # Start the app in the background
-    process = subprocess.Popen(["python3", "verification/run_notifier_verification.py"],
-                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    process = subprocess.Popen(
+        ["python3", "verification/run_notifier_verification.py"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
 
     # Wait for the app to start (pywebview takes a bit)
     # Note: Modern UI runs on a random port or we need to find it.
@@ -23,9 +27,7 @@ def run_verification():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
-            context = browser.new_context(
-                record_video_dir="verification/videos"
-            )
+            context = browser.new_context(record_video_dir="verification/videos")
             page = context.new_page()
 
             # 1. Load the page
@@ -69,6 +71,7 @@ def run_verification():
     finally:
         serve_proc.terminate()
         process.terminate()
+
 
 if __name__ == "__main__":
     run_verification()

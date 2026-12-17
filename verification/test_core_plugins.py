@@ -1,12 +1,12 @@
 import sys
 from pathlib import Path
-import pytest
 
 project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
 from butler.core.skill_manager import SkillManager
+
 
 def test_core_plugins_auto_load():
     """Verify that core plugins are detected, marked, and forcibly loaded at startup."""
@@ -48,7 +48,9 @@ def test_quick_launcher_operations():
     assert "当前注册的快捷启动指令" in res_list
 
     # 2. Register custom alias command
-    res_reg = sm.execute("quick_launcher", "register", alias="echo_test", command="echo 'Hello Core'")
+    res_reg = sm.execute(
+        "quick_launcher", "register", alias="echo_test", command="echo 'Hello Core'"
+    )
     assert "Successfully registered" in res_reg
 
     # 3. List contains newly registered alias

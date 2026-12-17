@@ -21,6 +21,7 @@ def markdown_to_epub(md_text, output_path, opts=None):
     # Clean up standard html lines from Markdown
     # We will build a basic HTML representation of Markdown for chapter text
     import html
+
     body_html = _simple_md_to_html(md_text)
 
     # Unique IDs for compilation
@@ -189,7 +190,8 @@ th {
 def _simple_md_to_html(md_text):
     """Extremely lightweight and clean MD parser that produces strict XHTML compliant tags."""
     import html
-    lines = md_text.split('\n')
+
+    lines = md_text.split("\n")
     xhtml_lines = []
     in_list = False
     in_code_block = False
@@ -212,7 +214,7 @@ def _simple_md_to_html(md_text):
             continue
 
         # Headings
-        heading_match = re.match(r'^(#{1,6})\s+(.*)$', stripped)
+        heading_match = re.match(r"^(#{1,6})\s+(.*)$", stripped)
         if heading_match:
             if in_list:
                 xhtml_lines.append("</ul>")
@@ -223,7 +225,7 @@ def _simple_md_to_html(md_text):
             continue
 
         # Lists
-        list_match = re.match(r'^[\-\*]\s+(.*)$', stripped)
+        list_match = re.match(r"^[\-\*]\s+(.*)$", stripped)
         if list_match:
             if not in_list:
                 xhtml_lines.append("<ul>")
@@ -241,7 +243,7 @@ def _simple_md_to_html(md_text):
                 in_list = False
             cells = [c.strip() for c in stripped.split("|")[1:-1]]
             if len(cells) > 0:
-                if all(re.match(r'^:?-+:?$', c) for c in cells):
+                if all(re.match(r"^:?-+:?$", c) for c in cells):
                     continue
                 row_str = "".join(f"<td>{html.escape(c)}</td>" for c in cells)
                 xhtml_lines.append(f"<tr>{row_str}</tr>")
@@ -254,9 +256,9 @@ def _simple_md_to_html(md_text):
                 in_list = False
             # Basic inline rendering (bold, italic)
             line_html = html.escape(stripped)
-            line_html = re.sub(r'\*\*(.*?)\*\*', r'<strong>\1</strong>', line_html)
-            line_html = re.sub(r'\*(.*?)\*', r'<em>\1</em>', line_html)
-            line_html = re.sub(r'`(.*?)`', r'<code>\1</code>', line_html)
+            line_html = re.sub(r"\*\*(.*?)\*\*", r"<strong>\1</strong>", line_html)
+            line_html = re.sub(r"\*(.*?)\*", r"<em>\1</em>", line_html)
+            line_html = re.sub(r"`(.*?)`", r"<code>\1</code>", line_html)
             xhtml_lines.append(f"<p>{line_html}</p>")
         else:
             if in_list:

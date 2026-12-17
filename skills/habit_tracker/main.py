@@ -1,27 +1,28 @@
 """Butler Habit Tracker Skill - Habit check-in and streak tracking."""
+
 import json
 import os
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_FILE = os.path.join(SKILL_DIR, "habits.json")
 
 
-def _load_data() -> Dict:
+def _load_data() -> dict:
     if not os.path.exists(DATA_FILE):
         return {"habits": {}}
     try:
-        with open(DATA_FILE, "r", encoding="utf-8") as f:
+        with open(DATA_FILE, encoding="utf-8") as f:
             data = json.load(f)
         if "habits" not in data:
             data["habits"] = {}
         return data
-    except (json.JSONDecodeError, IOError):
+    except (OSError, json.JSONDecodeError):
         return {"habits": {}}
 
 
-def _save_data(data: Dict) -> None:
+def _save_data(data: dict) -> None:
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
@@ -30,7 +31,7 @@ def _today() -> str:
     return datetime.now().strftime("%Y-%m-%d")
 
 
-def _calc_streak(checkins: List[str]) -> int:
+def _calc_streak(checkins: list[str]) -> int:
     """计算当前连续打卡天数（从今天或昨天开始回溯）。"""
     if not checkins:
         return 0
@@ -48,7 +49,7 @@ def _calc_streak(checkins: List[str]) -> int:
     return streak
 
 
-def _calc_longest_streak(checkins: List[str]) -> int:
+def _calc_longest_streak(checkins: list[str]) -> int:
     """计算历史最长连续天数。"""
     if not checkins:
         return 0
@@ -66,7 +67,7 @@ def _calc_longest_streak(checkins: List[str]) -> int:
     return longest
 
 
-def create_habit(name: str, description: str = "", weekly_goal: int = 7) -> Dict:
+def create_habit(name: str, description: str = "", weekly_goal: int = 7) -> dict:
     """创建新习惯。"""
     if not name or not name.strip():
         return {"error": "习惯名称不能为空。"}
@@ -86,7 +87,7 @@ def create_habit(name: str, description: str = "", weekly_goal: int = 7) -> Dict
     return {"status": "ok", "message": f"已创建习惯：{name}"}
 
 
-def checkin(name: str, date: str = "") -> Dict:
+def checkin(name: str, date: str = "") -> dict:
     """打卡。"""
     data = _load_data()
     if name not in data["habits"]:
@@ -107,7 +108,7 @@ def checkin(name: str, date: str = "") -> Dict:
     }
 
 
-def uncheck(name: str, date: str = "") -> Dict:
+def uncheck(name: str, date: str = "") -> dict:
     """取消打卡。"""
     data = _load_data()
     if name not in data["habits"]:
@@ -123,7 +124,7 @@ def uncheck(name: str, date: str = "") -> Dict:
     return {"status": "ok", "message": f"已取消 {name} 在 {date} 的打卡。"}
 
 
-def delete_habit(name: str) -> Dict:
+def delete_habit(name: str) -> dict:
     """删除习惯。"""
     data = _load_data()
     if name not in data["habits"]:
@@ -152,8 +153,7 @@ def status() -> str:
         now = datetime.now()
         week_start = (now - timedelta(days=now.weekday())).date()
         week_checkins = [
-            c for c in checkins
-            if datetime.strptime(c, "%Y-%m-%d").date() >= week_start
+            c for c in checkins if datetime.strptime(c, "%Y-%m-%d").date() >= week_start
         ]
         weekly_rate = len(week_checkins) / info["weekly_goal"] * 100
         rate_bar = int(weekly_rate / 10)

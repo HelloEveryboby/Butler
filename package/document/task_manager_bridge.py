@@ -1,5 +1,6 @@
-import os
 import datetime
+import os
+
 from butler.core.intent_dispatcher import register_intent
 
 TASKS_FILE = "TASKS.md"
@@ -14,6 +15,7 @@ TASKS_TEMPLATE = """# Tasks
 ## Done
 """
 
+
 def ensure_tasks_file():
     if not os.path.exists(TASKS_FILE):
         with open(TASKS_FILE, "w", encoding="utf-8") as f:
@@ -21,14 +23,17 @@ def ensure_tasks_file():
         return True
     return False
 
+
 def read_tasks():
     ensure_tasks_file()
-    with open(TASKS_FILE, "r", encoding="utf-8") as f:
+    with open(TASKS_FILE, encoding="utf-8") as f:
         return f.read()
+
 
 def write_tasks(content):
     with open(TASKS_FILE, "w", encoding="utf-8") as f:
         f.write(content)
+
 
 @register_intent("task_manage")
 def handle_task_manage(butler_app, entities, **kwargs):
@@ -53,7 +58,6 @@ def handle_task_manage(butler_app, entities, **kwargs):
         # Find ## Active and insert below
         lines = content.splitlines()
         new_lines = []
-        found_active = False
         inserted = False
 
         for line in lines:
@@ -62,7 +66,7 @@ def handle_task_manage(butler_app, entities, **kwargs):
                 new_lines.append(f"- [ ] **{task_details}**")
                 inserted = True
 
-        if not inserted: # Fallback if header not found
+        if not inserted:  # Fallback if header not found
             new_lines.append("## Active")
             new_lines.append(f"- [ ] **{task_details}**")
 
@@ -80,7 +84,7 @@ def handle_task_manage(butler_app, entities, **kwargs):
         task_line = ""
 
         # Simple search for the task
-        for i, line in enumerate(lines):
+        for line in lines:
             if task_details in line and "[ ]" in line:
                 # Found the task, mark as done
                 date_str = datetime.datetime.now().strftime("%Y-%m-%d")

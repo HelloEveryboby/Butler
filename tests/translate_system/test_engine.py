@@ -6,6 +6,7 @@ import pytest
 
 from package.document.translate_system.config import TranslateSystemConfig
 from package.document.translate_system.engine import TranslationSystem
+
 from .conftest import fake_translate
 
 
@@ -53,7 +54,11 @@ def test_tm_semantic_reuse_skips_provider(tmp_path, mock_provider):
     system = make_system(tmp_path, mock_provider)
     system.tm.record(
         "The quick brown fox jumps over the lazy dog",
-        "敏捷的棕色狐狸跳过懒狗", "en", "zh-CN", "mock")
+        "敏捷的棕色狐狸跳过懒狗",
+        "en",
+        "zh-CN",
+        "mock",
+    )
     # 与记忆里的句子只差一个标点 → 语义命中 → 直接复用
     out = system.translate("The quick brown fox jumps over the lazy dog!", to="zh-CN")
     assert out == "敏捷的棕色狐狸跳过懒狗"
@@ -107,10 +112,13 @@ def test_use_context_injects_summary_and_terms(tmp_path):
             self.fewshot = pairs
 
         def chat(self, system_prompt, user_prompt):
-            return json.dumps({
-                "summary": "全文讲 Transformer。",
-                "terms": [{"source": "Transformer", "target": "变换器"}],
-            }, ensure_ascii=False)
+            return json.dumps(
+                {
+                    "summary": "全文讲 Transformer。",
+                    "terms": [{"source": "Transformer", "target": "变换器"}],
+                },
+                ensure_ascii=False,
+            )
 
     provider = ChatProvider()
     system = make_system(tmp_path, provider)
@@ -120,8 +128,10 @@ def test_use_context_injects_summary_and_terms(tmp_path):
     assert '"Transformer" 必须译为 "变换器"' in provider.prompt_extras
     # 术语同时写进 Glossary → 事后兜底也生效
     assert system.glossary.get("Transformer") == "变换器"
-    assert "译文:Some text about 变换器" == system.translate(
-        "Some text about Transformer", to="zh-CN", use_cache=False)
+    assert (
+        system.translate("Some text about Transformer", to="zh-CN", use_cache=False)
+        == "译文:Some text about 变换器"
+    )
 
 
 def test_use_context_without_chat_degrades_gracefully(tmp_path, mock_provider):

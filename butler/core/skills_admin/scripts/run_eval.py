@@ -69,8 +69,10 @@ def run_single_query(
 
         cmd = [
             "claude",
-            "-p", query,
-            "--output-format", "stream-json",
+            "-p",
+            query,
+            "--output-format",
+            "stream-json",
             "--verbose",
             "--include-partial-messages",
         ]
@@ -160,7 +162,12 @@ def run_single_query(
                                 continue
                             tool_name = content_item.get("name", "")
                             tool_input = content_item.get("input", {})
-                            if tool_name == "Skill" and clean_name in tool_input.get("skill", "") or tool_name == "Read" and clean_name in tool_input.get("file_path", ""):
+                            if (
+                                tool_name == "Skill"
+                                and clean_name in tool_input.get("skill", "")
+                                or tool_name == "Read"
+                                and clean_name in tool_input.get("file_path", "")
+                            ):
                                 triggered = True
                             return triggered
 
@@ -229,14 +236,16 @@ def run_eval(
             did_pass = trigger_rate >= trigger_threshold
         else:
             did_pass = trigger_rate < trigger_threshold
-        results.append({
-            "query": query,
-            "should_trigger": should_trigger,
-            "trigger_rate": trigger_rate,
-            "triggers": sum(triggers),
-            "runs": len(triggers),
-            "pass": did_pass,
-        })
+        results.append(
+            {
+                "query": query,
+                "should_trigger": should_trigger,
+                "trigger_rate": trigger_rate,
+                "triggers": sum(triggers),
+                "runs": len(triggers),
+                "pass": did_pass,
+            }
+        )
 
     passed = sum(1 for r in results if r["pass"])
     total = len(results)
@@ -262,7 +271,9 @@ def main():
     parser.add_argument("--timeout", type=int, default=30, help="每个查询的超时时间（秒）")
     parser.add_argument("--runs-per-query", type=int, default=3, help="每个查询运行的次数")
     parser.add_argument("--trigger-threshold", type=float, default=0.5, help="触发率阈值")
-    parser.add_argument("--model", default=None, help="用于 claude -p 的模型（默认: 用户配置的模型）")
+    parser.add_argument(
+        "--model", default=None, help="用于 claude -p 的模型（默认: 用户配置的模型）"
+    )
     parser.add_argument("--verbose", action="store_true", help="打印进度到 stderr")
     args = parser.parse_args()
 
@@ -298,7 +309,10 @@ def main():
         for r in output["results"]:
             status = "通过" if r["pass"] else "失败"
             rate_str = f"{r['triggers']}/{r['runs']}"
-            print(f"  [{status}] 触发率={rate_str} 预期={r['should_trigger']}: {r['query'][:70]}", file=sys.stderr)
+            print(
+                f"  [{status}] 触发率={rate_str} 预期={r['should_trigger']}: {r['query'][:70]}",
+                file=sys.stderr,
+            )
 
     print(json.dumps(output, indent=2, ensure_ascii=False))
 

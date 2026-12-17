@@ -1,24 +1,26 @@
-import os
-import time
 import datetime
+import time
 from pathlib import Path
-from package.core_utils.log_manager import LogManager
+
 from butler.core.battery_manager import battery_manager
 from butler.core.memory.service import memory_service
+from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger("dream_engine")
+
 
 class DreamEngine:
     """
     Butler 做梦引擎 (Dream Engine)
     后台整合碎片化记忆，将其转化为结构化的持久知识 (MEMORY.md)。
     """
+
     def __init__(self, butler_app=None):
         self.butler = butler_app
         self.memory_dir = Path(memory_service.log_dir)
         self.memory_md = Path(memory_service.memory_md)
         self.lock_file = self.memory_dir / ".dream_lock"
-        self.max_memory_lines = 1000 # Prune 限制
+        self.max_memory_lines = 1000  # Prune 限制
 
     def should_dream(self):
         """
@@ -32,10 +34,7 @@ class DreamEngine:
             last_dream = self.lock_file.stat().st_mtime
 
         # 冷却时间 24 小时
-        if time.time() - last_dream < 24 * 3600:
-            return False
-
-        return True
+        return not time.time() - last_dream < 24 * 3600
 
     def dream(self, force: bool = False):
         """执行记忆整合 + RSI 做梦，返回 RSI 报告摘要（不可用时为 None）。
@@ -54,7 +53,7 @@ class DreamEngine:
                 return self._self_improve()
 
             # 2. 整合记忆
-            if self.butler and hasattr(self.butler, 'nlu_service'):
+            if self.butler and hasattr(self.butler, "nlu_service"):
                 consolidation = self._consolidate(signals)
 
                 # 3. 写入并修剪 MEMORY.md
@@ -80,8 +79,7 @@ class DreamEngine:
         由 dream.enabled 配置开关控制。
         """
         try:
-            from butler.core.dream import DreamOrchestrator
-            from butler.core.dream import butler_adapter
+            from butler.core.dream import DreamOrchestrator, butler_adapter
 
             settings = butler_adapter.load_settings()
             if not settings.get("enabled", True):
@@ -115,10 +113,10 @@ class DreamEngine:
         """搜集最近 3 天的日志"""
         signals = []
         for i in range(3):
-            date_str = (datetime.datetime.now() - datetime.timedelta(days=i)).strftime('%Y-%m-%d')
+            date_str = (datetime.datetime.now() - datetime.timedelta(days=i)).strftime("%Y-%m-%d")
             log_path = self.memory_dir / f"{date_str}.md"
             if log_path.exists():
-                with open(log_path, 'r', encoding='utf-8') as f:
+                with open(log_path, encoding="utf-8") as f:
                     signals.append(f"--- {date_str} ---\n" + f.read())
         return "\n".join(signals)
 
@@ -151,6 +149,7 @@ class DreamEngine:
             f"MEMORY.md 整合完成：新增 {result['added']}，重复 {result['duplicate']}，"
             f"归档 {result['archived']}"
         )
-        return result['added']
+        return result["added"]
+
 
 # 单例将在应用初始化时创建
