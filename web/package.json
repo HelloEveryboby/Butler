@@ -1,0 +1,15 @@
+{
+  "name": "butler-web",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Butler Web 前端：契约生成 + TypeScript 客户端 + 定时任务控制台",
+  "scripts": {
+    "gen": "node scripts/gen-types.mjs",
+    "typecheck": "tsc -p packages/butler-client/tsconfig.json && tsc -p apps/dashboard/tsconfig.json",
+    "build": "bun run scripts/build.mjs",
+    "all": "pnpm gen && pnpm typecheck && pnpm build"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

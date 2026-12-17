@@ -2,12 +2,14 @@ import hmac
 import logging
 import os
 import threading
+from pathlib import Path
 from typing import Any, Dict, Optional
 
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
@@ -133,6 +135,17 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
 app.add_middleware(SecurityHeadersMiddleware)
 
+# 4. 定时任务控制台（构建产物入库，无需 Node 运行时即可访问 /ui/schedule）
+SCHEDULE_UI_DIR = Path(__file__).resolve().parent / "system" / "schedule_ui"
+if SCHEDULE_UI_DIR.is_dir():
+    app.mount(
+        "/ui/schedule",
+        StaticFiles(directory=str(SCHEDULE_UI_DIR), html=True),
+        name="schedule-ui",
+    )
+else:  # pragma: no cover - 只在裁剪过的发行包里出现
+    logger.warning(f"定时任务控制台静态目录不存在：{SCHEDULE_UI_DIR}")
+
 
 class BodySizeLimitMiddleware(BaseHTTPMiddleware):
     """按 Content-Length 拒绝超大请求体（配置项 max_body_mb）。"""
@@ -249,6 +262,13 @@ def post_sensor_data(data: dict, token: str = Depends(verify_api_token)):
 # 5. Features API Routes
 
 
+def _handle_schedule_feature(action: str, payload: dict) -> dict:
+    """定时任务模块：任务 CRUD、运行记录、立即执行（见 butler/core/schedule_api.py）。"""
+    from butler.core.schedule_api import handle_schedule_feature
+
+    return handle_schedule_feature(action, payload)
+
+
 def _dispatch_feature(module: str, action: str, payload: Optional[dict] = None):
     """按模块分发功能调用；REST 与 E2E 端点共用。"""
     payload = payload or {}
@@ -263,6 +283,7 @@ def _dispatch_feature(module: str, action: str, payload: Optional[dict] = None):
         "version": _handle_version_feature,
         "cmd": _handle_cmd_feature,
         "dsh": _handle_dsh_feature,
+        "schedule": _handle_schedule_feature,
     }
     handler = handlers.get(module)
     if not handler:
@@ -334,6 +355,7 @@ def features_api(module: str, action: str, payload: dict = None):
     - project: list, add, remove, switch
     - worktree: list, create, prune
     - computer: screenshot, click, type, test_gui
+    - schedule: meta, list, get, runs, create, update, control, run_now
     """
     return _dispatch_feature(module, action, payload)
 

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>定时任务 · Butler</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">
+      <span class="dot"></span>
+      <h1>定时任务</h1>
+      <span id="server-hint" class="muted small">连接中…</span>
+    </div>
+    <div class="bar-actions">
+      <input id="token" class="text small" type="password" placeholder="Bearer token（网关开启鉴权时填）" autocomplete="off" />
+      <label class="toggle"><input id="auto" type="checkbox" checked /> 自动刷新</label>
+      <button id="refresh" class="btn" type="button">刷新</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel grow">
+      <div class="panel-head">
+        <h2>任务</h2>
+        <span id="count" class="muted small"></span>
+      </div>
+      <div class="table-wrap">
+        <table id="tasks">
+          <thead>
+            <tr>
+              <th>名称</th>
+              <th>计划</th>
+              <th>下次</th>
+              <th>上次</th>
+              <th>状态</th>
+              <th class="right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="task-body"></tbody>
+        </table>
+      </div>
+      <p id="empty" class="muted hidden">
+        还没有任务。可以直接跟 Agent 说「每个工作日上午 9 点审查这个项目，只报有证据的问题」，也可以用下面的表单新建。
+      </p>
+    </section>
+
+    <section class="panel detail">
+      <div class="panel-head">
+        <h2 id="detail-title">详情与运行记录</h2>
+        <span id="detail-sub" class="muted small"></span>
+      </div>
+      <div id="detail-body" class="muted">选一个任务看指令和每次运行的结果。</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>新建任务</h2>
+        <span class="muted small">与 Agent 工具走同一套校验</span>
+      </div>
+      <form id="create-form" class="form">
+        <label class="field span2">
+          <span>名称</span>
+          <input id="f-name" class="text" required maxlength="80" placeholder="daily-code-review" />
+        </label>
+        <label class="field span2">
+          <span>任务指令（做什么、输出什么）</span>
+          <textarea id="f-prompt" rows="3" required placeholder="每个工作日审查这个项目昨天到今天的提交，只报告有证据的问题。"></textarea>
+        </label>
+        <label class="field">
+          <span>重复</span>
+          <select id="f-kind"></select>
+        </label>
+        <label class="field" data-needs="at">
+          <span>时间 / 一次性的日期时间</span>
+          <input id="f-at" class="text" placeholder="09:00 或 2026-12-18 09:00" />
+        </label>
+        <label class="field" data-needs="minutes">
+          <span>每 N 分钟</span>
+          <input id="f-minutes" class="text" type="number" min="1" placeholder="30" />
+        </label>
+        <label class="field" data-needs="hours">
+          <span>每 N 小时</span>
+          <input id="f-hours" class="text" type="number" min="1" placeholder="2" />
+        </label>
+        <div class="field span2" data-needs="weekdays">
+          <span>星期几</span>
+          <div id="f-weekdays" class="chips"></div>
+        </div>
+        <label class="field" data-needs="day">
+          <span>每月第几日</span>
+          <input id="f-day" class="text" type="number" min="1" max="31" placeholder="1" />
+        </label>
+        <label class="field span2" data-needs="expr">
+          <span>五段 Cron（分 时 日 月 星期）</span>
+          <input id="f-expr" class="text" placeholder="0 9 * * 1-5" />
+        </label>
+        <label class="field">
+          <span>时区</span>
+          <input id="f-timezone" class="text" value="Asia/Shanghai" />
+        </label>
+        <label class="field">
+          <span>运行于</span>
+          <select id="f-mode"></select>
+        </label>
+        <label class="field" data-needs="session_id">
+          <span>会话 ID（继续已有会话时必填）</span>
+          <input id="f-session" class="text" placeholder="sess_…" />
+        </label>
+        <label class="field">
+          <span>通知</span>
+          <select id="f-notify"></select>
+        </label>
+        <div class="field span2 form-actions">
+          <button class="btn primary" type="submit">创建</button>
+          <span id="create-hint" class="muted small">时间按左侧时区解释；跨夏令时保持当地墙上时间。</span>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "source": "butler/core/schedule_api.py",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/api/e2e/exec/{module}/{action}",
+      "operationId": "e2e_exec_api_e2e_exec__module___action__post",
+      "summary": "E2E Exec"
+    },
+    {
+      "method": "GET",
+      "path": "/api/e2e/info",
+      "operationId": "e2e_info_api_e2e_info_get",
+      "summary": "E2E Info"
+    },
+    {
+      "method": "POST",
+      "path": "/api/features/{module}/{action}",
+      "operationId": "features_api_api_features__module___action__post",
+      "summary": "Features Api"
+    },
+    {
+      "method": "GET",
+      "path": "/health",
+      "operationId": "health_check_health_get",
+      "summary": "Health Check"
+    },
+    {
+      "method": "GET",
+      "path": "/healthz",
+      "operationId": "liveness_probe_healthz_get",
+      "summary": "Liveness Probe"
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "operationId": "readiness_probe_readyz_get",
+      "summary": "Readiness Probe"
+    },
+    {
+      "method": "POST",
+      "path": "/sensor/data",
+      "operationId": "post_sensor_data_sensor_data_post",
+      "summary": "Post Sensor Data"
+    }
+  ],
+  "schedule": {
+    "base_path": "/api/features/schedule",
+    "actions": [
+      "meta",
+      "list",
+      "get",
+      "runs",
+      "create",
+      "update",
+      "control",
+      "run_now"
+    ],
+    "kinds": [
+      {
+        "value": "once",
+        "label": "一次",
+        "needs": [
+          "at"
+        ]
+      },
+      {
+        "value": "every_minutes",
+        "label": "每 N 分钟",
+        "needs": [
+          "minutes"
+        ]
+      },
+      {
+        "value": "every_hours",
+        "label": "每 N 小时",
+        "needs": [
+          "hours"
+        ]
+      },
+      {
+        "value": "daily",
+        "label": "每天",
+        "needs": [
+          "at"
+        ]
+      },
+      {
+        "value": "weekdays",
+        "label": "工作日",
+        "needs": [
+          "at"
+        ]
+      },
+      {
+        "value": "weekly",
+        "label": "每周",
+        "needs": [
+          "weekdays",
+          "at"
+        ]
+      },
+      {
+        "value": "monthly",
+        "label": "每月",
+        "needs": [
+          "day",
+          "at"
+        ]
+      },
+      {
+        "value": "cron",
+        "label": "自定义 Cron",
+        "needs": [
+          "expr"
+        ]
+      }
+    ],
+    "modes": [
+      {
+        "value": "continue",
+        "label": "继续已有会话",
+        "needs": [
+          "session_id"
+        ]
+      },
+      {
+        "value": "new",
+        "label": "每次开启新会话",
+        "needs": []
+      },
+      {
+        "value": "standalone",
+        "label": "独立任务（沿用现有设置）",
+        "needs": []
+      }
+    ],
+    "policies": [
+      {
+        "value": "important",
+        "label": "重要更新"
+      },
+      {
+        "value": "every",
+        "label": "每次运行结束"
+      },
+      {
+        "value": "failures",
+        "label": "仅失败时"
+      },
+      {
+        "value": "off",
+        "label": "关闭"
+      }
+    ],
+    "channels": [
+      {
+        "value": "desktop",
+        "label": "桌面系统通知"
+      },
+      {
+        "value": "im",
+        "label": "IM 渠道"
+      }
+    ],
+    "task_fields": {
+      "id": "string",
+      "name": "string",
+      "description": "string",
+      "prompt": "string",
+      "plan": "string",
+      "schedule": "Record<string, unknown>",
+      "timezone": "string",
+      "mode": "Mode",
+      "session_id": "string | null",
+      "model": "string | null",
+      "workdir": "string | null",
+      "worktree": "boolean",
+      "notify_policy": "NotifyPolicy",
+      "notify_channel": "NotifyChannel",
+      "enabled": "boolean",
+      "deleted": "boolean",
+      "next_run": "number | null",
+      "next_run_local": "string | null",
+      "last_run": "number | null",
+      "last_run_local": "string | null",
+      "last_status": "string | null",
+      "last_error": "string | null",
+      "missed_count": "number",
+      "deferrals": "number"
+    },
+    "run_fields": {
+      "run_id": "string",
+      "task_id": "string",
+      "task_name": "string",
+      "status": "string",
+      "trigger": "string",
+      "started_at": "number",
+      "finished_at": "number | null",
+      "duration_ms": "number | null",
+      "session_id": "string | null",
+      "missed": "number",
+      "output": "string",
+      "output_truncated": "boolean",
+      "output_length": "number",
+      "error": "string | null",
+      "started_local": "string | null",
+      "finished_local": "string | null"
+    }
+  }
+}
