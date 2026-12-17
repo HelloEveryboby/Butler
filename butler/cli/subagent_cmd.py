@@ -182,6 +182,32 @@ def cmd_show(args: argparse.Namespace) -> int:
     return 0
 
 
+def _split_prompt_flags(tokens: list[str]) -> tuple[str, dict[str, Any]]:
+    """``prompt`` 用了 REMAINDER，会把后面的 --mode/--limit/--workspace 一起吞进来，这里捞回来。"""
+    rest: list[str] = []
+    overrides: dict[str, Any] = {}
+    i = 0
+    while i < len(tokens):
+        token = tokens[i]
+        matched = False
+        for flag in ("--mode", "--limit", "--workspace"):
+            if token == flag and i + 1 < len(tokens):
+                overrides[flag[2:]] = tokens[i + 1]
+                i += 2
+                matched = True
+                break
+            if token.startswith(flag + "="):
+                overrides[flag[2:]] = token.split("=", 1)[1]
+                i += 1
+                matched = True
+                break
+        if matched:
+            continue
+        rest.append(token)
+        i += 1
+    return " ".join(rest).strip(), overrides
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     _load_dotenv()
     manager = _manager()
@@ -199,7 +225,17 @@ def cmd_run(args: argparse.Namespace) -> int:
         )
         return 1
 
-    prompt = " ".join(args.prompt).strip()
+    prompt, overrides = _split_prompt_flags(list(args.prompt or []))
+    if overrides.get("mode"):
+        args.mode = overrides["mode"]
+    if overrides.get("limit"):
+        try:
+            args.limit = int(overrides["limit"])
+        except ValueError:
+            print(f"{_C_ERR}--limit 需要整数{_C_END}", file=sys.stderr)
+            return 2
+    if overrides.get("workspace"):
+        args.workspace = overrides["workspace"]
     if not prompt:
         print(
             f'{_C_ERR}请给出任务描述{_C_END}：butler subagent run {args.name} "检查 butler_cli.py"'
@@ -216,7 +252,13 @@ def cmd_run(args: argparse.Namespace) -> int:
     print(f"{_C_DIM}▶ {target} 开始执行（workspace={workspace}）{_C_END}")
     try:
         if is_team:
-            result = manager.delegate_team(team_ref or "", prompt, parent_runtime=runtime)
+            result = manager.delegate_team(
+                team_ref or "",
+                prompt,
+                parent_runtime=runtime,
+                mode=args.mode,
+                limit=args.limit,
+            )
         else:
             result = manager.delegate(agent.name, prompt, parent_runtime=runtime)
     except Exception as exc:
@@ -229,6 +271,12 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(f"{_C_ERR}子代理出错：{result.get('response', '')}{_C_END}")
         return 1
 
+    if is_team:
+        planned = result.get("plan") or []
+        mode_note = {"auto": "自助分配", "all": "全队上", "score": "打分分配"}.get(
+            result.get("mode", ""), result.get("mode", "")
+        )
+        print(f"{_C_DIM}分工（{mode_note}）：{', '.join(planned) or '无'}{_C_END}")
     print(f"{_C_OK}完成：{turns} 轮，stop={stop}{_C_END}\n")
     print(result.get("response", "").strip() or "(没有返回文本)")
     return 0
@@ -316,6 +364,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("name")
     p_run.add_argument("prompt", nargs=argparse.REMAINDER)
     p_run.add_argument("--workspace", default=None, help="工具工作区根目录，默认当前目录")
+    p_run.add_argument(
+        "--mode",
+        default="auto",
+        choices=["auto", "all", "score"],
+        help="团队派发时的分工：auto=自助分配（默认）、all=全队上、score=按描述打分",
+    )
+    p_run.add_argument("--limit", type=int, default=None, help="团队最多启用几个成员")
     p_run.set_defaults(func=cmd_run)
 
     p_new = sub.add_parser("new", help="生成一个子代理定义模板")

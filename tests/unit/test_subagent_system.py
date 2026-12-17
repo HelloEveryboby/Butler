@@ -550,3 +550,78 @@ def test_task_tool_dispatches_whole_team():
     assert payload.success is True
     assert payload.metadata["team"] == "backend"
     assert payload.metadata["members"] == ["api-reviewer", "db-reviewer"]
+
+
+# ---------- 自助分配 ----------
+
+
+def _router_runtime(reply: str):
+    """父 runtime 的模型只用来当调度员：返回给定文本。"""
+    runtime = _fake_parent()
+
+    def handler(messages, tools=None, **kwargs):
+        return {"content": reply, "tool_calls": [], "stop_reason": "end_turn"}
+
+    runtime.config.llm_call_handler = handler
+    return runtime
+
+
+def test_route_team_picks_by_model():
+    manager = _team_manager()
+    runtime = _router_runtime('{"agents": ["qa-tester"]}')
+    manager.register(
+        SubagentDefinition(
+            name="qa-tester", description="跑测试", system_prompt="p", team="backend"
+        )
+    )
+    assert manager.route_team("backend", "跑一下回归", parent_runtime=runtime) == ["qa-tester"]
+
+
+def test_route_team_tolerates_fenced_json_and_extra_text():
+    manager = _team_manager()
+    reply = '好的，我选：\n```json\n{"agents": ["db-reviewer"]}\n```\n以上。'
+    runtime = _router_runtime(reply)
+    assert manager.route_team("backend", "看看库表", parent_runtime=runtime) == ["db-reviewer"]
+
+
+def test_route_team_rejects_unknown_names():
+    manager = _team_manager()
+    runtime = _router_runtime('{"agents": ["不存在的成员"]}')
+    assert manager.route_team("backend", "x", parent_runtime=runtime) == []
+
+
+def test_plan_team_auto_falls_back_to_score_when_model_garbage():
+    manager = _team_manager()
+    runtime = _router_runtime("我不知道")
+    plan = manager.plan_team("backend", "审接口的返回格式", parent_runtime=runtime, mode="auto")
+    assert [name for name, _ in plan] == ["api-reviewer"]
+
+
+def test_plan_team_all_and_limit():
+    manager = _team_manager()
+    everyone = manager.plan_team("backend", "随便干点啥", mode="all")
+    assert [n for n, _ in everyone] == ["api-reviewer", "db-reviewer"]
+
+    capped = manager.plan_team("backend", "随便干点啥", mode="score", limit=1)
+    assert len(capped) == 1
+
+
+def test_delegate_team_reports_plan():
+    manager = _team_manager()
+    runtime = _router_runtime('{"agents": ["api-reviewer"]}')
+    result = manager.delegate_team("backend", "审接口", parent_runtime=runtime)
+    assert result["plan"] == ["api-reviewer"]
+    assert result["members"] == ["api-reviewer"]
+    assert "库表审查员" not in result["response"]
+
+
+def test_cli_run_extracts_flags_from_remainder_prompt():
+    """prompt 用 REMAINDER，--mode/--limit 必须从里面捞回来。"""
+    from butler.cli.subagent_cmd import _split_prompt_flags
+
+    text, overrides = _split_prompt_flags(["改按钮", "--mode", "all", "--limit", "1"])
+    assert text == "改按钮"
+    assert overrides == {"mode": "all", "limit": "1"}
+
+    text, overrides = _split_prompt_flags(["改按钮", "--mode=score"])
+    assert text == "改按钮" and overrides == {"mode": "score"}

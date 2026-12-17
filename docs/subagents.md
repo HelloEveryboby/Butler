@@ -119,6 +119,26 @@ butler subagent new api-dev --team backend --title 接口开发
 混着派：`[{"agent": "@product", "prompt": ...}, {"agent": "reviewer", "prompt": ...}]`
 （团队会展开成队内每个成员）。
 
+## 自助分配：一条指令，成员自己认领
+
+整队派发默认不「全员铺开」，而是先决定**谁该接这活**：
+
+| 模式 | 行为 | 什么时候用 |
+| --- | --- | --- |
+| `auto`（默认） | 让模型当调度员读成员描述挑人（最多 2 人）；模型不可用或答非所问时按描述打分 | 日常用法 |
+| `score` | 只用描述关键词/中文二元重叠打分挑人，不打模型 | 想省 token、离线 |
+| `all` | 全队都上，各交一份 | 评审、多视角对照 |
+
+```bash
+butler subagent run product "把登录页按钮改成蓝色"            # auto：多半只叫前端
+butler subagent run product "把按钮改蓝并补回归测试" --limit 2  # 前端 + 测试
+butler subagent run product "评审这次改动" --mode all          # 全员各出一份
+```
+
+`task` 工具同理：`{"agent": "@product", "prompt": "...", "mode": "auto", "limit": 2}`；
+`tasks` 数组里每个子任务也可以单独写 `mode`/`limit`。返回里带 `plan`，能直接看到
+这次到底分给了谁。
+
 ## 工具白名单的三种写法
 
 ```yaml

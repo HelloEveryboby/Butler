@@ -58,6 +58,15 @@ _MAX_NESTING_DEPTH = 5
 DEFAULT_MAX_DEPTH = 5
 
 
+# 自动匹配的最低分：低于它的「擦边命中」当没命中，避免乱派活
+_MATCH_MIN_SCORE = 1.0
+
+
+def _has_cjk(text: str) -> bool:
+    """是否含中日韩统一表意文字（粗略判定，够用即可）。"""
+    return any("\u4e00" <= ch <= "\u9fff" for ch in text or "")
+
+
 # 没写 team 的定义归到这一队
 DEFAULT_TEAM = "default"
 
@@ -452,24 +461,38 @@ class SubagentManager:
         best_name = None
         best_score = 0.0
         for name, definition in self._definitions.items():
-            desc = (definition.description or "").lower()
-            words = {w for w in desc.replace(",", " ").split() if len(w) > 2}
-            task_words = {w for w in text.replace(",", " ").split() if len(w) > 2}
-            score = float(len(words & task_words))
-            # 中文没有空格，补一层短语命中
-            for chunk in desc.replace("。", "，").split("，"):
-                chunk = chunk.strip()
-                if len(chunk) >= 4 and chunk in text:
-                    score += 1.0
-            display = (definition.display_name or "").lower()
-            if display and display in text:
-                score += 2.0
-            if name.split("-")[0] and name.split("-")[0] in text:
-                score += 1.0
+            score = self._score_member(definition, text)
             if score > best_score:
                 best_score = score
                 best_name = name
-        return best_name if best_score > 0 else None
+        # 只靠半个二元重叠命中的不算匹配（阈值 1.0）
+        return best_name if best_score >= _MATCH_MIN_SCORE else None
+
+    @staticmethod
+    def _score_member(definition: SubagentDefinition, text: str) -> float:
+        """关键词/短语打分：LLM 路由器不可用时的降级依据（0 表示不匹配）。"""
+        desc = (definition.description or "").lower()
+        words = {w for w in desc.replace(",", " ").split() if len(w) > 2}
+        task_words = {w for w in text.replace(",", " ").split() if len(w) > 2}
+        score = float(len(words & task_words))
+        for chunk in desc.replace("。", "，").split("，"):
+            chunk = chunk.strip()
+            if len(chunk) >= 4 and chunk in text:
+                score += 1.0
+        display = (definition.display_name or "").lower()
+        if display and display in text:
+            score += 2.0
+        name = definition.name.lower()
+        head = name.split("-")[0]
+        if head and head in text:
+            score += 1.0
+        # 中文没有词边界，补一层二元重叠（"代码审查" vs "审查这段代码"）。
+        # 只在两边都含中文时启用，否则英文的 "co"/"od" 之类会制造假命中。
+        if _has_cjk(desc) and _has_cjk(text):
+            desc_grams = {desc[i : i + 2] for i in range(len(desc) - 1)}
+            text_grams = {text[i : i + 2] for i in range(len(text) - 1)}
+            score += 0.5 * len(desc_grams & text_grams)
+        return score
 
     # ---------- 委托 ----------
 
@@ -651,18 +674,153 @@ class SubagentManager:
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="subagent") as pool:
             return list(pool.map(run_one, tasks))
 
+    # ---------- 自助分配（谁该接这活） ----------
+
+    def plan_team(
+        self,
+        team: str,
+        task: str,
+        mode: str = "auto",
+        limit: int | None = None,
+        parent_runtime: Any = None,
+    ) -> list[tuple[str, str]]:
+        """
+        决定这活分给队里谁，返回 ``[(成员名, prompt), ...]``。
+
+        ``mode``：
+            auto  —— 先让模型当调度员读成员描述挑人；模型不可用/答非所问时按描述打分
+            all   —— 全队都上（旧行为，谁也别闲着）
+            score —— 只用描述打分，不打模型
+        ``limit``：本次最多启用几个成员（``auto`` 默认 2，避免小队全员铺开）。
+        """
+        members = self.get_team(team)
+        if not members:
+            available = ", ".join(self.team_names()) or "无"
+            raise KeyError(f"Agent Team '{team}' 不存在（可用队: {available}）")
+
+        mode = (mode or "auto").strip().lower()
+        if mode in ("all", "everyone", "broadcast") or len(members) == 1:
+            picked = [m.name for m in members]
+        else:
+            cap = limit if limit and limit > 0 else (len(members) if mode == "score" else 2)
+            picked = self._rank_members(members, task)[: max(1, min(int(cap), len(members)))]
+            if mode == "auto" and len(members) > 1:
+                routed = self.route_team(team, task, parent_runtime=parent_runtime, limit=cap)
+                if routed:
+                    picked = routed
+
+        return [(name, task) for name in picked]
+
+    def _rank_members(self, members: list[SubagentDefinition], task: str) -> list[str]:
+        """按描述与任务的匹配度排序；全都不匹配时用队内声明顺序。"""
+        text = (task or "").lower()
+        scored = [(self._score_member(m, text), m.name) for m in members]
+        if all(score <= 0 for score, _ in scored):
+            return [m.name for m in members]
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        return [name for score, name in scored if score > 0]
+
+    def route_team(
+        self,
+        team: str,
+        task: str,
+        parent_runtime: Any = None,
+        limit: int = 2,
+    ) -> list[str]:
+        """
+        让模型当调度员：把队里成员描述给它，让它选谁接这活。
+
+        成功返回成员名列表；模型不可用、超时、返回无法解析时返回空列表（调用方降级到打分）。
+        """
+        members = self.get_team(team)
+        if len(members) <= 1:
+            return [m.name for m in members]
+
+        handler = getattr(getattr(parent_runtime, "config", None), "llm_call_handler", None)
+        if handler is None:
+            return []
+
+        roster = "\n".join(
+            f"- {m.name}（{m.display_name or m.name}）：{m.description}" for m in members
+        )
+        messages = [
+            {
+                "role": "system",
+                "content": (
+                    "你是子代理调度员。根据任务挑出最合适的成员，宁少勿多，"
+                    f'最多 {limit} 个。只输出 JSON：{{"agents": ["成员名"]}}'
+                ),
+            },
+            {"role": "user", "content": f"团队成员：\n{roster}\n\n任务：{task}"},
+        ]
+        try:
+            reply = handler(messages=messages, tools=[], max_tokens=200, temperature=0.0)
+        except TypeError:
+            try:
+                reply = handler(messages, [])
+            except Exception as exc:  # 模型侧任何问题都降级
+                logger.debug("团队路由失败，降级打分：%s", exc)
+                return []
+        except Exception as exc:
+            logger.debug("团队路由失败，降级打分：%s", exc)
+            return []
+
+        if isinstance(reply, str):
+            content = reply
+        elif isinstance(reply, dict):
+            content = str(reply.get("content") or "")
+        else:
+            content = str(getattr(reply, "content", "") or "")
+
+        names = self._parse_agent_names(content)
+        valid = {m.name for m in members}
+        picked = [n for n in names if n in valid]
+        return picked[: max(1, limit)]
+
+    @staticmethod
+    def _parse_agent_names(content: str) -> list[str]:
+        """从模型回复里挖出成员名列表（容忍多余解释与 ```json 包裹）。"""
+        import json
+        import re
+
+        text = (content or "").strip()
+        if not text:
+            return []
+        fenced = re.search(r"```(?:json)?\s*(.+?)```", text, re.S)
+        if fenced:
+            text = fenced.group(1).strip()
+        for candidate in (text, text[text.find("{") : text.rfind("}") + 1] if "{" in text else ""):
+            if not candidate:
+                continue
+            try:
+                data = json.loads(candidate)
+            except Exception:
+                continue
+            if isinstance(data, dict):
+                raw = data.get("agents") or data.get("agent") or data.get("members") or []
+            else:
+                raw = data
+            if isinstance(raw, str):
+                raw = [raw]
+            if isinstance(raw, list):
+                return [str(item).strip() for item in raw if str(item).strip()]
+        return []
+
     def delegate_team(
         self,
         team: str,
         task: str,
         parent_runtime: Any,
         max_workers: int = 3,
+        mode: str = "auto",
+        limit: int | None = None,
         **kwargs: Any,
     ) -> dict[str, Any]:
         """
-        整队派发：同一队的成员并行跑同一个任务，结果按成员汇总成一段。
+        整队派发：先自助分配「谁接这活」，再并行跑，结果按成员汇总成一段。
 
-        返回 ``{"response", "stop_reason", "turns", "team", "members", "results"}``；
+        ``mode``：``auto``（模型挑选，失败降级打分，默认）/ ``all``（全队上）/ ``score``（只用打分）。
+        返回 ``{"response", "stop_reason", "turns", "team", "members", "plan", "mode", "results"}``；
         任一成员失败只标记该成员，不拖垮整队（``stop_reason="partial"``）。
         """
         members = self.get_team(team)
@@ -670,7 +828,9 @@ class SubagentManager:
             available = ", ".join(self.team_names()) or "无"
             raise KeyError(f"Agent Team '{team}' 不存在（可用队: {available}）")
 
-        plan = [(member.name, task) for member in members]
+        plan = self.plan_team(team, task, mode=mode, limit=limit, parent_runtime=parent_runtime)
+        picked = {name for name, _ in plan}
+        members = [m for m in members if m.name in picked] or members[:1]
         results = self.delegate_many(
             plan, parent_runtime=parent_runtime, max_workers=max_workers, **kwargs
         )
@@ -685,6 +845,8 @@ class SubagentManager:
             "agent": team,
             "team": team,
             "members": [m.name for m in members],
+            "plan": [name for name, _ in plan],
+            "mode": mode,
             "results": results,
             "response": "\n\n".join(blocks),
             "stop_reason": "partial" if failed else "end_turn",

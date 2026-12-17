@@ -39,6 +39,8 @@ def register_subagent_tools(registry: ToolRegistry, runtime: Any, manager: Any) 
         args = arguments or {}
         prompt = str(args.get("prompt") or "").strip()
         parallel = args.get("tasks")
+        team_mode = str(args.get("mode") or "auto").strip().lower()
+        team_limit = args.get("limit")
 
         # 一次派发多个子代理：tasks: [{agent, prompt}, ...]
         if isinstance(parallel, list) and parallel:
@@ -56,10 +58,18 @@ def register_subagent_tools(registry: ToolRegistry, runtime: Any, manager: Any) 
                 if member is not None:
                     plan.append((member.name, item_prompt))
                     continue
-                # 团队引用展开成队内每个成员各跑一遍
+                # 团队引用：按自助分配挑人，而不是无脑全队
                 members = manager.get_team(team or item_agent)
                 if members:
-                    plan.extend((m.name, item_prompt) for m in members)
+                    plan.extend(
+                        manager.plan_team(
+                            team or item_agent,
+                            item_prompt,
+                            mode=str(item.get("mode") or team_mode),
+                            limit=item.get("limit") or team_limit,
+                            parent_runtime=runtime,
+                        )
+                    )
                     continue
                 plan.append((item_agent, item_prompt))
             if not plan:
@@ -91,8 +101,16 @@ def register_subagent_tools(registry: ToolRegistry, runtime: Any, manager: Any) 
 
         # 整队派发：agent="@team" / "team" / 单独给 team 参数
         team, definition = manager.resolve(ref)
+        team_mode = str(args.get("mode") or "auto").strip().lower()
+        team_limit = args.get("limit")
         if definition is None and team and manager.get_team(team):
-            result = manager.delegate_team(team, prompt, parent_runtime=runtime)
+            result = manager.delegate_team(
+                team,
+                prompt,
+                parent_runtime=runtime,
+                mode=team_mode,
+                limit=int(team_limit) if team_limit else None,
+            )
             members = ", ".join(result.get("members") or [])
             failed = result.get("failed") or []
             return {
@@ -157,7 +175,19 @@ def register_subagent_tools(registry: ToolRegistry, runtime: Any, manager: Any) 
                 },
                 "team": {
                     "type": "string",
-                    "description": "团队名：整队并行派发同一任务（与 agent 二选一）",
+                    "description": "团队名：整队派发同一任务（与 agent 二选一）",
+                },
+                "mode": {
+                    "type": "string",
+                    "enum": ["auto", "all", "score"],
+                    "description": (
+                        "团队派发时的分工方式：auto=按成员描述自助分配（默认，最多 2 人）、"
+                        "all=全队都上、score=只用关键词打分挑人"
+                    ),
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "团队派发最多启用几个成员（auto 默认 2）",
                 },
                 "tasks": {
                     "type": "array",
