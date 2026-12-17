@@ -1,5 +1,7 @@
 ---
 name: explorer
+title: 探索者
+team: core
 description: 只读探索代码库：定位文件、搜索符号、理解调用关系，返回结论和文件路径
 tools: [read, glob, grep, ls]
 max_turns: 15

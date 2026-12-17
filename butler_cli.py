@@ -197,6 +197,12 @@ def main():
     tool_parser = subparsers.add_parser("tool", help="辅助工具 (read/write/edit/bash 等)")
     tool_parser.add_argument("tool_args", nargs=argparse.REMAINDER, help="工具子命令 (list/run)")
 
+    # 17.5 子代理 (Subagent) - Claude Code 同款隔离上下文委派
+    subagent_parser = subparsers.add_parser("subagent", help="子代理 (list/show/run/new/dirs)")
+    subagent_parser.add_argument(
+        "subagent_args", nargs=argparse.REMAINDER, help="子代理子命令 (list/show/run/new/dirs)"
+    )
+
     # 18. 插件包管理 (Plugin) - 兼容 dsh / Claude Code 声明式资产
     plugin_parser = subparsers.add_parser(
         "plugin", help="插件包管理 (兼容 dsh / Claude Code 技能插件)"
@@ -448,6 +454,11 @@ def main():
             else:
                 skill_parser.print_help()
                 sys.exit(0)
+
+        elif args.command == "subagent":
+            from butler.cli.subagent_cmd import run as subagent_run
+
+            sys.exit(subagent_run(getattr(args, "subagent_args", []) or []))
 
         elif args.command == "plugin":
             from butler.cli.plugin_cmd import build_parser

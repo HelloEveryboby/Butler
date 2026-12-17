@@ -1,5 +1,7 @@
 ---
 name: worker
+title: 执行者
+team: core
 description: 执行型子代理：改代码、跑命令、跑测试，完成一个边界清晰的小任务
 max_turns: 30
 ---

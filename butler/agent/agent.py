@@ -129,9 +129,10 @@ class Agent:
             from butler.core.agent_runtime.subagent_manager import SubagentManager
 
             manager = SubagentManager()
-            manager.load_builtin_agents()
-            manager.load_from_directory(Path.home() / ".butler" / "agents")
-            manager.load_from_directory(Path.cwd() / ".butler" / "agents")
+            # 内置 + ~/.butler/agents + ./.butler/agents + ~/.claude/agents + ./.claude/agents
+            found = manager.load_all()
+            if found:
+                logger.info("已加载子代理：%s", ", ".join(sorted(manager._definitions)))
             return manager
         except Exception as exc:
             logger.warning("子代理加载失败: %s", exc)

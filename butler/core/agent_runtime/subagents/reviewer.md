@@ -1,5 +1,7 @@
 ---
 name: reviewer
+title: 审查员
+team: core
 description: 代码审查：找 bug、安全问题和可维护性风险，给出可执行的修改建议
 tools: [read, glob, grep, ls]
 max_turns: 20
