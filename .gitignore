@@ -91,3 +91,7 @@ butler/web/
 # 仓库上下文预热包（本地缓存，可随时重建）
 .butler/
 data/butler_memory/
+
+# 编译产物与运行期状态
+programs/bcli/butler-c
+skills/expense_tracker/expenses.json
