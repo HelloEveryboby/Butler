@@ -65,6 +65,9 @@ def main() -> None:
     import os
 
     env = dict(os.environ)
+    # 子进程固定 cwd=仓库根，但用户真正所在的项目目录要带过去：
+    # 子代理的项目级定义（.butler/agents、.claude/agents）按它解析。
+    env.setdefault("BUTLER_INVOKE_CWD", os.getcwd())
     pp = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = str(PROJECT_ROOT) + (os.pathsep + pp if pp else "")
 

@@ -25,7 +25,6 @@ import logging
 import os
 import re
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from butler.core.llm_providers import chat_completions, resolve_llm_config
@@ -267,7 +266,12 @@ class ButlerAgentBridge:
         butler = self.butler
 
         def handler(messages: list[dict], tools: list[dict], **kwargs) -> dict[str, Any]:
-            """调用统一的 LLM 提供商（DeepSeek/OpenAI/智谱/Ollama 等）。"""
+            """调用统一的 LLM 提供商（DeepSeek/OpenAI/智谱/Ollama 等）。
+
+            ``kwargs["model"]`` 由子代理的 frontmatter 带入，用来临时换模型；
+            其它 kwargs 忽略，保持与旧调用方兼容。
+            """
+            model_override = str(kwargs.get("model") or "").strip()
             try:
                 cfg = resolve_llm_config(butler.config.get)
 
@@ -285,6 +289,7 @@ class ButlerAgentBridge:
                     tools=tools,
                     max_tokens=self._resolve_max_tokens(),
                     temperature=self._resolve_temperature(),
+                    extra_payload={"model": model_override} if model_override else None,
                 )
 
                 if total_tokens > 0 and hasattr(butler, "nlu_service"):
@@ -728,15 +733,8 @@ class ButlerAgentBridge:
         if not self._subagent_manager:
             return
 
-        # 从项目级目录加载
-        project_agents = Path(".butler/agents")
-        if project_agents.exists():
-            self._subagent_manager.load_from_directory(project_agents)
-
-        # 从用户级目录加载
-        user_agents = Path.home() / ".butler" / "agents"
-        if user_agents.exists():
-            self._subagent_manager.load_from_directory(user_agents)
+        # 用户级 / 项目级 / Claude Code 兼容目录一次加载（后者同名覆盖前者）
+        self._subagent_manager.load_all()
 
     @property
     def runtime(self) -> AgentRuntime | None:

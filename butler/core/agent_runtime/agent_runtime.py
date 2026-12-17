@@ -74,6 +74,14 @@ class AgentConfig:
     max_turns: int = 50
     """最大循环轮次（参考 Claude Code 默认 50）。"""
 
+    model: str = ""
+    """
+    本运行时使用的模型名。
+
+    留空表示沿用全局配置；子代理的 ``model:`` frontmatter 会写到这里，
+    让同一个会话里「主代理用大模型、子代理用小模型」成为可能。
+    """
+
     max_parallel_tools: int = 4
     """同一轮内并发安全工具的最大并行度（写类工具始终串行）。"""
 
@@ -437,6 +445,9 @@ class AgentRuntime:
             assert self._state is not None
             messages = [m.to_dict() for m in self._state.messages]
             tools = self.tools.get_schemas()
+            if self.config.model:
+                # 只在显式指定模型时透传，避免打断不接受该参数的旧 handler
+                kwargs.setdefault("model", self.config.model)
             return self.config.llm_call_handler(
                 messages=messages,
                 tools=tools,

@@ -6,9 +6,12 @@
 核心特性：
     1. 隔离上下文：每个 subagent 拥有全新的上下文窗口，不继承父对话历史
     2. 独立系统提示：每个 subagent 可定义自己的系统提示
-    3. 工具隔离：通过 tools 字段限制 subagent 可用工具
-    4. 嵌套执行：subagent 可生成自己的子代理（最大 5 层）
+    3. 工具隔离：通过 tools / disallowed_tools 限制 subagent 可用工具
+    4. 独立模型：``model`` 字段能把子代理换成更便宜的模型
     5. 摘要返回：仅返回最终消息给父代理，中间工具调用留在子代理记录中
+    6. 并行派发：``delegate_many`` 让多个子代理同时干活
+    7. 默认不嵌套：子代理不能再派子代理（与 Claude Code 一致），
+       需要时在定义里写 ``allow_nesting: true`` 显式打开
 
 Subagent 定义格式（Markdown + YAML frontmatter）：
 
@@ -21,12 +24,21 @@ Subagent 定义格式（Markdown + YAML frontmatter）：
     ---
     You are a code reviewer. Analyze code for bugs, security issues,
     and suggest improvements. Be concise and specific.
+
+发现顺序（后者覆盖同名前定义）：
+    内置 ``butler/core/agent_runtime/subagents/``
+    → ``~/.butler/agents/``
+    → ``<项目>/.butler/agents/``
+    → ``~/.claude/agents/``（兼容 Claude Code）
+    → ``<项目>/.claude/agents/``（兼容 Claude Code）
 """
 
 from __future__ import annotations
 
 import logging
+import os
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -37,8 +49,45 @@ from .types import Event, EventType
 
 logger = logging.getLogger(__name__)
 
-# 最大嵌套深度（参考 Claude Code 的 5 层限制）
+# 硬上限：即使一路 allow_nesting 也不会超过这个层数（参考 Claude Code 的 5 层）
 _MAX_NESTING_DEPTH = 5
+
+# 默认允许的嵌套深度：与 Claude Code 一致地留 5 层上限。
+# 真正"默认不嵌套"的保证来自工具隔离——子代理拿不到 task 工具，
+# 只有定义里写了 allow_nesting: true 才会把它挂回去。
+DEFAULT_MAX_DEPTH = 5
+
+
+# frontmatter 里常见几种"我不限制"的写法，统一归一化成空列表（=继承全部）
+_INHERIT_KEYWORDS = {"inherit", "all", "*", "any", "none"}
+
+
+def _normalize_tool_list(value: Any) -> list[str]:
+    """
+    把 frontmatter 的 tools / disallowed_tools 归一化成工具名列表。
+
+    兼容三种写法（Claude Code 的定义里都能见到）：
+        tools: [read, grep]        # YAML 列表
+        tools: read, grep          # 逗号串
+        tools: inherit             # 显式继承（等价于不写）
+    """
+    if value is None:
+        return []
+    raw: list[str] = []
+    if isinstance(value, str):
+        raw = [item.strip() for item in value.replace(",", " ").split()]
+    elif isinstance(value, (list, tuple, set)):
+        for item in value:
+            if isinstance(item, str):
+                raw.extend(part.strip() for part in item.replace(",", " ").split())
+            else:
+                raw.append(str(item).strip())
+    else:
+        raw = [str(value).strip()]
+    cleaned = [item for item in raw if item]
+    if any(item.lower() in _INHERIT_KEYWORDS for item in cleaned):
+        return []
+    return cleaned
 
 
 @dataclass
@@ -51,7 +100,7 @@ class SubagentDefinition:
         - description: 告诉 LLM 何时委托（最重要的编写决策）
         - tools: 工具允许列表
         - disallowed_tools: 工具拒绝列表（先于允许列表评估）
-        - model: 模型选择
+        - model: 模型选择（inherit 表示沿用父会话）
         - max_turns: 代理回合上限
         - system_prompt: 系统提示词
     """
@@ -66,13 +115,19 @@ class SubagentDefinition:
     """工具拒绝列表（先于允许列表评估）。"""
 
     model: str = "inherit"
-    """模型选择：sonnet/opus/haiku/inherit。"""
+    """模型选择：具体模型名，或 inherit 表示沿用父会话。"""
 
     max_turns: int = 30
     """代理回合上限。"""
 
     permission_mode: str = "inherit"
     """权限模式覆盖。"""
+
+    allow_nesting: bool = False
+    """是否允许该子代理继续派发子代理（默认关闭，与 Claude Code 一致）。"""
+
+    source: str = ""
+    """定义来源文件路径，便于排查"同名覆盖"。"""
 
     @classmethod
     def from_markdown(cls, content: str) -> SubagentDefinition:
@@ -87,26 +142,32 @@ class SubagentDefinition:
             ---
             System prompt here.
         """
-        # 解析 frontmatter
         if content.startswith("---"):
             parts = content.split("---", 2)
             if len(parts) >= 3:
-                frontmatter = yaml.safe_load(parts[1])
-                system_prompt = parts[2].strip()
+                try:
+                    frontmatter = yaml.safe_load(parts[1]) or {}
+                except yaml.YAMLError as exc:
+                    raise ValueError(f"frontmatter 不是合法 YAML: {exc}") from exc
+                if not isinstance(frontmatter, dict):
+                    raise ValueError("frontmatter 必须是键值对")
 
+                tools = frontmatter.get("tools", []) or []
+                disallowed = frontmatter.get("disallowed_tools", []) or []
                 return cls(
-                    name=frontmatter.get("name", ""),
-                    description=frontmatter.get("description", ""),
-                    system_prompt=system_prompt,
-                    tools=frontmatter.get("tools", []),
-                    disallowed_tools=frontmatter.get("disallowed_tools", []),
-                    model=frontmatter.get("model", "inherit"),
-                    max_turns=frontmatter.get("max_turns", 30),
-                    permission_mode=frontmatter.get("permission_mode", "inherit"),
+                    name=str(frontmatter.get("name", "") or ""),
+                    description=str(frontmatter.get("description", "") or ""),
+                    system_prompt=parts[2].strip(),
+                    tools=_normalize_tool_list(tools),
+                    disallowed_tools=_normalize_tool_list(disallowed),
+                    model=str(frontmatter.get("model", "inherit") or "inherit"),
+                    max_turns=int(frontmatter.get("max_turns", 30) or 30),
+                    permission_mode=str(frontmatter.get("permission_mode", "inherit") or "inherit"),
+                    allow_nesting=bool(frontmatter.get("allow_nesting", False)),
                 )
 
-        # 无 frontmatter：整个内容作为描述
-        return cls(name="", description=content.strip())
+        # 无 frontmatter：整篇内容当描述（旧语义），系统提示留空
+        return cls(name="", description=content.strip(), system_prompt="")
 
     @classmethod
     def from_file(cls, path: str | Path) -> SubagentDefinition:
@@ -116,6 +177,7 @@ class SubagentDefinition:
         definition = cls.from_markdown(content)
         if not definition.name:
             definition.name = path.stem
+        definition.source = str(path)
         return definition
 
     def to_markdown(self) -> str:
@@ -129,6 +191,8 @@ class SubagentDefinition:
             "max_turns": self.max_turns,
             "permission_mode": self.permission_mode,
         }
+        if self.allow_nesting:
+            frontmatter["allow_nesting"] = True
         yaml_str = yaml.dump(frontmatter, default_flow_style=False, allow_unicode=True)
         return f"---\n{yaml_str}---\n{self.system_prompt}"
 
@@ -140,7 +204,7 @@ class SubagentManager:
     管理 subagent 的定义、发现和委托执行。
 
     生命周期四阶段（参考 Claude Code）：
-        1. 触发：用户自然语言提示、@agent-name 显式调用，或 LLM 自动匹配
+        1. 触发：LLM 通过 task 工具选择，或用户显式点名
         2. 隔离：创建全新隔离的上下文窗口
         3. 执行：使用允许的工具独立工作
         4. 摘要返回：仅返回最终消息给父代理
@@ -148,61 +212,82 @@ class SubagentManager:
     使用方式::
 
         manager = SubagentManager()
+        manager.load_all()                      # 内置 + 用户级 + 项目级 + Claude 目录
 
-        # 从目录加载 subagent 定义
-        manager.load_from_directory(".butler/agents/")
-
-        # 列出可用 subagent
-        agents = manager.list_agents()
-
-        # 委托任务
-        result = manager.delegate(
-            agent_name="code-reviewer",
-            task="Review auth.py for security issues",
-            parent_runtime=runtime,
-        )
+        manager.list_agents()
+        manager.delegate("reviewer", "审查 auth.py", parent_runtime=runtime)
     """
 
-    def __init__(self):
+    def __init__(self, max_depth: int = DEFAULT_MAX_DEPTH):
         self._definitions: dict[str, SubagentDefinition] = {}
-        self._depth: int = 0
-        """当前嵌套深度。"""
-        self._depth_lock = threading.Lock()
-        """嵌套深度锁（线程安全）。"""
+        self._local = threading.local()
+        """每线程自己的嵌套深度（并行派发时互不干扰）。"""
+        self.max_depth = max(1, min(int(max_depth), _MAX_NESTING_DEPTH))
+
+    # ---------- 深度 ----------
 
     @property
     def depth(self) -> int:
-        return self._depth
+        """当前线程的嵌套深度。"""
+        value = getattr(self._local, "depth", 0)
+        return int(value or 0)
+
+    @depth.setter
+    def depth(self, value: int) -> None:
+        self._local.depth = int(value or 0)
+
+    @property
+    def _depth(self) -> int:
+        """兼容旧字段名（只读语义，写入请用 ``depth``）。"""
+        return self.depth
+
+    @_depth.setter
+    def _depth(self, value: int) -> None:
+        self.depth = value
+
+    # ---------- 注册与发现 ----------
 
     def register(self, definition: SubagentDefinition) -> None:
-        """注册 subagent 定义。"""
+        """注册 subagent 定义（同名覆盖，并记日志便于排查）。"""
+        existing = self._definitions.get(definition.name)
+        if existing and existing.source and existing.source != definition.source:
+            logger.info(
+                "Subagent '%s' 被覆盖：%s → %s",
+                definition.name,
+                existing.source,
+                definition.source or "(内置)",
+            )
         self._definitions[definition.name] = definition
-        logger.info(f"Registered subagent: {definition.name}")
+        logger.debug("Registered subagent: %s", definition.name)
 
     def load_from_directory(self, dir_path: str | Path) -> int:
         """
-        从目录加载所有 subagent 定义。
+        从目录加载所有 subagent 定义（``*.md``）。
 
-        参考 Claude Code 的存储优先级：
-            .claude/agents/ (项目级) > ~/.claude/agents/ (用户级)
-
-        返回加载的定义数量。
+        返回加载的定义数量；目录不存在时返回 0。
         """
         dir_path = Path(dir_path)
-        if not dir_path.exists():
+        if not dir_path.exists() or not dir_path.is_dir():
             return 0
 
         count = 0
-        for file_path in dir_path.glob("*.md"):
+        for file_path in sorted(dir_path.glob("*.md")):
             try:
                 definition = SubagentDefinition.from_file(file_path)
-                if definition.name:
-                    self.register(definition)
-                    count += 1
-            except Exception as e:
-                logger.warning(f"Failed to load subagent from {file_path}: {e}")
+            except Exception as e:  # 单个文件坏掉不该拖垮整次加载
+                logger.warning("Failed to load subagent from %s: %s", file_path, e)
+                continue
+            if not definition.name:
+                continue
+            if not definition.description:
+                logger.warning(
+                    "Subagent '%s' 缺少 description，LLM 无从判断何时该用它", definition.name
+                )
+                definition.description = f"{definition.name}（未填写 description）"
+            self.register(definition)
+            count += 1
 
-        logger.info(f"Loaded {count} subagent definitions from {dir_path}")
+        logger.info("Loaded %d subagent definitions from %s", count, dir_path)
         return count
 
     def load_builtin_agents(self) -> int:
@@ -210,37 +295,83 @@ class SubagentManager:
         builtin_dir = Path(__file__).resolve().parent / "subagents"
         return self.load_from_directory(builtin_dir)
 
+    @staticmethod
+    def search_dirs(project_root: str | Path | None = None) -> list[Path]:
+        """
+        返回按优先级从低到高排列的扫描目录。
+
+        项目级优先于用户级；``.butler`` 优先于 ``.claude``（同名时 Butler 自己的定义赢）。
+        """
+        root = Path(project_root or os.environ.get("BUTLER_INVOKE_CWD") or Path.cwd())
+        home = Path.home()
+        return [
+            Path(__file__).resolve().parent / "subagents",
+            home / ".butler" / "agents",
+            root / ".butler" / "agents",
+            home / ".claude" / "agents",
+            root / ".claude" / "agents",
+        ]
+
+    def load_all(self, project_root: str | Path | None = None) -> dict[str, int]:
+        """一次加载所有约定目录，返回 ``{目录: 加载数量}``。"""
+        summary: dict[str, int] = {}
+        for directory in self.search_dirs(project_root):
+            count = self.load_from_directory(directory)
+            if count:
+                summary[str(directory)] = count
+        if not self._definitions:
+            logger.info("没有发现任何子代理定义，task 工具将不可用")
+        return summary
+
     def list_agents(self) -> list[SubagentDefinition]:
-        """列出所有已注册的 subagent。"""
-        return list(self._definitions.values())
+        """列出所有已注册的 subagent（按名字排序，输出稳定）。"""
+        return [self._definitions[name] for name in sorted(self._definitions)]
 
     def get_agent(self, name: str) -> SubagentDefinition | None:
         """获取指定 subagent 定义。"""
         return self._definitions.get(name)
 
+    def describe_for_prompt(self) -> str:
+        """给 task 工具描述用的可用子代理清单。"""
+        if not self._definitions:
+            return "（当前没有任何子代理定义）"
+        lines = []
+        for definition in self.list_agents():
+            tools = ",".join(definition.tools) if definition.tools else "inherit"
+            lines.append(f"- {definition.name}: {definition.description}（tools={tools}）")
+        return "\n".join(lines)
+
     def match_agent(self, task_description: str) -> str | None:
         """
         根据任务描述自动匹配 subagent。
 
-        参考 Claude Code：LLM 根据 description 字段决定何时委托。
-        这里使用简单的关键词匹配作为降级方案。
+        参考 Claude Code：正常情况下由 LLM 读 description 自行选择；
+        这里的关键词/子串匹配只是 LLM 没给 agent 时的降级方案。
         """
-        task_lower = task_description.lower()
-        best_match = None
-        best_score = 0
+        text = (task_description or "").lower()
+        if not text:
+            return None
 
+        best_name = None
+        best_score = 0.0
         for name, definition in self._definitions.items():
-            desc_lower = definition.description.lower()
-            # 计算关键词匹配分数
-            desc_words = set(desc_lower.split())
-            task_words = set(task_lower.split())
-            overlap = len(desc_words & task_words)
+            desc = (definition.description or "").lower()
+            words = {w for w in desc.replace(",", " ").split() if len(w) > 2}
+            task_words = {w for w in text.replace(",", " ").split() if len(w) > 2}
+            score = float(len(words & task_words))
+            # 中文没有空格，补一层短语命中
+            for chunk in desc.replace("。", "，").split("，"):
+                chunk = chunk.strip()
+                if len(chunk) >= 4 and chunk in text:
+                    score += 1.0
+            if name.split("-")[0] and name.split("-")[0] in text:
+                score += 1.0
+            if score > best_score:
+                best_score = score
+                best_name = name
+        return best_name if best_score > 0 else None
 
-            if overlap > best_score:
-                best_score = overlap
-                best_match = name
-
-        return best_match if best_score > 0 else None
+    # ---------- 委托 ----------
 
     def delegate(
         self,
@@ -250,80 +381,73 @@ class SubagentManager:
         **kwargs: Any,
     ) -> dict[str, Any]:
         """
-        委托任务给子代理。
+        委托任务给子代理（同步）。
 
-        参数:
-            agent_name: subagent 名称
-            task: 任务描述
-            parent_runtime: 父 AgentRuntime 实例
-            **kwargs: 传递给子代理的额外参数
+        返回 ``{"response", "stop_reason", "turns", "events", "agent"}``。
 
-        返回:
-            dict: {
-                "response": 子代理最终回复,
-                "stop_reason": 终止原因,
-                "turns": 执行轮次,
-                "events": 子代理事件流,
-            }
-
-        异常:
+        异常：
             KeyError: subagent 未注册
             RuntimeError: 超过最大嵌套深度
         """
         definition = self._definitions.get(agent_name)
         if not definition:
-            raise KeyError(f"Subagent '{agent_name}' not registered")
+            available = ", ".join(d.name for d in self.list_agents()) or "无"
+            raise KeyError(f"Subagent '{agent_name}' not registered（可用: {available}）")
 
-        with self._depth_lock:
-            if self._depth >= _MAX_NESTING_DEPTH:
-                raise RuntimeError(f"Maximum nesting depth ({_MAX_NESTING_DEPTH}) exceeded")
-            current_depth = self._depth
-            self._depth += 1
+        depth = self.depth
+        if depth + 1 > self.max_depth:
+            raise RuntimeError(
+                f"Maximum nesting depth ({self.max_depth}) exceeded："
+                f"子代理 '{agent_name}' 不能再派发子代理"
+            )
 
-        # 发出 subagent spawn 事件
         parent_runtime.events.emit(
             Event.create(
                 EventType.SUBAGENT_SPAWN,
                 agent_name=agent_name,
                 task=task,
-                depth=current_depth + 1,
+                depth=depth + 1,
             )
         )
-
         logger.info(
-            f"Spawning subagent '{agent_name}' (depth={current_depth + 1}) for task: {task[:100]}"
+            "Spawning subagent '%s' (depth=%d) for task: %s",
+            agent_name,
+            depth + 1,
+            task[:100],
         )
-
-        # 创建隔离的工具注册表
 
         child_tools = self._create_isolated_tools(parent_runtime.tools, definition)
 
-        # 创建隔离的上下文管理器（不共享父代理的 ContextManager）
         from .context_manager import ContextManager
 
         child_context = ContextManager(
             token_limit=parent_runtime.config.context_token_limit,
             compaction_threshold=parent_runtime.config.compaction_threshold,
-            llm_summarize_handler=parent_runtime.context._llm_summarize_handler
-            if hasattr(parent_runtime.context, "_llm_summarize_handler")
-            else None,
+            llm_summarize_handler=getattr(parent_runtime.context, "_llm_summarize_handler", None),
         )
 
-        # 创建隔离的权限系统（子代理不应继承 BYPASS_PERMISSIONS）
         from .permission import PermissionMode, PermissionSystem
 
         child_permissions = PermissionSystem()
         if definition.permission_mode and definition.permission_mode != "inherit":
-            child_permissions.set_mode(PermissionMode(definition.permission_mode))
+            try:
+                child_permissions.set_mode(PermissionMode(definition.permission_mode))
+            except ValueError:
+                logger.warning(
+                    "子代理 '%s' 的 permission_mode='%s' 无法识别，回落 inherit",
+                    agent_name,
+                    definition.permission_mode,
+                )
+                child_permissions.set_mode(parent_runtime.permissions.mode)
         else:
-            # 默认使用 DEFAULT 模式，即使父是 BYPASS_PERMISSIONS
             parent_mode = parent_runtime.permissions.mode
-            if parent_mode == PermissionMode.BYPASS_PERMISSIONS:
-                child_permissions.set_mode(PermissionMode.DEFAULT)
-            else:
-                child_permissions.set_mode(parent_mode)
+            # 子代理不继承 BYPASS，避免"父代理放行 → 子代理全放行"
+            child_permissions.set_mode(
+                PermissionMode.DEFAULT
+                if parent_mode == PermissionMode.BYPASS_PERMISSIONS
+                else parent_mode
+            )
 
-        # 创建子 AgentRuntime（隔离上下文 + 隔离权限）
         from .agent_runtime import AgentConfig, AgentRuntime
 
         child_config = AgentConfig(
@@ -332,7 +456,9 @@ class SubagentManager:
             llm_call_handler=parent_runtime.config.llm_call_handler,
             auto_confirm_handler=parent_runtime.config.auto_confirm_handler,
             context_token_limit=parent_runtime.config.context_token_limit,
+            compaction_threshold=parent_runtime.config.compaction_threshold,
             enable_self_healing=parent_runtime.config.enable_self_healing,
+            model=_resolve_model(definition.model),
         )
 
         child_stream = type(parent_runtime.events)()
@@ -344,10 +470,17 @@ class SubagentManager:
             event_stream=child_stream,
         )
 
+        # 允许嵌套时，把 task 挂到"子 runtime"上，保证下一层用的是子代理自己的工具集
+        if definition.allow_nesting and depth + 2 <= self.max_depth:
+            from .subagent_tools import register_subagent_tools
+
+            register_subagent_tools(child_runtime.tools, child_runtime, self)
+
+        self.depth = depth + 1
         try:
             result = child_runtime.run(task, **kwargs)
-        except Exception as e:
-            logger.error(f"Subagent '{agent_name}' failed: {e}", exc_info=True)
+        except Exception as e:  # 子代理崩了不能连带父代理
+            logger.error("Subagent '%s' failed: %s", agent_name, e, exc_info=True)
             result = {
                 "response": f"Subagent error: {e}",
                 "stop_reason": "error",
@@ -355,10 +488,11 @@ class SubagentManager:
                 "events": [],
             }
         finally:
-            with self._depth_lock:
-                self._depth -= 1
+            self.depth = depth
 
-        # 发出 subagent return 事件
+        result = dict(result or {})
+        result.setdefault("agent", agent_name)
+
         parent_runtime.events.emit(
             Event.create(
                 EventType.SUBAGENT_RETURN,
@@ -368,14 +502,48 @@ class SubagentManager:
                 stop_reason=result.get("stop_reason", ""),
             )
         )
-
         logger.info(
-            f"Subagent '{agent_name}' completed: "
-            f"{result.get('turns', 0)} turns, "
-            f"stop={result.get('stop_reason', '')}"
+            "Subagent '%s' completed: %s turns, stop=%s",
+            agent_name,
+            result.get("turns", 0),
+            result.get("stop_reason", ""),
         )
-
         return result
+
+    def delegate_many(
+        self,
+        tasks: list[tuple[str, str]],
+        parent_runtime: Any,
+        max_workers: int = 3,
+        **kwargs: Any,
+    ) -> list[dict[str, Any]]:
+        """
+        并行派发多个子代理（同一轮里多个子代理同时干活）。
+
+        ``tasks`` 是 ``[(agent_name, prompt), ...]``；返回顺序与入参一致。
+        单个子代理失败不影响其它子代理，失败项以 ``stop_reason="error"`` 返回。
+        """
+        if not tasks:
+            return []
+        workers = max(1, min(int(max_workers), len(tasks)))
+
+        def run_one(item: tuple[str, str]) -> dict[str, Any]:
+            name, prompt = item
+            try:
+                return self.delegate(name, prompt, parent_runtime=parent_runtime, **kwargs)
+            except Exception as e:  # 参数错误 / 深度超限 / 未知子代理
+                logger.warning("Subagent '%s' 派发失败: %s", name, e)
+                return {
+                    "agent": name,
+                    "response": str(e),
+                    "stop_reason": "error",
+                    "turns": 0,
+                }
+
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="subagent") as pool:
+            return list(pool.map(run_one, tasks))
+
+    # ---------- 工具隔离 ----------
 
     def _create_isolated_tools(
         self,
@@ -388,25 +556,29 @@ class SubagentManager:
         参考 Claude Code 的工具隔离机制：
             1. disallowed_tools 先评估（拒绝列表）
             2. tools 后评估（允许列表）
-            3. 默认继承父会话所有工具
+            3. 默认继承父会话所有工具，但 ``task`` 不给（默认禁止嵌套）
         """
         from .tool_registry import ToolRegistry
 
         child_registry = ToolRegistry()
+        nesting_tools = {"task", "list_subagents"}
 
-        # 使用公开接口获取所有工具名
-        tool_names = parent_tools.list_names()
-        for name in tool_names:
-            # 检查拒绝列表
+        for name in parent_tools.list_names():
             if name in definition.disallowed_tools:
                 continue
-
-            # 如果有允许列表，只保留允许的工具
+            if name in nesting_tools:
+                # 嵌套要么显式打开，要么在 delegate 里重新挂到子 runtime 上
+                continue
             if definition.tools and name not in definition.tools:
                 continue
-
-            # 复制到子注册表（通过公开接口获取 executor）
             executor = parent_tools.get(name)
-            child_registry._tools[name] = executor
+            if executor is not None:
+                child_registry._tools[name] = executor
 
         return child_registry
+
+
+def _resolve_model(model: str) -> str:
+    """把 frontmatter 里的 ``model`` 归一化：inherit/空 → 空字符串（沿用全局）。"""
+    value = (model or "").strip()
+    return "" if value.lower() in ("", "inherit", "default") else value
