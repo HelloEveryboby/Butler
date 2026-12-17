@@ -100,18 +100,44 @@ cron             expr="0 9 * * 1-5"
 参数错误会返回稳定的 `code`（如 `cron_field_count`、`bad_time`、`bad_weekday`），
 模型可据此自我修正。
 
-## 接入真实执行
+## 接入真实执行（默认已接）
 
-默认 `EventBusExecutor` 只发 `cron:<id>` 与 `schedule_run` 事件（兼容旧版语义）。
-把 Agent 跑起来由宿主注入：
+到期任务和「立即执行」默认就真的跑一轮 Agent，不是只发事件：
+
+```text
+schedule_tick / run_now
+  └─ SchedulerRunner.fire
+       └─ AgentTaskExecutor（butler/core/cron/agent_executor.py）
+            └─ Agent.run_task(prompt[, session_id, resume])
+                 └─ AgentRuntime：计划 → 工具 → 回复
+```
+
+- **模式映射**：`continue` 且有 `session_id` → `run_task(prompt, session_id, resume=True)`；
+  `new` / `standalone` 或没有会话 → `run_task(prompt)`，结束后把新会话写回运行记录。
+- **工作目录**：`task.workdir` 会作为 `workspace_root` 传给 Agent。
+- **状态映射**：`run_task` 返回 `completed → done`，`incomplete → failed`（错误里写明
+  `未收敛（stop_reason，N 轮）`），异常 → `failed`（带异常文本）。
+- **超时**：默认 1800s。超时先 `runtime.request_cancel()` 再记 `timeout`；
+  Python 杀不掉线程，所以是"取消 + 记账"，不是硬杀。
+- **权限**：在 Agent 原有的 `_auto_confirm` 判断之上再叠 `agent.schedule_auto_confirm`
+  （默认 true）。设成 false 时，无人值守的定时任务会把 Agent 自动放行降级为逐个确认，
+  也就是说需要确认的工具会卡住而不是偷偷执行——宁可停下，不悄悄提权。
+
+配置项（`config/config.yaml`）：
+
+| key | 默认 | 作用 |
+| --- | --- | --- |
+| `agent.schedule_executor` | `agent` | `event` 退回只发事件（旧语义），`agent` 真跑 |
+| `agent.schedule_auto_confirm` | `true` | 定时任务里的工具是否沿用 Agent 的自动确认 |
+| `agent.schedule_timeout` | —— | 未单独读取；超时由 runner 的 `timeout_seconds` 控制 |
+
+要自定义执行器仍然可以 `set_executor(my_executor)`，接口不变：
 
 ```python
 from butler.core.cron import set_executor
 from butler.core.cron.runner import ExecResult
 
 def my_executor(task, run) -> ExecResult:
-    # mode=continue: 在 task.session_id 里接着聊
-    # mode=new:      新建会话，用 task.model / task.workdir
     reply = run_agent(task.prompt, session_id=task.session_id, model=task.model)
     return ExecResult(output=reply, session_id=used_session_id, changed=True)
 
@@ -119,7 +145,24 @@ set_executor(my_executor)
 ```
 
 `ButlerRuntime` 启动时会挂一个每分钟的 `schedule_tick` 作业，并在 `start()`
-时执行一次启动补跑；两处都有异常兜底，不会拖垮主服务。
+时执行一次启动补跑；两处都有异常兜底，不会拖垮主服务。单独用 `uvicorn` 起网关做
+UI 调试时不会走 `ButlerRuntime.init`，因此 `schedule_api.ensure_executor()` 会在第一次
+接口调用时补装执行器（幂等）——这样控制台的「立即执行」永远是真跑，而定时到点仍靠
+常驻的 `ButlerRuntime` 进程。
+
+### 没配模型时会怎样
+
+不会假装成功：任务到期照常触发，Agent 会在第一步就报"没有可用的 LLM 提供商"，
+运行记录里是 `failed` 加原因。控制台的 `meta.executor.llm_ready` 为 false 时顶部会显示
+一条提示条，避免让人点完才发现。
+
+本地联调可以用假模型，不烧额度、不联网：
+
+```bash
+python3 scripts/dev/mock_llm_server.py 8899 &
+AI_PROVIDER=custom API_BASE_URL=http://127.0.0.1:8899/v1 CUSTOM_API_KEY=stub \
+  MODEL_NAME=stub-model python3 -m uvicorn butler.core.api:app --port 8777
+```
 
 ## Web 控制台与 HTTP 接口
 
@@ -208,5 +251,6 @@ Butler 里现在有三套"定时"实现，职责不同，都没有互相替换�
   与 `session_id`，不会因为"从某个对话里创建"就悄悄继承权限。
 - 工作目录只是"从哪里开始执行"，不是文件访问沙箱；`worktree` 只是 Git 工作副本
   隔离，同样不是权限隔离。
-- 默认执行器不真的调用模型；不注入 `executor` 时任务会被标记完成但输出为空，
-  这是刻意的——宁可留空，也不假装跑过。
+- 默认执行器会真的调用模型；只有显式 `agent.schedule_executor=event` 时才是"只发事件"，
+  此时运行记录的输出会写"已交给事件总线执行"，不会冒充模型回复。
+- 超时只能取消与记账，无法回收已经跑起来的线程；进程被杀时状态靠 `sweep_stale` 收尾。

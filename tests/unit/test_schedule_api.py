@@ -169,3 +169,24 @@ def test_router_registration_and_static_mount():
     ui = Path(api.__file__).resolve().parent / "system" / "schedule_ui"
     if ui.is_dir():
         assert "/ui/schedule" in mounted
+
+
+def test_meta_reports_executor_status(monkeypatch):
+    import butler.core.schedule_api as api
+
+    monkeypatch.setattr(api, "_config_get", lambda key, default=None: "agent")
+    meta = api.handle_schedule_feature("meta")
+    assert meta["executor"]["mode"] == "agent"
+    assert isinstance(meta["executor"]["llm_ready"], bool)
+    assert "provider" in meta["executor"]
+
+
+def test_meta_reports_event_executor(monkeypatch):
+    import butler.core.schedule_api as api
+
+    def fake_get(key, default=None):
+        return "event" if key == "agent.schedule_executor" else default
+
+    monkeypatch.setattr(api, "_config_get", fake_get)
+    meta = api.handle_schedule_feature("meta")
+    assert meta["executor"] == {"mode": "event", "llm_ready": False, "provider": ""}

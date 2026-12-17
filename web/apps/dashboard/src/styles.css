@@ -185,3 +185,19 @@ input.text:focus, select:focus, textarea:focus { outline: 1px solid var(--accent
   .form { grid-template-columns: minmax(0, 1fr); }
   .field.span2 { grid-column: span 1; }
 }
+
+.banner {
+  margin: 12px 20px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(210, 153, 34, 0.5);
+  background: rgba(210, 153, 34, 0.08);
+  color: #e3b341;
+  font-size: 13px;
+}
+.banner code {
+  background: rgba(255, 255, 255, 0.08);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+}

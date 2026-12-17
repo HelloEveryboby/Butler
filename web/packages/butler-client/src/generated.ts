@@ -61,8 +61,15 @@ export interface RunRecord {
   finished_local: string | null;
 }
 
+export interface ExecutorStatus {
+  mode: "agent" | "event";
+  llm_ready: boolean;
+  provider: string;
+}
+
 export interface ScheduleMeta {
   success: boolean;
+  executor: ExecutorStatus;
   kinds: Choice[];
   modes: Choice[];
   notify_policies: Choice[];

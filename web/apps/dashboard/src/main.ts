@@ -68,6 +68,7 @@ const detailTitle = $("detail-title");
 const detailSub = $("detail-sub");
 const detailBody = $("detail-body");
 const toast = $("toast");
+const llmWarning = $("llm-warning");
 const form = $<HTMLFormElement>("create-form");
 const kindSelect = $<HTMLSelectElement>("f-kind");
 const modeSelect = $<HTMLSelectElement>("f-mode");
@@ -401,6 +402,13 @@ async function boot(): Promise<void> {
     fillSelect(kindSelect, state.meta.kinds);
     fillSelect(modeSelect, state.meta.modes);
     fillSelect(notifySelect, state.meta.notify_policies);
+    const executor = state.meta.executor;
+    const degraded = executor.mode !== "agent" || !executor.llm_ready;
+    llmWarning.classList.toggle("hidden", !degraded);
+    if (executor.mode !== "agent") {
+      llmWarning.textContent =
+        "当前执行器只发事件（agent.schedule_executor=event），「立即执行」不会真的调用模型。";
+    }
     // 默认"每次新会话"：与 Python 侧"continue 没给 session_id 会退回 new"保持一致，
     // 避免表单上写着"继续已有会话"、实际却新建了一个会话。
     modeSelect.value = "new";
