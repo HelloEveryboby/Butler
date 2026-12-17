@@ -43,26 +43,10 @@ def _fmt_ts(ts: float | None, tz_name: str) -> str:
 
 
 def _build_schedule(args: dict[str, Any]) -> dict[str, Any]:
-    payload: dict[str, Any] = {
-        "kind": str(args.get("kind") or "").strip(),
-        "timezone": str(args.get("timezone") or "Asia/Shanghai"),
-    }
-    kind = payload["kind"]
-    if kind == "once":
-        payload["at"] = args.get("at")
-    elif kind == "every_minutes":
-        payload["minutes"] = args.get("minutes", args.get("interval"))
-    elif kind == "every_hours":
-        payload["hours"] = args.get("hours", args.get("interval"))
-    elif kind == "cron":
-        payload["expr"] = args.get("expr")
-    else:
-        payload["at"] = args.get("at")
-        if kind == "weekly":
-            payload["weekdays"] = args.get("weekdays")
-        if kind == "monthly":
-            payload["day"] = args.get("day")
-    return payload
+    """参数拼装统一走 cron 层，工具与 HTTP 不再各写一份。"""
+    from butler.core.cron.schedule import payload_from_args
+
+    return payload_from_args(args)
 
 
 def _task_line(task: Any) -> str:

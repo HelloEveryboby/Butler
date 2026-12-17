@@ -446,6 +446,37 @@ def parse_schedule(payload: dict[str, Any] | Schedule) -> Schedule:
     return Schedule.from_dict(payload)
 
 
+def payload_from_args(args: dict[str, Any]) -> dict[str, Any]:
+    """把「扁平参数」（工具/HTTP 的入参）拼成计划字典。
+
+    工具层与 HTTP 层共用这一处，避免两套参数拼装各自漂移。
+    """
+    payload: dict[str, Any] = {
+        "kind": str(args.get("kind") or "").strip(),
+        "timezone": str(args.get("timezone") or DEFAULT_TIMEZONE),
+    }
+    kind = payload["kind"]
+    if kind == ONCE:
+        payload["at"] = args.get("at")
+    elif kind == EVERY_MINUTES:
+        payload["minutes"] = args.get("minutes", args.get("interval"))
+    elif kind == EVERY_HOURS:
+        payload["hours"] = args.get("hours", args.get("interval"))
+    elif kind == CRON:
+        payload["expr"] = args.get("expr")
+    else:
+        payload["at"] = args.get("at")
+        if kind == WEEKLY:
+            payload["weekdays"] = args.get("weekdays")
+        if kind == MONTHLY:
+            payload["day"] = args.get("day")
+    return payload
+
+
+def from_flat_args(args: dict[str, Any]) -> Schedule:
+    return Schedule.from_dict(payload_from_args(args))
+
+
 def next_run_from(
     schedule: Schedule, now: datetime | None = None
 ) -> datetime | None:

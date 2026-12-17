@@ -121,6 +121,76 @@ set_executor(my_executor)
 `ButlerRuntime` 启动时会挂一个每分钟的 `schedule_tick` 作业，并在 `start()`
 时执行一次启动补跑；两处都有异常兜底，不会拖垮主服务。
 
+## Web 控制台与 HTTP 接口
+
+除了 Agent 工具，同一套引擎还暴露了 HTTP 面，给控制台、手机 H5、外部脚本用。
+
+### 接口
+
+`POST /api/features/schedule/{action}`（与 git / session / computer 共用泛化分发入口）：
+
+| action | 说明 |
+| --- | --- |
+| `meta` | 枚举值（计划类型、运行模式、通知偏好、通道），给表单用 |
+| `list` | 任务列表（默认不含已删除） |
+| `get` | 单个任务 + 最近运行 |
+| `runs` | 只要运行记录 |
+| `create` / `update` | 新建 / 修改（校验与 Agent 工具完全同一套） |
+| `control` | `pause` / `resume` / `delete` |
+| `run_now` | 立即执行一次（真跑） |
+
+领域错误返回 `{"success": false, "error": ..., "code": ...}` 且保持 HTTP 200，
+前端按 `success` 分支即可；`code` 与工具层一致（`cron_field_count`、`not_found`…）。
+时间字段同时给 epoch 秒与本地时间串（`next_run` / `next_run_local`），前端不用懂时区。
+
+### 控制台
+
+构建产物入库在 `butler/core/system/schedule_ui/`，FastAPI 挂载为 **`/ui/schedule`**，
+不装 Node 也能用。页面提供：任务表（计划 / 下次 / 上次 / 状态）、运行记录（状态、耗时、
+输出摘要、会话）、立即执行（有确认框，明确提示真实副作用）、暂停 / 恢复 / 删除、
+新建表单（8 种计划类型按需显示字段）。
+
+前端代码在 `web/`：
+
+```
+web/
+├── contract.json                  # Python 导出的契约（路由 + 字段 + 枚举）
+├── packages/butler-client/        # 零依赖 TS 客户端（fetch 封装 + 生成类型）
+│   └── src/generated.ts           # 由 contract.json 生成，不要手改
+└── apps/dashboard/                # 控制台（原生 TS，无框架）
+```
+
+字段只写一次，在 Python：
+
+```
+butler/core/schedule_api.py 的 TASK_VIEW_FIELDS / RUN_VIEW_FIELDS
+        │  python3 scripts/export_web_contract.py
+        ▼
+web/contract.json
+        │  cd web && pnpm gen
+        ▼
+web/packages/butler-client/src/generated.ts  →  tsc 类型检查
+```
+
+`tests/unit/test_web_contract.py` 会在契约过期时失败，`test_schedule_api.py` 断言实际
+返回的 key 与字段表一致 —— 两边都不会悄悄漂移。
+
+改动与构建：
+
+```bash
+python3 scripts/export_web_contract.py     # 改了字段表才需要
+cd web && pnpm install && pnpm all         # gen + typecheck + build
+```
+
+`pnpm all` 会把产物直接写进 `butler/core/system/schedule_ui/`。构建脚本会拦下
+`index.html` 里的内联脚本与内联样式 —— 网关的 CSP 是 `default-src 'self'`，内联会被浏览器丢掉。
+
+### 鉴权
+
+`/api/features/*` 沿用网关既有策略（与 git / computer 同级），本身不额外校验 bearer；
+若前面挡了鉴权层，控制台右上角可以直接填 token（存在 localStorage，只发 `Authorization` 头）。
+控制台与接口同源部署时不需要填。
+
 ## 与旧调度器的关系
 
 Butler 里现在有三套"定时"实现，职责不同，都没有互相替换：
