@@ -33,6 +33,8 @@ TEAM_DIR = DATA_DIR / "team"
 INBOX_DIR = TEAM_DIR / "inbox"
 NOTIFICATIONS_DB = DATA_DIR / "notifications.db"
 SCHEDULED_TASKS_JSON = DATA_DIR / "scheduled_tasks.json"
+# 新版调度器：任务定义 + 每次运行记录（替代只有间隔秒数的 JSON）
+SCHEDULED_TASKS_DB = DATA_DIR / "scheduled_tasks.db"
 
 # Config Files
 SYSTEM_CONFIG_YAML = CONFIG_DIR / "config.yaml"

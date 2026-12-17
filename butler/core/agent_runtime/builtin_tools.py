@@ -71,6 +71,11 @@ def register_builtin_tools(
 
     register_memory_tools(registry)
 
+    # 定时任务工具组（schedule_create/list/get/update/control/run_now/runs）
+    from .cron_tools import register_cron_tools
+
+    register_cron_tools(registry)
+
     logger.info(f"Registered {len(registry.list_names())} builtin tools")
 
 

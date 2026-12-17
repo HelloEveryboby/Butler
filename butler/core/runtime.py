@@ -65,6 +65,16 @@ class ButlerRuntime:
         except Exception as e:  # noqa: BLE001
             logger.warning(f"做梦引擎初始化失败（不影响主服务）: {e}")
 
+        # 5. 定时任务：每分钟检查一次到期计划（任务定义与运行记录都落在 SQLite）
+        self.schedule_runner = None
+        try:
+            from butler.core.cron import get_runner
+
+            self.schedule_runner = get_runner()
+            self.scheduler.add_job("schedule_tick", 60, self._tick_schedules)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"定时任务调度器初始化失败（不影响主服务）: {e}")
+
         self.lifecycle.set_state(LifecycleState.RUNNING)
         logger.info("Butler 核心运行时已全部就位并处于激活（RUNNING）状态。")
 
@@ -74,9 +84,32 @@ class ButlerRuntime:
         """
         self.init()
         self.scheduler.start()
+        self._catch_up_schedules()
 
         if run_api_server:
             self._start_api_server()
+
+    def _tick_schedules(self):
+        """调度线程内执行：到期就跑，异常只记日志，不打断其它后台任务。"""
+        if self.schedule_runner is None:
+            return
+        try:
+            fired = self.schedule_runner.tick()
+            if fired:
+                logger.info(f"[Schedule] 本轮执行 {len(fired)} 个定时任务")
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[Schedule] 调度轮询失败: {e}")
+
+    def _catch_up_schedules(self):
+        """应用刚恢复：错过的任务各补跑一次，周期任务不重放离线期间的每个周期。"""
+        if self.schedule_runner is None:
+            return
+        try:
+            fired = self.schedule_runner.startup_catch_up()
+            if fired:
+                logger.info(f"[Schedule] 启动补跑 {len(fired)} 个错过的任务")
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[Schedule] 启动补跑失败: {e}")
 
     def _run_dream(self):
         """定时做梦（调度线程内执行，异常不阻断服务）。"""
