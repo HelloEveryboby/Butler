@@ -15,6 +15,7 @@ Docker Sandbox — 容器级隔离执行环境。
 from __future__ import annotations
 
 import atexit
+import contextlib
 import logging
 import os
 import subprocess
@@ -26,7 +27,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 # 追踪所有活跃的沙箱实例，用于进程退出时清理
-_active_sandboxes: list["DockerSandbox"] = []
+_active_sandboxes: list[DockerSandbox] = []
 
 
 def _cleanup_all_sandboxes() -> None:
@@ -148,12 +149,19 @@ class DockerSandbox:
 
         # 构建 docker run 命令
         cmd = [
-            "docker", "run", "-d",
-            "--name", self._container_name,
-            "-v", f"{self._workspace}:/workspace",
-            "-w", "/workspace",
-            "--memory", self._memory,
-            "--cpus", self._cpu,
+            "docker",
+            "run",
+            "-d",
+            "--name",
+            self._container_name,
+            "-v",
+            f"{self._workspace}:/workspace",
+            "-w",
+            "/workspace",
+            "--memory",
+            self._memory,
+            "--cpus",
+            self._cpu,
         ]
 
         if self._network_disabled:
@@ -178,8 +186,7 @@ class DockerSandbox:
             if self not in _active_sandboxes:
                 _active_sandboxes.append(self)
             logger.info(
-                f"Started sandbox container: {self._container_name} "
-                f"(id={self._container_id[:12]})"
+                f"Started sandbox container: {self._container_name} (id={self._container_id[:12]})"
             )
             return True
 
@@ -247,9 +254,12 @@ class DockerSandbox:
         try:
             result = subprocess.run(
                 [
-                    "docker", "exec",
+                    "docker",
+                    "exec",
                     self._container_name,
-                    "bash", "-c", command,
+                    "bash",
+                    "-c",
+                    command,
                 ],
                 capture_output=True,
                 text=True,
@@ -301,10 +311,8 @@ class DockerSandbox:
         result = self.execute(f"python {script_path}", timeout)
 
         # 清理临时文件
-        try:
+        with contextlib.suppress(Exception):
             Path(script_name).unlink()
-        except Exception:
-            pass
 
         return result
 

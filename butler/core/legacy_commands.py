@@ -1,6 +1,7 @@
 # butler/legacy_commands.py
 
 import datetime
+import json
 import os
 import threading
 
@@ -194,7 +195,9 @@ def handle_index_local_files(butler_app, entities, **kwargs):
             param = "dir_path" if operation == "index_dir" else "file_path"
 
             butler_app.ui_print(f"开始索引 {path}，这可能需要一点时间...")
-            result = knowledge_base_manager.run(operation=operation, kb_name=kb_name, **{param: path})
+            result = knowledge_base_manager.run(
+                operation=operation, kb_name=kb_name, **{param: path}
+            )
             butler_app.speak(result)
         except Exception as e:
             butler_app.speak(f"索引过程中出错: {e}")
@@ -218,7 +221,9 @@ def handle_cloud_upload(butler_app, entities, **kwargs):
             from package import cloud_storage_manager
 
             butler_app.ui_print(f"正在上传 {local_path} 到网盘...")
-            result = cloud_storage_manager.run(operation="upload", local_path=local_path, remote_path=remote_path)
+            result = cloud_storage_manager.run(
+                operation="upload", local_path=local_path, remote_path=remote_path
+            )
             butler_app.speak(result)
         except Exception as e:
             butler_app.speak(f"上传过程中出错: {e}")
@@ -241,7 +246,9 @@ def handle_cloud_download(butler_app, entities, **kwargs):
             from package import cloud_storage_manager
 
             butler_app.ui_print(f"正在从网盘下载 {remote_path}...")
-            result = cloud_storage_manager.run(operation="download", remote_path=remote_path, local_path=local_path)
+            result = cloud_storage_manager.run(
+                operation="download", remote_path=remote_path, local_path=local_path
+            )
             butler_app.speak(result)
         except Exception as e:
             butler_app.speak(f"下载过程中出错: {e}")
@@ -350,7 +357,9 @@ def handle_marker_convert(butler_app, entities, **kwargs):
             task_id = str(datetime.datetime.now().timestamp())
             pending_marker_tasks[task_id] = {"path": path, "format": output_format}
 
-            butler_app.ui_print(f"--- 预解析完成 ---\n文件: {path}\n字数: {char_count}\n图像: {img_count}")
+            butler_app.ui_print(
+                f"--- 预解析完成 ---\n文件: {path}\n字数: {char_count}\n图像: {img_count}"
+            )
             butler_app.speak(
                 f"文件预解析已完成。提取了约 {char_count} 个字符和 {img_count} 张图像。请确认是否继续调用 DeepSeek 进行精准转换？如果是，请说“确认转换”。"
             )
@@ -386,7 +395,9 @@ def handle_marker_approve(butler_app, **kwargs):
         return
 
     task = pending_marker_tasks.pop(task_id)
-    handle_marker_convert(butler_app, entities={"path": task["path"], "format": task["format"], "confirm": True})
+    handle_marker_convert(
+        butler_app, entities={"path": task["path"], "format": task["format"], "confirm": True}
+    )
 
 
 @register_intent("structured_extract")
@@ -407,7 +418,7 @@ def handle_structured_extract(butler_app, entities, **kwargs):
 
             schema = None
             if schema_path and os.path.exists(schema_path):
-                with open(schema_path, "r", encoding="utf-8") as f:
+                with open(schema_path, encoding="utf-8") as f:
                     schema = json.load(f)
 
             butler_app.ui_print(f"正在根据 Schema 提取结构化数据: {path}")
@@ -579,7 +590,9 @@ def handle_crypto_op(butler_app, entities, **kwargs):
                 butler_app.speak("核心码未加载。请先设置您的 6 位核心码。")
                 return
 
-            butler_app.ui_print(f"🔐 正在执行高级双重{'加密' if op == 'encrypt' else '解密'}: {path}...")
+            butler_app.ui_print(
+                f"🔐 正在执行高级双重{'加密' if op == 'encrypt' else '解密'}: {path}..."
+            )
             if op == "encrypt":
                 out = butler_app.dual_encryptor.encrypt_file(path, core_code)
             else:
@@ -668,9 +681,6 @@ def handle_convert_file(butler_app, entities, **kwargs):
             butler_app.speak(f"转换失败: {e}")
 
     threading.Thread(target=run_convert, daemon=True).start()
-
-
-import json
 
 
 @register_intent("translate_op")

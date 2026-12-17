@@ -1,19 +1,20 @@
-import os
 import json
-import yaml
+import os
 import re
-from typing import Any, Optional
-from pathlib import Path
+
+import yaml
 from dotenv import load_dotenv
-from package.core_utils.log_manager import LogManager
-from butler.core.constants import PROJECT_ROOT, SYSTEM_CONFIG_YAML, SYSTEM_CONFIG_JSON
-from butler.core.config_model import ButlerConfig
 from pydantic import ValidationError
+
+from butler.core.config_model import ButlerConfig
+from butler.core.constants import SYSTEM_CONFIG_JSON, SYSTEM_CONFIG_YAML
+from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger(__name__)
 
 # Load environment variables once
 load_dotenv()
+
 
 class ConfigLoader:
     _instance = None
@@ -21,19 +22,20 @@ class ConfigLoader:
 
     def __new__(cls):
         if cls._instance is None:
-            cls._instance = super(ConfigLoader, cls).__new__(cls)
+            cls._instance = super().__new__(cls)
             cls._instance._load()
         return cls._instance
 
     def _substitute_env_vars(self, content: str) -> str:
         """Substitutes ${VAR:-default} and ${VAR} in the string with environment variables."""
+
         def replace(match):
             var_name = match.group(1) or match.group(3)
             default = match.group(2) if match.group(2) is not None else ""
             return os.getenv(var_name, default)
 
         # Pattern for ${VAR:-default} or ${VAR}
-        pattern = re.compile(r'\$\{(\w+)(?::-([^}]*))?\}|\$(\w+)')
+        pattern = re.compile(r"\$\{(\w+)(?::-([^}]*))?\}|\$(\w+)")
         return pattern.sub(replace, content)
 
     def _load(self):
@@ -43,7 +45,7 @@ class ConfigLoader:
         # 1. Try YAML
         if SYSTEM_CONFIG_YAML.exists():
             try:
-                with open(SYSTEM_CONFIG_YAML, 'r', encoding='utf-8') as f:
+                with open(SYSTEM_CONFIG_YAML, encoding="utf-8") as f:
                     content = f.read()
                     content = self._substitute_env_vars(content)
                     config_data = yaml.safe_load(content) or {}
@@ -54,7 +56,7 @@ class ConfigLoader:
         # 2. Try JSON (Fallback/Migration)
         elif SYSTEM_CONFIG_JSON.exists():
             try:
-                with open(SYSTEM_CONFIG_JSON, 'r', encoding='utf-8') as f:
+                with open(SYSTEM_CONFIG_JSON, encoding="utf-8") as f:
                     config_data = json.load(f)
                 logger.info(f"Loaded config from {SYSTEM_CONFIG_JSON} (legacy)")
             except Exception as e:
@@ -77,7 +79,7 @@ class ConfigLoader:
         """
         Retrieves a configuration value using a dot-separated path.
         """
-        parts = key_path.split('.')
+        parts = key_path.split(".")
         value = self._config_obj.model_dump()
         for part in parts:
             if isinstance(value, dict) and part in value:
@@ -90,7 +92,7 @@ class ConfigLoader:
             return value
 
         # Fallback to Environment Variables
-        env_key = key_path.upper().replace('.', '_')
+        env_key = key_path.upper().replace(".", "_")
         env_value = os.getenv(env_key)
         if env_value is not None:
             return env_value
@@ -121,7 +123,7 @@ class ConfigLoader:
 
         try:
             SYSTEM_CONFIG_YAML.parent.mkdir(parents=True, exist_ok=True)
-            with open(SYSTEM_CONFIG_YAML, 'w', encoding='utf-8') as f:
+            with open(SYSTEM_CONFIG_YAML, "w", encoding="utf-8") as f:
                 # Save as YAML without env var expansion (to preserve structure, though env vars will be lost if not careful)
                 # Actually, standard practice is to save actual values.
                 yaml.dump(self._config_obj.model_dump(), f, allow_unicode=True, sort_keys=False)
@@ -129,6 +131,7 @@ class ConfigLoader:
         except Exception as e:
             logger.error(f"Failed to save config: {e}")
             return False
+
 
 # Global instance for easy access
 config_loader = ConfigLoader()

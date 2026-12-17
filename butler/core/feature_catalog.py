@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """feature_catalog — Butler 功能清单生成器（需求 9）。
 
 背景
@@ -30,10 +29,9 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 from typing import Any
 
-from .constants import PROJECT_ROOT, SKILLS_DIR, PROGRAMS_DIR
+from .constants import PROGRAMS_DIR, PROJECT_ROOT, SKILLS_DIR
 
 CATALOG_DIR = PROJECT_ROOT / "capabilities"
 
@@ -62,13 +60,15 @@ def _scan_skills() -> list[dict[str, Any]]:
             meta = _parse_frontmatter(md.read_text(encoding="utf-8"))
         except Exception:
             meta = {}
-        skills.append({
-            "id": meta.get("name") or md.parent.name,
-            "description": meta.get("description", ""),
-            "provides": meta.get("provides", []),
-            "risk": meta.get("risk", ""),
-            "path": f"skills/{md.parent.name}/",
-        })
+        skills.append(
+            {
+                "id": meta.get("name") or md.parent.name,
+                "description": meta.get("description", ""),
+                "provides": meta.get("provides", []),
+                "risk": meta.get("risk", ""),
+                "path": f"skills/{md.parent.name}/",
+            }
+        )
     return skills
 
 
@@ -82,12 +82,18 @@ def _scan_programs() -> list[dict[str, Any]]:
             spec = json.loads(mf.read_text(encoding="utf-8"))
         except Exception:
             continue
-        modules.append({
-            "name": spec.get("name") or mf.parent.name,
-            "language": spec.get("language", ""),
-            "methods": list(spec.get("methods", [])) if isinstance(spec.get("methods"), list) else list(spec.get("methods", {}).keys()) if isinstance(spec.get("methods"), dict) else [],
-            "path": f"programs/{mf.parent.name}/",
-        })
+        modules.append(
+            {
+                "name": spec.get("name") or mf.parent.name,
+                "language": spec.get("language", ""),
+                "methods": list(spec.get("methods", []))
+                if isinstance(spec.get("methods"), list)
+                else list(spec.get("methods", {}).keys())
+                if isinstance(spec.get("methods"), dict)
+                else [],
+                "path": f"programs/{mf.parent.name}/",
+            }
+        )
     return modules
 
 
@@ -106,7 +112,9 @@ def _scan_core_modules() -> list[dict[str, Any]]:
     out = []
     for filename, desc in known.items():
         if (core_dir / filename).is_file():
-            out.append({"name": filename[:-3], "description": desc, "path": f"butler/core/{filename}"})
+            out.append(
+                {"name": filename[:-3], "description": desc, "path": f"butler/core/{filename}"}
+            )
     return out
 
 
@@ -195,13 +203,17 @@ def write_catalog() -> dict[str, Any]:
     json_path = CATALOG_DIR / "catalog.json"
     json_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    return {"ok": True, "markdown": str(md_path), "json": str(json_path),
-            "summary": catalog["summary"]}
+    return {
+        "ok": True,
+        "markdown": str(md_path),
+        "json": str(json_path),
+        "summary": catalog["summary"],
+    }
 
 
 if __name__ == "__main__":
-    import sys
     import json
+    import sys
 
     if "--json" in sys.argv:
         print(json.dumps(build_catalog(), ensure_ascii=False, indent=2))

@@ -41,7 +41,11 @@ class AbuseIPDBClient(ExternalAPIClient):
                     "is_whitelisted": data.get("isWhitelisted", False),
                 }
             else:
-                result = {"source": "abuseipdb", "available": True, "error": f"HTTP {resp.status_code}"}
+                result = {
+                    "source": "abuseipdb",
+                    "available": True,
+                    "error": f"HTTP {resp.status_code}",
+                }
 
         except Exception as e:
             result = {"source": "abuseipdb", "available": True, "error": str(e)}

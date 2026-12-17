@@ -7,7 +7,6 @@ import json
 import time
 from collections import OrderedDict
 from pathlib import Path
-from typing import Optional
 
 
 class TranslationCache:
@@ -16,7 +15,7 @@ class TranslationCache:
     def __init__(self, cache_file: str, max_size: int = 2000):
         self.cache_file = Path(cache_file)
         self.max_size = max_size
-        self._data: "OrderedDict[str, dict]" = OrderedDict()
+        self._data: OrderedDict[str, dict] = OrderedDict()
         self._load()
 
     @staticmethod
@@ -30,8 +29,7 @@ class TranslationCache:
         digest = hashlib.sha1(raw.encode("utf-8")).hexdigest()
         return f"{digest}|{len(text)}"
 
-    def get(self, text: str, to: str, provider: str = "",
-            glossary_sig: str = "") -> Optional[str]:
+    def get(self, text: str, to: str, provider: str = "", glossary_sig: str = "") -> str | None:
         key = self._key(text, to, provider, glossary_sig)
         entry = self._data.get(key)
         if entry is None:
@@ -39,8 +37,9 @@ class TranslationCache:
         self._data.move_to_end(key)
         return entry["translated"]
 
-    def set(self, text: str, to: str, translated: str, provider: str = "",
-            glossary_sig: str = "") -> None:
+    def set(
+        self, text: str, to: str, translated: str, provider: str = "", glossary_sig: str = ""
+    ) -> None:
         key = self._key(text, to, provider, glossary_sig)
         if key in self._data:
             self._data.move_to_end(key)
@@ -52,8 +51,7 @@ class TranslationCache:
             "ts": time.time(),
         }
 
-    def batch_lookup(self, texts, to: str, provider: str = "",
-                     glossary_sig: str = ""):
+    def batch_lookup(self, texts, to: str, provider: str = "", glossary_sig: str = ""):
         hits = {}
         misses = {}
         for idx, text in enumerate(texts):
@@ -64,9 +62,10 @@ class TranslationCache:
                 misses[idx] = text
         return hits, misses
 
-    def batch_set(self, texts, to: str, translated_list, provider: str = "",
-                  glossary_sig: str = "") -> None:
-        for text, translated in zip(texts, translated_list):
+    def batch_set(
+        self, texts, to: str, translated_list, provider: str = "", glossary_sig: str = ""
+    ) -> None:
+        for text, translated in zip(texts, translated_list, strict=False):
             self.set(text, to, translated, provider, glossary_sig)
 
     def clear(self) -> None:

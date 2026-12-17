@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """RunnerServer 消息级 E2E 测试。
 
 不依赖真实 websocket 服务：用 FakeWebSocket 驱动 ``RunnerServer._handler``，
@@ -167,7 +166,7 @@ class TestHandlerIntegration:
         assert len(ws.sent) == 1
         response = _decode_outbound(ws.sent[0])
         assert response["status"] == "ok"
-        assert "Registered as runner-under-test" == response["data"]
+        assert response["data"] == "Registered as runner-under-test"
         # 注册响应自带 HMAC 签名，供 Go 端校验来源
         assert server._verify_signature(response, response["sig"], TOKEN)
         # 连接结束后清理注册信息

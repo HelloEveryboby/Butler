@@ -1,7 +1,5 @@
 """定时扫描服务"""
 
-from datetime import datetime, timezone
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 

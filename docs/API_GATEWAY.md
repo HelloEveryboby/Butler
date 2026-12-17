@@ -102,9 +102,7 @@ from butler.core.e2e_crypto import encrypt_payload, decrypt_payload
 BASE = "https://127.0.0.1:5001"
 TOKEN = "your-api-token"
 
-envelope = encrypt_payload(
-    {"query": "status"}, TOKEN, context="rest"
-)
+envelope = encrypt_payload({"query": "status"}, TOKEN, context="rest")
 resp = requests.post(
     f"{BASE}/api/e2e/exec/cmd/lookup",
     json=envelope,

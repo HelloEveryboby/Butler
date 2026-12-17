@@ -48,7 +48,11 @@ def _check_known_threats(target: str, target_type: str) -> dict:
             return {"is_malicious": True, "score": info["score"], "categories": info["categories"]}
         for known_domain, info in db["domains"].items():
             if known_domain in target:
-                return {"is_malicious": True, "score": info["score"] * 0.9, "categories": info["categories"]}
+                return {
+                    "is_malicious": True,
+                    "score": info["score"] * 0.9,
+                    "categories": info["categories"],
+                }
     return {"is_malicious": False, "score": 0.0, "categories": []}
 
 
@@ -91,7 +95,9 @@ def _generate_recommendations(reputation: dict, external: list[dict] | None = No
     if external:
         for src in external:
             if src.get("is_malicious"):
-                recs.append(f"外部情报源 {src['source']} 标记为恶意 (score: {src.get('score', 'N/A')})")
+                recs.append(
+                    f"外部情报源 {src['source']} 标记为恶意 (score: {src.get('score', 'N/A')})"
+                )
 
     return recs
 
@@ -107,9 +113,11 @@ class ThreatIntelService:
         settings = get_settings()
         if settings.VIRUSTOTAL_API_KEY:
             from app.integrations.virustotal import VirusTotalClient
+
             self._external_clients.append(VirusTotalClient(settings.VIRUSTOTAL_API_KEY))
         if settings.ABUSEIPDB_API_KEY:
             from app.integrations.abuseipdb import AbuseIPDBClient
+
             self._external_clients.append(AbuseIPDBClient(settings.ABUSEIPDB_API_KEY))
 
     async def query(self, target: str, user_id: int) -> dict:

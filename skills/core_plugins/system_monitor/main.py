@@ -1,8 +1,9 @@
 import logging
-from typing import Dict, Any
+from typing import Any
 
 logger = logging.getLogger("system_monitor")
 _context = None
+
 
 def initialize_core(context) -> None:
     """

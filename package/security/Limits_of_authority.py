@@ -1,24 +1,28 @@
-import hashlib
-import getpass
-import time
-import json
-import os
+import argparse
 import base64
 import functools
-import argparse
-from typing import Dict, Any, Optional
-from package.core_utils.log_manager import LogManager
+import getpass
+import hashlib
+import json
+import os
+import time
+
 from Crypto.Protocol.KDF import PBKDF2
 from Crypto.Random import get_random_bytes
 
+from package.core_utils.log_manager import LogManager
+
 # 初始化日志
 logger = LogManager.get_logger(__name__)
+
 
 class AuthorityManager:
     """权限管理类，负责用户验证、权限校验和文件完整性检查"""
 
     DEFAULT_CONFIG_PATH = os.path.join(os.path.dirname(__file__), "authority_config.json")
-    DEFAULT_HASH_STORAGE_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "file_system", "file_hashes.json")
+    DEFAULT_HASH_STORAGE_FILE = os.path.join(
+        os.path.dirname(os.path.dirname(__file__)), "file_system", "file_hashes.json"
+    )
     DEFAULT_AUDIT_LOG = "audit.log"
 
     def __init__(self, config_path: str = None, hash_storage_path: str = None):
@@ -38,7 +42,7 @@ class AuthorityManager:
         """加载或初始化配置文件"""
         if os.path.exists(self.config_path):
             try:
-                with open(self.config_path, 'r', encoding='utf-8') as f:
+                with open(self.config_path, encoding="utf-8") as f:
                     config = json.load(f)
                     self.permissions = config.get("permissions", {})
                     self.operations = config.get("operations", {})
@@ -60,14 +64,14 @@ class AuthorityManager:
             "受限操作": 2,
             "高级操作": 3,
             "查看配置": 2,
-            "高级查看": 3
+            "高级查看": 3,
         }
         self.operations = {
             "查看数据": 1,
             "修改配置": 2,
             "核心操作": 3,
             "写入文件": 2,
-            "查看配置": 2
+            "查看配置": 2,
         }
         # 默认用户 (注意：实际使用时应通过 set_password 重新设置)
         self.users = {}
@@ -79,10 +83,10 @@ class AuthorityManager:
             "permissions": self.permissions,
             "operations": self.operations,
             "users": self.users,
-            "session_timeout": self.session_timeout
+            "session_timeout": self.session_timeout,
         }
         try:
-            with open(self.config_path, 'w', encoding='utf-8') as f:
+            with open(self.config_path, "w", encoding="utf-8") as f:
                 json.dump(config, f, indent=4, ensure_ascii=False)
             logger.info(f"配置已保存到: {self.config_path}")
         except Exception as e:
@@ -92,7 +96,7 @@ class AuthorityManager:
         """初始化文件哈希存储"""
         if not os.path.exists(self.hash_storage_path):
             try:
-                with open(self.hash_storage_path, 'w', encoding='utf-8') as f:
+                with open(self.hash_storage_path, "w", encoding="utf-8") as f:
                     json.dump({}, f)
             except Exception as e:
                 logger.error(f"初始化哈希存储文件出错: {e}")
@@ -109,9 +113,9 @@ class AuthorityManager:
         """设置或更新用户密码及权限"""
         salt, key_hash = self._hash_password(password)
         self.users[username] = {
-            "salt": base64.b64encode(salt).decode('utf-8'),
-            "key_hash": base64.b64encode(key_hash).decode('utf-8'),
-            "permission": permission_level
+            "salt": base64.b64encode(salt).decode("utf-8"),
+            "key_hash": base64.b64encode(key_hash).decode("utf-8"),
+            "permission": permission_level,
         }
         self._save_config()
         logger.info(f"用户 '{username}' 密码已设置")
@@ -146,16 +150,16 @@ class AuthorityManager:
         # 同时记录到系统日志和专门的审计文件
         logger.info(f"AUDIT: {log_entry.strip()}")
         try:
-            with open(self.DEFAULT_AUDIT_LOG, "a", encoding='utf-8') as f:
+            with open(self.DEFAULT_AUDIT_LOG, "a", encoding="utf-8") as f:
                 f.write(log_entry)
         except Exception as e:
             logger.error(f"写入审计日志出错: {e}")
 
-    def calculate_file_hash(self, file_path: str) -> Optional[str]:
+    def calculate_file_hash(self, file_path: str) -> str | None:
         """计算文件的 SHA256 哈希值"""
         hasher = hashlib.sha256()
         try:
-            with open(file_path, 'rb') as file:
+            with open(file_path, "rb") as file:
                 while True:
                     chunk = file.read(8192)
                     if not chunk:
@@ -176,7 +180,7 @@ class AuthorityManager:
             return False
 
         try:
-            with open(self.hash_storage_path, 'r', encoding='utf-8') as f:
+            with open(self.hash_storage_path, encoding="utf-8") as f:
                 hashes = json.load(f)
         except Exception as e:
             logger.error(f"读取哈希存储出错: {e}")
@@ -188,7 +192,7 @@ class AuthorityManager:
             logger.info(f"文件 {file_path} 首次使用，正在保存哈希值")
             hashes[file_path] = current_hash
             try:
-                with open(self.hash_storage_path, 'w', encoding='utf-8') as f:
+                with open(self.hash_storage_path, "w", encoding="utf-8") as f:
                     json.dump(hashes, f, indent=4)
                 return True
             except Exception as e:
@@ -214,8 +218,12 @@ class AuthorityManager:
             if user_level >= required_level:
                 return True
             else:
-                logger.warning(f"用户 '{username}' 权限等级不足 (拥有: {user_level}, 需要: {required_level})")
-                print(f"权限不足: 用户 {username} 的级别为 {user_level}，但此操作需要级别 {required_level}。")
+                logger.warning(
+                    f"用户 '{username}' 权限等级不足 (拥有: {user_level}, 需要: {required_level})"
+                )
+                print(
+                    f"权限不足: 用户 {username} 的级别为 {user_level}，但此操作需要级别 {required_level}。"
+                )
                 return False
 
         print(f"用户 {username} 的会话已过期或不存在，需要验证身份。")
@@ -226,7 +234,9 @@ class AuthorityManager:
                 self.update_session(username)
                 return True
             else:
-                logger.warning(f"用户 '{username}' 验证成功但权限不足 (拥有: {user_level}, 需要: {required_level})")
+                logger.warning(
+                    f"用户 '{username}' 验证成功但权限不足 (拥有: {user_level}, 需要: {required_level})"
+                )
                 print("权限不足")
                 return False
         else:
@@ -234,11 +244,14 @@ class AuthorityManager:
             print("密钥无效")
             return False
 
+
 # 创建单例实例
 authority_manager = AuthorityManager()
 
+
 def require_permission(operation_name):
     """权限控制装饰器"""
+
     def decorator(func):
         @functools.wraps(func)
         def wrapper(username, *args, **kwargs):
@@ -253,16 +266,20 @@ def require_permission(operation_name):
             else:
                 authority_manager.log_audit(username, operation_name, "拒绝")
                 return None
+
         return wrapper
+
     return decorator
 
+
 # --- 操作函数 ---
+
 
 @require_permission("查看数据")
 def view_data(username, file_path):
     if authority_manager.verify_file_integrity(file_path):
         try:
-            with open(file_path, 'r', encoding='utf-8') as file:
+            with open(file_path, encoding="utf-8") as file:
                 data = file.read()
                 print(f"文件内容:\n{data}")
                 return True
@@ -273,11 +290,13 @@ def view_data(username, file_path):
         print("由于完整性检查失败，无法查看数据。")
         return False
 
+
 @require_permission("修改配置")
 def modify_config(username):
     print(f"用户 {username} 正在修改配置...")
     # 实际逻辑在此处添加
     return True
+
 
 @require_permission("核心操作")
 def core_operation(username):
@@ -285,7 +304,9 @@ def core_operation(username):
     # 实际逻辑在此处添加
     return True
 
+
 # --- CLI 工具函数 ---
+
 
 def print_operations():
     print("\n可用操作及其所需权限级别：")
@@ -295,6 +316,7 @@ def print_operations():
     for op, level in authority_manager.operations.items():
         p_name = level_to_name.get(level, "未知")
         print(f"- {op:10} : {p_name} (级别 {level})")
+
 
 def login():
     """登录并建立会话"""
@@ -311,14 +333,18 @@ def login():
         print("登录失败: 用户名或密码错误")
         return None
 
+
 def run():
     """Butler 系统加载入口"""
     main()
 
+
 def main():
     """CLI 主循环"""
     parser = argparse.ArgumentParser(description="权限控制系统管理工具")
-    parser.add_argument("--add-user", nargs=3, metavar=("USERNAME", "PASSWORD", "LEVEL"), help="添加或更新用户")
+    parser.add_argument(
+        "--add-user", nargs=3, metavar=("USERNAME", "PASSWORD", "LEVEL"), help="添加或更新用户"
+    )
     parser.add_argument("--list-users", action="store_true", help="列出所有用户 (仅用户名)")
     args = parser.parse_args()
 
@@ -372,7 +398,7 @@ def main():
             if authority_manager.users.get(current_user, {}).get("permission", 0) >= 3:
                 try:
                     if os.path.exists(AuthorityManager.DEFAULT_AUDIT_LOG):
-                        with open(AuthorityManager.DEFAULT_AUDIT_LOG, 'r', encoding='utf-8') as f:
+                        with open(AuthorityManager.DEFAULT_AUDIT_LOG, encoding="utf-8") as f:
                             print("\n--- 最近 20 条审计日志 ---")
                             lines = f.readlines()
                             for line in lines[-20:]:
@@ -397,6 +423,7 @@ def main():
             break
         else:
             print("无效输入，请重试")
+
 
 if __name__ == "__main__":
     main()

@@ -19,11 +19,10 @@ from __future__ import annotations
 import copy
 import random
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from .grid import (GridPlan, GridPlanningContext, clamp_plan, fallback_plan)
-from .signals import (is_hard_failure, is_repairable_failure,
-                      successful_anchor)
+from .grid import GridPlan, GridPlanningContext, clamp_plan, fallback_plan
+from .signals import is_hard_failure, is_repairable_failure, successful_anchor
 
 
 class ExplorationPolicy(ABC):
@@ -34,19 +33,20 @@ class ExplorationPolicy(ABC):
     def __init__(self, seed: int = 0):
         self.seed = seed
         self._rng = random.Random(seed)
-        self._active_plan: Optional[GridPlan] = None
+        self._active_plan: GridPlan | None = None
 
     # ── 核心接口 ──
 
     @abstractmethod
-    def select_batch(self, view, W: int, round_idx: int) -> List[str]:
+    def select_batch(self, view, W: int, round_idx: int) -> list[str]:
         """从 view.eligible() 中选择一批可继续节点（≤ W 个）。
 
         返回空列表表示终止 rollout / replay。
         """
 
     def observe(self, revealed_nodes) -> None:
-        """观察一轮中新揭示节点的结果（在线与回放统一回调）。"""
+        """观察一轮中新揭示节点的结果（在线与回放统一回调；默认不记录。）"""
+        return None
 
     def reset(self) -> None:
         """复位内部状态与随机源（每次回放从根开始前调用）。"""
@@ -63,21 +63,21 @@ class ExplorationPolicy(ABC):
         self._active_plan = plan
 
     @property
-    def active_plan(self) -> Optional[GridPlan]:
+    def active_plan(self) -> GridPlan | None:
         return self._active_plan
 
     # ── 参数化修订接口（做梦调参 / LLM 策略开发） ──
 
-    def get_params(self) -> Dict[str, Any]:
+    def get_params(self) -> dict[str, Any]:
         return {"seed": self.seed}
 
-    def set_params(self, params: Dict[str, Any]) -> None:
+    def set_params(self, params: dict[str, Any]) -> None:
         for k, v in (params or {}).items():
             if k in self.get_params():
                 setattr(self, k, v)
         self.reset()
 
-    def clone(self) -> "ExplorationPolicy":
+    def clone(self) -> ExplorationPolicy:
         return copy.deepcopy(self)
 
     def to_dict(self) -> dict:
@@ -92,15 +92,16 @@ class ParallelRefinePolicy(ExplorationPolicy):
 
     name = "parallel_refine"
 
-    def select_batch(self, view, W: int, round_idx: int) -> List[str]:
+    def select_batch(self, view, W: int, round_idx: int) -> list[str]:
         eligible = view.eligible()
         if not eligible:
             return []
         leaves = [v for v in eligible if v != view.root_id]
         # 各分支末端按得分降序细化
-        leaves.sort(key=lambda v: (view.node(v).score
-                                   if view.node(v).score is not None
-                                   else float("-inf")), reverse=True)
+        leaves.sort(
+            key=lambda v: view.node(v).score if view.node(v).score is not None else float("-inf"),
+            reverse=True,
+        )
         batch = leaves[: max(0, W)]
         if len(batch) < W and view.root_id in eligible:
             batch.append(view.root_id)  # 额度剩余 → 开新分支
@@ -123,14 +124,17 @@ class AdaptivePolicy(ParallelRefinePolicy):
 
     name = "adaptive"
 
-    def __init__(self, seed: int = 0,
-                 beta: float = 0.6,
-                 branch_count: int = 0,
-                 refine_count: int = -1,
-                 explore_weight: float = 0.3,
-                 refine_bias: float = 0.5,
-                 batch_fill: float = 1.0,
-                 stop_threshold: float = float("inf")):
+    def __init__(
+        self,
+        seed: int = 0,
+        beta: float = 0.6,
+        branch_count: int = 0,
+        refine_count: int = -1,
+        explore_weight: float = 0.3,
+        refine_bias: float = 0.5,
+        batch_fill: float = 1.0,
+        stop_threshold: float = float("inf"),
+    ):
         super().__init__(seed=seed)
         self.beta = beta
         self.branch_count = branch_count
@@ -140,7 +144,7 @@ class AdaptivePolicy(ParallelRefinePolicy):
         self.batch_fill = batch_fill
         self.stop_threshold = stop_threshold
 
-    def get_params(self) -> Dict[str, Any]:
+    def get_params(self) -> dict[str, Any]:
         return {
             "seed": self.seed,
             "beta": self.beta,
@@ -152,12 +156,12 @@ class AdaptivePolicy(ParallelRefinePolicy):
             "stop_threshold": self.stop_threshold,
         }
 
-    def set_params(self, params: Dict[str, Any]) -> None:
+    def set_params(self, params: dict[str, Any]) -> None:
         super().set_params(self._normalize(params))
         self._active_plan = None
 
     @staticmethod
-    def _normalize(params: Dict[str, Any]) -> Dict[str, Any]:
+    def _normalize(params: dict[str, Any]) -> dict[str, Any]:
         out = dict(params or {})
         if "beta" in out:
             out["beta"] = max(0.1, min(1.0, float(out["beta"])))
@@ -181,7 +185,7 @@ class AdaptivePolicy(ParallelRefinePolicy):
         trend = "历史不足"
         if context.stalled_rounds >= 2:
             adjust = 1
-            trend = "连续 %d 轮停滞，增加探索宽度与耐心" % context.stalled_rounds
+            trend = f"连续 {context.stalled_rounds} 轮停滞，增加探索宽度与耐心"
         elif context.improving:
             adjust = -1
             trend = "上一轮仍有提升，节省计算并收紧搜索"
@@ -208,19 +212,18 @@ class AdaptivePolicy(ParallelRefinePolicy):
         plan = GridPlan(
             branch_count=branch,
             refine_count=refine,
-            reason=(f"beta={self.beta:.2f}；{trend}；{branch_reason}；"
-                    f"{refine_reason}"),
+            reason=(f"beta={self.beta:.2f}；{trend}；{branch_reason}；{refine_reason}"),
         )
         return clamp_plan(plan, context)
 
     # ── 批次选择 ──
 
-    def select_batch(self, view, W: int, round_idx: int) -> List[str]:
+    def select_batch(self, view, W: int, round_idx: int) -> list[str]:
         if self._active_plan is not None:
             return self._grid_select(view, W, round_idx, self._active_plan)
         return self._legacy_select(view, W, round_idx)
 
-    def _legacy_select(self, view, W: int, round_idx: int) -> List[str]:
+    def _legacy_select(self, view, W: int, round_idx: int) -> list[str]:
         """未规划网格时的兼容行为（旧版 AdaptivePolicy）。"""
         eligible = view.eligible()
         if not eligible:
@@ -232,27 +235,28 @@ class AdaptivePolicy(ParallelRefinePolicy):
         n = min(n, W, len(eligible))
 
         leaves = [v for v in eligible if v != view.root_id]
+
         def sort_key(v):
             s = view.node(v).score
             s = 0.0 if s is None else s
             return self.refine_bias * s + self._rng.random() * 1e-6
+
         leaves.sort(key=sort_key, reverse=True)
 
-        batch: List[str] = list(leaves[:n])
-        if len(batch) < n and view.root_id in eligible:
+        batch: list[str] = list(leaves[:n])
+        if len(batch) < n and view.root_id in eligible:  # noqa: SIM102 - 拆开写更清楚：外层是守卫，内层是动作
             if self._rng.random() < max(0.0, min(1.0, self.explore_weight)) or not batch:
                 batch.append(view.root_id)
         return batch[:n]
 
-    def _grid_select(self, view, W: int, round_idx: int,
-                     plan: GridPlan) -> List[str]:
+    def _grid_select(self, view, W: int, round_idx: int, plan: GridPlan) -> list[str]:
         if view.best_score() is not None and view.best_score() >= self.stop_threshold:
             return []
 
         cap = max(1, min(W, int(round(W * self.batch_fill))))
         opened = view.opened_branch_ids()
         roots_needed = max(0, plan.branch_count - len(opened))
-        batch: List[str] = [view.root_id] * min(roots_needed, cap)
+        batch: list[str] = [view.root_id] * min(roots_needed, cap)
 
         remaining = cap - len(batch)
         if remaining <= 0:
@@ -272,17 +276,15 @@ class AdaptivePolicy(ParallelRefinePolicy):
                 continue
             score = node.score if node.score is not None else float("-inf")
             prev = traj[-2].score if len(traj) >= 2 else None
-            progress = ((score - prev) if (prev is not None and
-                                           score != float("-inf")) else 0.0)
+            progress = (score - prev) if (prev is not None and score != float("-inf")) else 0.0
             # beta 高 → 更愿意给浅层/未充分探索的分支机会
             explore_bonus = self.beta * (1.0 - local_depth / max(1, plan.refine_count))
-            priority = (self.refine_bias * score
-                        + (1.0 - abs(self.refine_bias)) * progress
-                        + explore_bonus)
+            priority = (
+                self.refine_bias * score + (1.0 - abs(self.refine_bias)) * progress + explore_bonus
+            )
             if is_repairable_failure(node):
                 priority -= (1.0 - self.beta) * max(1.0, abs(score))
-            candidates.append((priority, local_depth, leaf_id,
-                               is_repairable_failure(node)))
+            candidates.append((priority, local_depth, leaf_id, is_repairable_failure(node)))
 
         candidates.sort(key=lambda x: (x[0], -x[1]), reverse=True)
         recovery_used = False
@@ -302,7 +304,7 @@ class RandomPolicy(ExplorationPolicy):
 
     name = "random"
 
-    def select_batch(self, view, W: int, round_idx: int) -> List[str]:
+    def select_batch(self, view, W: int, round_idx: int) -> list[str]:
         eligible = view.eligible()
         if not eligible:
             return []
@@ -317,7 +319,7 @@ POLICY_REGISTRY = {
 }
 
 
-def policy_from_dict(data: Dict[str, Any]) -> ExplorationPolicy:
+def policy_from_dict(data: dict[str, Any]) -> ExplorationPolicy:
     """从持久化的 {name, params} 恢复策略（未知类型回退为 AdaptivePolicy）。"""
     name = (data or {}).get("name", "adaptive")
     params = dict((data or {}).get("params", {}) or {})

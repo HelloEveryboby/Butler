@@ -1,13 +1,12 @@
-# -*- coding: utf-8 -*-
 import sqlite3
-from typing import List, Dict, Any, Optional
 from pathlib import Path
-from butler.package_runtime.manifest import PackageManifest
+
 
 class PackageRegistry:
     """
     管理 SQLite 数据库 packages 数据表中的包注册信息，记录活跃的安装状态。
     """
+
     def __init__(self, db_path: str = None):
         if db_path is None:
             current_dir = Path(__file__).resolve().parent
@@ -25,7 +24,7 @@ class PackageRegistry:
             with conn:
                 conn.execute(
                     "INSERT OR REPLACE INTO packages (name, version, status) VALUES (?, ?, ?)",
-                    (name, version, status)
+                    (name, version, status),
                 )
             conn.close()
             return True
@@ -45,7 +44,7 @@ class PackageRegistry:
         except Exception:
             return False
 
-    def get_package_status(self, name: str) -> Optional[str]:
+    def get_package_status(self, name: str) -> str | None:
         """
         获取某个已注册包的当前状态。
         """
@@ -59,7 +58,7 @@ class PackageRegistry:
         except Exception:
             return None
 
-    def list_packages(self) -> List[Dict[str, str]]:
+    def list_packages(self) -> list[dict[str, str]]:
         """
         返回 SQLite 注册表中的所有已安装包列表。
         """

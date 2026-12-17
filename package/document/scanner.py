@@ -126,9 +126,7 @@ def enhance(img, mode: str = "color"):
     # charcoal：保留炭笔浓淡层次
     stretched = cv2.normalize(gray, None, 0, 255, cv2.NORM_MINMAX)
     gamma = 0.8
-    table = _np().array(
-        [((i / 255.0) ** gamma) * 255 for i in _np().arange(256)], dtype="uint8"
-    )
+    table = _np().array([((i / 255.0) ** gamma) * 255 for i in _np().arange(256)], dtype="uint8")
     return cv2.LUT(stretched, table)
 
 
@@ -149,8 +147,9 @@ def preserve_ink(original, enhanced):
     return result
 
 
-def process_image(path: str | Path, mode: str = "color", keep_ink: bool = True,
-                  correct: bool = True):
+def process_image(
+    path: str | Path, mode: str = "color", keep_ink: bool = True, correct: bool = True
+):
     """单张图片 → RGB numpy（可直接交给 PIL）。
 
     若 BHL 注册了 ``scan_process_image`` 原生方法，优先使用其输出文件。

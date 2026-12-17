@@ -1,8 +1,8 @@
-# -*- coding: utf-8 -*-
 """端到端加密信封与 API/Runner 安全配置测试。"""
 
 import pytest
 
+from butler.core.config_model import ButlerConfig, load_config_from_env
 from butler.core.e2e_crypto import (
     E2EError,
     decrypt_payload,
@@ -10,7 +10,6 @@ from butler.core.e2e_crypto import (
     envelope_key_id,
     is_envelope,
 )
-from butler.core.config_model import ButlerConfig, load_config_from_env
 
 SECRET = "unit-test-secret-0123456789abcdef"
 

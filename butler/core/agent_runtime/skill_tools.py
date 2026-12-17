@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """技能工具适配器 — 把 Butler 的 One Folder = One Skill 技能暴露给 LLM。
 
 背景
@@ -29,7 +28,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import Any, Dict, Optional
+from typing import Any
 
 from .tool_registry import ToolRegistry
 from .types import PermissionLevel
@@ -54,20 +53,22 @@ def _sanitize_tool_name(raw: str) -> str:
     return safe[:_MAX_NAME_CHARS]
 
 
-def is_executable_skill(skill_manager: Any, skill_id: str, manifest: Dict[str, Any]) -> bool:
+def is_executable_skill(skill_manager: Any, skill_id: str, manifest: dict[str, Any]) -> bool:
     """技能是否有可执行入口（纯指令型技能不注册为工具）。"""
     if manifest.get("has_python") or manifest.get("has_binary"):
         return True
     return skill_id in getattr(skill_manager, "loaded_skills", {})
 
 
-def _normalize_result(skill_id: str, result: Any) -> Dict[str, Any]:
+def _normalize_result(skill_id: str, result: Any) -> dict[str, Any]:
     """把技能千奇百怪的返回值收敛成 ToolResult 认识的字典。"""
     if isinstance(result, dict):
         status = str(result.get("status") or "").lower()
 
         if status in ("pending_confirmation", "pending_resource"):
-            message = result.get("message") or result.get("error") or "该技能需要用户确认后才能继续。"
+            message = (
+                result.get("message") or result.get("error") or "该技能需要用户确认后才能继续。"
+            )
             return {
                 "success": True,
                 "content": str(message)[:_MAX_RESULT_CHARS],
@@ -75,8 +76,10 @@ def _normalize_result(skill_id: str, result: Any) -> Dict[str, Any]:
             }
 
         if status in ("failed", "error") or result.get("success") is False:
-            detail = result.get("error") or result.get("message") or json.dumps(
-                result, ensure_ascii=False
+            detail = (
+                result.get("error")
+                or result.get("message")
+                or json.dumps(result, ensure_ascii=False)
             )
             return {
                 "success": False,
@@ -87,8 +90,10 @@ def _normalize_result(skill_id: str, result: Any) -> Dict[str, Any]:
         for key in ("content", "result", "output", "report", "message"):
             if result.get(key) is not None:
                 value = result[key]
-                text = value if isinstance(value, str) else json.dumps(
-                    value, ensure_ascii=False, default=str
+                text = (
+                    value
+                    if isinstance(value, str)
+                    else json.dumps(value, ensure_ascii=False, default=str)
                 )
                 return {
                     "success": True,
@@ -107,17 +112,22 @@ def _normalize_result(skill_id: str, result: Any) -> Dict[str, Any]:
         text.startswith("Error:")
         or text.startswith("⚠️")
         or "技能执行出错" in text
-        or text.startswith("技能 '") and "无法执行" in text
+        or text.startswith("技能 '")
+        and "无法执行" in text
     )
     if failed:
-        return {"success": False, "error": text[:_MAX_RESULT_CHARS], "metadata": {"skill": skill_id}}
+        return {
+            "success": False,
+            "error": text[:_MAX_RESULT_CHARS],
+            "metadata": {"skill": skill_id},
+        }
     return {"success": True, "content": text[:_MAX_RESULT_CHARS], "metadata": {"skill": skill_id}}
 
 
 def _make_handler(skill_id: str, skill_manager: Any, butler_app: Any):
     """生成一个绑定到具体技能的 ToolExecutor handler。"""
 
-    def handler(arguments: Dict[str, Any], **context: Any) -> Dict[str, Any]:
+    def handler(arguments: dict[str, Any], **context: Any) -> dict[str, Any]:
         args = dict(arguments or {})
         action = args.pop("action", None) or "run"
         nested = args.pop("kwargs", None)
@@ -126,7 +136,7 @@ def _make_handler(skill_id: str, skill_manager: Any, butler_app: Any):
             args.update(nested)
         args.pop("butler_app", None)
 
-        call_kwargs: Dict[str, Any] = dict(args)
+        call_kwargs: dict[str, Any] = dict(args)
         call_kwargs.setdefault("entities", dict(args))
         # 交互式 AI 调用不等同于后台批处理：跳过 DRAS 负载排队，避免用户请求被静默挂起
         call_kwargs.setdefault("force_execute", True)
@@ -156,8 +166,8 @@ def register_skill_tools(
     skill_manager: Any,
     butler_app: Any = None,
     permission_level: PermissionLevel = PermissionLevel.REQUIRE_CONFIRM,
-    max_tools: Optional[int] = None,
-) -> Dict[str, str]:
+    max_tools: int | None = None,
+) -> dict[str, str]:
     """把技能注册进工具表。
 
     参数
@@ -182,7 +192,7 @@ def register_skill_tools(
         logger.warning("export_openai_tools failed: %s", exc)
         return {}
 
-    mapping: Dict[str, str] = {}
+    mapping: dict[str, str] = {}
     used_names: set[str] = set()
 
     for entry in sorted(schemas, key=lambda e: e.get("function", {}).get("name", "")):

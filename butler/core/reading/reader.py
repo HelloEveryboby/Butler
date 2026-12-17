@@ -110,9 +110,7 @@ class ReadingService:
         ai: bool = False,
     ) -> dict[str, Any]:
         rate = float(
-            default_rate
-            if default_rate is not None
-            else self._cfg("reading.default_rate", 1.0)
+            default_rate if default_rate is not None else self._cfg("reading.default_rate", 1.0)
         )
         segments = parse(text, default_rate=rate)
 
@@ -288,7 +286,11 @@ class ReadingService:
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_bytes(bytes(buffer))
 
-        return {"played": played, "next_index": self._index + 1, "output": str(output) if output else None}
+        return {
+            "played": played,
+            "next_index": self._index + 1,
+            "output": str(output) if output else None,
+        }
 
     def start_background(self, start: int | None = None, resume: bool = False):
         if self._thread and self._thread.is_alive():

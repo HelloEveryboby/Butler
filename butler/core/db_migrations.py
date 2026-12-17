@@ -1,15 +1,15 @@
-# -*- coding: utf-8 -*-
-import os
-import sqlite3
 import logging
+import sqlite3
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
 
 class DatabaseMigrationRunner:
     """
     管理 Butler v2.0 的自动化 SQLite 数据库迁移。
     """
+
     def __init__(self, db_path: str = None):
         if db_path is None:
             # 定位唯一的 long_memory.db 路径
@@ -19,7 +19,9 @@ class DatabaseMigrationRunner:
         else:
             self.db_path = Path(db_path)
 
-        self.migrations_dir = Path(__file__).resolve().parent.parent.parent / "package" / "storage_hub" / "migrations"
+        self.migrations_dir = (
+            Path(__file__).resolve().parent.parent.parent / "package" / "storage_hub" / "migrations"
+        )
 
     def run_migrations(self):
         """
@@ -66,7 +68,9 @@ class DatabaseMigrationRunner:
                     # 在事务中执行 SQL 脚本
                     with conn:
                         conn.executescript(sql)
-                        conn.execute("INSERT INTO applied_migrations (filename) VALUES (?)", (filename,))
+                        conn.execute(
+                            "INSERT INTO applied_migrations (filename) VALUES (?)", (filename,)
+                        )
                     logger.info(f"成功应用迁移: {filename}")
                 except Exception as ex:
                     logger.error(f"应用迁移 {filename} 时发生错误: {ex}")
@@ -77,6 +81,7 @@ class DatabaseMigrationRunner:
         except Exception as e:
             logger.error(f"数据库迁移运行器异常: {e}")
             raise
+
 
 def run_all_migrations():
     runner = DatabaseMigrationRunner()

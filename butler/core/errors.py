@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Butler 统一错误码规范 (BTL-xxxx)。
 
 设计目标：每个报错 = 人话原因 + 可复制的修复命令。
@@ -14,10 +13,8 @@
     print(format_error("BTL-1002", detail="psutil, Crypto"))
 """
 
-from typing import Dict
-
 # code -> (标题, 原因, 修复命令/建议)
-ERROR_CATALOG: Dict[str, tuple] = {
+ERROR_CATALOG: dict[str, tuple] = {
     # ── 环境 ──
     "BTL-1001": (
         "Python 版本不受支持",
@@ -104,5 +101,5 @@ def format_error(code: str, detail: str = "") -> str:
     return "\n".join(lines)
 
 
-def all_errors() -> Dict[str, tuple]:
+def all_errors() -> dict[str, tuple]:
     return dict(ERROR_CATALOG)

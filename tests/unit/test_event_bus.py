@@ -3,8 +3,6 @@
 import threading
 import time
 
-import pytest
-
 from butler.core.event_bus import EventBus
 
 
@@ -110,7 +108,10 @@ class TestEventBusUnsubscribe:
         """取消订阅后不再收到回调。"""
         bus = EventBus()
         results = []
-        cb = lambda x: results.append(x)
+
+        def cb(x):
+            results.append(x)
+
         bus.subscribe("test", cb)
         bus.emit("test", "first")
         bus.unsubscribe("test", cb)

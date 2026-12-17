@@ -1,19 +1,19 @@
-# -*- coding: utf-8 -*-
 """
 AI Memory Service Unit & Integration Tests
 测试 Markdown FrontMatter 解析、SQLite FTS5 索引与降级、RRF 混合搜索、交接与 MCP 服务。
 """
 
+import json
 import os
 import shutil
 import tempfile
-import json
+
 import pytest
 
-from skills.ai_memory.data_model import MemoryDocument
-from skills.ai_memory.memory_service import MemoryService
-from skills.ai_memory.mcp_server import MCPMemoryServer
 from skills.ai_memory import handle_request
+from skills.ai_memory.data_model import MemoryDocument
+from skills.ai_memory.mcp_server import MCPMemoryServer
+from skills.ai_memory.memory_service import MemoryService
 
 
 @pytest.fixture
@@ -31,7 +31,7 @@ def test_memory_document_serialization():
         decisions=["Use Markdown as source of truth", "Use SQLite FTS5 + Zvec"],
         open_questions=["What about vector dimensions?"],
         tags=["architecture", "ai-memory"],
-        content="## Detailed Context\nThis is a test content string."
+        content="## Detailed Context\nThis is a test content string.",
     )
 
     markdown_text = doc.to_frontmatter_markdown()
@@ -59,7 +59,7 @@ def test_memory_service_crud_and_fts_search(temp_memory_dir):
         decisions=["Use BM25 ranking"],
         open_questions=[],
         tags=["sqlite", "search"],
-        content="SQLite FTS5 provides high-performance full-text search capabilities."
+        content="SQLite FTS5 provides high-performance full-text search capabilities.",
     )
 
     saved_path = service.save_memory(doc)
@@ -85,7 +85,7 @@ def test_handoff_and_session_lifecycle(temp_memory_dir):
         session_summary="Built MCP server and FTS5 layer",
         decisions=["Implemented MCP JSON-RPC protocol"],
         open_questions=["Add web UI visualization"],
-        title="Handoff Step 1"
+        title="Handoff Step 1",
     )
 
     assert os.path.exists(handoff_doc.file_path)
@@ -100,62 +100,55 @@ def test_mcp_server_json_rpc(temp_memory_dir):
     server = MCPMemoryServer(project_root=temp_memory_dir)
 
     # 1. Initialize
-    init_resp = server.handle_rpc_message({
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "initialize"
-    })
+    init_resp = server.handle_rpc_message({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
     assert init_resp["result"]["serverInfo"]["name"] == "butler-ai-memory"
 
     # 2. List tools
-    tools_resp = server.handle_rpc_message({
-        "jsonrpc": "2.0",
-        "id": 2,
-        "method": "tools/list"
-    })
+    tools_resp = server.handle_rpc_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     tool_names = [t["name"] for t in tools_resp["result"]["tools"]]
     assert "search_memory" in tool_names
     assert "save_memory" in tool_names
     assert "create_handoff" in tool_names
 
     # 3. Call save_memory
-    save_tool_resp = server.handle_rpc_message({
-        "jsonrpc": "2.0",
-        "id": 3,
-        "method": "tools/call",
-        "params": {
-            "name": "save_memory",
-            "arguments": {
-                "title": "MCP Test Memory",
-                "content": "Content saved via MCP tool call",
-                "session_summary": "MCP summary",
-                "project": "TestMCP"
-            }
+    save_tool_resp = server.handle_rpc_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {
+                "name": "save_memory",
+                "arguments": {
+                    "title": "MCP Test Memory",
+                    "content": "Content saved via MCP tool call",
+                    "session_summary": "MCP summary",
+                    "project": "TestMCP",
+                },
+            },
         }
-    })
+    )
     res_text = save_tool_resp["result"]["content"][0]["text"]
     res_json = json.loads(res_text)
     assert res_json["status"] == "success"
 
     # 4. Call search_memory
-    search_tool_resp = server.handle_rpc_message({
-        "jsonrpc": "2.0",
-        "id": 4,
-        "method": "tools/call",
-        "params": {
-            "name": "search_memory",
-            "arguments": {
-                "query": "MCP tool call"
-            }
+    search_tool_resp = server.handle_rpc_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {"name": "search_memory", "arguments": {"query": "MCP tool call"}},
         }
-    })
+    )
     search_json = json.loads(search_tool_resp["result"]["content"][0]["text"])
     assert len(search_json) >= 1
     assert search_json[0]["title"] == "MCP Test Memory"
 
 
 def test_skill_handle_request_lifecycle(temp_memory_dir):
-    start_res = handle_request("session_start", project_root=temp_memory_dir, project_name="TestProj")
+    start_res = handle_request(
+        "session_start", project_root=temp_memory_dir, project_name="TestProj"
+    )
     assert start_res["status"] == "no_previous_handoff"
 
     save_res = handle_request(
@@ -163,7 +156,7 @@ def test_skill_handle_request_lifecycle(temp_memory_dir):
         project_root=temp_memory_dir,
         title="Skill Request Test",
         content="Testing skill entrypoint",
-        session_summary="Summary test"
+        session_summary="Summary test",
     )
     assert save_res["status"] == "success"
 
@@ -172,10 +165,12 @@ def test_skill_handle_request_lifecycle(temp_memory_dir):
         project_root=temp_memory_dir,
         project_name="TestProj",
         session_summary="Finished iteration",
-        decisions=["Tested skill handlers"]
+        decisions=["Tested skill handlers"],
     )
     assert end_res["status"] == "handoff_saved"
 
-    restore_res = handle_request("session_start", project_root=temp_memory_dir, project_name="TestProj")
+    restore_res = handle_request(
+        "session_start", project_root=temp_memory_dir, project_name="TestProj"
+    )
     assert restore_res["status"] == "handoff_restored"
     assert restore_res["summary"] == "Finished iteration"

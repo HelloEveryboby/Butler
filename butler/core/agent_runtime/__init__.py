@@ -16,32 +16,32 @@ Claude Code（LLM + 循环 + 工具极简模式）。
     - ButlerAgentBridge: 旧版 Butler 到新架构的适配层
 """
 
-from .types import (
-    Message,
-    ToolCall,
-    ToolResult,
-    Event,
-    EventType,
-    ConversationState,
-    ToolDefinition,
-    PermissionLevel,
-    StopReason,
-)
-from .tool_registry import ToolRegistry, ToolExecutor
+from .agent_runtime import AgentConfig, AgentRuntime
+from .condenser import BudgetCondenser, Condenser, ImportanceScorer
+from .context_manager import CompactionStage, ContextManager
+from .event_stream import EventStream
 from .permission import (
-    PermissionSystem,
+    PermissionConfig,
     PermissionDecision,
     PermissionMode,
-    PermissionConfig,
     PermissionRule,
+    PermissionSystem,
 )
-from .agent_runtime import AgentRuntime, AgentConfig
-from .context_manager import ContextManager, CompactionStage
-from .event_stream import EventStream
-from .condenser import Condenser, BudgetCondenser, ImportanceScorer
+from .tool_registry import ToolExecutor, ToolRegistry
+from .types import (
+    ConversationState,
+    Event,
+    EventType,
+    Message,
+    PermissionLevel,
+    StopReason,
+    ToolCall,
+    ToolDefinition,
+    ToolResult,
+)
 
 try:
-    from .subagent_manager import SubagentManager, SubagentDefinition
+    from .subagent_manager import SubagentDefinition, SubagentManager
 except ImportError:
     SubagentManager = None  # type: ignore
     SubagentDefinition = None  # type: ignore

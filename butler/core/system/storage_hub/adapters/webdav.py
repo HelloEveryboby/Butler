@@ -15,10 +15,13 @@ except ImportError:
 
 logger = logging.getLogger("WebDAVAdapter")
 
+
 class WebDAVAdapter(BaseDriveAdapter):
-    def __init__(self, drive_id: str, base_url: str, username: str | None = None, password: str | None = None):
+    def __init__(
+        self, drive_id: str, base_url: str, username: str | None = None, password: str | None = None
+    ):
         super().__init__(drive_id)
-        self.base_url = base_url.rstrip('/') + '/'
+        self.base_url = base_url.rstrip("/") + "/"
         self.username = username
         self.password = password
         self.auth = (username, password) if username and password else None
@@ -27,11 +30,7 @@ class WebDAVAdapter(BaseDriveAdapter):
         """Verify connectivity and credentials with a Depth 0 PROPFIND request."""
         try:
             resp = requests.request(
-                "PROPFIND",
-                self.base_url,
-                auth=self.auth,
-                headers={"Depth": "0"},
-                timeout=10
+                "PROPFIND", self.base_url, auth=self.auth, headers={"Depth": "0"}, timeout=10
             )
             return resp.status_code in [200, 207]
         except Exception as e:
@@ -41,23 +40,17 @@ class WebDAVAdapter(BaseDriveAdapter):
     def list_files(self, remote_path: str = "/") -> list[dict[str, Any]]:
         """List files in the specified remote path."""
         # Ensure path starts with / and urljoin handles it
-        if not remote_path.startswith('/'):
-            remote_path = '/' + remote_path
+        if not remote_path.startswith("/"):
+            remote_path = "/" + remote_path
 
-        url = urljoin(self.base_url, remote_path.lstrip('/'))
-        if not url.endswith('/') and remote_path != "/":
-             # Some WebDAV servers are picky about trailing slash for collections
-             pass
+        url = urljoin(self.base_url, remote_path.lstrip("/"))
+        if not url.endswith("/") and remote_path != "/":
+            # Some WebDAV servers are picky about trailing slash for collections
+            pass
 
         headers = {"Depth": "1"}
         try:
-            resp = requests.request(
-                "PROPFIND",
-                url,
-                auth=self.auth,
-                headers=headers,
-                timeout=15
-            )
+            resp = requests.request("PROPFIND", url, auth=self.auth, headers=headers, timeout=15)
             if resp.status_code != 207:
                 logger.error(f"Failed to list WebDAV files: HTTP {resp.status_code}")
                 return []
@@ -81,7 +74,7 @@ class WebDAVAdapter(BaseDriveAdapter):
         results = []
 
         parsed_request_url = urlparse(request_url)
-        request_path = unquote(parsed_request_url.path).rstrip('/')
+        request_path = unquote(parsed_request_url.path).rstrip("/")
 
         for response in root.findall(".//d:response", ns):
             href_el = response.find("d:href", ns)
@@ -92,7 +85,7 @@ class WebDAVAdapter(BaseDriveAdapter):
             decoded_href = unquote(href)
 
             # Normalize path for comparison
-            item_path = urlparse(decoded_href).path.rstrip('/')
+            item_path = urlparse(decoded_href).path.rstrip("/")
 
             # Skip the requested directory itself
             if item_path == request_path:
@@ -107,7 +100,7 @@ class WebDAVAdapter(BaseDriveAdapter):
                 name = displayname_el.text
             else:
                 # Fallback to last part of path
-                name = decoded_href.rstrip('/').split('/')[-1]
+                name = decoded_href.rstrip("/").split("/")[-1]
 
             resourcetype = prop.find("d:resourcetype", ns)
             is_dir = resourcetype is not None and resourcetype.find("d:collection", ns) is not None
@@ -115,13 +108,15 @@ class WebDAVAdapter(BaseDriveAdapter):
             size_el = prop.find("d:getcontentlength", ns)
             size = int(size_el.text) if (size_el is not None and size_el.text) else 0
 
-            results.append({
-                "name": name,
-                "size": size,
-                "is_dir": is_dir,
-                "id": decoded_href,
-                "path": decoded_href
-            })
+            results.append(
+                {
+                    "name": name,
+                    "size": size,
+                    "is_dir": is_dir,
+                    "id": decoded_href,
+                    "path": decoded_href,
+                }
+            )
         return results
 
     def _get_full_url(self, path: str) -> str:
@@ -134,12 +129,12 @@ class WebDAVAdapter(BaseDriveAdapter):
             parsed_path = urlparse(decoded_path)
             decoded_path = parsed_path.path
 
-        base_path = parsed_base.path.rstrip('/')
+        base_path = parsed_base.path.rstrip("/")
         if decoded_path.startswith(base_path):
-            decoded_path = decoded_path[len(base_path):]
+            decoded_path = decoded_path[len(base_path) :]
 
-        parts = [quote(p) for p in decoded_path.split('/')]
-        quoted_path = '/'.join(parts).lstrip('/')
+        parts = [quote(p) for p in decoded_path.split("/")]
+        quoted_path = "/".join(parts).lstrip("/")
         return urljoin(self.base_url, quoted_path)
 
     def get_download_link(self, file_id: str) -> str:
@@ -164,9 +159,9 @@ class WebDAVAdapter(BaseDriveAdapter):
             return False
 
     def rename_file(self, remote_path: str, new_name: str) -> bool:
-        parent_dir = '/'.join(unquote(remote_path).rstrip('/').split('/')[:-1])
+        parent_dir = "/".join(unquote(remote_path).rstrip("/").split("/")[:-1])
         if not parent_dir:
-            parent_dir = '/'
+            parent_dir = "/"
         new_path = f"{parent_dir.rstrip('/')}/{new_name}"
         return self.move_file(remote_path, new_path)
 
@@ -193,7 +188,7 @@ class WebDAVAdapter(BaseDriveAdapter):
             return False
 
     def create_directory(self, remote_path: str) -> bool:
-        url = self._get_full_url(remote_path).rstrip('/') + '/'
+        url = self._get_full_url(remote_path).rstrip("/") + "/"
         try:
             resp = requests.request("MKCOL", url, auth=self.auth, timeout=15)
             return resp.status_code in [200, 201, 207]
@@ -206,11 +201,7 @@ class WebDAVAdapter(BaseDriveAdapter):
         headers = {"Depth": "0"}
         try:
             resp = requests.request(
-                "PROPFIND",
-                self.base_url,
-                auth=self.auth,
-                headers=headers,
-                timeout=10
+                "PROPFIND", self.base_url, auth=self.auth, headers=headers, timeout=10
             )
             if resp.status_code == 207:
                 root = ET.fromstring(resp.content)
@@ -220,7 +211,11 @@ class WebDAVAdapter(BaseDriveAdapter):
                     available_el = prop.find("d:quota-available-bytes", ns)
                     used_el = prop.find("d:quota-used-bytes", ns)
 
-                    available = int(available_el.text) if (available_el is not None and available_el.text) else None
+                    available = (
+                        int(available_el.text)
+                        if (available_el is not None and available_el.text)
+                        else None
+                    )
                     used = int(used_el.text) if (used_el is not None and used_el.text) else None
 
                     if used is not None:
@@ -232,9 +227,9 @@ class WebDAVAdapter(BaseDriveAdapter):
 
     def get_upload_params(self, remote_path: str) -> dict[str, Any]:
         """Generate parameters for a PUT upload request."""
-        if not remote_path.startswith('/'):
-            remote_path = '/' + remote_path
-        url = urljoin(self.base_url, remote_path.lstrip('/'))
+        if not remote_path.startswith("/"):
+            remote_path = "/" + remote_path
+        url = urljoin(self.base_url, remote_path.lstrip("/"))
 
         headers = {}
         if self.username and self.password:
@@ -242,8 +237,4 @@ class WebDAVAdapter(BaseDriveAdapter):
             encoded_auth = base64.b64encode(auth_str.encode()).decode()
             headers["Authorization"] = f"Basic {encoded_auth}"
 
-        return {
-            "url": url,
-            "method": "PUT",
-            "headers": headers
-        }
+        return {"url": url, "method": "PUT", "headers": headers}

@@ -1,15 +1,16 @@
+import logging
 import os
 import subprocess
-import logging
-from typing import Dict, Any
+from typing import Any
 
 logger = logging.getLogger("quick_launcher")
 _context = None
 
 DEFAULT_MAPPINGS = {
     "system": "python3 -c \"from skills.core_plugins.system_monitor.main import handle_request; print(handle_request('run'))\"",
-    "memos": "python3 butler_cli.py list-memos",
-    "ping": "ping -c 3 google.com" if os.name != "nt" else "ping -n 3 google.com"
+    # 原来指向已删除的 `list-memos`，改成现存的记忆检索命令
+    "memos": "python3 butler_cli.py ai_memory recent",
+    "ping": "ping -c 3 google.com" if os.name != "nt" else "ping -n 3 google.com",
 }
 
 
@@ -40,7 +41,9 @@ def trigger_via_event(cmd_alias: str) -> None:
     logger.info(f"Received quick launch event for alias: {cmd_alias}")
     res = handle_request("launch", alias=cmd_alias)
     if _context:
-        _context.event_bus.emit("ui_output", f"🚀 [快速启动] 执行 '{cmd_alias}' 结果:\n{res}", "ai_response", None)
+        _context.event_bus.emit(
+            "ui_output", f"🚀 [快速启动] 执行 '{cmd_alias}' 结果:\n{res}", "ai_response", None
+        )
 
 
 def handle_request(action: str, **kwargs) -> Any:
@@ -90,8 +93,8 @@ def handle_request(action: str, **kwargs) -> Any:
         else:
             return f"Error: Shortcut alias '{alias}' not found."
 
-    elif action == "launch":
-        alias = kwargs.get("alias")
+    elif action in ("launch", "run", "exec"):
+        alias = kwargs.get("alias") or kwargs.get("name")
         if not alias:
             return "Error: 'alias' parameter is required for launching."
 
@@ -103,17 +106,11 @@ def handle_request(action: str, **kwargs) -> Any:
         try:
             logger.info(f"Executing quick command for {alias}: {command}")
             # Run in a non-blocking subprocess with timeout
-            result = subprocess.run(
-                command,
-                shell=True,
-                capture_output=True,
-                text=True,
-                timeout=15
-            )
+            result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=15)
             output = result.stdout or result.stderr or "Success (No output)"
             return output.strip()
         except subprocess.TimeoutExpired:
-            return f"Error: Command timed out after 15s."
+            return "Error: Command timed out after 15s."
         except Exception as e:
             return f"Error during execution: {str(e)}"
 

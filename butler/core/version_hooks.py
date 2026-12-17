@@ -31,9 +31,7 @@ def snapshot_after_save(path: str | Path | None, message: str = "") -> dict[str,
     try:
         from butler.core.version_store import version_store
 
-        return version_store.snapshot(
-            target, message=message or f"butler: 保存 {target.name}"
-        )
+        return version_store.snapshot(target, message=message or f"butler: 保存 {target.name}")
     except Exception as exc:
         logger.warning("版本点创建失败 %s: %s", target, exc)
         return None

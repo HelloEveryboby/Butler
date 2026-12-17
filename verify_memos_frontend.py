@@ -1,14 +1,16 @@
-import sys
 import subprocess
+import sys
 import time
+
 from playwright.sync_api import sync_playwright
+
 
 def run_verification():
     # Start local http server in the background
     server_process = subprocess.Popen(
         [sys.executable, "-m", "http.server", "3000", "--directory", "frontend"],
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL
+        stderr=subprocess.DEVNULL,
     )
     time.sleep(2)  # Give server time to spin up
 
@@ -17,7 +19,7 @@ def run_verification():
             browser = p.chromium.launch(headless=True)
             context = browser.new_context(
                 record_video_dir="/home/jules/verification/videos",
-                viewport={"width": 1280, "height": 900}
+                viewport={"width": 1280, "height": 900},
             )
             page = context.new_page()
 
@@ -111,6 +113,7 @@ def run_verification():
     finally:
         server_process.terminate()
         server_process.wait()
+
 
 if __name__ == "__main__":
     run_verification()

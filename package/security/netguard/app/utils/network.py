@@ -17,11 +17,23 @@ PRIVATE_NETWORKS = [
 
 # ── 常见端口 ──
 COMMON_PORTS = {
-    21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP",
-    53: "DNS", 80: "HTTP", 110: "POP3", 143: "IMAP",
-    443: "HTTPS", 3306: "MySQL", 3389: "RDP", 5432: "PostgreSQL",
-    6379: "Redis", 8080: "HTTP-Alt", 8443: "HTTPS-Alt",
-    9200: "Elasticsearch", 27017: "MongoDB",
+    21: "FTP",
+    22: "SSH",
+    23: "Telnet",
+    25: "SMTP",
+    53: "DNS",
+    80: "HTTP",
+    110: "POP3",
+    143: "IMAP",
+    443: "HTTPS",
+    3306: "MySQL",
+    3389: "RDP",
+    5432: "PostgreSQL",
+    6379: "Redis",
+    8080: "HTTP-Alt",
+    8443: "HTTPS-Alt",
+    9200: "Elasticsearch",
+    27017: "MongoDB",
 }
 
 # ── 目标类型检测 ──
@@ -50,23 +62,21 @@ def validate_scan_target(target: str) -> str:
     clean = target
     for prefix in ("http://", "https://"):
         if clean.startswith(prefix):
-            clean = clean[len(prefix):]
+            clean = clean[len(prefix) :]
     clean = clean.split("/")[0].split(":")[0]  # 取 host 部分
 
     try:
         ip = ipaddress.ip_address(clean)
         for network in PRIVATE_NETWORKS:
             if ip in network:
-                raise ValueError(
-                    f"Scanning private/reserved networks is not allowed: {target}"
-                )
+                raise ValueError(f"Scanning private/reserved networks is not allowed: {target}")
         return target
     except ValueError as e:
         if "not allowed" in str(e):
             raise
         # 不是 IP，当域名处理
         if not _DOMAIN_RE.match(clean):
-            raise ValueError(f"Invalid target format: {target}")
+            raise ValueError(f"Invalid target format: {target}") from e
         return target
 
 

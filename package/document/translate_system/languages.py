@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import re
-from typing import List, Dict
 
-
-LANGUAGES: List[Dict[str, str]] = [
+LANGUAGES: list[dict[str, str]] = [
     {"code": "zh-CN", "name": "中文（简体）", "name_en": "Chinese (Simplified)"},
     {"code": "zh-TW", "name": "中文（繁体）", "name_en": "Chinese (Traditional)"},
     {"code": "en", "name": "英语", "name_en": "English"},

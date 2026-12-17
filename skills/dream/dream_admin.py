@@ -8,13 +8,12 @@ dream_admin — Dream 技能管理入口。
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, Optional
+from typing import Any
 
-from butler.core.dream import Dreamer
-from butler.core.dream import butler_adapter
+from butler.core.dream import Dreamer, butler_adapter
 
 
-def status() -> Dict[str, Any]:
+def status() -> dict[str, Any]:
     """Dream 状态：历史规模、最佳得分、已部署策略、运行参数。"""
     settings = butler_adapter.load_settings()
     forest = butler_adapter.load_forest(settings)
@@ -27,7 +26,7 @@ def status() -> Dict[str, Any]:
     }
 
 
-def trigger_dream(nlu_service=None) -> Dict[str, Any]:
+def trigger_dream(nlu_service=None) -> dict[str, Any]:
     """手动触发一次做梦（离线策略改进），并持久化重部署策略。"""
     settings = butler_adapter.load_settings()
     forest = butler_adapter.load_forest(settings)
@@ -35,21 +34,26 @@ def trigger_dream(nlu_service=None) -> Dict[str, Any]:
         return {"ok": False, "reason": "发现历史为空，无可回放的世界"}
     cfg = butler_adapter.config_from_settings(settings)
     policy = butler_adapter.load_policy(settings)
-    dreamer = Dreamer(forest, W=cfg.W, K2=cfg.K2, M=cfg.M,
-                      beta1=cfg.beta1, beta2=cfg.beta2,
-                      developer=butler_adapter.make_developer(
-                          nlu_service, seed=cfg.seed),
-                      betas=cfg.betas,
-                      lambda_parallel=cfg.lambda_parallel,
-                      objective=cfg.objective,
-                      K1=cfg.K1)
+    dreamer = Dreamer(
+        forest,
+        W=cfg.W,
+        K2=cfg.K2,
+        M=cfg.M,
+        beta1=cfg.beta1,
+        beta2=cfg.beta2,
+        developer=butler_adapter.make_developer(nlu_service, seed=cfg.seed),
+        betas=cfg.betas,
+        lambda_parallel=cfg.lambda_parallel,
+        objective=cfg.objective,
+        K1=cfg.K1,
+    )
     report = dreamer.dream(policy)
     butler_adapter.save_forest(forest, settings)
     butler_adapter.save_policy(report.best_policy, settings)
     return {"ok": True, **report.summary()}
 
 
-def get_policy(params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def get_policy(params: dict[str, Any] | None = None) -> dict[str, Any]:
     """查看（可选：应用给定参数后的）探索策略参数与语义说明。"""
     policy = butler_adapter.load_policy()
     if params:
@@ -68,7 +72,7 @@ def get_policy(params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     }
 
 
-def set_params(persist: bool = True, **params: Any) -> Dict[str, Any]:
+def set_params(persist: bool = True, **params: Any) -> dict[str, Any]:
     """校验并应用策略参数；默认写入 data/dream/policy.json。"""
     policy = butler_adapter.load_policy()
     policy.set_params(params)
@@ -77,31 +81,44 @@ def set_params(persist: bool = True, **params: Any) -> Dict[str, Any]:
     return {"ok": True, "persisted": persist, "policy": policy.to_dict()}
 
 
-def sweep_beta() -> Dict[str, Any]:
+def sweep_beta() -> dict[str, Any]:
     """在固定历史上按配置的 beta 网格扫描，返回 Pareto 前沿。"""
     settings = butler_adapter.load_settings()
     forest = butler_adapter.load_forest(settings)
     if len(forest) == 0:
         return {"ok": False, "reason": "发现历史为空，无可回放的世界"}
     cfg = butler_adapter.config_from_settings(settings)
-    dreamer = Dreamer(forest, W=cfg.W, K2=cfg.K2, M=1,
-                      beta1=cfg.beta1, beta2=cfg.beta2,
-                      betas=cfg.betas,
-                      lambda_parallel=cfg.lambda_parallel,
-                      objective=cfg.objective,
-                      K1=cfg.K1)
+    dreamer = Dreamer(
+        forest,
+        W=cfg.W,
+        K2=cfg.K2,
+        M=1,
+        beta1=cfg.beta1,
+        beta2=cfg.beta2,
+        betas=cfg.betas,
+        lambda_parallel=cfg.lambda_parallel,
+        objective=cfg.objective,
+        K1=cfg.K1,
+    )
     sweep = dreamer.sweep_beta(butler_adapter.load_policy(settings))
     return {"ok": True, **sweep.to_dict()}
 
 
-def plan_preview() -> Dict[str, Any]:
+def plan_preview() -> dict[str, Any]:
     """预览下一轮在线网格规划（不执行任何发现请求）。"""
     settings = butler_adapter.load_settings()
     forest = butler_adapter.load_forest(settings)
     cfg = butler_adapter.config_from_settings(settings)
-    dreamer = Dreamer(forest, W=cfg.W, K2=cfg.K2, M=1,
-                      beta1=cfg.beta1, beta2=cfg.beta2,
-                      betas=cfg.betas, K1=cfg.K1)
+    dreamer = Dreamer(
+        forest,
+        W=cfg.W,
+        K2=cfg.K2,
+        M=1,
+        beta1=cfg.beta1,
+        beta2=cfg.beta2,
+        betas=cfg.betas,
+        K1=cfg.K1,
+    )
     policy = butler_adapter.load_policy(settings)
     plan = policy.plan_grid(dreamer.grid_context())
     return {"ok": True, "plan": plan.to_dict()}

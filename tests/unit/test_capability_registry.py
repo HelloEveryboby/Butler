@@ -9,9 +9,17 @@ from butler.core.capabilities import capability_registry
 
 def test_five_capabilities_registered():
     assert set(capability_registry.names()) == {
-        "reading", "scanner", "versioning", "commands", "dsh",
-        "documents", "audio", "skills_admin",
-        "media", "system", "network",
+        "reading",
+        "scanner",
+        "versioning",
+        "commands",
+        "dsh",
+        "documents",
+        "audio",
+        "skills_admin",
+        "media",
+        "system",
+        "network",
     }
 
 
@@ -19,7 +27,13 @@ def test_tool_schema_has_action_enum():
     schemas = {item["function"]["name"]: item for item in capability_registry.tool_schemas()}
     reading = schemas["reading"]["function"]["parameters"]
     assert reading["properties"]["action"]["enum"] == [
-        "play", "pause", "resume", "stop", "status", "voices", "explain_tokens",
+        "play",
+        "pause",
+        "resume",
+        "stop",
+        "status",
+        "voices",
+        "explain_tokens",
     ]
     assert reading["required"] == ["action"]
 
@@ -31,9 +45,7 @@ def test_execute_commands_lookup():
 
 
 def test_execute_reading_explain_tokens():
-    result = capability_registry.execute(
-        "reading", "explain_tokens", {"text": "他说：走吧。"}
-    )
+    result = capability_registry.execute("reading", "explain_tokens", {"text": "他说：走吧。"})
     assert result["tts_tokens"] == 0
 
 
@@ -44,9 +56,7 @@ def test_execute_versioning_snapshot(tmp_path):
         "versioning", "snapshot", {"path": str(target), "message": "初稿"}
     )
     assert record["kind"] == "text"
-    assert capability_registry.execute(
-        "versioning", "list", {"path": str(target)}
-    )["versions"]
+    assert capability_registry.execute("versioning", "list", {"path": str(target)})["versions"]
 
 
 def test_unknown_action_returns_error():

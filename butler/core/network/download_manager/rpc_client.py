@@ -17,12 +17,14 @@ class Aria2RPC:
         self._id_counter += 1
         # Aria2 RPC 格式：secret:token 前缀
         rpc_params = [f"token:{self.secret}"] + (params or [])
-        payload = json.dumps({
-            "jsonrpc": "2.0",
-            "id": f"butler-{self._id_counter}",
-            "method": method,
-            "params": rpc_params,
-        }).encode()
+        payload = json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": f"butler-{self._id_counter}",
+                "method": method,
+                "params": rpc_params,
+            }
+        ).encode()
 
         req = urllib.request.Request(
             self.url,
@@ -43,6 +45,7 @@ class Aria2RPC:
     def add_torrent(self, torrent_path: str, options: dict | None = None) -> str:
         """添加种子文件"""
         import base64
+
         with open(torrent_path, "rb") as f:
             torrent_b64 = base64.b64encode(f.read()).decode()
         return self._call("aria2.addTorrent", [torrent_b64, [], options or {}])
@@ -109,10 +112,12 @@ class Aria2RPC:
     # ---------- 限速 ----------
     def set_global_speed_limit(self, download: str = "0", upload: str = "0") -> None:
         """设置全局限速，如 '1M', '500K', '0' (无限制)"""
-        self.change_global_option({
-            "max-overall-download-limit": download,
-            "max-overall-upload-limit": upload,
-        })
+        self.change_global_option(
+            {
+                "max-overall-download-limit": download,
+                "max-overall-upload-limit": upload,
+            }
+        )
 
     def set_task_speed_limit(self, gid: str, download: str = "0") -> None:
         """设置单任务限速"""

@@ -70,8 +70,7 @@ def search_market(
     if keyword:
         needle = keyword.lower()
         entries = [
-            item for item in entries
-            if needle in json.dumps(item, ensure_ascii=False).lower()
+            item for item in entries if needle in json.dumps(item, ensure_ascii=False).lower()
         ]
     return entries
 

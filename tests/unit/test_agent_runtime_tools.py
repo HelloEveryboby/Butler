@@ -16,20 +16,19 @@ from __future__ import annotations
 
 import pytest
 
-from butler.core.agent_runtime.tool_registry import ToolRegistry, ToolExecutor
 from butler.core.agent_runtime.permission import (
-    PermissionSystem,
+    PermissionConfig,
     PermissionDecision,
     PermissionMode,
     PermissionRule,
-    PermissionConfig,
+    PermissionSystem,
 )
+from butler.core.agent_runtime.tool_registry import ToolExecutor, ToolRegistry
 from butler.core.agent_runtime.types import (
     PermissionLevel,
     ToolDefinition,
     ToolResult,
 )
-
 
 # ─── helpers ────────────────────────────────────────────────────────────
 
@@ -45,8 +44,10 @@ SAMPLE_PARAMS = {
 
 def _make_handler(return_value):
     """Create a handler that returns *return_value* when called."""
+
     def handler(arguments: dict, **ctx) -> dict:
         return return_value
+
     return handler
 
 
@@ -54,8 +55,8 @@ def _make_handler(return_value):
 #  ToolRegistry
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestToolRegistryRegister:
 
+class TestToolRegistryRegister:
     def test_register_appears_in_list_names(self):
         registry = ToolRegistry()
         registry.register(
@@ -106,7 +107,6 @@ class TestToolRegistryRegister:
 
 
 class TestToolRegistryDecorator:
-
     def test_tool_decorator_registers(self):
         registry = ToolRegistry()
 
@@ -129,7 +129,6 @@ class TestToolRegistryDecorator:
 
 
 class TestToolRegistryUnregister:
-
     def test_unregister_existing(self):
         registry = ToolRegistry()
         registry.register(
@@ -148,7 +147,6 @@ class TestToolRegistryUnregister:
 
 
 class TestToolRegistryExecute:
-
     def test_execute_success(self):
         registry = ToolRegistry()
         registry.register(
@@ -182,7 +180,6 @@ class TestToolRegistryExecute:
 
 
 class TestToolRegistryQueries:
-
     def test_get_read_only_tools(self):
         registry = ToolRegistry()
         registry.register(
@@ -224,8 +221,8 @@ class TestToolRegistryQueries:
 #  ToolExecutor
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestToolExecutorValidation:
 
+class TestToolExecutorValidation:
     def test_validate_arguments_all_present(self):
         defn = ToolDefinition(
             name="test",
@@ -261,7 +258,6 @@ class TestToolExecutorValidation:
 
 
 class TestToolExecutorExecute:
-
     def test_execute_dict_result_wrapping_success(self):
         defn = ToolDefinition(
             name="test",
@@ -339,9 +335,7 @@ class TestToolExecutorExecute:
             description="Test tool",
             parameters_schema={"type": "object", "properties": {}},
         )
-        executor = ToolExecutor(
-            defn, _make_handler({"success": True, "output": "via output key"})
-        )
+        executor = ToolExecutor(defn, _make_handler({"success": True, "output": "via output key"}))
         result = executor.execute({})
         assert result.success is True
         assert result.content == "via output key"
@@ -361,8 +355,8 @@ class TestToolExecutorExecute:
 #  ToolDefinition.to_openai_schema
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestToolDefinitionOpenAISchema:
 
+class TestToolDefinitionOpenAISchema:
     def test_schema_format(self):
         defn = ToolDefinition(
             name="my_tool",
@@ -396,8 +390,8 @@ class TestToolDefinitionOpenAISchema:
 #  PermissionRule
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestPermissionRuleParse:
 
+class TestPermissionRuleParse:
     def test_parse_with_parens(self):
         rule = PermissionRule.parse("Read(*)")
         assert rule.tool_name == "Read"
@@ -415,7 +409,6 @@ class TestPermissionRuleParse:
 
 
 class TestPermissionRuleMatches:
-
     def test_tool_name_match(self):
         rule = PermissionRule.parse("Read(*)")
         assert rule.matches("Read", {"path": "/tmp/a"}) is True
@@ -462,11 +455,13 @@ class TestPermissionRuleMatches:
 #  PermissionSystem — ALWAYS_ALLOW / NEVER_ALLOW tool levels
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestPermissionSystemToolLevels:
 
+class TestPermissionSystemToolLevels:
     def test_always_allow_level(self):
         ps = PermissionSystem()
-        decision = ps.check("Read", {"path": "/a"}, tool_permission_level=PermissionLevel.ALWAYS_ALLOW)
+        decision = ps.check(
+            "Read", {"path": "/a"}, tool_permission_level=PermissionLevel.ALWAYS_ALLOW
+        )
         assert decision == PermissionDecision.ALLOW
 
     def test_never_allow_level(self):
@@ -476,7 +471,9 @@ class TestPermissionSystemToolLevels:
 
     def test_require_confirm_default(self):
         ps = PermissionSystem()
-        decision = ps.check("Write", {"path": "/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Write", {"path": "/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         assert decision == PermissionDecision.ASK
 
 
@@ -484,14 +481,16 @@ class TestPermissionSystemToolLevels:
 #  PermissionSystem — BYPASS_PERMISSIONS mode
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestPermissionSystemBypass:
 
+class TestPermissionSystemBypass:
     def test_bypass_allows_everything(self):
         cfg = PermissionConfig(mode=PermissionMode.BYPASS_PERMISSIONS)
         ps = PermissionSystem(cfg)
         # Even a dangerous tool is allowed under BYPASS (NEVER_ALLOW is checked
         # before BYPASS mode, so we use REQUIRE_CONFIRM here)
-        decision = ps.check("Bash", {"command": "rm -rf /"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Bash", {"command": "rm -rf /"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         assert decision == PermissionDecision.ALLOW
 
     def test_bypass_does_not_override_never_allow(self):
@@ -506,18 +505,22 @@ class TestPermissionSystemBypass:
 #  PermissionSystem — PLAN mode
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestPermissionSystemPlan:
 
+class TestPermissionSystemPlan:
     def test_plan_allows_always_allow(self):
         cfg = PermissionConfig(mode=PermissionMode.PLAN)
         ps = PermissionSystem(cfg)
-        decision = ps.check("Read", {"path": "/a"}, tool_permission_level=PermissionLevel.ALWAYS_ALLOW)
+        decision = ps.check(
+            "Read", {"path": "/a"}, tool_permission_level=PermissionLevel.ALWAYS_ALLOW
+        )
         assert decision == PermissionDecision.ALLOW
 
     def test_plan_denies_require_confirm(self):
         cfg = PermissionConfig(mode=PermissionMode.PLAN)
         ps = PermissionSystem(cfg)
-        decision = ps.check("Write", {"path": "/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Write", {"path": "/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         assert decision == PermissionDecision.DENY
 
 
@@ -525,48 +528,64 @@ class TestPermissionSystemPlan:
 #  PermissionSystem — AUTO mode
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestPermissionSystemAuto:
 
+class TestPermissionSystemAuto:
     def test_auto_readonly_bash_allowed(self):
         cfg = PermissionConfig(mode=PermissionMode.AUTO)
         ps = PermissionSystem(cfg)
-        decision = ps.check("Bash", {"command": "ls -la"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Bash", {"command": "ls -la"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         assert decision == PermissionDecision.ALLOW
 
     def test_auto_dangerous_bash_denied(self):
         cfg = PermissionConfig(mode=PermissionMode.AUTO)
         ps = PermissionSystem(cfg)
-        decision = ps.check("Bash", {"command": "rm -rf /"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Bash", {"command": "rm -rf /"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         assert decision == PermissionDecision.DENY
 
     def test_auto_unknown_bash_asked(self):
         cfg = PermissionConfig(mode=PermissionMode.AUTO)
         ps = PermissionSystem(cfg)
-        decision = ps.check("Bash", {"command": "npm install"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Bash",
+            {"command": "npm install"},
+            tool_permission_level=PermissionLevel.REQUIRE_CONFIRM,
+        )
         assert decision == PermissionDecision.ASK
 
     def test_auto_read_tool_allowed(self):
         cfg = PermissionConfig(mode=PermissionMode.AUTO)
         ps = PermissionSystem(cfg)
-        decision = ps.check("Read", {"path": "/tmp/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Read", {"path": "/tmp/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         assert decision == PermissionDecision.ALLOW
 
     def test_auto_glob_tool_allowed(self):
         cfg = PermissionConfig(mode=PermissionMode.AUTO)
         ps = PermissionSystem(cfg)
-        decision = ps.check("glob", {"pattern": "*.py"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "glob", {"pattern": "*.py"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         assert decision == PermissionDecision.ALLOW
 
     def test_auto_write_relative_path_allowed(self):
         cfg = PermissionConfig(mode=PermissionMode.AUTO)
         ps = PermissionSystem(cfg)
-        decision = ps.check("Write", {"path": "src/main.py"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Write", {"path": "src/main.py"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         assert decision == PermissionDecision.ALLOW
 
     def test_auto_write_absolute_path_asked(self):
         cfg = PermissionConfig(mode=PermissionMode.AUTO)
         ps = PermissionSystem(cfg)
-        decision = ps.check("Write", {"path": "/etc/passwd"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Write", {"path": "/etc/passwd"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         assert decision == PermissionDecision.ASK
 
 
@@ -574,30 +593,40 @@ class TestPermissionSystemAuto:
 #  PermissionSystem — ACCEPT_EDITS mode
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestPermissionSystemAcceptEdits:
 
+class TestPermissionSystemAcceptEdits:
     def test_accept_edits_write_allowed(self):
         cfg = PermissionConfig(mode=PermissionMode.ACCEPT_EDITS)
         ps = PermissionSystem(cfg)
-        decision = ps.check("Write", {"path": "/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Write", {"path": "/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         assert decision == PermissionDecision.ALLOW
 
     def test_accept_edits_edit_allowed(self):
         cfg = PermissionConfig(mode=PermissionMode.ACCEPT_EDITS)
         ps = PermissionSystem(cfg)
-        decision = ps.check("Edit", {"path": "/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Edit", {"path": "/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         assert decision == PermissionDecision.ALLOW
 
     def test_accept_edits_multi_edit_allowed(self):
         cfg = PermissionConfig(mode=PermissionMode.ACCEPT_EDITS)
         ps = PermissionSystem(cfg)
-        decision = ps.check("multi_edit", {"path": "/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "multi_edit", {"path": "/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         assert decision == PermissionDecision.ALLOW
 
     def test_accept_edits_other_tool_asks(self):
         cfg = PermissionConfig(mode=PermissionMode.ACCEPT_EDITS)
         ps = PermissionSystem(cfg)
-        decision = ps.check("Bash", {"command": "npm install"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Bash",
+            {"command": "npm install"},
+            tool_permission_level=PermissionLevel.REQUIRE_CONFIRM,
+        )
         assert decision == PermissionDecision.ASK
 
 
@@ -605,19 +634,23 @@ class TestPermissionSystemAcceptEdits:
 #  PermissionSystem — DONT_ASK mode
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestPermissionSystemDontAsk:
 
+class TestPermissionSystemDontAsk:
     def test_dont_ask_denies_unlisted(self):
         cfg = PermissionConfig(mode=PermissionMode.DONT_ASK)
         ps = PermissionSystem(cfg)
-        decision = ps.check("Write", {"path": "/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Write", {"path": "/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         assert decision == PermissionDecision.DENY
 
     def test_dont_ask_allows_explicit_allow_rule(self):
         cfg = PermissionConfig(mode=PermissionMode.DONT_ASK)
         ps = PermissionSystem(cfg)
         ps.add_allow_rule("Write(*)")
-        decision = ps.check("Write", {"path": "/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Write", {"path": "/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         assert decision == PermissionDecision.ALLOW
 
 
@@ -625,8 +658,8 @@ class TestPermissionSystemDontAsk:
 #  PermissionSystem — deny / allow rules
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestPermissionSystemRules:
 
+class TestPermissionSystemRules:
     def test_deny_rule_blocks(self):
         ps = PermissionSystem()
         ps.add_deny_rule("Bash(rm -rf *)")
@@ -636,7 +669,9 @@ class TestPermissionSystemRules:
     def test_allow_rule_permits(self):
         ps = PermissionSystem()
         ps.add_allow_rule("Read(*)")
-        decision = ps.check("Read", {"path": "/tmp/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM)
+        decision = ps.check(
+            "Read", {"path": "/tmp/a"}, tool_permission_level=PermissionLevel.REQUIRE_CONFIRM
+        )
         # allow rule takes precedence over default ASK
         assert decision == PermissionDecision.ALLOW
 
@@ -654,8 +689,8 @@ class TestPermissionSystemRules:
 #  PermissionSystem — set_mode / add_allow_rule / add_deny_rule
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestPermissionSystemMutations:
 
+class TestPermissionSystemMutations:
     def test_set_mode(self):
         ps = PermissionSystem()
         assert ps.mode == PermissionMode.DEFAULT
@@ -679,8 +714,8 @@ class TestPermissionSystemMutations:
 #  PermissionSystem — is_read_only_command / is_dangerous_command
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestPermissionSystemCommandClassification:
 
+class TestPermissionSystemCommandClassification:
     def test_is_read_only_command_true(self):
         ps = PermissionSystem()
         assert ps.is_read_only_command("ls -la") is True
@@ -710,8 +745,8 @@ class TestPermissionSystemCommandClassification:
 #  PermissionConfig — from_dict / to_dict
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestPermissionConfigRoundTrip:
 
+class TestPermissionConfigRoundTrip:
     def test_from_dict_defaults(self):
         cfg = PermissionConfig.from_dict({})
         assert cfg.mode == PermissionMode.DEFAULT
@@ -736,11 +771,13 @@ class TestPermissionConfigRoundTrip:
         assert cfg.mode == PermissionMode.DEFAULT
 
     def test_to_dict(self):
-        cfg = PermissionConfig.from_dict({
-            "mode": "accept_edits",
-            "allow": ["Read(*)"],
-            "deny": ["Bash(rm -rf *)"],
-        })
+        cfg = PermissionConfig.from_dict(
+            {
+                "mode": "accept_edits",
+                "allow": ["Read(*)"],
+                "deny": ["Bash(rm -rf *)"],
+            }
+        )
         d = cfg.to_dict()
         assert d["mode"] == "accept_edits"
         assert "Read(*)" in d["allow"]

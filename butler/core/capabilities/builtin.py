@@ -45,9 +45,7 @@ def handle_reading(action: str, payload: dict[str, Any]) -> Any:
             )
         else:
             return {"error": "需要 source（文件/URL）或 text"}
-        service.start_background(
-            start=payload.get("start"), resume=bool(payload.get("resume"))
-        )
+        service.start_background(start=payload.get("start"), resume=bool(payload.get("resume")))
         return {"started": True, **service.status()}
 
     if action == "pause":
@@ -283,8 +281,15 @@ def handle_documents(action: str, payload: dict[str, Any]) -> Any:
             return {"error": "convert 需要 input、from、to"}
         return _doc_result(handle_request("run", entities=entities))
 
-    if action in ("extract_text", "extract_tables", "merge", "split",
-                  "create", "metadata", "rotate"):
+    if action in (
+        "extract_text",
+        "extract_tables",
+        "merge",
+        "split",
+        "create",
+        "metadata",
+        "rotate",
+    ):
         from butler.core.documents import pdf
 
         if action == "merge" and isinstance(payload.get("files"), str):

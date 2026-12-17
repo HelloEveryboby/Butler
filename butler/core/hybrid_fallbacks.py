@@ -3,13 +3,14 @@ Python Fallback implementations for Butler Hybrid-Link modules.
 This module provides pure Python versions of tasks normally handled by C++, Go, or Rust.
 """
 
-import math
 import hashlib
+import math
 import socket
 import time
-from typing import Dict, Any, List
+from typing import Any
 
-def factorize(number: int) -> Dict[str, Any]:
+
+def factorize(number: int) -> dict[str, Any]:
     """Python implementation of Prime Factorization."""
     n = number
     factors = []
@@ -26,7 +27,8 @@ def factorize(number: int) -> Dict[str, Any]:
         factors.append(n)
     return {"factors": factors, "count": len(factors)}
 
-def fibonacci(n: int) -> Dict[str, Any]:
+
+def fibonacci(n: int) -> dict[str, Any]:
     """Python implementation of Fibonacci (Iterative)."""
     if n <= 1:
         return {"n": n, "value": n}
@@ -35,10 +37,12 @@ def fibonacci(n: int) -> Dict[str, Any]:
         a, b = b, a + b
     return {"n": n, "value": b}
 
-def check_network(urls: List[str]) -> Dict[str, Any]:
+
+def check_network(urls: list[str]) -> dict[str, Any]:
     """Python implementation of concurrent URL checking (using threads)."""
-    import requests
     from concurrent.futures import ThreadPoolExecutor
+
+    import requests
 
     def check_one(url):
         try:
@@ -54,7 +58,8 @@ def check_network(urls: List[str]) -> Dict[str, Any]:
 
     return {"results": results}
 
-def scan_ports(host: str, start: int, end: int) -> Dict[str, Any]:
+
+def scan_ports(host: str, start: int, end: int) -> dict[str, Any]:
     """Python implementation of port scanning."""
     open_ports = []
     for port in range(start, end + 1):
@@ -64,42 +69,50 @@ def scan_ports(host: str, start: int, end: int) -> Dict[str, Any]:
                 open_ports.append(port)
     return {"host": host, "open_ports": open_ports}
 
-def hash_sha256(text: str) -> Dict[str, Any]:
+
+def hash_sha256(text: str) -> dict[str, Any]:
     """Python implementation of SHA256 hashing."""
     h = hashlib.sha256(text.encode()).hexdigest()
     return {"hash": h}
 
-def get_system_info() -> Dict[str, Any]:
+
+def get_system_info() -> dict[str, Any]:
     """Python implementation of system info retrieval."""
-    import psutil
     import os
     import time
+
+    import psutil
+
     vm = psutil.virtual_memory()
     return {
         "uptime": int(time.time() - psutil.boot_time()),
-        "load_1m": os.getloadavg()[0] if hasattr(os, 'getloadavg') else 0.0,
+        "load_1m": os.getloadavg()[0] if hasattr(os, "getloadavg") else 0.0,
         "total_mb": vm.total // (1024 * 1024),
-        "free_mb": vm.available // (1024 * 1024)
+        "free_mb": vm.available // (1024 * 1024),
     }
 
-def list_processes() -> Dict[str, Any]:
+
+def list_processes() -> dict[str, Any]:
     """Python implementation of process scanning."""
     import psutil
+
     processes = []
-    for proc in psutil.process_iter(['pid', 'cmdline']):
+    for proc in psutil.process_iter(["pid", "cmdline"]):
         try:
-            cmdline = " ".join(proc.info['cmdline'] or [])
+            cmdline = " ".join(proc.info["cmdline"] or [])
             if any(k in cmdline for k in ["butler", "package.", "hybrid_", "sysutil"]):
-                processes.append({"pid": proc.info['pid'], "cmd": cmdline})
+                processes.append({"pid": proc.info["pid"], "cmd": cmdline})
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue
     return {"processes": processes}
 
-def fast_file_search(root: str, pattern: str) -> Dict[str, Any]:
+
+def fast_file_search(root: str, pattern: str) -> dict[str, Any]:
     """Python implementation of file searching."""
     import os
+
     files = []
-    for r, d, f in os.walk(root):
+    for r, _d, f in os.walk(root):
         if any(skip in r for skip in [".git", "/proc", "/sys", "/dev"]):
             continue
         for file in f:
@@ -111,23 +124,27 @@ def fast_file_search(root: str, pattern: str) -> Dict[str, Any]:
             break
     return {"files": files, "count": len(files)}
 
-def benchmark(url: str, count: int, concurrency: int) -> Dict[str, Any]:
+
+def benchmark(url: str, count: int, concurrency: int) -> dict[str, Any]:
     """Python fallback for HTTP benchmark."""
-    import requests
     from concurrent.futures import ThreadPoolExecutor
+
+    import requests
+
     latencies = []
+
     def do_req():
         try:
             start = time.time()
             requests.get(url, timeout=10)
             return int((time.time() - start) * 1000)
-        except:
+        except Exception:
             return -1
 
     with ThreadPoolExecutor(max_workers=concurrency) as executor:
         results = list(executor.map(lambda _: do_req(), range(count)))
 
-    latencies = [l for l in results if l != -1]
+    latencies = [latency for latency in results if latency != -1]
     if not latencies:
         return {"error": {"message": "All requests failed"}}
 
@@ -138,35 +155,41 @@ def benchmark(url: str, count: int, concurrency: int) -> Dict[str, Any]:
         "min_ms": latencies[0],
         "max_ms": latencies[-1],
         "avg_ms": sum(latencies) // len(latencies),
-        "p95_ms": latencies[int(len(latencies) * 0.95)]
+        "p95_ms": latencies[int(len(latencies) * 0.95)],
     }
 
-def concurrent_download(url: str, path: str, concurrency: int) -> Dict[str, Any]:
+
+def concurrent_download(url: str, path: str, concurrency: int) -> dict[str, Any]:
     """Python fallback for concurrent download."""
     import requests
+
     # Simple single-threaded fallback for simplicity in fallback mode
     try:
         resp = requests.get(url, stream=True, timeout=30)
-        with open(path, 'wb') as f:
+        with open(path, "wb") as f:
             for chunk in resp.iter_content(chunk_size=8192):
                 f.write(chunk)
         return {"status": "completed", "path": path}
     except Exception as e:
         return {"error": {"message": str(e)}}
 
-def batch_ping(hosts: List[str]) -> List[Dict[str, Any]]:
+
+def batch_ping(hosts: list[str]) -> list[dict[str, Any]]:
     """Python fallback for batch ping."""
     results = []
     for h in hosts:
         try:
             start = time.time()
             socket.create_connection((h, 80), timeout=2).close()
-            results.append({"host": h, "alive": True, "latency_ms": int((time.time() - start) * 1000)})
-        except:
+            results.append(
+                {"host": h, "alive": True, "latency_ms": int((time.time() - start) * 1000)}
+            )
+        except Exception:
             results.append({"host": h, "alive": False})
     return results
 
-def dispatch_fallback(method: str, params: Dict[str, Any]) -> Any:
+
+def dispatch_fallback(method: str, params: dict[str, Any]) -> Any:
     """Dispatches a BHL call to a Python fallback implementation."""
     if method == "search":
         # 记忆检索：原生 Go 服务不可用时走同一套 Python 检索
@@ -185,9 +208,11 @@ def dispatch_fallback(method: str, params: Dict[str, Any]) -> Any:
     elif method == "check_network":
         return check_network(params.get("urls", []))
     elif method == "scan_ports":
-        return scan_ports(params.get("host", "127.0.0.1"),
-                          int(params.get("start", 1)),
-                          int(params.get("end", 1024)))
+        return scan_ports(
+            params.get("host", "127.0.0.1"),
+            int(params.get("start", 1)),
+            int(params.get("end", 1024)),
+        )
     elif method == "hash_sha256":
         return hash_sha256(params.get("text", ""))
     elif method == "get_system_info":
@@ -197,9 +222,13 @@ def dispatch_fallback(method: str, params: Dict[str, Any]) -> Any:
     elif method == "fast_file_search":
         return fast_file_search(params.get("root", "."), params.get("pattern", ""))
     elif method == "benchmark":
-        return benchmark(params.get("url", ""), int(params.get("count", 10)), int(params.get("concurrency", 2)))
+        return benchmark(
+            params.get("url", ""), int(params.get("count", 10)), int(params.get("concurrency", 2))
+        )
     elif method == "concurrent_download":
-        return concurrent_download(params.get("url", ""), params.get("path", ""), int(params.get("concurrency", 1)))
+        return concurrent_download(
+            params.get("url", ""), params.get("path", ""), int(params.get("concurrency", 1))
+        )
     elif method == "batch_ping":
         return batch_ping(params.get("hosts", []))
     elif method == "audit":
@@ -215,10 +244,12 @@ def dispatch_fallback(method: str, params: Dict[str, Any]) -> Any:
     else:
         return {"error": {"code": -32601, "message": f"Method {method} not supported in fallback"}}
 
-def audit_dir(directory: str) -> List[Dict[str, Any]]:
+
+def audit_dir(directory: str) -> list[dict[str, Any]]:
     """Python 实现：目录完整性审计。"""
-    import os
     import hashlib
+    import os
+
     results = []
     for root, _, files in os.walk(directory):
         for file in files:
@@ -233,14 +264,16 @@ def audit_dir(directory: str) -> List[Dict[str, Any]]:
                 results.append({"path": path, "error": str(e)})
     return results
 
-def log_scan(directory: str, regex_str: str) -> Dict[str, List[str]]:
+
+def log_scan(directory: str, regex_str: str) -> dict[str, list[str]]:
     """Python 实现：日志并行扫描回退方案。"""
     import os
     import re
+
     results = {}
     try:
         pattern = re.compile(regex_str)
-    except:
+    except Exception:
         return {}
 
     for root, _, files in os.walk(directory):
@@ -249,20 +282,21 @@ def log_scan(directory: str, regex_str: str) -> Dict[str, List[str]]:
                 path = os.path.join(root, file)
                 matches = []
                 try:
-                    with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                    with open(path, encoding="utf-8", errors="ignore") as f:
                         for line in f:
                             if pattern.search(line):
                                 matches.append(line.strip())
                     if matches:
                         results[path] = matches
-                except:
+                except Exception:
                     continue
     return results
 
-def discover_nodes() -> List[str]:
+
+def discover_nodes() -> list[str]:
     """Python 实现：通过 UDP 广播进行节点发现。"""
     import socket
-    import os
+
     nodes = []
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -272,15 +306,17 @@ def discover_nodes() -> List[str]:
         while True:
             data, addr = s.recvfrom(1024)
             nodes.append(f"{addr[0]}:{addr[1]} -> {data.decode()}")
-    except socket.timeout:
+    except TimeoutError:
         pass
     except Exception:
         pass
     return nodes
 
-def remote_dispatch(ip: str, cmd: str) -> Dict[str, str]:
+
+def remote_dispatch(ip: str, cmd: str) -> dict[str, str]:
     """Python 实现：远程指令分发。"""
     import socket
+
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.settimeout(2)
@@ -290,14 +326,17 @@ def remote_dispatch(ip: str, cmd: str) -> Dict[str, str]:
     except Exception as e:
         return {"error": str(e)}
 
-def get_stats_fallback() -> Dict[str, Any]:
+
+def get_stats_fallback() -> dict[str, Any]:
     """Python 实现：基础系统统计。"""
-    import psutil
     import os
+
+    import psutil
+
     return {
         "workers": os.cpu_count(),
-        "goroutines": 0, # Python 不适用
+        "goroutines": 0,  # Python 不适用
         "alloc_mb": psutil.Process().memory_info().rss // (1024 * 1024),
         "sys_mb": psutil.virtual_memory().used // (1024 * 1024),
-        "pq_len": 0
+        "pq_len": 0,
     }

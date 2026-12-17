@@ -3,6 +3,7 @@ import collections
 import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ class EventBus:
                 self._subscribers[event_type].remove(callback)
                 logger.debug(f"Unsubscribed {callback} from {event_type}")
 
-    def emit(self, event_type, *args, **kwargs):
+    def emit(self, event_type: str, *args: Any, **kwargs: Any) -> None:
         """
         同步发射事件：所有回调在当前线程顺序执行。
         单个回调异常被捕获并记录，不影响后续回调。
@@ -54,9 +55,11 @@ class EventBus:
             try:
                 callback(*args, **kwargs)
             except Exception as e:
-                logger.error(f"Error in callback {callback} for event {event_type}: {e}", exc_info=True)
+                logger.error(
+                    f"Error in callback {callback} for event {event_type}: {e}", exc_info=True
+                )
 
-    def emit_async(self, event_type, *args, **kwargs):
+    def emit_async(self, event_type: str, *args: Any, **kwargs: Any) -> None:
         """
         异步发射事件：回调在独立线程池执行，不阻塞调用方。
         适用于耗时回调或不需要立即确认结果的场景。
@@ -74,16 +77,20 @@ class EventBus:
         try:
             callback(*args, **kwargs)
         except Exception as e:
-            logger.error(f"[async] Error in callback {callback} for event {event_type}: {e}", exc_info=True)
+            logger.error(
+                f"[async] Error in callback {callback} for event {event_type}: {e}", exc_info=True
+            )
 
     def _record_history(self, event_type, args, kwargs):
         """记录事件到历史（如果启用）。"""
         if self._history is not None:
-            self._history.append({
-                "event": event_type,
-                "args": args,
-                "kwargs": kwargs,
-            })
+            self._history.append(
+                {
+                    "event": event_type,
+                    "args": args,
+                    "kwargs": kwargs,
+                }
+            )
 
     def get_history(self) -> list[dict] | None:
         """返回事件历史快照（如果启用）。"""

@@ -18,7 +18,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +75,7 @@ class ProjectManager:
 
     def __init__(self, storage_path: str = ""):
         self._projects: dict[str, ProjectConfig] = {}
-        self._active_project_id: Optional[str] = None
+        self._active_project_id: str | None = None
         self._lock = threading.RLock()
         self._storage_path = storage_path or self._default_storage_path()
         self._load_projects()
@@ -120,7 +120,7 @@ class ProjectManager:
         name: str,
         path: str,
         description: str = "",
-        tags: Optional[list[str]] = None,
+        tags: list[str] | None = None,
     ) -> ProjectConfig:
         """
         添加新项目。
@@ -168,7 +168,7 @@ class ProjectManager:
             logger.info(f"项目已移除: {project.name}")
             return True
 
-    def get_project(self, project_id: str) -> Optional[ProjectConfig]:
+    def get_project(self, project_id: str) -> ProjectConfig | None:
         """获取指定项目。"""
         return self._projects.get(project_id)
 
@@ -201,7 +201,7 @@ class ProjectManager:
     # 项目切换
     # ------------------------------------------------------------------
 
-    def set_active_project(self, project_id: str) -> Optional[ProjectConfig]:
+    def set_active_project(self, project_id: str) -> ProjectConfig | None:
         """切换到指定项目。"""
         with self._lock:
             project = self._projects.get(project_id)
@@ -221,13 +221,13 @@ class ProjectManager:
             logger.info(f"已切换到项目: {project.name}")
             return project
 
-    def get_active_project(self) -> Optional[ProjectConfig]:
+    def get_active_project(self) -> ProjectConfig | None:
         """获取当前活跃项目。"""
         if self._active_project_id:
             return self._projects.get(self._active_project_id)
         return None
 
-    def update_project(self, project_id: str, **kwargs: Any) -> Optional[ProjectConfig]:
+    def update_project(self, project_id: str, **kwargs: Any) -> ProjectConfig | None:
         """更新项目属性。"""
         with self._lock:
             project = self._projects.get(project_id)
@@ -253,12 +253,14 @@ class ProjectManager:
         """
         contexts = []
         for project in self._projects.values():
-            contexts.append({
-                "project_id": project.project_id,
-                "name": project.name,
-                "path": project.path,
-                "tags": project.tags,
-            })
+            contexts.append(
+                {
+                    "project_id": project.project_id,
+                    "name": project.name,
+                    "path": project.path,
+                    "tags": project.tags,
+                }
+            )
         return contexts
 
     def export_config(self) -> dict[str, Any]:

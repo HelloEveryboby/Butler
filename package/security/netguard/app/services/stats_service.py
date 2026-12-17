@@ -27,9 +27,7 @@ class StatsService:
         scan_q = select(func.count()).where(ScanRecord.user_id == user_id)
 
         # 流量分析统计
-        traffic_q = select(func.count()).where(
-            TrafficAnalysisRecord.user_id == user_id
-        )
+        traffic_q = select(func.count()).where(TrafficAnalysisRecord.user_id == user_id)
 
         # 防护事件统计
         protection_q = select(

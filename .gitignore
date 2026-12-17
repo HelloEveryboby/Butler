@@ -18,6 +18,10 @@ target/
 *.db-journal
 *.sqlite
 data/**/*.db
+
+# 定时任务运行期产物（本地状态，不入库）
+data/scheduled_tasks.json
+data/.cron_lock
 butler/data/system_data/*.db
 # Butler 版本管理运行时数据（影子 Git 仓 / 内容寻址快照）
 data/system_data/version_repo/

@@ -1,27 +1,23 @@
-import cv2
-import requests
-import os
-import tkinter as tk
-from tkinter import messagebox, filedialog, ttk
-from threading import Thread, Lock
-import time
-import queue
 import logging
-import numpy as np
-import pyautogui
-import pygetwindow as gw
-from PIL import ImageGrab, Image
+import os
+import queue
+import time
+import tkinter as tk
+from threading import Lock, Thread
+from tkinter import filedialog, messagebox, ttk
+
+import cv2
 import mss
 import mss.tools
+import numpy as np
+import pyautogui
+import requests
 
 # 配置日志
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.FileHandler("qr_scanner.log"),
-        logging.StreamHandler()
-    ]
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    handlers=[logging.FileHandler("qr_scanner.log"), logging.StreamHandler()],
 )
 logger = logging.getLogger("QRScanner")
 
@@ -34,22 +30,21 @@ if not os.path.exists(DEFAULT_SAVE_FOLDER):
 camera_lock = Lock()
 action_queue = queue.Queue()
 
+
 def select_save_folder(default_save_folder):
     """选择文件保存目录"""
     root = tk.Tk()
     root.withdraw()
-    folder = filedialog.askdirectory(
-        initialdir=default_save_folder,
-        title="选择保存文件夹"
-    )
+    folder = filedialog.askdirectory(initialdir=default_save_folder, title="选择保存文件夹")
     root.destroy()
     return folder if folder else default_save_folder
+
 
 def download_file(url, save_folder):
     """下载文件到指定目录"""
     try:
         # 创建安全文件名
-        filename = os.path.basename(url.split('?')[0])
+        filename = os.path.basename(url.split("?")[0])
         safe_filename = "".join(c for c in filename if c.isalnum() or c in "._- ")
         local_path = os.path.join(save_folder, safe_filename)
 
@@ -57,7 +52,7 @@ def download_file(url, save_folder):
 
         with requests.get(url, stream=True, timeout=10) as r:
             r.raise_for_status()
-            with open(local_path, 'wb') as f:
+            with open(local_path, "wb") as f:
                 for chunk in r.iter_content(chunk_size=8192):
                     if chunk:  # 过滤空块
                         f.write(chunk)
@@ -68,16 +63,19 @@ def download_file(url, save_folder):
         logger.error(f"下载失败: {e}")
         return False, str(e)
 
+
 def open_url(url):
     """在浏览器中打开URL"""
     try:
         import webbrowser
+
         webbrowser.open(url)
         logger.info(f"已打开URL: {url}")
         return True
     except Exception as e:
         logger.error(f"打开URL失败: {e}")
         return False
+
 
 def handle_actions():
     """处理动作队列中的请求"""
@@ -91,8 +89,7 @@ def handle_actions():
 
         if action == "download":
             result = messagebox.askyesno(
-                "下载确认",
-                f"您想从以下链接下载文件吗？\n{url}\n\n保存到: {save_folder}"
+                "下载确认", f"您想从以下链接下载文件吗？\n{url}\n\n保存到: {save_folder}"
             )
             if result:
                 success, message = download_file(url, save_folder)
@@ -102,10 +99,7 @@ def handle_actions():
                     messagebox.showerror("下载失败", f"下载失败: {message}")
 
         elif action == "open":
-            result = messagebox.askyesno(
-                "打开 URL 确认",
-                f"您想打开以下网址吗？\n{url}?"
-            )
+            result = messagebox.askyesno("打开 URL 确认", f"您想打开以下网址吗？\n{url}?")
             if result:
                 if open_url(url):
                     messagebox.showinfo("成功", "URL已在浏览器中打开")
@@ -114,6 +108,7 @@ def handle_actions():
 
         root.destroy()
         action_queue.task_done()
+
 
 def detect_and_handle_qr_code(image, save_folder, source="camera"):
     """检测图像中的二维码并处理结果"""
@@ -130,12 +125,9 @@ def detect_and_handle_qr_code(image, save_folder, source="camera"):
                 cv2.line(image, start_point, end_point, (0, 255, 0), 3)
 
             # 在图像上显示URL
-            cv2.putText(
-                image, data, (30, 30),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2
-            )
+            cv2.putText(image, data, (30, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
 
-            if data.startswith(('http://', 'https://')):
+            if data.startswith(("http://", "https://")):
                 logger.info(f"检测到URL({source}): {data}")
                 action_queue.put(("download", data, save_folder))
                 return True, data, image
@@ -144,6 +136,7 @@ def detect_and_handle_qr_code(image, save_folder, source="camera"):
     except Exception as e:
         logger.error(f"二维码检测错误: {e}")
         return False, None, image
+
 
 def scan_qr_code_camera(save_folder):
     """使用摄像头扫描二维码"""
@@ -154,7 +147,7 @@ def scan_qr_code_camera(save_folder):
                 logger.error("无法打开摄像头")
                 return
 
-            window_name = '摄像头扫描 - 按ESC退出'
+            window_name = "摄像头扫描 - 按ESC退出"
             cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
             cv2.resizeWindow(window_name, 800, 600)
 
@@ -174,7 +167,7 @@ def scan_qr_code_camera(save_folder):
                 )
 
                 current_time = time.time()
-                if detected:
+                if detected:  # noqa: SIM102 - 外层守卫、内层动作，拆开更好读
                     # 防止同一二维码连续触发
                     if url != detected_url or current_time - last_detection_time > 3:
                         detected_url = url
@@ -188,22 +181,23 @@ def scan_qr_code_camera(save_folder):
 
                 # 检查退出键 (ESC 或 'q')
                 key = cv2.waitKey(1) & 0xFF
-                if key == 27 or key == ord('q'):
+                if key == 27 or key == ord("q"):
                     break
 
                 time.sleep(0.05)  # 减少CPU使用率
 
-    except Exception as e:
+    except Exception:
         logger.exception("摄像头扫描时发生错误")
     finally:
-        if 'cap' in locals() and cap.isOpened():
+        if "cap" in locals() and cap.isOpened():
             cap.release()
         cv2.destroyAllWindows()
+
 
 def scan_qr_code_screen(save_folder):
     """扫描屏幕上的二维码"""
     try:
-        window_name = '屏幕扫描 - 按ESC退出'
+        window_name = "屏幕扫描 - 按ESC退出"
         cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
         cv2.resizeWindow(window_name, 800, 600)
 
@@ -232,7 +226,7 @@ def scan_qr_code_screen(save_folder):
                 )
 
                 current_time = time.time()
-                if detected:
+                if detected:  # noqa: SIM102 - 外层守卫、内层动作，拆开更好读
                     # 防止同一二维码连续触发
                     if url != detected_url or current_time - last_detection_time > 3:
                         detected_url = url
@@ -246,15 +240,16 @@ def scan_qr_code_screen(save_folder):
 
                 # 检查退出键 (ESC 或 'q')
                 key = cv2.waitKey(1) & 0xFF
-                if key == 27 or key == ord('q'):
+                if key == 27 or key == ord("q"):
                     break
 
                 time.sleep(0.3)  # 降低扫描频率
 
-    except Exception as e:
+    except Exception:
         logger.exception("屏幕扫描时发生错误")
     finally:
         cv2.destroyAllWindows()
+
 
 def on_exit(root):
     """处理程序退出"""
@@ -263,8 +258,10 @@ def on_exit(root):
         action_queue.put(("shutdown", "", ""))
         root.quit()
 
+
 class QRScannerApp:
     """二维码扫描器应用程序"""
+
     def __init__(self, root):
         self.root = root
         self.root.title("多功能二维码扫描器")
@@ -282,14 +279,12 @@ class QRScannerApp:
         self.scan_mode = tk.StringVar(value="camera")
 
         ttk.Radiobutton(
-            mode_frame, text="摄像头扫描",
-            variable=self.scan_mode, value="camera"
+            mode_frame, text="摄像头扫描", variable=self.scan_mode, value="camera"
         ).pack(side=tk.LEFT, padx=10)
 
-        ttk.Radiobutton(
-            mode_frame, text="屏幕扫描",
-            variable=self.scan_mode, value="screen"
-        ).pack(side=tk.LEFT, padx=10)
+        ttk.Radiobutton(mode_frame, text="屏幕扫描", variable=self.scan_mode, value="screen").pack(
+            side=tk.LEFT, padx=10
+        )
 
         # 保存路径
         path_frame = ttk.LabelFrame(main_frame, text="保存设置", padding=10)
@@ -302,10 +297,7 @@ class QRScannerApp:
             side=tk.LEFT, padx=(5, 10), fill=tk.X, expand=True
         )
 
-        ttk.Button(
-            path_frame, text="更改",
-            command=self.change_save_folder
-        ).pack(side=tk.RIGHT)
+        ttk.Button(path_frame, text="更改", command=self.change_save_folder).pack(side=tk.RIGHT)
 
         # 状态区域
         status_frame = ttk.Frame(main_frame)
@@ -313,33 +305,27 @@ class QRScannerApp:
 
         self.status_var = tk.StringVar(value="准备就绪")
         ttk.Label(
-            status_frame, textvariable=self.status_var,
-            foreground="blue", font=("Arial", 10)
+            status_frame, textvariable=self.status_var, foreground="blue", font=("Arial", 10)
         ).pack(side=tk.LEFT)
 
         # 按钮区域
         button_frame = ttk.Frame(main_frame)
         button_frame.pack(fill=tk.X, pady=15)
 
-        ttk.Button(
-            button_frame, text="开始扫描",
-            command=self.start_scan, width=15
-        ).pack(side=tk.LEFT, padx=(0, 10))
+        ttk.Button(button_frame, text="开始扫描", command=self.start_scan, width=15).pack(
+            side=tk.LEFT, padx=(0, 10)
+        )
 
-        ttk.Button(
-            button_frame, text="退出程序",
-            command=lambda: on_exit(root), width=15
-        ).pack(side=tk.RIGHT)
+        ttk.Button(button_frame, text="退出程序", command=lambda: on_exit(root), width=15).pack(
+            side=tk.RIGHT
+        )
 
         # 启动动作处理线程
         Thread(target=handle_actions, daemon=True).start()
 
     def change_save_folder(self):
         """更改保存文件夹"""
-        folder = filedialog.askdirectory(
-            initialdir=self.save_folder.get(),
-            title="选择保存文件夹"
-        )
+        folder = filedialog.askdirectory(initialdir=self.save_folder.get(), title="选择保存文件夹")
         if folder:
             self.save_folder.set(folder)
             self.status_var.set(f"保存路径已更新: {folder}")
@@ -359,13 +345,15 @@ class QRScannerApp:
             self.status_var.set("正在扫描屏幕内容...")
             Thread(target=scan_qr_code_screen, args=(save_folder,), daemon=True).start()
 
+
 def main():
     """主程序入口"""
     root = tk.Tk()
-    app = QRScannerApp(root)
+    QRScannerApp(root)
 
     root.protocol("WM_DELETE_WINDOW", lambda: on_exit(root))
     root.mainloop()
+
 
 if __name__ == "__main__":
     main()

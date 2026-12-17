@@ -2,9 +2,9 @@
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.deps import get_current_user, get_store, get_task_queue
+from app.deps import get_current_user, get_task_queue
 from app.models.user import User
-from app.schemas.tasks import TaskListResponse, TaskStatusResponse, TaskSubmitResponse
+from app.schemas.tasks import TaskListResponse, TaskStatusResponse
 from app.tasks.queue import TaskQueue
 
 router = APIRouter(prefix="/api/v1/tasks", tags=["Tasks"])

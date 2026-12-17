@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """voice_profiles — Butler 音色档案与韵律调控（需求 5 + 6）。
 
 能力
@@ -29,8 +28,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass, field, asdict
-from typing import Any, Optional
+from dataclasses import asdict, dataclass
+from typing import Any
 
 logger = logging.getLogger("VoiceProfiles")
 
@@ -44,11 +43,11 @@ class VoiceProfile:
     """一个音色档案。"""
 
     name: str
-    voice: str                 # edge-tts 音色名（如 zh-CN-YunxiNeural）
-    gender: str = "male"       # male / female / neutral
-    rate: str = "+0%"          # 语速，如 -10% / +0% / +20%
-    pitch: str = "+0Hz"        # 音调，如 -5Hz / +0Hz / +8Hz
-    volume: str = "+0%"        # 音量，如 +0%
+    voice: str  # edge-tts 音色名（如 zh-CN-YunxiNeural）
+    gender: str = "male"  # male / female / neutral
+    rate: str = "+0%"  # 语速，如 -10% / +0% / +20%
+    pitch: str = "+0Hz"  # 音调，如 -5Hz / +0Hz / +8Hz
+    volume: str = "+0%"  # 音量，如 +0%
     description: str = ""
     custom: bool = False
 
@@ -115,14 +114,14 @@ BUILTIN_PROFILES: dict[str, VoiceProfile] = {
 # ---------------------------------------------------------------------------
 # 各情感对语速/音调/音量的相对调整（叠加在基础档案上）
 EMOTION_PROSODY: dict[str, dict[str, str]] = {
-    "neutral":   {"rate": "+0%",  "pitch": "+0Hz",  "volume": "+0%"},
-    "happy":     {"rate": "+12%", "pitch": "+6Hz",  "volume": "+5%"},
-    "sad":       {"rate": "-12%", "pitch": "-4Hz",  "volume": "-5%"},
-    "angry":     {"rate": "+10%", "pitch": "+3Hz",  "volume": "+15%"},
-    "gentle":    {"rate": "-6%",  "pitch": "-1Hz",  "volume": "-3%"},
-    "excited":   {"rate": "+18%", "pitch": "+8Hz",  "volume": "+10%"},
-    "serious":   {"rate": "-4%",  "pitch": "-2Hz",  "volume": "+0%"},
-    "whisper":   {"rate": "-15%", "pitch": "-5Hz",  "volume": "-20%"},
+    "neutral": {"rate": "+0%", "pitch": "+0Hz", "volume": "+0%"},
+    "happy": {"rate": "+12%", "pitch": "+6Hz", "volume": "+5%"},
+    "sad": {"rate": "-12%", "pitch": "-4Hz", "volume": "-5%"},
+    "angry": {"rate": "+10%", "pitch": "+3Hz", "volume": "+15%"},
+    "gentle": {"rate": "-6%", "pitch": "-1Hz", "volume": "-3%"},
+    "excited": {"rate": "+18%", "pitch": "+8Hz", "volume": "+10%"},
+    "serious": {"rate": "-4%", "pitch": "-2Hz", "volume": "+0%"},
+    "whisper": {"rate": "-15%", "pitch": "-5Hz", "volume": "-20%"},
 }
 
 
@@ -139,7 +138,7 @@ def list_profiles() -> list[dict[str, Any]]:
     return [p.to_dict() for p in merged.values()]
 
 
-def get_profile(name: str) -> Optional[VoiceProfile]:
+def get_profile(name: str) -> VoiceProfile | None:
     """按名称获取音色档案；未知返回 None。"""
     return _custom_profiles.get(name) or BUILTIN_PROFILES.get(name)
 
@@ -161,8 +160,14 @@ def create_custom_profile(
 ) -> VoiceProfile:
     """创建/覆盖自定义音色（替换成其他音色）。"""
     profile = VoiceProfile(
-        name=name, voice=voice, gender=gender, rate=rate, pitch=pitch,
-        volume=volume, description=description or "自定义音色", custom=True,
+        name=name,
+        voice=voice,
+        gender=gender,
+        rate=rate,
+        pitch=pitch,
+        volume=volume,
+        description=description or "自定义音色",
+        custom=True,
     )
     _custom_profiles[name] = profile
     return profile
@@ -180,11 +185,13 @@ def delete_custom_profile(name: str) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def _merge_prosody(rate: str, pitch: str, volume: str,
-                   overlay: dict[str, str]) -> tuple[str, str, str]:
+def _merge_prosody(
+    rate: str, pitch: str, volume: str, overlay: dict[str, str]
+) -> tuple[str, str, str]:
     """把情感 overlay 叠加到基础韵律上（解析数值并相加）。"""
+
     def _num(s: str) -> int:
-        s = str(s).strip().rstrip("%Hzhz")
+        s = str(s).strip().rstrip("%Hz")  # rstrip 参数是字符集合：%、H、z
         try:
             return int(s)
         except ValueError:
@@ -228,7 +235,11 @@ async def _synthesize_async(
     import edge_tts
 
     communicate = edge_tts.Communicate(
-        text=text, voice=voice, rate=rate, pitch=pitch, volume=volume,
+        text=text,
+        voice=voice,
+        rate=rate,
+        pitch=pitch,
+        volume=volume,
     )
     await communicate.save(output)
     return True
@@ -251,23 +262,30 @@ async def synthesize(
     prosody = resolve_prosody(profile, emotion)
     try:
         await _synthesize_async(
-            text, profile.voice,
-            prosody["rate"], prosody["pitch"], prosody["volume"], output,
+            text,
+            profile.voice,
+            prosody["rate"],
+            prosody["pitch"],
+            prosody["volume"],
+            output,
         )
         return {
-            "ok": True, "output": output,
-            "profile": profile.to_dict(), "prosody": prosody,
+            "ok": True,
+            "output": output,
+            "profile": profile.to_dict(),
+            "prosody": prosody,
         }
     except Exception as exc:
         logger.error("语音合成失败: %s", exc)
         return {"ok": False, "error": f"合成失败: {exc}", "output": output}
 
 
-def synthesize_sync(text: str, profile_name: str, output: str,
-                    emotion: str = "neutral") -> dict[str, Any]:
+def synthesize_sync(
+    text: str, profile_name: str, output: str, emotion: str = "neutral"
+) -> dict[str, Any]:
     """同步包装，便于在非 async 上下文调用。"""
     try:
-        loop = asyncio.get_running_loop()
+        asyncio.get_running_loop()
     except RuntimeError:
         return asyncio.run(synthesize(text, profile_name, output, emotion))
     # 已有运行中的 loop：在新线程里跑

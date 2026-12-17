@@ -13,6 +13,7 @@ from typing import Any
 
 try:
     from PIL import ExifTags, Image
+
     HAS_PILLOW = True
 except ImportError:
     HAS_PILLOW = False
@@ -20,10 +21,11 @@ except ImportError:
 logger = logging.getLogger("image_compress")
 
 # ---------- 支持的格式 ----------
-IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.webp', '.bmp', '.tiff', '.tif', '.gif'}
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".tif", ".gif"}
 
 # ---------- 外部工具路径 ----------
 TOOLS_DIR = Path(__file__).parent.parent / "runtime" / "tools"
+
 
 def find_tool(name: str) -> str | None:
     """查找外部工具（系统 PATH 或 runtime/tools）"""
@@ -37,9 +39,9 @@ def find_tool(name: str) -> str | None:
 
 # ---------- 压缩模式 ----------
 class CompressMode:
-    LOSSLESS = "lossless"           # 完全无损：元数据剥离 + 格式级优化
+    LOSSLESS = "lossless"  # 完全无损：元数据剥离 + 格式级优化
     VISUAL_LOSSLESS = "visual-lossless"  # 视觉无损：可选有损但肉眼不可分辨
-    HIGH = "high"                   # 高压缩：更激进的压缩
+    HIGH = "high"  # 高压缩：更激进的压缩
 
 
 # ---------- 压缩结果 ----------
@@ -98,6 +100,7 @@ class CompressResult:
 # 核心压缩函数
 # ============================================================
 
+
 def compress_image(
     input_path: str,
     output_path: str | None = None,
@@ -146,11 +149,11 @@ def compress_image(
 
     result.width = img.width
     result.height = img.height
-    result.original_format = (img.format or Path(input_path).suffix.lstrip('.')).upper()
+    result.original_format = (img.format or Path(input_path).suffix.lstrip(".")).upper()
 
     # 确定输出格式
     if target_format:
-        out_fmt = target_format.lower().replace('.', '')
+        out_fmt = target_format.lower().replace(".", "")
     else:
         out_fmt = _get_output_format(img.format, mode)
 
@@ -163,7 +166,7 @@ def compress_image(
     result.output_path = output_path
 
     # 确保输出目录存在
-    os.makedirs(os.path.dirname(output_path) or '.', exist_ok=True)
+    os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
 
     # 预处理：缩放
     img, resized = _resize_image(img, max_width, max_height)
@@ -193,34 +196,33 @@ def compress_image(
 # 内部实现
 # ============================================================
 
+
 def _get_output_format(original: str | None, mode: str) -> str:
     """根据原格式和模式确定输出格式"""
     if original:
         original = original.upper()
     if mode in (CompressMode.VISUAL_LOSSLESS, CompressMode.HIGH):
         # 视觉无损/高压缩统一转 WebP（压缩比最优）
-        if original in ('PNG', 'JPEG', 'JPG', 'BMP', 'TIFF', 'GIF'):
-            return 'webp'
+        if original in ("PNG", "JPEG", "JPG", "BMP", "TIFF", "GIF"):
+            return "webp"
     # 无损模式保持原格式
-    if original in ('JPEG', 'JPG'):
-        return 'jpg'
+    if original in ("JPEG", "JPG"):
+        return "jpg"
     if original:
         return original.lower()
-    return 'png'
+    return "png"
 
 
 def _make_output_path(input_path: str, fmt: str, suffix: str) -> str:
     """生成输出文件路径"""
     p = Path(input_path)
-    ext_map = {'jpg': '.jpg', 'jpeg': '.jpg', 'png': '.png', 'webp': '.webp', 'gif': '.gif'}
-    ext = ext_map.get(fmt, f'.{fmt}')
+    ext_map = {"jpg": ".jpg", "jpeg": ".jpg", "png": ".png", "webp": ".webp", "gif": ".gif"}
+    ext = ext_map.get(fmt, f".{fmt}")
     return str(p.parent / f"{p.stem}{suffix}{ext}")
 
 
 def _resize_image(
-    img: Image.Image,
-    max_width: int | None,
-    max_height: int | None
+    img: Image.Image, max_width: int | None, max_height: int | None
 ) -> tuple[Image.Image, bool]:
     """等比缩放"""
     if not max_width and not max_height:
@@ -252,11 +254,7 @@ def _strip_metadata(img: Image.Image) -> Image.Image:
 
 
 def _compress_lossless(
-    img: Image.Image,
-    input_path: str,
-    output_path: str,
-    fmt: str,
-    result: CompressResult
+    img: Image.Image, input_path: str, output_path: str, fmt: str, result: CompressResult
 ) -> CompressResult:
     """无损压缩：元数据剥离 + 格式级无损优化"""
     result.mode = "lossless"
@@ -266,7 +264,7 @@ def _compress_lossless(
 
     try:
         # 优先尝试外部工具
-        if fmt == 'png':
+        if fmt == "png":
             tool_result = _try_pngquant(input_path, output_path, quality="0-100", speed="1")
             if tool_result:
                 result.tool_used = "pngquant-lossless"
@@ -298,14 +296,14 @@ def _compress_visual_lossless(
     output_path: str,
     fmt: str,
     quality: int | None,
-    result: CompressResult
+    result: CompressResult,
 ) -> CompressResult:
     """视觉无损压缩：高质量有损，肉眼不可分辨"""
     result.mode = "visual-lossless"
     q = quality or 85
 
     try:
-        if fmt == 'webp':
+        if fmt == "webp":
             # WebP 无损模式
             tool_result = _try_cwebp(input_path, output_path, quality=100, lossless=True)
             if tool_result:
@@ -315,16 +313,16 @@ def _compress_visual_lossless(
 
             # Pillow WebP
             clean = _strip_metadata(img)
-            if img.mode == 'RGBA':
-                clean.save(output_path, 'WEBP', lossless=True, quality=100)
+            if img.mode == "RGBA":
+                clean.save(output_path, "WEBP", lossless=True, quality=100)
             else:
-                clean = clean.convert('RGB')
-                clean.save(output_path, 'WEBP', lossless=True, quality=100)
+                clean = clean.convert("RGB")
+                clean.save(output_path, "WEBP", lossless=True, quality=100)
             clean.close()
             result.tool_used = "pillow-webp-lossless"
             result.success = True
 
-        elif fmt == 'png':
+        elif fmt == "png":
             # pngquant 视觉无损 (quality 85-100)
             tool_result = _try_pngquant(input_path, output_path, quality=f"{q}-100", speed="3")
             if tool_result:
@@ -334,18 +332,18 @@ def _compress_visual_lossless(
 
             # 转 WebP
             clean = _strip_metadata(img)
-            if img.mode != 'RGBA':
-                clean = clean.convert('RGB')
-            clean.save(output_path.replace('.png', '.webp'), 'WEBP', quality=q)
-            result.output_path = output_path.replace('.png', '.webp')
+            if img.mode != "RGBA":
+                clean = clean.convert("RGB")
+            clean.save(output_path.replace(".png", ".webp"), "WEBP", quality=q)
+            result.output_path = output_path.replace(".png", ".webp")
             clean.close()
             result.tool_used = "pillow-webp"
             result.success = True
 
-        elif fmt in ('jpg', 'jpeg'):
+        elif fmt in ("jpg", "jpeg"):
             # mozjpeg 或 Pillow
-            clean = _strip_metadata(img.convert('RGB'))
-            clean.save(output_path, 'JPEG', quality=q, optimize=True, progressive=True)
+            clean = _strip_metadata(img.convert("RGB"))
+            clean.save(output_path, "JPEG", quality=q, optimize=True, progressive=True)
             clean.close()
             result.tool_used = "pillow-jpeg"
             result.success = True
@@ -369,36 +367,36 @@ def _compress_high(
     output_path: str,
     fmt: str,
     quality: int | None,
-    result: CompressResult
+    result: CompressResult,
 ) -> CompressResult:
     """高压缩：更激进的压缩"""
     result.mode = "high"
     q = quality or 75
 
     try:
-        if fmt == 'webp':
+        if fmt == "webp":
             clean = _strip_metadata(img)
-            if img.mode != 'RGBA':
-                clean = clean.convert('RGB')
-            clean.save(output_path, 'WEBP', quality=q, method=6)
+            if img.mode != "RGBA":
+                clean = clean.convert("RGB")
+            clean.save(output_path, "WEBP", quality=q, method=6)
             clean.close()
             result.tool_used = "pillow-webp-high"
             result.success = True
 
-        elif fmt in ('jpg', 'jpeg'):
-            clean = _strip_metadata(img.convert('RGB'))
-            clean.save(output_path, 'JPEG', quality=q, optimize=True, progressive=True)
+        elif fmt in ("jpg", "jpeg"):
+            clean = _strip_metadata(img.convert("RGB"))
+            clean.save(output_path, "JPEG", quality=q, optimize=True, progressive=True)
             clean.close()
             result.tool_used = "pillow-jpeg-high"
             result.success = True
 
-        elif fmt == 'png':
+        elif fmt == "png":
             # 转 WebP 高压缩
-            webp_path = output_path.replace('.png', '.webp')
+            webp_path = output_path.replace(".png", ".webp")
             clean = _strip_metadata(img)
-            if img.mode != 'RGBA':
-                clean = clean.convert('RGB')
-            clean.save(webp_path, 'WEBP', quality=q, method=6)
+            if img.mode != "RGBA":
+                clean = clean.convert("RGB")
+            clean.save(webp_path, "WEBP", quality=q, method=6)
             result.output_path = webp_path
             clean.close()
             result.tool_used = "pillow-webp-high"
@@ -419,15 +417,15 @@ def _compress_high(
 
 def _get_save_kwargs(fmt: str, lossless: bool = False, quality: int = 85) -> dict[str, Any]:
     """获取 Pillow save 参数"""
-    if fmt in ('jpg', 'jpeg'):
+    if fmt in ("jpg", "jpeg"):
         return {"format": "JPEG", "quality": quality, "optimize": True, "progressive": True}
-    if fmt == 'png':
+    if fmt == "png":
         return {"format": "PNG", "optimize": True}
-    if fmt == 'webp':
+    if fmt == "webp":
         if lossless:
             return {"format": "WEBP", "lossless": True, "quality": 100}
         return {"format": "WEBP", "quality": quality, "method": 4}
-    if fmt == 'gif':
+    if fmt == "gif":
         return {"format": "GIF", "optimize": True}
     return {"format": fmt.upper()}
 
@@ -436,7 +434,10 @@ def _get_save_kwargs(fmt: str, lossless: bool = False, quality: int = 85) -> dic
 # 外部工具调用
 # ============================================================
 
-def _try_pngquant(input_path: str, output_path: str, quality: str = "80-100", speed: str = "3") -> bool:
+
+def _try_pngquant(
+    input_path: str, output_path: str, quality: str = "80-100", speed: str = "3"
+) -> bool:
     """调用 pngquant 压缩 PNG"""
     pngquant = find_tool("pngquant")
     if not pngquant:
@@ -445,10 +446,13 @@ def _try_pngquant(input_path: str, output_path: str, quality: str = "80-100", sp
     try:
         cmd = [
             pngquant,
-            "--quality", quality,
-            "--speed", speed,
+            "--quality",
+            quality,
+            "--speed",
+            speed,
             "--force",
-            "--output", output_path,
+            "--output",
+            output_path,
             input_path,
         ]
         result = subprocess.run(cmd, capture_output=True, timeout=60)
@@ -473,7 +477,9 @@ def _try_zopflipng(input_path: str, output_path: str) -> bool:
         return False
 
 
-def _try_cwebp(input_path: str, output_path: str, quality: int = 80, lossless: bool = False) -> bool:
+def _try_cwebp(
+    input_path: str, output_path: str, quality: int = 80, lossless: bool = False
+) -> bool:
     """调用 cwebp 压缩为 WebP"""
     cwebp = find_tool("cwebp")
     if not cwebp:
@@ -496,6 +502,7 @@ def _try_cwebp(input_path: str, output_path: str, quality: int = 80, lossless: b
 # ============================================================
 # 分析（不压缩）
 # ============================================================
+
 
 def analyze_image(input_path: str) -> dict[str, Any]:
     """分析图片信息，预估压缩效果"""
@@ -520,9 +527,9 @@ def analyze_image(input_path: str) -> dict[str, Any]:
             "file_size": file_size,
             "file_size_human": _human_size(file_size),
             "has_exif": _has_exif(img),
-            "has_alpha": img.mode in ('RGBA', 'LA', 'PA'),
+            "has_alpha": img.mode in ("RGBA", "LA", "PA"),
             "bit_depth": _get_bit_depth(img),
-            "dpi": img.info.get('dpi'),
+            "dpi": img.info.get("dpi"),
         }
 
         # 预估压缩后大小
@@ -551,8 +558,16 @@ def _has_exif(img: Image.Image) -> bool:
 def _get_bit_depth(img: Image.Image) -> int:
     """获取位深度"""
     mode_depths = {
-        '1': 1, 'L': 8, 'P': 8, 'RGB': 24, 'RGBA': 32,
-        'CMYK': 32, 'I': 32, 'F': 32, 'LA': 16, 'PA': 16,
+        "1": 1,
+        "L": 8,
+        "P": 8,
+        "RGB": 24,
+        "RGBA": 32,
+        "CMYK": 32,
+        "I": 32,
+        "F": 32,
+        "LA": 16,
+        "PA": 16,
     }
     return mode_depths.get(img.mode, 8)
 
@@ -570,9 +585,9 @@ def _estimate_size(file_size: int, img: Image.Image, mode: str) -> dict[str, Any
         ratio = 0.30
 
     # PNG 通常比 JPEG 压缩空间大
-    if img.format == 'PNG':
+    if img.format == "PNG":
         ratio *= 0.8
-    elif img.format in ('JPEG', 'JPG'):
+    elif img.format in ("JPEG", "JPG"):
         ratio *= 1.2  # JPEG 已经压缩过，空间较小
 
     estimated = int(file_size * ratio)
@@ -585,7 +600,7 @@ def _estimate_size(file_size: int, img: Image.Image, mode: str) -> dict[str, Any
 
 def _human_size(size: int) -> str:
     """人类可读的文件大小"""
-    for unit in ['B', 'KB', 'MB', 'GB']:
+    for unit in ["B", "KB", "MB", "GB"]:
         if size < 1024:
             return f"{size:.1f} {unit}"
         size /= 1024

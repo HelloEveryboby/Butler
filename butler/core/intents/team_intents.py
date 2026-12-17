@@ -29,6 +29,7 @@ def handle_list_teammates(container, **kwargs) -> str:
 def handle_send_message(container, entities: dict[str, Any], **kwargs) -> str:
     """向指定队友发送消息。"""
     from butler.core.message_bus import message_bus
+
     return message_bus.send(
         "lead",
         entities.get("to"),
@@ -41,4 +42,5 @@ def handle_send_message(container, entities: dict[str, Any], **kwargs) -> str:
 def handle_read_inbox(container, **kwargs) -> Any:
     """读取收件箱中的消息。"""
     from butler.core.message_bus import message_bus
+
     return message_bus.read_inbox("lead")

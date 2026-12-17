@@ -1,15 +1,17 @@
-import grpc
 import json
 import logging
 import socket
 from concurrent import futures
-from docs import butler_agent_pb2
-from docs import butler_agent_pb2_grpc
-from butler.core.skill_manager import SkillManager
+
+import grpc
+
 from butler.core.algorithms import dras_manager
 from butler.core.discovery import ButlerServiceDiscovery
+from butler.core.skill_manager import SkillManager
+from docs import butler_agent_pb2, butler_agent_pb2_grpc
 
 logger = logging.getLogger("ButlerAgent")
+
 
 class ButlerAgentServicer(butler_agent_pb2_grpc.ButlerAgentServicer):
     def __init__(self, skill_manager: SkillManager):
@@ -21,22 +23,17 @@ class ButlerAgentServicer(butler_agent_pb2_grpc.ButlerAgentServicer):
             payload = json.loads(request.payload_json)
             result = self.skill_manager.execute(request.skill_id, request.action, **payload)
             return butler_agent_pb2.TaskResponse(
-                success=True,
-                result_json=json.dumps(result, ensure_ascii=False)
+                success=True, result_json=json.dumps(result, ensure_ascii=False)
             )
         except Exception as e:
-            return butler_agent_pb2.TaskResponse(
-                success=False,
-                error=str(e)
-            )
+            return butler_agent_pb2.TaskResponse(success=False, error=str(e))
 
     def GetSystemStatus(self, request, context):
         stats = dras_manager.get_system_stats()
         return butler_agent_pb2.StatusResponse(
-            cpu_usage=stats["cpu"],
-            memory_usage=stats["memory"],
-            hostname=socket.gethostname()
+            cpu_usage=stats["cpu"], memory_usage=stats["memory"], hostname=socket.gethostname()
         )
+
 
 def serve_agent(port=50051):
     skill_manager = SkillManager()
@@ -46,7 +43,7 @@ def serve_agent(port=50051):
     butler_agent_pb2_grpc.add_ButlerAgentServicer_to_server(
         ButlerAgentServicer(skill_manager), server
     )
-    server.add_insecure_port(f'[::]:{port}')
+    server.add_insecure_port(f"[::]:{port}")
     server.start()
 
     # 注册 mDNS 服务
@@ -59,6 +56,7 @@ def serve_agent(port=50051):
     except KeyboardInterrupt:
         discovery.close()
         server.stop(0)
+
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)

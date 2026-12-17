@@ -8,14 +8,16 @@ try:
 except ImportError:
     np = None
 import hashlib
-from typing import Any, Optional
+from typing import Any
 
 from package.core_utils.config_loader import config_loader
 from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger(__name__)
 
-DEEPSEEK_API_URL = config_loader.get("api.deepseek.endpoint", "https://api.deepseek.com/v1") + "/embeddings"
+DEEPSEEK_API_URL = (
+    config_loader.get("api.deepseek.endpoint", "https://api.deepseek.com/v1") + "/embeddings"
+)
 EMBEDDING_MODEL = "deepseek-coder"
 
 
@@ -24,7 +26,7 @@ class ListWithToList(list):
         return self
 
 
-def get_embedding(text: str, api_key: str = None, offline: bool = False) -> Optional[Any]:
+def get_embedding(text: str, api_key: str = None, offline: bool = False) -> Any | None:
     """
     获取向量嵌入。支持在线 (DeepSeek) 和离线 (简单哈希 fallback) 模式。
     """
@@ -32,7 +34,10 @@ def get_embedding(text: str, api_key: str = None, offline: bool = False) -> Opti
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
         try:
             response = requests.post(
-                DEEPSEEK_API_URL, headers=headers, json={"input": text, "model": EMBEDDING_MODEL}, timeout=10
+                DEEPSEEK_API_URL,
+                headers=headers,
+                json={"input": text, "model": EMBEDDING_MODEL},
+                timeout=10,
             )
             response.raise_for_status()
             embedding_data = response.json()["data"][0]["embedding"]

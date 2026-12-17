@@ -1,11 +1,13 @@
 """Butler Code Formatter Skill - JSON/YAML/XML format, minify, validate, convert."""
+
 import json
 import re
-from typing import Any, Dict, Optional
+from typing import Any
 
 # 尝试导入 PyYAML
 try:
     import yaml
+
     _HAS_YAML = True
 except ImportError:
     _HAS_YAML = False
@@ -68,7 +70,7 @@ def minify_json(text: str) -> str:
     return json.dumps(data, separators=(",", ":"), ensure_ascii=False)
 
 
-def validate_json(text: str) -> Dict:
+def validate_json(text: str) -> dict:
     """校验 JSON。"""
     try:
         json.loads(text)
@@ -98,7 +100,7 @@ def minify_xml(text: str) -> str:
     return re.sub(r">\s+<", "><", dom.toxml())
 
 
-def validate_xml(text: str) -> Dict:
+def validate_xml(text: str) -> dict:
     """校验 XML。"""
     try:
         ET.fromstring(text)
@@ -126,7 +128,7 @@ def minify_yaml(text: str) -> str:
     return yaml.dump(data, default_flow_style=True, allow_unicode=True)
 
 
-def validate_yaml(text: str) -> Dict:
+def validate_yaml(text: str) -> dict:
     """校验 YAML。"""
     if not _HAS_YAML:
         return {"valid": False, "message": "PyYAML 未安装。"}

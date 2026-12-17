@@ -1,10 +1,11 @@
-import re
 import logging
-from typing import Dict, List, Optional
+import re
+
 from butler.core.algorithms import text_cosine_similarity
 from butler.core.skill_manager import SkillManager
 
 logger = logging.getLogger("HybridRouter")
+
 
 class HybridRouter:
     """
@@ -12,9 +13,10 @@ class HybridRouter:
     Stage 1: Static Matcher (Regex/Exact) - O(1) or O(N_regex)
     Stage 2: Semantic Matcher (TF-IDF + Cosine Similarity) - Lightweight & Zero-dependency
     """
+
     def __init__(self, skill_manager: SkillManager):
         self.skill_manager = skill_manager
-        self.static_routes: Dict[str, str] = {} # regex -> skill_id
+        self.static_routes: dict[str, str] = {}  # regex -> skill_id
         self.update_routes()
 
     def update_routes(self):
@@ -28,12 +30,12 @@ class HybridRouter:
             for trigger in triggers:
                 # Compile simple regex for static matching
                 try:
-                    pattern = re.compile(f"^{trigger}$", re.IGNORECASE)
+                    re.compile(f"^{trigger}$", re.IGNORECASE)
                     self.static_routes[trigger] = s_id
                 except re.error:
                     continue
 
-    def route(self, text: str, threshold: float = 0.75) -> Optional[str]:
+    def route(self, text: str, threshold: float = 0.75) -> str | None:
         text = text.strip()
         if not text:
             return None
@@ -54,7 +56,11 @@ class HybridRouter:
             content_to_match = [
                 meta.get("name", ""),
                 meta.get("description", ""),
-                " ".join(meta.get("triggers", []) if isinstance(meta.get("triggers", []), list) else [meta.get("triggers", "")])
+                " ".join(
+                    meta.get("triggers", [])
+                    if isinstance(meta.get("triggers", []), list)
+                    else [meta.get("triggers", "")]
+                ),
             ]
             combined_content = " ".join(content_to_match).lower()
 
@@ -64,11 +70,14 @@ class HybridRouter:
                 best_skill = s_id
 
         if max_similarity >= threshold:
-            logger.info(f"Stage 2 Match (Semantic): '{text}' -> {best_skill} (Score: {max_similarity:.2f})")
+            logger.info(
+                f"Stage 2 Match (Semantic): '{text}' -> {best_skill} (Score: {max_similarity:.2f})"
+            )
             return best_skill
 
         logger.info(f"No match found for '{text}'. Best score: {max_similarity:.2f}")
         return None
+
 
 # Singleton instance placeholder (usually initialized in Butler app)
 router = None

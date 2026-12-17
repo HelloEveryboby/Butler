@@ -1,6 +1,8 @@
-from playwright.sync_api import sync_playwright
 import os
 import time
+
+from playwright.sync_api import sync_playwright
+
 
 def run_verification():
     screenshot_dir = "assets/ui_screenshots"
@@ -12,7 +14,7 @@ def run_verification():
         file_path = f"file://{current_dir}/frontend/view/index.html"
 
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page(viewport={'width': 1280, 'height': 800})
+        page = browser.new_page(viewport={"width": 1280, "height": 800})
 
         print(f"Opening {file_path}")
         page.goto(file_path)
@@ -49,6 +51,7 @@ def run_verification():
         print("Captured ui_settings.png")
 
         browser.close()
+
 
 if __name__ == "__main__":
     run_verification()

@@ -26,8 +26,9 @@ import math
 import random
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 from .discovery_tree import DiscoveryForest
 from .grid import GridPlanningContext
@@ -41,19 +42,21 @@ class PolicyEvaluation:
 
     policy: ExplorationPolicy
     mean_value: float
-    per_tree: List[ReplayResult] = field(default_factory=list)
+    per_tree: list[ReplayResult] = field(default_factory=list)
     mean_pareto: float = 0.0
     mean_attainment_auc: float = 0.0
     mean_parallel_penalty: float = 0.0
     selection_score: float = 0.0
-    beta: Optional[float] = None
+    beta: float | None = None
 
     def feedback_text(self) -> str:
-        head = (f"== 策略 {self.policy.name} 参数={self.policy.get_params()} "
-                f"beta={self.beta} 平均回放分 V={self.mean_value:.4f} "
-                f"Pareto={self.mean_pareto:.4f} "
-                f"AUC={self.mean_attainment_auc:.3f} "
-                f"并行惩罚={self.mean_parallel_penalty:.3f} ==")
+        head = (
+            f"== 策略 {self.policy.name} 参数={self.policy.get_params()} "
+            f"beta={self.beta} 平均回放分 V={self.mean_value:.4f} "
+            f"Pareto={self.mean_pareto:.4f} "
+            f"AUC={self.mean_attainment_auc:.3f} "
+            f"并行惩罚={self.mean_parallel_penalty:.3f} =="
+        )
         return "\n".join([head] + [r.feedback_text() for r in self.per_tree])
 
 
@@ -65,7 +68,7 @@ class BetaSweepPoint:
     mean_parallel_penalty: float
     mean_attainment_auc: float
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "beta": round(self.beta, 3),
             "value": round(self.mean_value, 4),
@@ -77,10 +80,10 @@ class BetaSweepPoint:
 
 @dataclass
 class BetaSweep:
-    points: List[BetaSweepPoint]
+    points: list[BetaSweepPoint]
     best: PolicyEvaluation
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "best_beta": self.best.beta,
             "best_score": round(self.best.selection_score, 4),
@@ -92,19 +95,20 @@ class BetaSweep:
 class DreamReport:
     """一次做梦（离线策略改进）的结果报告。"""
 
-    evaluations: List[PolicyEvaluation]
+    evaluations: list[PolicyEvaluation]
     best_policy: ExplorationPolicy
     best_value: float
-    baseline_value: float          # 当前策略 π_t 的平均回放分
-    improved: bool                 # 是否优于当前策略（严格提升）
+    baseline_value: float  # 当前策略 π_t 的平均回放分
+    improved: bool  # 是否优于当前策略（严格提升）
     trees_used: int
     revisions_made: int
     objective: str = "value"
-    beta_sweep: Optional[BetaSweep] = None
+    beta_sweep: BetaSweep | None = None
 
-    def summary(self) -> Dict[str, Any]:
-        best = max(self.evaluations,
-                   key=lambda ev: ev.selection_score) if self.evaluations else None
+    def summary(self) -> dict[str, Any]:
+        best = (
+            max(self.evaluations, key=lambda ev: ev.selection_score) if self.evaluations else None
+        )
         out = {
             "trees_used": self.trees_used,
             "revisions_made": self.revisions_made,
@@ -125,8 +129,9 @@ class PolicyDeveloper(ABC):
     """policy-development agent：依据回放反馈修订策略。"""
 
     @abstractmethod
-    def revise(self, current: ExplorationPolicy,
-               feedback: str, revision_idx: int) -> ExplorationPolicy:
+    def revise(
+        self, current: ExplorationPolicy, feedback: str, revision_idx: int
+    ) -> ExplorationPolicy:
         """返回一个修订后的策略版本（不得修改原策略对象）。"""
 
 
@@ -142,11 +147,12 @@ class ParametricDeveloper(PolicyDeveloper):
         self.step_scale = step_scale
         self._rng = random.Random(seed)
 
-    def revise(self, current: ExplorationPolicy,
-               feedback: str, revision_idx: int) -> ExplorationPolicy:
+    def revise(
+        self, current: ExplorationPolicy, feedback: str, revision_idx: int
+    ) -> ExplorationPolicy:
         new = current.clone()
         params = new.get_params()
-        proposals: Dict[str, Any] = {}
+        proposals: dict[str, Any] = {}
         for key, val in params.items():
             if key == "seed" or not isinstance(val, (int, float)):
                 continue
@@ -178,13 +184,13 @@ class LLMDeveloper(PolicyDeveloper):
     （或任意 LLM 调用）；解析失败自动回退为参数扰动（ParametricDeveloper）。
     """
 
-    def __init__(self, ask_llm: Callable[[str], str],
-                 fallback: Optional[PolicyDeveloper] = None):
+    def __init__(self, ask_llm: Callable[[str], str], fallback: PolicyDeveloper | None = None):
         self.ask_llm = ask_llm
         self.fallback = fallback or ParametricDeveloper(seed=42)
 
-    def revise(self, current: ExplorationPolicy,
-               feedback: str, revision_idx: int) -> ExplorationPolicy:
+    def revise(
+        self, current: ExplorationPolicy, feedback: str, revision_idx: int
+    ) -> ExplorationPolicy:
         prompt = (
             "你是 Dream 的策略开发 agent（policy-development agent）。\n"
             "下面是一个探索策略在历史发现树上的回放轨迹与得分。\n"
@@ -215,14 +221,20 @@ class LLMDeveloper(PolicyDeveloper):
 class Dreamer:
     """做梦阶段编排：M 版评估 → 修订 → argmax 选择（含当前策略，单调不退化）。"""
 
-    def __init__(self, forest: DiscoveryForest,
-                 W: int = 4, K2: int = 10, M: int = 3,
-                 beta1: float = 0.1, beta2: float = 0.1,
-                 developer: Optional[PolicyDeveloper] = None,
-                 betas: Optional[List[float]] = None,
-                 lambda_parallel: float = 0.1,
-                 objective: str = "value",
-                 K1: int = 10):
+    def __init__(
+        self,
+        forest: DiscoveryForest,
+        W: int = 4,
+        K2: int = 10,
+        M: int = 3,
+        beta1: float = 0.1,
+        beta2: float = 0.1,
+        developer: PolicyDeveloper | None = None,
+        betas: list[float] | None = None,
+        lambda_parallel: float = 0.1,
+        objective: str = "value",
+        K1: int = 10,
+    ):
         if M < 1:
             raise ValueError("M 至少为 1（必须评估当前策略）")
         if objective not in ("value", "pareto"):
@@ -255,10 +267,15 @@ class Dreamer:
                 stalled += 1
         fallback_branch = max(1, min(self.W, self.K1))
         return GridPlanningContext(
-            history=[{"tree_id": t.tree_id,
-                      "attempts": t.non_root_count(),
-                      "best_score": t.best_score(),
-                      "grid": dict(t.grid)} for t in self.forest.trees],
+            history=[
+                {
+                    "tree_id": t.tree_id,
+                    "attempts": t.non_root_count(),
+                    "best_score": t.best_score(),
+                    "grid": dict(t.grid),
+                }
+                for t in self.forest.trees
+            ],
             fallback_branch_count=fallback_branch,
             fallback_refine_count=max(0, math.ceil(self.K1 / fallback_branch) - 1),
             hard_max_branch_count=max(1, self.W),
@@ -272,11 +289,9 @@ class Dreamer:
     # ── 评估 ──
 
     def _score(self, evaluation: PolicyEvaluation) -> float:
-        return (evaluation.mean_pareto if self.objective == "pareto"
-                else evaluation.mean_value)
+        return evaluation.mean_pareto if self.objective == "pareto" else evaluation.mean_value
 
-    def evaluate(self, policy: ExplorationPolicy,
-                 beta: Optional[float] = None) -> PolicyEvaluation:
+    def evaluate(self, policy: ExplorationPolicy, beta: float | None = None) -> PolicyEvaluation:
         """在固定历史上评估一个策略版本（每棵树都从根回放）。"""
         candidate = policy.clone()
         if beta is not None and hasattr(candidate, "beta"):
@@ -285,9 +300,15 @@ class Dreamer:
         candidate.apply_plan(plan)
 
         results = [
-            replay_policy(candidate, tree, self.W, self.K2,
-                          self.beta1, self.beta2,
-                          lambda_parallel=self.lambda_parallel)
+            replay_policy(
+                candidate,
+                tree,
+                self.W,
+                self.K2,
+                self.beta1,
+                self.beta2,
+                lambda_parallel=self.lambda_parallel,
+            )
             for tree in self.forest.trees
         ]
         n = len(results) or 1
@@ -307,13 +328,16 @@ class Dreamer:
         """在固定 beta 网格上扫描（附录 B.2），返回最优 beta 与完整前沿。"""
         betas = self.betas or [float(getattr(policy, "beta", 0.6))]
         evaluations = [self.evaluate(policy, beta) for beta in betas]
-        points = [BetaSweepPoint(
-            beta=ev.beta if ev.beta is not None else float("nan"),
-            mean_value=ev.mean_value,
-            mean_pareto=ev.mean_pareto,
-            mean_parallel_penalty=ev.mean_parallel_penalty,
-            mean_attainment_auc=ev.mean_attainment_auc,
-        ) for ev in evaluations]
+        points = [
+            BetaSweepPoint(
+                beta=ev.beta if ev.beta is not None else float("nan"),
+                mean_value=ev.mean_value,
+                mean_pareto=ev.mean_pareto,
+                mean_parallel_penalty=ev.mean_parallel_penalty,
+                mean_attainment_auc=ev.mean_attainment_auc,
+            )
+            for ev in evaluations
+        ]
         best = max(evaluations, key=lambda ev: ev.selection_score)
         return BetaSweep(points=points, best=best)
 
@@ -330,7 +354,7 @@ class Dreamer:
             raise RuntimeError("发现历史为空，无可回放的世界")
 
         eval0 = self._evaluate_version(current)
-        evaluations: List[PolicyEvaluation] = [eval0]
+        evaluations: list[PolicyEvaluation] = [eval0]
         feedback = eval0.feedback_text()
 
         base = current

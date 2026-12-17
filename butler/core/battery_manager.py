@@ -1,14 +1,17 @@
 import psutil
-from package.core_utils.log_manager import LogManager
+
 from butler.resource_manager import PerformanceMode
+from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger("battery_manager")
+
 
 class BatteryManager:
     """
     Butler 电池管理器 (Battery Manager)
     监控系统电池状态，为低功耗运行提供决策支持。
     """
+
     def __init__(self, low_battery_threshold=20):
         self.low_battery_threshold = low_battery_threshold
         # 在运行时由 app 注入 resource_manager
@@ -24,7 +27,8 @@ class BatteryManager:
             if battery:
                 return battery.percent, battery.power_plugged
         except Exception as e:
-            logger.error(f"无法获取电池状态: {e}")
+            # 台式机/容器里没有电池是常态，不要当错误刷屏
+            logger.debug("读取电池状态失败（按已供电处理）: %s", e)
 
         return 100, True
 
@@ -39,10 +43,7 @@ class BatteryManager:
 
         # 默认模式 (ECO) 或 NORMAL 下的节流逻辑
         percent, plugged = self.get_status()
-        if not plugged and percent <= self.low_battery_threshold:
-            return True
-
-        return False
+        return bool(not plugged and percent <= self.low_battery_threshold)
 
     def can_run_background_task(self):
         """
@@ -57,8 +58,10 @@ class BatteryManager:
 
         # ECO 模式：必须插电或电量 > 80% 且不是深夜
         if self.res_mgr and self.res_mgr.get_mode() == PerformanceMode.ECO:
-            if plugged: return True
+            if plugged:
+                return True
             import time
+
             hour = time.localtime().tm_hour
             # 只有在非深度休眠时间 (8:00 - 23:00) 且高电量时才运行
             return percent > 80 and (8 <= hour <= 23)
@@ -89,5 +92,6 @@ class BatteryManager:
             return base_multiplier * 2.0
 
         return base_multiplier
+
 
 battery_manager = BatteryManager()

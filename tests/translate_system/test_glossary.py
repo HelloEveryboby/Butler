@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import pytest
-
 from package.document.translate_system.glossary import Glossary, apply_glossary
 
-
 # ---------- 与前端 glossary.test.ts 逐条对齐 ----------
+
 
 def test_empty_glossary_or_text():
     """空术语表 / 空文本原样返回。"""
@@ -54,17 +52,16 @@ def test_regex_metachar_literal():
 def test_case_insensitive():
     """大小写不敏感，替换值保持术语表写死的大小写。"""
     g = [("OpenAI", "开放人工智能")]
-    assert apply_glossary(
-        "openai and OPENAI and OpenAI", g
-    ) == "开放人工智能 and 开放人工智能 and 开放人工智能"
+    assert (
+        apply_glossary("openai and OPENAI and OpenAI", g)
+        == "开放人工智能 and 开放人工智能 and 开放人工智能"
+    )
 
 
 def test_multiple_terms():
     """多条术语同时生效。"""
     g = [("machine learning", "机器学习"), ("neural network", "神经网络")]
-    assert apply_glossary(
-        "machine learning uses neural network", g
-    ) == "机器学习 uses 神经网络"
+    assert apply_glossary("machine learning uses neural network", g) == "机器学习 uses 神经网络"
 
 
 def test_no_chained_replacement():
@@ -74,6 +71,7 @@ def test_no_chained_replacement():
 
 
 # ---------- Glossary 类 ----------
+
 
 def test_glossary_class_apply_and_persist(tmp_path):
     gl_file = tmp_path / "glossary.json"

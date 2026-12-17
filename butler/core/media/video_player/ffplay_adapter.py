@@ -43,18 +43,12 @@ class FfplayAdapter(PlayerAdapter):
 
     def is_available(self) -> bool:
         try:
-            result = subprocess.run(
-                ["ffplay", "-version"],
-                capture_output=True, timeout=5
-            )
+            result = subprocess.run(["ffplay", "-version"], capture_output=True, timeout=5)
             return result.returncode == 0
         except Exception:
             # 尝试 ffplay.exe (Windows)
             try:
-                result = subprocess.run(
-                    ["ffplay.exe", "-version"],
-                    capture_output=True, timeout=5
-                )
+                result = subprocess.run(["ffplay.exe", "-version"], capture_output=True, timeout=5)
                 return result.returncode == 0
             except Exception:
                 return False

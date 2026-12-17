@@ -31,8 +31,8 @@ _WORD = re.compile(r"[A-Za-z0-9']+")
 
 @dataclass
 class RateReading:
-    value: float          # 每分钟字数或词数
-    unit: str             # "cpm" 中文 | "wpm" 英文
+    value: float  # 每分钟字数或词数
+    unit: str  # "cpm" 中文 | "wpm" 英文
     chars: int
     words: int
     duration_s: float

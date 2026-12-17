@@ -48,9 +48,19 @@ class VirusTotalClient(ExternalAPIClient):
                     "reputation": attrs.get("reputation", 0),
                 }
             elif resp.status_code == 404:
-                result = {"source": "virustotal", "available": True, "score": 0.0, "is_malicious": False, "note": "Not found in VT database"}
+                result = {
+                    "source": "virustotal",
+                    "available": True,
+                    "score": 0.0,
+                    "is_malicious": False,
+                    "note": "Not found in VT database",
+                }
             else:
-                result = {"source": "virustotal", "available": True, "error": f"HTTP {resp.status_code}"}
+                result = {
+                    "source": "virustotal",
+                    "available": True,
+                    "error": f"HTTP {resp.status_code}",
+                }
 
         except Exception as e:
             result = {"source": "virustotal", "available": True, "error": str(e)}
@@ -61,6 +71,7 @@ class VirusTotalClient(ExternalAPIClient):
     @staticmethod
     def _is_ip(target: str) -> bool:
         import re
+
         return bool(re.match(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$", target))
 
     @staticmethod

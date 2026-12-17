@@ -40,6 +40,7 @@ class VlcAdapter(PlayerAdapter):
     def is_available(self) -> bool:
         try:
             import vlc
+
             self._vlc_module = vlc
             instance = vlc.Instance("--no-video-title-show")
             player = instance.media_player_new()
@@ -53,6 +54,7 @@ class VlcAdapter(PlayerAdapter):
     def initialize(self, config: dict) -> None:
         if self._vlc_module is None:
             import vlc
+
             self._vlc_module = vlc
 
         vlc_config = config.get("player", {}).get("vlc", {})
@@ -73,16 +75,15 @@ class VlcAdapter(PlayerAdapter):
         # 绑定事件
         event_manager = self._player.event_manager()
         event_manager.event_attach(
-            self._vlc_module.EventType.MediaPlayerEndReached,
-            self._on_end_reached
+            self._vlc_module.EventType.MediaPlayerEndReached, self._on_end_reached
         )
         event_manager.event_attach(
             self._vlc_module.EventType.MediaPlayerPlaying,
-            lambda _: self._set_state(PlayerState.PLAYING)
+            lambda _: self._set_state(PlayerState.PLAYING),
         )
         event_manager.event_attach(
             self._vlc_module.EventType.MediaPlayerPaused,
-            lambda _: self._set_state(PlayerState.PAUSED)
+            lambda _: self._set_state(PlayerState.PAUSED),
         )
 
         logger.info("VLC 播放器初始化成功")
@@ -185,14 +186,18 @@ class VlcAdapter(PlayerAdapter):
             desc = self._player.audio_get_track_description()
             if desc:
                 for t in desc:
-                    tracks.append(AudioTrack(
-                        index=t[0],
-                        language="",
-                        title=t[1].decode("utf-8", errors="replace") if isinstance(t[1], bytes) else str(t[1]),
-                        codec="",
-                        channels=0,
-                        default=(t[0] == -1),
-                    ))
+                    tracks.append(
+                        AudioTrack(
+                            index=t[0],
+                            language="",
+                            title=t[1].decode("utf-8", errors="replace")
+                            if isinstance(t[1], bytes)
+                            else str(t[1]),
+                            codec="",
+                            channels=0,
+                            default=(t[0] == -1),
+                        )
+                    )
         except Exception as e:
             logger.error(f"VLC 获取音轨失败: {e}")
         return tracks
@@ -211,14 +216,18 @@ class VlcAdapter(PlayerAdapter):
             desc = self._player.video_get_spu_description()
             if desc:
                 for t in desc:
-                    tracks.append(SubtitleTrack(
-                        index=t[0],
-                        language="",
-                        title=t[1].decode("utf-8", errors="replace") if isinstance(t[1], bytes) else str(t[1]),
-                        codec="",
-                        is_external=False,
-                        default=(t[0] == -1),
-                    ))
+                    tracks.append(
+                        SubtitleTrack(
+                            index=t[0],
+                            language="",
+                            title=t[1].decode("utf-8", errors="replace")
+                            if isinstance(t[1], bytes)
+                            else str(t[1]),
+                            codec="",
+                            is_external=False,
+                            default=(t[0] == -1),
+                        )
+                    )
         except Exception as e:
             logger.error(f"VLC 获取字幕轨道失败: {e}")
         return tracks

@@ -1,11 +1,12 @@
-import os
-import subprocess
+import base64
+import datetime
 import json
 import logging
-import datetime
-import base64
+import os
+import subprocess
 
 logger = logging.getLogger("SecUtils")
+
 
 class SecUtils:
     @staticmethod
@@ -13,7 +14,7 @@ class SecUtils:
         """Check if tool exists in PATH."""
         try:
             # Use 'which' on Linux/macOS and 'where' on Windows
-            cmd = ["where"] if os.name == 'nt' else ["which"]
+            cmd = ["where"] if os.name == "nt" else ["which"]
             cmd.append(tool_name)
             subprocess.run(cmd, check=True, capture_output=True)
             return True
@@ -29,7 +30,7 @@ class SecUtils:
             "HTTP_PROXY": proxy_url,
             "HTTPS_PROXY": proxy_url,
             "http_proxy": proxy_url,
-            "https_proxy": proxy_url
+            "https_proxy": proxy_url,
         }
 
     @staticmethod
@@ -47,13 +48,13 @@ class SecUtils:
                 capture_output=True,
                 text=True,
                 timeout=timeout,
-                shell=False # Avoid shell injection
+                shell=False,  # Avoid shell injection
             )
             return {
                 "success": result.returncode == 0,
                 "stdout": result.stdout,
                 "stderr": result.stderr,
-                "returncode": result.returncode
+                "returncode": result.returncode,
             }
         except subprocess.TimeoutExpired:
             return {"success": False, "error": "Command timed out"}
@@ -65,8 +66,8 @@ class SecUtils:
         """Helper to decode JWT base64 parts."""
         try:
             # Add padding if needed
-            padding = '=' * (4 - len(part) % 4)
-            return base64.b64decode(part + padding).decode('utf-8')
+            padding = "=" * (4 - len(part) % 4)
+            return base64.b64decode(part + padding).decode("utf-8")
         except Exception:
             return part
 
@@ -82,7 +83,7 @@ class SecUtils:
             report += f"### {finding['name']}\n"
             report += f"- **Severity**: {finding['severity']}\n"
             report += f"- **Description**: {finding['description']}\n"
-            if finding.get('evidence'):
+            if finding.get("evidence"):
                 report += f"- **Evidence**: `{finding['evidence']}`\n"
             report += "\n"
 

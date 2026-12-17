@@ -1,6 +1,5 @@
 """外部 API 客户端基类"""
 
-import asyncio
 import time
 from abc import ABC, abstractmethod
 

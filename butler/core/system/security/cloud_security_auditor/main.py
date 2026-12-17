@@ -7,7 +7,8 @@ from butler.core.sec_utils import SecUtils
 def handle_request(action, **kwargs):
     if action == "scan_image":
         image = kwargs.get("image")
-        if not image: return "Error: Image name required."
+        if not image:
+            return "Error: Image name required."
         if SecUtils.check_dependency("trivy"):
             cmd = ["trivy", "image", "--severity", "HIGH,CRITICAL", image]
             return SecUtils.run_safe_command(cmd)
@@ -20,6 +21,7 @@ def handle_request(action, **kwargs):
         return "Trivy not installed."
 
     return f"Action {action} not supported."
+
 
 if __name__ == "__main__":
     line = sys.stdin.readline()

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """生成技能目录 skills/CATALOG.md（供 butler skills 与文档站使用）。
 
 用法:
@@ -10,6 +9,7 @@
     1. SKILL.md 的 YAML front-matter 中的 name / description / tags 优先；
     2. 缺失时降级：首个 `# 标题` 作为名称，首个正文段落作为描述。
 """
+
 import argparse
 import re
 import sys
@@ -35,6 +35,7 @@ def parse_skill_md(path: Path) -> dict:
         if len(parts) >= 3:
             try:
                 import yaml
+
                 fm = yaml.safe_load(parts[1]) or {}
             except Exception:
                 # 降级：key: value 逐行解析
@@ -56,18 +57,18 @@ def parse_skill_md(path: Path) -> dict:
 
     # 2) 降级：首个标题 + 首个段落
     if not info["description"]:
-        lines = [l.strip() for l in body.splitlines()]
-        heading = next((l.lstrip("# ").strip() for l in lines if l.startswith("#")), "")
+        lines = [line.strip() for line in body.splitlines()]
+        heading = next((line.lstrip("# ").strip() for line in lines if line.startswith("#")), "")
         if heading and not fm.get("name"):
             info["name"] = heading
         para = []
-        for l in lines:
-            if l.startswith("#") or l.startswith("```") or l.startswith("|"):
+        for line in lines:
+            if line.startswith("#") or line.startswith("```") or line.startswith("|"):
                 if para:
                     break
                 continue
-            if l:
-                para.append(l)
+            if line.strip():
+                para.append(line)
             elif para:
                 break
         info["description"] = " ".join(para)[:120]

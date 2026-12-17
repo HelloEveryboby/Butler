@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Optional, List
+
 
 class BaseAudio(ABC):
     @abstractmethod
@@ -17,6 +17,7 @@ class BaseAudio(ABC):
         """Set volume (0-100)."""
         pass
 
+
 class BaseDisplay(ABC):
     @abstractmethod
     def show_text(self, text: str, clear: bool = False):
@@ -27,6 +28,7 @@ class BaseDisplay(ABC):
     def clear(self):
         """Clear display."""
         pass
+
 
 class BaseHAL(ABC):
     @property

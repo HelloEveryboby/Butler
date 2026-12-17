@@ -26,6 +26,7 @@ ARIA2_SESSION = ARIA2_DIR / "aria2.session"
 DEFAULT_RPC_PORT = 6800
 DEFAULT_RPC_SECRET = "butler_download"
 
+
 # ---------- 平台检测 ----------
 def get_platform_info() -> tuple[str, str]:
     system = platform.system().lower()
@@ -178,7 +179,9 @@ def start_aria2(
     try:
         proc = subprocess.Popen(
             [str(ARIA2_BINARY), f"--conf-path={ARIA2_CONF}"],
-            stdout=log_file, stderr=log_file, stdin=subprocess.DEVNULL,
+            stdout=log_file,
+            stderr=log_file,
+            stdin=subprocess.DEVNULL,
         )
         ARIA2_PID_FILE.write_text(str(proc.pid))
         time.sleep(2)

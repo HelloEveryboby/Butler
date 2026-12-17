@@ -1,5 +1,7 @@
 import os
+
 from playwright.sync_api import sync_playwright
+
 
 def run_cuj(page):
     current_dir = os.getcwd()
@@ -52,6 +54,7 @@ def run_cuj(page):
 
     print("Verification CUJ Completed Successfully!")
 
+
 if __name__ == "__main__":
     # Create verification directories
     os.makedirs("/home/jules/verification/videos", exist_ok=True)
@@ -62,7 +65,7 @@ if __name__ == "__main__":
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
             viewport={"width": 1440, "height": 900},
-            record_video_dir="/home/jules/verification/videos"
+            record_video_dir="/home/jules/verification/videos",
         )
         page = context.new_page()
         try:

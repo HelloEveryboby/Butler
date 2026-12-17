@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """planner — 规划器与反思器（会规划、会反思的 Agent 核心组件）。
 
 把 Butler 的 Agent 从「反应式 ReAct」升级为「深思式 Plan-Execute-Reflect」：
@@ -28,8 +27,9 @@ from __future__ import annotations
 import json
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 logger = logging.getLogger("AgentPlanner")
 
@@ -43,10 +43,32 @@ LLMCall = Callable[..., dict[str, Any]]
 
 # 触发规划的「复杂/多步」信号
 _COMPLEX_HINTS = (
-    "然后", "并且", "同时", "接着", "之后", "步骤", "流程",
-    "实现", "开发", "部署", "搭建", "重构", "优化", "分析", "排查",
-    "帮我做", "帮我写", "帮我实现", "帮我创建", "创建一个", "生成一个",
-    "迁移", "升级", "整合", "集成", "设计",
+    "然后",
+    "并且",
+    "同时",
+    "接着",
+    "之后",
+    "步骤",
+    "流程",
+    "实现",
+    "开发",
+    "部署",
+    "搭建",
+    "重构",
+    "优化",
+    "分析",
+    "排查",
+    "帮我做",
+    "帮我写",
+    "帮我实现",
+    "帮我创建",
+    "创建一个",
+    "生成一个",
+    "迁移",
+    "升级",
+    "整合",
+    "集成",
+    "设计",
 )
 
 
@@ -93,7 +115,7 @@ class Plan:
 class Reflection:
     """反思结果。"""
 
-    verdict: str = "continue"   # continue | revise | done
+    verdict: str = "continue"  # continue | revise | done
     critique: str = ""
     next_step: str = ""
     raw: str = ""
@@ -144,7 +166,7 @@ def _parse_json(content: str) -> dict[str, Any]:
 _PLANNER_PROMPT = (
     "你是任务规划器。把用户目标分解成清晰、可执行、有序的步骤。\n"
     "规则：步骤要具体、不重叠、可独立验证；不要输出多余解释。\n"
-    "只返回 JSON，格式：{\"steps\": [\"步骤1\", \"步骤2\", ...]}"
+    '只返回 JSON，格式：{"steps": ["步骤1", "步骤2", ...]}'
 )
 
 
@@ -183,8 +205,8 @@ _REFLECTOR_PROMPT = (
     "你是任务反思器。根据目标、计划与最近的执行记录，评估进展是否达成目标。\n"
     "verdict 三选一：continue=继续执行下一步；revise=当前方向有误，需要修正；"
     "done=任务已完成，无需再执行。\n"
-    "只返回 JSON，格式：{\"verdict\": \"continue|revise|done\", "
-    "\"critique\": \"一句话评价\", \"next_step\": \"下一步做什么\"}"
+    '只返回 JSON，格式：{"verdict": "continue|revise|done", '
+    '"critique": "一句话评价", "next_step": "下一步做什么"}'
 )
 
 
@@ -204,8 +226,7 @@ class Reflector:
                     {
                         "role": "user",
                         "content": (
-                            f"目标：{goal}\n计划：{plan_text}\n\n"
-                            f"最近的执行记录：\n{transcript}"
+                            f"目标：{goal}\n计划：{plan_text}\n\n最近的执行记录：\n{transcript}"
                         ),
                     },
                 ],

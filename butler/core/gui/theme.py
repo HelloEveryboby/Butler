@@ -1,5 +1,3 @@
-from typing import Dict, Any, Tuple
-
 class UIThemeManager:
     """
     Centralized theme manager for Butler's graphical interfaces.
@@ -8,39 +6,40 @@ class UIThemeManager:
     - Glassmorphism parameters: translucent background, fine-line borders, high blur (30px).
     - Clear light/dark color mappings.
     """
+
     # Apple Minimalism & Glassmorphism Design Tokens
-    ROUNDNESS_RADIUS = 12       # 12px rounded corners
-    BACKDROP_BLUR_PX = 30       # 30px backdrop blur
-    BORDER_WIDTH_PX = 1         # Fine borders
+    ROUNDNESS_RADIUS = 12  # 12px rounded corners
+    BACKDROP_BLUR_PX = 30  # 30px backdrop blur
+    BORDER_WIDTH_PX = 1  # Fine borders
     TRANSITION_EASING = "--apple-easing"
 
     # Color Palettes
     DARK_THEME = {
-        "background": "#1c1c1c",        # Deep rich black (with transparency in modern views)
-        "foreground": "#00ff00",        # Classic terminal/radar green
-        "input_bg": "#000000",          # Pure black background for input
-        "button_bg": "#333333",         # Muted charcoal buttons
-        "button_fg": "#ffffff",         # Clean white button text
-        "code_bg": "#000000",           # High contrast black code block bg
-        "menu_bg": "#121212",           # Slightly lighter black for menus
-        "menu_fg": "#00ff00",           # Green text on menu
-        "accent": "#2da44e",            # Positive green accent
+        "background": "#1c1c1c",  # Deep rich black (with transparency in modern views)
+        "foreground": "#00ff00",  # Classic terminal/radar green
+        "input_bg": "#000000",  # Pure black background for input
+        "button_bg": "#333333",  # Muted charcoal buttons
+        "button_fg": "#ffffff",  # Clean white button text
+        "code_bg": "#000000",  # High contrast black code block bg
+        "menu_bg": "#121212",  # Slightly lighter black for menus
+        "menu_fg": "#00ff00",  # Green text on menu
+        "accent": "#2da44e",  # Positive green accent
         "glass_border": "rgba(255, 255, 255, 0.08)",
-        "glass_bg": "rgba(28, 28, 28, 0.7)"
+        "glass_bg": "rgba(28, 28, 28, 0.7)",
     }
 
     LIGHT_THEME = {
-        "background": "#f6f8fa",        # Light clean background (GitHub style)
-        "foreground": "#24292f",        # Dark text
-        "input_bg": "#ffffff",          # Clean white input
-        "button_bg": "#eaeef2",         # Soft light gray buttons
-        "button_fg": "#24292f",         # Dark text for buttons
-        "code_bg": "#fcfdfd",           # Off-white for code
-        "menu_bg": "#ffffff",           # Pure white menu
+        "background": "#f6f8fa",  # Light clean background (GitHub style)
+        "foreground": "#24292f",  # Dark text
+        "input_bg": "#ffffff",  # Clean white input
+        "button_bg": "#eaeef2",  # Soft light gray buttons
+        "button_fg": "#24292f",  # Dark text for buttons
+        "code_bg": "#fcfdfd",  # Off-white for code
+        "menu_bg": "#ffffff",  # Pure white menu
         "menu_fg": "#24292f",
         "accent": "#2da44e",
         "glass_border": "rgba(0, 0, 0, 0.06)",
-        "glass_bg": "rgba(246, 248, 252, 0.75)"
+        "glass_bg": "rgba(246, 248, 252, 0.75)",
     }
 
     # Core typography definition
@@ -71,7 +70,7 @@ class UIThemeManager:
             "buttons": ("Arial", 11),
             "user_prompt": ("Consolas", 13, "bold"),
             "system_message": ("Consolas", 13, "italic"),
-        }
+        },
     }
 
     def __init__(self, mode: str = "dark"):
@@ -84,9 +83,9 @@ class UIThemeManager:
         else:
             self.colors = self.DARK_THEME
 
-    def get_colors(self) -> Dict[str, str]:
+    def get_colors(self) -> dict[str, str]:
         return self.colors
 
-    def get_font_style(self, size_mode: str, component_key: str) -> Tuple[str, int, str]:
+    def get_font_style(self, size_mode: str, component_key: str) -> tuple[str, int, str]:
         size_mode = size_mode.lower() if size_mode.lower() in self.FONT_CONFIGS else "medium"
         return self.FONT_CONFIGS[size_mode].get(component_key, ("Arial", 10))

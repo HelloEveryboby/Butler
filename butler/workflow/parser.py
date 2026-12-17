@@ -1,13 +1,15 @@
-# -*- coding: utf-8 -*-
+from typing import Any
+
 import yaml
-from typing import Dict, Any, List, Optional
+
 
 class WorkflowParser:
     """
     解析并验证轻量级 YAML 工作流定义文件。
     """
+
     @staticmethod
-    def parse_string(yaml_str: str) -> Dict[str, Any]:
+    def parse_string(yaml_str: str) -> dict[str, Any]:
         try:
             data = yaml.safe_load(yaml_str)
             if not isinstance(data, dict):
@@ -23,15 +25,11 @@ class WorkflowParser:
             if not isinstance(steps, list):
                 raise ValueError("工作流的 'steps' 字段必须是步骤数组列表。")
 
-            return {
-                "name": name,
-                "trigger": trigger,
-                "steps": steps
-            }
+            return {"name": name, "trigger": trigger, "steps": steps}
         except Exception as e:
-            raise ValueError(f"解析 YAML 工作流配置失败: {e}")
+            raise ValueError(f"解析 YAML 工作流配置失败: {e}") from e
 
     @classmethod
-    def parse_file(cls, file_path: str) -> Dict[str, Any]:
-        with open(file_path, "r", encoding="utf-8") as f:
+    def parse_file(cls, file_path: str) -> dict[str, Any]:
+        with open(file_path, encoding="utf-8") as f:
             return cls.parse_string(f.read())

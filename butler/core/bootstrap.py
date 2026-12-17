@@ -35,55 +35,37 @@ def build_container(app: Butler, config_loader, prompts: dict) -> AppContainer:
         "prompts": ServiceSpec(lambda c: prompts, singleton=True, lazy=False),
         "logger": ServiceSpec(lambda c: app.logger, singleton=True, lazy=False),
         "resource_manager": ServiceSpec(lambda c: app.resource_manager, singleton=True, lazy=False),
-
         # 记忆引擎
         "long_memory": ServiceSpec(lambda c: app.long_memory, singleton=True, lazy=False),
-
         # NLU
         "nlu_service": ServiceSpec(
             lambda c: _create_nlu_service(c, config_loader, prompts),
             singleton=True,
             lazy=False,
         ),
-
         # 语音服务
         "voice_service": ServiceSpec(lambda c: app.voice_service, singleton=True, lazy=False),
-
         # 技能管理
         "skill_manager": ServiceSpec(
             lambda c: _create_skill_manager(c), singleton=True, lazy=False
         ),
-
         # 本地 NLU
-        "local_nlu": ServiceSpec(
-            lambda c: _create_local_nlu(c), singleton=True, lazy=False
-        ),
-
+        "local_nlu": ServiceSpec(lambda c: _create_local_nlu(c), singleton=True, lazy=False),
         # 任务管理
-        "task_manager": ServiceSpec(
-            lambda c: _resolve_task_manager(), singleton=True, lazy=False
-        ),
-
+        "task_manager": ServiceSpec(lambda c: _resolve_task_manager(), singleton=True, lazy=False),
         # 消息总线
-        "message_bus": ServiceSpec(
-            lambda c: _resolve_message_bus(), singleton=True, lazy=False
-        ),
-
+        "message_bus": ServiceSpec(lambda c: _resolve_message_bus(), singleton=True, lazy=False),
         # 团队管理
         "team_manager": ServiceSpec(lambda c: app.team_manager, singleton=True, lazy=False),
-
         # 工作流引擎
         "workflow_engine": ServiceSpec(lambda c: app.workflow_engine, singleton=True, lazy=False),
-
         # KAIROS 套件
         "dream_engine": ServiceSpec(lambda c: app.dream_engine, singleton=True, lazy=False),
         "proactive_agent": ServiceSpec(lambda c: app.proactive_agent, singleton=True, lazy=False),
         "focus_mode": ServiceSpec(lambda c: app.focus_mode, singleton=True, lazy=False),
         "self_healing": ServiceSpec(lambda c: app.self_healing, singleton=True, lazy=False),
-
         # Runner Server
         "runner_server": ServiceSpec(lambda c: app.runner_server, singleton=True, lazy=False),
-
         # Secret Vault
         "secret_vault": ServiceSpec(lambda c: _resolve_secret_vault(), singleton=True, lazy=False),
     }

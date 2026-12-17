@@ -1,16 +1,17 @@
 import os
-import platform
 import shutil
 import subprocess
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
+from tkinter import filedialog, messagebox, ttk
+
 try:
     import winreg
 except ImportError:
     winreg = None
-from datetime import datetime
 import locale
 import threading
+from datetime import datetime
+
 
 class ProgramManager:
     def __init__(self, root):
@@ -19,7 +20,7 @@ class ProgramManager:
         self.root.geometry("900x650")
 
         # 设置中文显示
-        locale.setlocale(locale.LC_ALL, 'zh_CN')
+        locale.setlocale(locale.LC_ALL, "zh_CN")
 
         # 设置主题
         self.style = ttk.Style()
@@ -30,14 +31,16 @@ class ProgramManager:
         self.main_frame.pack(fill=tk.BOTH, expand=True)
 
         # 创建Treeview
-        self.tree = ttk.Treeview(self.main_frame,
-                                columns=("name", "size", "install_date"),
-                                show="headings")
+        self.tree = ttk.Treeview(
+            self.main_frame, columns=("name", "size", "install_date"), show="headings"
+        )
 
         # 定义列
         self.tree.heading("name", text="程序名称", command=lambda: self.sort_column("name", False))
         self.tree.heading("size", text="大小", command=lambda: self.sort_column("size", False))
-        self.tree.heading("install_date", text="安装时间", command=lambda: self.sort_column("install_date", False))
+        self.tree.heading(
+            "install_date", text="安装时间", command=lambda: self.sort_column("install_date", False)
+        )
 
         # 设置列宽
         self.tree.column("name", width=400)
@@ -60,13 +63,19 @@ class ProgramManager:
         self.control_frame = ttk.Frame(self.root, padding="10")
         self.control_frame.pack(fill=tk.X)
 
-        self.refresh_button = ttk.Button(self.control_frame, text="刷新列表", command=self.load_programs)
+        self.refresh_button = ttk.Button(
+            self.control_frame, text="刷新列表", command=self.load_programs
+        )
         self.refresh_button.pack(side=tk.LEFT, padx=5)
 
-        self.delete_button = ttk.Button(self.control_frame, text="删除文件夹中的所有文件", command=self.on_delete_files)
+        self.delete_button = ttk.Button(
+            self.control_frame, text="删除文件夹中的所有文件", command=self.on_delete_files
+        )
         self.delete_button.pack(side=tk.LEFT, padx=5)
 
-        self.uninstall_button = ttk.Button(self.control_frame, text="卸载选定的软件", command=self.on_uninstall)
+        self.uninstall_button = ttk.Button(
+            self.control_frame, text="卸载选定的软件", command=self.on_uninstall
+        )
         self.uninstall_button.pack(side=tk.LEFT, padx=5)
 
         # 搜索框
@@ -82,13 +91,17 @@ class ProgramManager:
 
         self.butler = None
 
-        self.voice_button = ttk.Button(self.butler_frame, text="语音控制", command=self.voice_control)
+        self.voice_button = ttk.Button(
+            self.butler_frame, text="语音控制", command=self.voice_control
+        )
         self.voice_button.pack(side=tk.LEFT, padx=5)
 
         self.command_entry = ttk.Entry(self.butler_frame, width=50)
         self.command_entry.pack(side=tk.LEFT, padx=5)
 
-        self.execute_button = ttk.Button(self.butler_frame, text="执行命令", command=self.execute_command)
+        self.execute_button = ttk.Button(
+            self.butler_frame, text="执行命令", command=self.execute_command
+        )
         self.execute_button.pack(side=tk.LEFT, padx=5)
 
         # 加载程序数据
@@ -99,24 +112,25 @@ class ProgramManager:
         try:
             if os.path.exists(path):
                 size = os.path.getsize(path)
-                for unit in ['B', 'KB', 'MB', 'GB']:
+                for unit in ["B", "KB", "MB", "GB"]:
                     if size < 1024:
                         return f"{size:.2f} {unit}"
                     size /= 1024
             return "未知"
-        except:
+        except Exception:
             return "未知"
 
     def get_install_date(self, key_path):
         """获取程序安装日期"""
         try:
-            key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key_path, 0,
-                                winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
+            key = winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE, key_path, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY
+            )
             install_date = winreg.QueryValueEx(key, "InstallDate")[0]
             winreg.CloseKey(key)
             date = datetime.strptime(str(install_date), "%Y%m%d")
             return date.strftime("%Y年%m月%d日")
-        except:
+        except Exception:
             return "未知"
 
     def load_programs(self):
@@ -133,13 +147,17 @@ class ProgramManager:
 
             keys = [
                 r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
-                r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"
+                r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
             ]
 
             for key_path in keys:
                 try:
-                    key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key_path, 0,
-                                        winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
+                    key = winreg.OpenKey(
+                        winreg.HKEY_LOCAL_MACHINE,
+                        key_path,
+                        0,
+                        winreg.KEY_READ | winreg.KEY_WOW64_64KEY,
+                    )
 
                     subkey_count = winreg.QueryInfoKey(key)[0]
 
@@ -147,9 +165,12 @@ class ProgramManager:
                         try:
                             subkey_name = winreg.EnumKey(key, i)
                             subkey_path = f"{key_path}\\{subkey_name}"
-                            subkey = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
-                                                  subkey_path, 0,
-                                                  winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
+                            subkey = winreg.OpenKey(
+                                winreg.HKEY_LOCAL_MACHINE,
+                                subkey_path,
+                                0,
+                                winreg.KEY_READ | winreg.KEY_WOW64_64KEY,
+                            )
 
                             try:
                                 program_name = winreg.QueryValueEx(subkey, "DisplayName")[0]
@@ -161,24 +182,30 @@ class ProgramManager:
 
                                 install_date = self.get_install_date(subkey_path)
 
-                                self.tree.insert("", tk.END, values=(program_name, size, install_date))
+                                self.tree.insert(
+                                    "", tk.END, values=(program_name, size, install_date)
+                                )
                                 program_count += 1
 
-                            except:
+                            except Exception:
                                 continue
 
                             winreg.CloseKey(subkey)
 
-                        except:
+                        except Exception:
                             continue
 
                     winreg.CloseKey(key)
 
-                except:
+                except Exception:
                     continue
 
-            self.root.after(0, lambda: self.status_bar.config(
-                text=f"共计 {program_count} 个程序占用空间 {total_size:.2f} GB"))
+            self.root.after(
+                0,
+                lambda: self.status_bar.config(
+                    text=f"共计 {program_count} 个程序占用空间 {total_size:.2f} GB"
+                ),
+            )
             self.root.after(0, lambda: self.refresh_button.config(state="normal"))
 
         threading.Thread(target=load).start()
@@ -197,7 +224,7 @@ class ProgramManager:
                             elif os.path.isdir(file_path):
                                 shutil.rmtree(file_path)
                         except Exception as e:
-                            print(f'Failed to delete {file_path}. Reason: {e}')
+                            print(f"Failed to delete {file_path}. Reason: {e}")
                     messagebox.showinfo("成功", f"{folder_path} 中的所有文件已删除。")
                 except Exception as e:
                     messagebox.showerror("错误", f"删除文件时发生错误: {str(e)}")
@@ -214,7 +241,18 @@ class ProgramManager:
                         # Harden the wmic call by using a list and avoiding shell=True.
                         # We also ensure the program_name doesn't contain single quotes that could break the query.
                         safe_program_name = program_name.replace("'", "")
-                        subprocess.run(["wmic", "product", "where", f"name='{safe_program_name}'", "call", "uninstall", "/nointeractive"], check=True)
+                        subprocess.run(
+                            [
+                                "wmic",
+                                "product",
+                                "where",
+                                f"name='{safe_program_name}'",
+                                "call",
+                                "uninstall",
+                                "/nointeractive",
+                            ],
+                            check=True,
+                        )
                         self.tree.delete(item)
                     except subprocess.CalledProcessError:
                         messagebox.showerror("错误", f"卸载 {program_name} 时发生错误")
@@ -223,21 +261,21 @@ class ProgramManager:
 
     def sort_column(self, col, reverse):
         """排序表格列"""
-        l = [(self.tree.set(k, col), k) for k in self.tree.get_children('')]
-        l.sort(reverse=reverse)
-        for index, (val, k) in enumerate(l):
-            self.tree.move(k, '', index)
+        rows = [(self.tree.set(k, col), k) for k in self.tree.get_children("")]
+        rows.sort(reverse=reverse)
+        for index, (_val, k) in enumerate(rows):
+            self.tree.move(k, "", index)
         self.tree.heading(col, command=lambda: self.sort_column(col, not reverse))
 
     def update_search(self, *args):
         """更新搜索结果"""
         search = self.search_var.get().lower()
         for item in self.tree.get_children():
-            if search in self.tree.item(item)['values'][0].lower():
-                self.tree.item(item, tags=('match',))
+            if search in self.tree.item(item)["values"][0].lower():
+                self.tree.item(item, tags=("match",))
             else:
-                self.tree.item(item, tags=('',))
-        self.tree.tag_configure('match', background='yellow')
+                self.tree.item(item, tags=("",))
+        self.tree.tag_configure("match", background="yellow")
 
     def voice_control(self):
         """启动语音控制"""
@@ -255,10 +293,12 @@ class ProgramManager:
         else:
             messagebox.showwarning("警告", "请输入命令")
 
+
 def main():
     root = tk.Tk()
-    app = ProgramManager(root)
+    ProgramManager(root)
     root.mainloop()
+
 
 if __name__ == "__main__":
     main()

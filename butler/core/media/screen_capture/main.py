@@ -1,6 +1,7 @@
 """
 Screen Capture & Recording Main Entry Point
 """
+
 from .engine.capture import capture_area_screen, capture_full_screen, capture_long_screenshot
 from .engine.recorder import recorder_instance
 

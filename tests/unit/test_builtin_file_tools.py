@@ -25,8 +25,8 @@ def registry(tmp_path):
 #  delete
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestDeleteTool:
 
+class TestDeleteTool:
     def test_delete_file(self, registry, tmp_path):
         f = tmp_path / "a.txt"
         f.write_text("hello", encoding="utf-8")
@@ -68,17 +68,20 @@ class TestDeleteTool:
 #  move
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestMoveTool:
 
+class TestMoveTool:
     def test_move_file(self, registry, tmp_path):
         src = tmp_path / "src.txt"
         dst = tmp_path / "dst.txt"
         src.write_text("payload", encoding="utf-8")
 
-        result = registry.execute("move", {
-            "source": str(src),
-            "destination": str(dst),
-        })
+        result = registry.execute(
+            "move",
+            {
+                "source": str(src),
+                "destination": str(dst),
+            },
+        )
 
         assert result.success is True
         assert not src.exists()
@@ -90,10 +93,13 @@ class TestMoveTool:
         (src / "inner" / "f.txt").write_text("data", encoding="utf-8")
         dst = tmp_path / "new_dir"
 
-        result = registry.execute("move", {
-            "source": str(src),
-            "destination": str(dst),
-        })
+        result = registry.execute(
+            "move",
+            {
+                "source": str(src),
+                "destination": str(dst),
+            },
+        )
 
         assert result.success is True
         assert not src.exists()
@@ -104,19 +110,25 @@ class TestMoveTool:
         src.write_text("c", encoding="utf-8")
         dst = tmp_path / "nested" / "deep" / "f.txt"
 
-        result = registry.execute("move", {
-            "source": str(src),
-            "destination": str(dst),
-        })
+        result = registry.execute(
+            "move",
+            {
+                "source": str(src),
+                "destination": str(dst),
+            },
+        )
 
         assert result.success is True
         assert dst.exists()
 
     def test_move_nonexistent_source(self, registry, tmp_path):
-        result = registry.execute("move", {
-            "source": str(tmp_path / "nope"),
-            "destination": str(tmp_path / "dst"),
-        })
+        result = registry.execute(
+            "move",
+            {
+                "source": str(tmp_path / "nope"),
+                "destination": str(tmp_path / "dst"),
+            },
+        )
 
         assert result.success is False
         assert "source not found" in result.error.lower()
@@ -127,10 +139,13 @@ class TestMoveTool:
         src.write_text("a", encoding="utf-8")
         dst.write_text("b", encoding="utf-8")
 
-        result = registry.execute("move", {
-            "source": str(src),
-            "destination": str(dst),
-        })
+        result = registry.execute(
+            "move",
+            {
+                "source": str(src),
+                "destination": str(dst),
+            },
+        )
 
         assert result.success is False
         assert "already exists" in result.error.lower()
@@ -143,17 +158,20 @@ class TestMoveTool:
 #  copy
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestCopyTool:
 
+class TestCopyTool:
     def test_copy_file_preserves_source(self, registry, tmp_path):
         src = tmp_path / "src.txt"
         dst = tmp_path / "dst.txt"
         src.write_text("payload", encoding="utf-8")
 
-        result = registry.execute("copy", {
-            "source": str(src),
-            "destination": str(dst),
-        })
+        result = registry.execute(
+            "copy",
+            {
+                "source": str(src),
+                "destination": str(dst),
+            },
+        )
 
         assert result.success is True
         assert src.exists()  # 源保留
@@ -166,10 +184,13 @@ class TestCopyTool:
         (src / "top.txt").write_text("y", encoding="utf-8")
         dst = tmp_path / "tree_copy"
 
-        result = registry.execute("copy", {
-            "source": str(src),
-            "destination": str(dst),
-        })
+        result = registry.execute(
+            "copy",
+            {
+                "source": str(src),
+                "destination": str(dst),
+            },
+        )
 
         assert result.success is True
         assert src.exists()  # 源保留
@@ -177,10 +198,13 @@ class TestCopyTool:
         assert (dst / "top.txt").read_text(encoding="utf-8") == "y"
 
     def test_copy_nonexistent_source(self, registry, tmp_path):
-        result = registry.execute("copy", {
-            "source": str(tmp_path / "nope"),
-            "destination": str(tmp_path / "dst"),
-        })
+        result = registry.execute(
+            "copy",
+            {
+                "source": str(tmp_path / "nope"),
+                "destination": str(tmp_path / "dst"),
+            },
+        )
 
         assert result.success is False
         assert "source not found" in result.error.lower()
@@ -191,10 +215,13 @@ class TestCopyTool:
         src.write_text("a", encoding="utf-8")
         dst.write_text("b", encoding="utf-8")
 
-        result = registry.execute("copy", {
-            "source": str(src),
-            "destination": str(dst),
-        })
+        result = registry.execute(
+            "copy",
+            {
+                "source": str(src),
+                "destination": str(dst),
+            },
+        )
 
         assert result.success is False
         assert "already exists" in result.error.lower()
@@ -205,8 +232,8 @@ class TestCopyTool:
 #  注册与权限元数据
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestToolRegistrationMetadata:
 
+class TestToolRegistrationMetadata:
     def test_all_three_tools_registered(self, registry):
         names = registry.list_names()
         assert "delete" in names
@@ -233,8 +260,8 @@ class TestToolRegistrationMetadata:
 #  路径沙箱
 # ═══════════════════════════════════════════════════════════════════════
 
-class TestPathSandbox:
 
+class TestPathSandbox:
     def test_delete_outside_workspace_blocked(self, registry, tmp_path):
         # /etc/hostname 几乎必然存在于 Linux 沙箱
         result = registry.execute("delete", {"path": "/etc/hostname"})

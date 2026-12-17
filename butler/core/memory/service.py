@@ -514,9 +514,7 @@ class MemoryService:
             for start, end, text, status in self._chunks_for_file(path):
                 yield source, start, end, text, when, status
 
-    def search(
-        self, query: str, k: int = 5, include_superseded: bool = False
-    ) -> list[MemoryHit]:
+    def search(self, query: str, k: int = 5, include_superseded: bool = False) -> list[MemoryHit]:
         """检索长期记忆：优先查 FTS5 索引，索引不可用时退回扫文件。
 
         默认只返回**仍生效**的记忆；``include_superseded=True`` 才带出历史
@@ -649,8 +647,7 @@ class MemoryService:
             return 0
         # 一次性载入文件指纹，避免每个文件一次 SQL
         known = {
-            row[0]: (row[1], row[2])
-            for row in conn.execute("SELECT path, mtime, size FROM files")
+            row[0]: (row[1], row[2]) for row in conn.execute("SELECT path, mtime, size FROM files")
         }
         rebuilt = 0
         for path in self._memory_files():
@@ -778,11 +775,10 @@ class MemoryService:
             if self.memory_md.exists()
             else 0,
             "daily_logs": len(logs),
-            "archived_files": len(list(self.archive_dir.glob('*.md')))
+            "archived_files": len(list(self.archive_dir.glob("*.md")))
             if self.archive_dir.exists()
             else 0,
         }
-
 
 
 # 全局单例：所有调用方共享同一根目录，不再各写各的

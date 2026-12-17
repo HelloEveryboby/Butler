@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """别名存储 —— 中文显示名 / 英文真实名的映射层。
 
 原则: **真实文件名永不修改**。本库只记录"显示名"，
@@ -20,7 +19,7 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 logger = logging.getLogger("AliasStore")
 
@@ -28,21 +27,67 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_DB = PROJECT_ROOT / "data" / "alias.db"
 
 # 常见英文词 → 中文显示名建议（批量起名用；未收录的词不猜）
-WORD_DICT: Dict[str, str] = {
-    "data": "数据", "docs": "文档", "doc": "文档", "document": "文档", "documents": "文档",
-    "report": "报告", "note": "笔记", "notes": "笔记", "memo": "备忘", "memo s": "备忘",
-    "backup": "备份", "bak": "备份", "temp": "临时", "tmp": "临时",
-    "image": "图片", "images": "图片", "img": "图片", "pic": "图片", "picture": "图片",
-    "photo": "照片", "photos": "照片", "video": "视频", "movie": "视频",
-    "audio": "音频", "music": "音乐", "sound": "声音",
-    "config": "配置", "cfg": "配置", "setting": "设置", "settings": "设置",
-    "log": "日志", "logs": "日志", "src": "源码", "source": "源码", "code": "代码",
-    "test": "测试", "tests": "测试", "project": "项目", "demo": "示例",
-    "file": "文件", "files": "文件", "folder": "文件夹", "dir": "目录", "directory": "目录",
-    "download": "下载", "downloads": "下载", "upload": "上传", "export": "导出",
-    "import": "导入", "archive": "归档", "draft": "草稿", "final": "最终版",
-    "weekly": "每周", "daily": "每日", "monthly": "每月", "work": "工作",
-    "meeting": "会议", "plan": "计划", "summary": "总结", "readme": "说明",
+WORD_DICT: dict[str, str] = {
+    "data": "数据",
+    "docs": "文档",
+    "doc": "文档",
+    "document": "文档",
+    "documents": "文档",
+    "report": "报告",
+    "note": "笔记",
+    "notes": "笔记",
+    "memo": "备忘",
+    "memo s": "备忘",
+    "backup": "备份",
+    "bak": "备份",
+    "temp": "临时",
+    "tmp": "临时",
+    "image": "图片",
+    "images": "图片",
+    "img": "图片",
+    "pic": "图片",
+    "picture": "图片",
+    "photo": "照片",
+    "photos": "照片",
+    "video": "视频",
+    "movie": "视频",
+    "audio": "音频",
+    "music": "音乐",
+    "sound": "声音",
+    "config": "配置",
+    "cfg": "配置",
+    "setting": "设置",
+    "settings": "设置",
+    "log": "日志",
+    "logs": "日志",
+    "src": "源码",
+    "source": "源码",
+    "code": "代码",
+    "test": "测试",
+    "tests": "测试",
+    "project": "项目",
+    "demo": "示例",
+    "file": "文件",
+    "files": "文件",
+    "folder": "文件夹",
+    "dir": "目录",
+    "directory": "目录",
+    "download": "下载",
+    "downloads": "下载",
+    "upload": "上传",
+    "export": "导出",
+    "import": "导入",
+    "archive": "归档",
+    "draft": "草稿",
+    "final": "最终版",
+    "weekly": "每周",
+    "daily": "每日",
+    "monthly": "每月",
+    "work": "工作",
+    "meeting": "会议",
+    "plan": "计划",
+    "summary": "总结",
+    "readme": "说明",
 }
 
 _WORD_SPLIT_RE = re.compile(r"[_\-\s.]+|(?<=[a-z0-9])(?=[A-Z])")
@@ -51,7 +96,7 @@ _WORD_SPLIT_RE = re.compile(r"[_\-\s.]+|(?<=[a-z0-9])(?=[A-Z])")
 class AliasStore:
     """显示名映射库（单例见模块底部 ``alias_store``）。"""
 
-    def __init__(self, db_path: Optional[Path] = None):
+    def __init__(self, db_path: Path | None = None):
         self._db_path = Path(db_path or DEFAULT_DB)
         self._lock = threading.RLock()
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -77,8 +122,9 @@ class AliasStore:
 
     # ---------- 增删改查 ----------
 
-    def set_alias(self, real_path: str, display_name: str,
-                  tags: str = "", created_by: str = "user") -> Dict[str, Any]:
+    def set_alias(
+        self, real_path: str, display_name: str, tags: str = "", created_by: str = "user"
+    ) -> dict[str, Any]:
         real_path = str(real_path)
         display_name = str(display_name).strip()
         if not display_name:
@@ -94,12 +140,19 @@ class AliasStore:
                     tags=excluded.tags,
                     updated_at=excluded.updated_at
                 """,
-                (real_path, display_name, self._pinyin(display_name), tags, created_by, time.time()),
+                (
+                    real_path,
+                    display_name,
+                    self._pinyin(display_name),
+                    tags,
+                    created_by,
+                    time.time(),
+                ),
             )
             self._conn.commit()
         return {"status": "ok", "real_path": real_path, "display_name": display_name}
 
-    def get(self, real_path: str) -> Optional[Dict[str, Any]]:
+    def get(self, real_path: str) -> dict[str, Any] | None:
         with self._lock:
             row = self._conn.execute(
                 "SELECT * FROM file_alias WHERE real_path = ?", (str(real_path),)
@@ -113,7 +166,7 @@ class AliasStore:
             return record["display_name"]
         return fallback_name or Path(str(real_path)).name
 
-    def find_by_display(self, display_name: str, parent_dir: str = "") -> List[Dict[str, Any]]:
+    def find_by_display(self, display_name: str, parent_dir: str = "") -> list[dict[str, Any]]:
         """按显示名反查真实路径（同名时用 parent_dir 消歧）。"""
         with self._lock:
             rows = self._conn.execute(
@@ -133,7 +186,7 @@ class AliasStore:
             self._conn.commit()
             return cur.rowcount > 0
 
-    def list_all(self, limit: int = 500) -> List[Dict[str, Any]]:
+    def list_all(self, limit: int = 500) -> list[dict[str, Any]]:
         with self._lock:
             rows = self._conn.execute(
                 "SELECT * FROM file_alias ORDER BY updated_at DESC LIMIT ?", (limit,)
@@ -152,7 +205,7 @@ class AliasStore:
             return ""
         return "".join(known)
 
-    def batch_suggest(self, parent_dir: str) -> List[Dict[str, Any]]:
+    def batch_suggest(self, parent_dir: str) -> list[dict[str, Any]]:
         """扫描目录，给出中文显示名建议（不含已设别名的；由用户确认后应用）。"""
         parent = Path(parent_dir).expanduser()
         if not parent.is_dir():
@@ -165,14 +218,16 @@ class AliasStore:
                 continue
             suggested = self.suggest_display_name(entry.name)
             if suggested:
-                suggestions.append({
-                    "real_path": str(entry),
-                    "real_name": entry.name,
-                    "suggested": suggested,
-                })
+                suggestions.append(
+                    {
+                        "real_path": str(entry),
+                        "real_name": entry.name,
+                        "suggested": suggested,
+                    }
+                )
         return suggestions
 
-    def apply_batch(self, mapping: Dict[str, str], created_by: str = "batch") -> int:
+    def apply_batch(self, mapping: dict[str, str], created_by: str = "batch") -> int:
         """应用 {real_path: display_name} 映射（用户确认后调用）。"""
         count = 0
         for real_path, display_name in (mapping or {}).items():
@@ -189,6 +244,7 @@ class AliasStore:
     def _pinyin(text: str) -> str:
         try:
             from pypinyin import lazy_pinyin
+
             return "_".join(lazy_pinyin(str(text)))
         except Exception:
             return ""

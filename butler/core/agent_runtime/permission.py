@@ -315,9 +315,12 @@ class PermissionSystem:
             return self._classify_safety(tool_name, arguments)
 
         # 8. ACCEPT_EDITS 模式：编辑工具自动允许
-        if self._config.mode == PermissionMode.ACCEPT_EDITS:
-            if tool_name.lower() in ("write", "edit", "multi_edit"):
-                return PermissionDecision.ALLOW
+        if self._config.mode == PermissionMode.ACCEPT_EDITS and tool_name.lower() in (
+            "write",
+            "edit",
+            "multi_edit",
+        ):
+            return PermissionDecision.ALLOW
 
         # 9. DONT_ASK 模式：静默拒绝非允许操作
         if self._config.mode == PermissionMode.DONT_ASK:
@@ -326,9 +329,7 @@ class PermissionSystem:
         # 默认：询问
         return PermissionDecision.ASK
 
-    def _classify_safety(
-        self, tool_name: str, arguments: dict[str, Any]
-    ) -> PermissionDecision:
+    def _classify_safety(self, tool_name: str, arguments: dict[str, Any]) -> PermissionDecision:
         """
         轻量级安全分类器（auto 模式）。
 

@@ -73,13 +73,10 @@ class EdgeTTSEngine(VoiceEngine):
         clamped = max(0.0, min(1.0, float(volume if volume is not None else 1.0)))
         return f"{int(round(clamped * 100 - 100)):+d}%"
 
-    async def _stream(self, text: str, voice: str, rate: str, volume: str,
-                      pitch: str) -> bytes:
+    async def _stream(self, text: str, voice: str, rate: str, volume: str, pitch: str) -> bytes:
         import edge_tts
 
-        communicate = edge_tts.Communicate(
-            text, voice, rate=rate, volume=volume, pitch=pitch
-        )
+        communicate = edge_tts.Communicate(text, voice, rate=rate, volume=volume, pitch=pitch)
         audio = bytearray()
         async for chunk in communicate.stream():
             if chunk.get("type") == "audio":

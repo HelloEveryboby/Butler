@@ -38,6 +38,6 @@ async def list_blacklist(
     store=Depends(get_store),
 ):
     """获取黑名单中的所有 IP"""
-    service = BlacklistService(store)
+    BlacklistService(store)
     ips = await store.get_blacklist(source)
     return {"source": source, "count": len(ips), "ips": ips[:1000]}

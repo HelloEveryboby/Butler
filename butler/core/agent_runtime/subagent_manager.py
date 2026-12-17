@@ -26,7 +26,6 @@ Subagent 定义格式（Markdown + YAML frontmatter）：
 from __future__ import annotations
 
 import logging
-import os
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,7 +33,7 @@ from typing import Any
 
 import yaml
 
-from .types import Event, EventType, Message, StopReason
+from .types import Event, EventType
 
 logger = logging.getLogger(__name__)
 
@@ -277,9 +276,7 @@ class SubagentManager:
 
         with self._depth_lock:
             if self._depth >= _MAX_NESTING_DEPTH:
-                raise RuntimeError(
-                    f"Maximum nesting depth ({_MAX_NESTING_DEPTH}) exceeded"
-                )
+                raise RuntimeError(f"Maximum nesting depth ({_MAX_NESTING_DEPTH}) exceeded")
             current_depth = self._depth
             self._depth += 1
 
@@ -294,16 +291,12 @@ class SubagentManager:
         )
 
         logger.info(
-            f"Spawning subagent '{agent_name}' (depth={current_depth + 1}) "
-            f"for task: {task[:100]}"
+            f"Spawning subagent '{agent_name}' (depth={current_depth + 1}) for task: {task[:100]}"
         )
 
         # 创建隔离的工具注册表
-        from .tool_registry import ToolRegistry
 
-        child_tools = self._create_isolated_tools(
-            parent_runtime.tools, definition
-        )
+        child_tools = self._create_isolated_tools(parent_runtime.tools, definition)
 
         # 创建隔离的上下文管理器（不共享父代理的 ContextManager）
         from .context_manager import ContextManager

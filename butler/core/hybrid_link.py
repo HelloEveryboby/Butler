@@ -1,13 +1,17 @@
+import contextlib
+import json
+import logging
 import os
 import shutil
 import subprocess
-import json
 import threading
-import uuid
-import logging
 import time
-from typing import Dict, Any, Optional, Callable, List
+import uuid
+from collections.abc import Callable
+from typing import Any
+
 from .hybrid_fallbacks import dispatch_fallback
+
 
 class HybridLinkClient:
     """
@@ -17,21 +21,27 @@ class HybridLinkClient:
     ``node`` / ``python``）；后者通过 ``args`` 传入脚本路径，从而支持 HBL
     （无需编译的多语言互通）。
     """
-    def __init__(self, executable_path: str, cwd: Optional[str] = None,
-                 fallback_enabled: bool = True, args: Optional[List[str]] = None):
+
+    def __init__(
+        self,
+        executable_path: str,
+        cwd: str | None = None,
+        fallback_enabled: bool = True,
+        args: list[str] | None = None,
+    ):
         self.executable_path = executable_path
         self.args = args or []
         self.cwd = cwd
         self.process = None
         self.logger = logging.getLogger(f"HybridLink.{uuid.uuid4().hex[:8]}")
         self._lock = threading.Lock()
-        self._pending_requests: Dict[str, threading.Event] = {}
-        self._responses: Dict[str, Any] = {}
+        self._pending_requests: dict[str, threading.Event] = {}
+        self._responses: dict[str, Any] = {}
         self._running = False
-        self._event_callbacks: List[Callable[[Dict[str, Any]], None]] = []
+        self._event_callbacks: list[Callable[[dict[str, Any]], None]] = []
         self.fallback_enabled = fallback_enabled
 
-    def register_event_callback(self, callback: Callable[[Dict[str, Any]], None]):
+    def register_event_callback(self, callback: Callable[[dict[str, Any]], None]):
         """Registers a callback for asynchronous events (messages without an ID)."""
         self._event_callbacks.append(callback)
 
@@ -51,9 +61,9 @@ class HybridLinkClient:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
-                bufsize=1, # Line buffered
+                bufsize=1,  # Line buffered
                 cwd=self.cwd,
-                shell=False
+                shell=False,
             )
             self._running = True
             threading.Thread(target=self._listen_stdout, daemon=True).start()
@@ -69,17 +79,13 @@ class HybridLinkClient:
             self._running = False
             try:
                 # Try graceful exit if possible
-                try:
+                with contextlib.suppress(BaseException):
                     self.call("exit", {}, wait=False, timeout=0.1)
-                except:
-                    pass
 
                 time.sleep(0.1)
                 if self.process.stdin:
-                    try:
+                    with contextlib.suppress(BaseException):
                         self.process.stdin.close()
-                    except:
-                        pass
 
                 self.process.terminate()
                 try:
@@ -89,10 +95,8 @@ class HybridLinkClient:
             except Exception as e:
                 self.logger.error(f"Error while stopping process: {e}")
                 if self.process:
-                    try:
+                    with contextlib.suppress(BaseException):
                         self.process.kill()
-                    except:
-                        pass
             finally:
                 self.process = None
 
@@ -142,7 +146,14 @@ class HybridLinkClient:
                 break
             self.logger.error(f"Module Stderr: {line.strip()}")
 
-    def call(self, method: str, params: Dict[str, Any], timeout: float = 10.0, wait: bool = True, priority: int = 5) -> Any:
+    def call(
+        self,
+        method: str,
+        params: dict[str, Any],
+        timeout: float = 10.0,
+        wait: bool = True,
+        priority: int = 5,
+    ) -> Any:
         """
         调用远程模块中的方法。
         :param method: 方法名
@@ -163,7 +174,7 @@ class HybridLinkClient:
             "method": method,
             "params": params,
             "id": req_id,
-            "priority": priority
+            "priority": priority,
         }
 
         if wait:
@@ -178,7 +189,8 @@ class HybridLinkClient:
                 else:
                     return {"error": {"message": "Stdin not available"}}
             except Exception as e:
-                if wait: self._pending_requests.pop(req_id, None)
+                if wait:
+                    self._pending_requests.pop(req_id, None)
                 return {"error": {"message": f"Failed to send request: {e}"}}
 
         if not wait:
@@ -194,6 +206,7 @@ class HybridLinkClient:
                 return {"error": {"message": "Request timed out"}}
         finally:
             self._pending_requests.pop(req_id, None)
+
 
 if __name__ == "__main__":
     # Test would go here, but we need a server first.

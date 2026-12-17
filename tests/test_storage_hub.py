@@ -1,6 +1,5 @@
-import pytest
-from unittest.mock import patch, MagicMock
-from butler.core.system.storage_hub.adapters.baidu import BaiduAdapter
+from unittest.mock import MagicMock, patch
+
 from butler.core.system.storage_hub.adapters.onedrive import OneDriveAdapter
 from butler.core.system.storage_hub.adapters.webdav import WebDAVAdapter
 from butler.core.system.storage_hub.hub_manager import HubManager
@@ -20,7 +19,7 @@ def test_webdav_adapter_file_operations():
             "DELETE",
             "http://localhost:5244/dav/test_folder/file.txt",
             auth=("admin", "password123"),
-            timeout=15
+            timeout=15,
         )
 
         # Mock COPY
@@ -31,7 +30,7 @@ def test_webdav_adapter_file_operations():
             "http://localhost:5244/dav/src.txt",
             auth=("admin", "password123"),
             headers={"Destination": "http://localhost:5244/dav/dst.txt", "Overwrite": "T"},
-            timeout=15
+            timeout=15,
         )
 
         # Mock MOVE
@@ -42,29 +41,29 @@ def test_webdav_adapter_file_operations():
             "http://localhost:5244/dav/src.txt",
             auth=("admin", "password123"),
             headers={"Destination": "http://localhost:5244/dav/dst.txt", "Overwrite": "T"},
-            timeout=15
+            timeout=15,
         )
 
         # Mock MKCOL (create_directory)
         mock_resp.status_code = 201
         assert adapter.create_directory("/new_dir") is True
         mock_request.assert_called_with(
-            "MKCOL",
-            "http://localhost:5244/dav/new_dir/",
-            auth=("admin", "password123"),
-            timeout=15
+            "MKCOL", "http://localhost:5244/dav/new_dir/", auth=("admin", "password123"), timeout=15
         )
 
 
 def test_onedrive_adapter_file_operations():
     adapter = OneDriveAdapter("test_onedrive", "client_id", "secret", "http://localhost:8421")
 
-    with patch.object(OneDriveAdapter, "login_auth", return_value=True), \
-         patch.object(OneDriveAdapter, "_get_stored_tokens", return_value={"access_token": "token_123"}), \
-         patch("requests.delete") as mock_delete, \
-         patch("requests.patch") as mock_patch, \
-         patch("requests.post") as mock_post:
-
+    with (
+        patch.object(OneDriveAdapter, "login_auth", return_value=True),
+        patch.object(
+            OneDriveAdapter, "_get_stored_tokens", return_value={"access_token": "token_123"}
+        ),
+        patch("requests.delete") as mock_delete,
+        patch("requests.patch") as mock_patch,
+        patch("requests.post"),
+    ):
         # Mock Delete
         mock_resp = MagicMock()
         mock_resp.status_code = 204
@@ -74,7 +73,7 @@ def test_onedrive_adapter_file_operations():
         mock_delete.assert_called_with(
             "https://graph.microsoft.com/v1.0/me/drive/root:/folder/file.txt",
             headers={"Authorization": "Bearer token_123"},
-            timeout=15
+            timeout=15,
         )
 
         # Mock Rename
@@ -85,7 +84,7 @@ def test_onedrive_adapter_file_operations():
             "https://graph.microsoft.com/v1.0/me/drive/root:/folder/file.txt",
             headers={"Authorization": "Bearer token_123", "Content-Type": "application/json"},
             json={"name": "new_name.txt"},
-            timeout=15
+            timeout=15,
         )
 
 
@@ -105,6 +104,8 @@ def test_hub_manager_actions():
     mock_adapter.delete_file.assert_called_with("/foo/bar.txt")
 
     # Test rename file handler
-    res = manager.handle_request("rename_file", drive="test_drv", path="/foo/bar.txt", new_name="baz.txt")
+    res = manager.handle_request(
+        "rename_file", drive="test_drv", path="/foo/bar.txt", new_name="baz.txt"
+    )
     assert res == {"status": "ok"}
     mock_adapter.rename_file.assert_called_with("/foo/bar.txt", "baz.txt")

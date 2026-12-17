@@ -1,8 +1,9 @@
 """Butler Calculator Skill - Safe expression evaluator and unit converter."""
+
 import ast
 import math
 import operator
-from typing import Any, Dict
+from typing import Any
 
 logger_name = "calculator"
 
@@ -108,24 +109,50 @@ def calculate(expression: str) -> str:
 
 # 单位换算表 (统一到基准单位)
 _LENGTH = {
-    "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
-    "inch": 0.0254, "in": 0.0254, "foot": 0.3048, "ft": 0.3048,
-    "yard": 0.9144, "yd": 0.9144, "mile": 1609.344, "mi": 1609.344,
+    "mm": 0.001,
+    "cm": 0.01,
+    "m": 1.0,
+    "km": 1000.0,
+    "inch": 0.0254,
+    "in": 0.0254,
+    "foot": 0.3048,
+    "ft": 0.3048,
+    "yard": 0.9144,
+    "yd": 0.9144,
+    "mile": 1609.344,
+    "mi": 1609.344,
 }
 _WEIGHT = {
-    "mg": 0.000001, "g": 0.001, "kg": 1.0, "t": 1000.0,
-    "oz": 0.0283495, "lb": 0.453592,
+    "mg": 0.000001,
+    "g": 0.001,
+    "kg": 1.0,
+    "t": 1000.0,
+    "oz": 0.0283495,
+    "lb": 0.453592,
 }
 _TIME = {
-    "ms": 0.001, "s": 1.0, "min": 60.0, "minute": 60.0,
-    "hour": 3600.0, "h": 3600.0, "day": 86400.0, "d": 86400.0,
+    "ms": 0.001,
+    "s": 1.0,
+    "min": 60.0,
+    "minute": 60.0,
+    "hour": 3600.0,
+    "h": 3600.0,
+    "day": 86400.0,
+    "d": 86400.0,
 }
 _DATA = {
-    "b": 1.0, "kb": 1024.0, "mb": 1024.0 ** 2, "gb": 1024.0 ** 3,
-    "tb": 1024.0 ** 4, "pb": 1024.0 ** 5,
+    "b": 1.0,
+    "kb": 1024.0,
+    "mb": 1024.0**2,
+    "gb": 1024.0**3,
+    "tb": 1024.0**4,
+    "pb": 1024.0**5,
 }
 _SPEED = {
-    "m/s": 1.0, "km/h": 1 / 3.6, "mph": 0.44704, "knot": 0.514444,
+    "m/s": 1.0,
+    "km/h": 1 / 3.6,
+    "mph": 0.44704,
+    "knot": 0.514444,
 }
 
 _UNIT_CATEGORIES = [_LENGTH, _WEIGHT, _TIME, _DATA, _SPEED]

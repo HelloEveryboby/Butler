@@ -12,6 +12,7 @@ from butler.core.intent_dispatcher import register_intent
 def handle_timemachine_query(container, entities: dict[str, Any], **kwargs) -> Any:
     """查询指定时间点的系统快照。"""
     from butler.core.time_machine import time_machine
+
     ts = float(entities.get("timestamp", time.time()))
     return time_machine.get_snapshot_at(ts)
 
@@ -20,6 +21,7 @@ def handle_timemachine_query(container, entities: dict[str, Any], **kwargs) -> A
 def handle_timemachine_range(container, entities: dict[str, Any], **kwargs) -> Any:
     """查询时间范围内的系统快照。"""
     from butler.core.time_machine import time_machine
+
     return time_machine.get_range(
         float(entities.get("start")),
         float(entities.get("end")),

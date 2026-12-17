@@ -28,6 +28,7 @@ ALIST_LOG_FILE = ALIST_DIR / "alist.log"
 DEFAULT_PORT = 5244
 DEFAULT_ADMIN_USER = "admin"
 
+
 # ---------- 平台检测 ----------
 def get_platform_info() -> tuple[str, str]:
     """返回 (os, arch) 用于下载正确的二进制"""
@@ -111,6 +112,7 @@ def get_admin_password() -> str | None:
         # AList 3.x 的密码存在 SQLite 中
         try:
             import sqlite3
+
             conn = sqlite3.connect(str(data_file))
             cursor = conn.execute("SELECT value FROM x_setting_items WHERE key = 'password'")
             row = cursor.fetchone()
@@ -131,7 +133,9 @@ def reset_admin_password(new_password: str) -> bool:
     try:
         result = subprocess.run(
             [str(ALIST_BINARY), "admin", "set", new_password],
-            capture_output=True, text=True, cwd=str(ALIST_DIR)
+            capture_output=True,
+            text=True,
+            cwd=str(ALIST_DIR),
         )
         if result.returncode == 0:
             print("[OK] 管理员密码已重置")
@@ -236,7 +240,9 @@ def is_running() -> bool:
         return False
     try:
         if platform.system() == "Windows":
-            result = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True)
+            result = subprocess.run(
+                ["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True
+            )
             return str(pid) in result.stdout
         else:
             os.kill(pid, 0)
@@ -275,9 +281,13 @@ def get_status() -> dict[str, Any]:
 # ---------- CLI ----------
 if __name__ == "__main__":
     import argparse
+
     parser = argparse.ArgumentParser(description="AList 服务管理")
-    parser.add_argument("action", choices=["start", "stop", "restart", "status", "download", "reset-password"],
-                        help="操作")
+    parser.add_argument(
+        "action",
+        choices=["start", "stop", "restart", "status", "download", "reset-password"],
+        help="操作",
+    )
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="端口号")
     parser.add_argument("--password", type=str, help="新密码（reset-password 时使用）")
 

@@ -1,13 +1,15 @@
 import platform
+
 from butler.hal.base import BaseHAL
 from butler.hal.drivers.pc.driver import PCAudio, PCDisplay
+
 
 class HAL(BaseHAL):
     _instance = None
 
     def __new__(cls):
         if cls._instance is None:
-            cls._instance = super(HAL, cls).__new__(cls)
+            cls._instance = super().__new__(cls)
             cls._instance._initialize()
         return cls._instance
 
@@ -29,5 +31,6 @@ class HAL(BaseHAL):
     @property
     def display(self):
         return self._display
+
 
 hal = HAL()

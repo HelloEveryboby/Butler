@@ -1,6 +1,7 @@
 import os
-import time
+
 from playwright.sync_api import sync_playwright
+
 
 def verify_pet_page(page):
     current_dir = os.getcwd()
@@ -32,6 +33,7 @@ def verify_pet_page(page):
     page.screenshot(path="verification/screenshots/pet_collapsed.png")
     print("Saved pet_collapsed.png")
 
+
 def verify_frontend_settings(page):
     current_dir = os.getcwd()
     frontend_html = f"file://{current_dir}/frontend/index.html"
@@ -55,14 +57,14 @@ def verify_frontend_settings(page):
     page.screenshot(path="verification/screenshots/butler_settings_pixel_pet.png")
     print("Saved butler_settings_pixel_pet.png")
 
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         # Record video of our interactions!
         os.makedirs("verification/videos", exist_ok=True)
         context = browser.new_context(
-            record_video_dir="verification/videos",
-            viewport={'width': 1024, 'height': 768}
+            record_video_dir="verification/videos", viewport={"width": 1024, "height": 768}
         )
         page = context.new_page()
         try:

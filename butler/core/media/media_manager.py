@@ -13,6 +13,7 @@ class MediaManagerSkill:
         if platform.system() == "Windows":
             import string
             from ctypes import windll
+
             bitmask = windll.kernel32.GetLogicalDrives()
             for letter in string.ascii_uppercase:
                 if bitmask & 1:
@@ -34,7 +35,7 @@ class MediaManagerSkill:
     def get_media_library(self) -> list[dict[str, str]]:
         """Scans media roots and all detected system drives for MP3, WAV, and JPG files."""
         library = []
-        extensions = {'.mp3': 'audio', '.wav': 'audio', '.jpg': 'image', '.jpeg': 'image'}
+        extensions = {".mp3": "audio", ".wav": "audio", ".jpg": "image", ".jpeg": "image"}
 
         # Combine default roots and detected drives
         search_paths = list(set(self.media_roots + self._get_system_drives()))
@@ -47,25 +48,28 @@ class MediaManagerSkill:
             try:
                 for root, dirs, files in os.walk(root_dir):
                     # Skip hidden directories to speed up
-                    dirs[:] = [d for d in dirs if not d.startswith('.')]
+                    dirs[:] = [d for d in dirs if not d.startswith(".")]
 
                     for file in files:
                         ext = os.path.splitext(file)[1].lower()
                         if ext in extensions:
-                            library.append({
-                                "name": file,
-                                "path": os.path.join(root, file).replace("\\", "/"),
-                                "type": extensions[ext]
-                            })
+                            library.append(
+                                {
+                                    "name": file,
+                                    "path": os.path.join(root, file).replace("\\", "/"),
+                                    "type": extensions[ext],
+                                }
+                            )
 
                     # Optimization: Limit depth for full drive scans to prevent hanging
                     if root.count(os.sep) - root_dir.count(os.sep) > 3:
-                        del dirs[:] # Don't go deeper than 4 levels for performance
+                        del dirs[:]  # Don't go deeper than 4 levels for performance
 
             except (PermissionError, OSError):
                 continue
 
         return library
+
 
 def run(action: str = "get_library", **kwargs):
     manager = MediaManagerSkill()

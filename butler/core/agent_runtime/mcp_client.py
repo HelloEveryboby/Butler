@@ -23,7 +23,7 @@ import logging
 from typing import Any
 
 from .tool_registry import ToolRegistry
-from .types import PermissionLevel, ToolResult
+from .types import PermissionLevel
 
 logger = logging.getLogger(__name__)
 
@@ -135,17 +135,15 @@ class MCPClient:
             # 尝试导入 mcp 包
             try:
                 from mcp import ClientSession, StdioServerParameters
-                from mcp.client.stdio import stdio_client
                 from mcp.client.sse import sse_client
+                from mcp.client.stdio import stdio_client
             except ImportError:
-                logger.warning(
-                    "mcp package not installed. Install with: pip install mcp"
-                )
+                logger.warning("mcp package not installed. Install with: pip install mcp")
                 return False
 
             if config.transport == "stdio":
                 if not config.command:
-                    logger.error(f"stdio transport requires 'command'")
+                    logger.error("stdio transport requires 'command'")
                     return False
 
                 params = StdioServerParameters(
@@ -157,7 +155,7 @@ class MCPClient:
 
             elif config.transport == "sse":
                 if not config.url:
-                    logger.error(f"SSE transport requires 'url'")
+                    logger.error("SSE transport requires 'url'")
                     return False
                 transport = sse_client(config.url)
 
@@ -197,7 +195,7 @@ class MCPClient:
                 import asyncio
 
                 try:
-                    loop = asyncio.get_running_loop()
+                    asyncio.get_running_loop()
                 except RuntimeError:
                     # 无运行中事件循环：新建循环并跑完清理
                     asyncio.run(self._async_cleanup(session, transport))
@@ -299,6 +297,7 @@ class MCPClient:
             def make_handler(srv, orig_name):
                 def handler(arguments: dict[str, Any], **ctx: Any) -> dict[str, Any]:
                     return self.call_tool_sync(srv, orig_name, arguments)
+
                 return handler
 
             registry.register(

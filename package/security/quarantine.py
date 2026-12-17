@@ -1,98 +1,100 @@
 import ast
-import sys
-import types
-import inspect
-import builtins
-import functools
-import opcode
 import dis
-import threading
-import time
 import gc
-import collections
+import opcode
+import threading
 from collections.abc import Mapping
-from types import CodeType, FunctionType
+
 
 class SandboxError(Exception):
     """沙盒执行错误基类"""
+
     pass
+
 
 class SecurityError(SandboxError):
     """安全违规错误"""
+
     pass
+
 
 class TimeoutError(SandboxError):
     """执行超时错误"""
+
     pass
+
 
 class ResourceLimitError(SandboxError):
     """资源限制错误"""
+
     pass
+
 
 class RestrictedBuiltins(Mapping):
     """受限制的内置函数集合"""
+
     def __init__(self):
         # 允许的安全内置函数白名单
         self._safe_builtins = {
-            'abs': abs,
-            'all': all,
-            'any': any,
-            'ascii': ascii,
-            'bin': bin,
-            'bool': bool,
-            'bytearray': bytearray,
-            'bytes': bytes,
-            'chr': chr,
-            'complex': complex,
-            'dict': dict,
-            'dir': dir,
-            'enumerate': enumerate,
-            'filter': filter,
-            'float': float,
-            'format': format,
-            'frozenset': frozenset,
-            'hash': hash,
-            'hex': hex,
-            'int': int,
-            'iter': iter,
-            'len': len,
-            'list': list,
-            'map': map,
-            'max': max,
-            'min': min,
-            'next': next,
-            'oct': oct,
-            'ord': ord,
-            'pow': pow,
-            'range': range,
-            'repr': repr,
-            'reversed': reversed,
-            'round': round,
-            'set': set,
-            'slice': slice,
-            'sorted': sorted,
-            'str': str,
-            'sum': sum,
-            'tuple': tuple,
-            'zip': zip,
-            'type': type,
-            'isinstance': isinstance,
-            'issubclass': issubclass,
-            'hasattr': hasattr,
-            'getattr': getattr,
-            'setattr': setattr,
-            'delattr': delattr,
-            'property': property,
-            'staticmethod': staticmethod,
-            'classmethod': classmethod,
-            'super': super,
-            'id': id,
-            'vars': vars,
-            'locals': locals,
-            'globals': globals,
-            '__build_class__': __build_class__,
-            '__name__': '__main__',
-            '__debug__': __debug__,
+            "abs": abs,
+            "all": all,
+            "any": any,
+            "ascii": ascii,
+            "bin": bin,
+            "bool": bool,
+            "bytearray": bytearray,
+            "bytes": bytes,
+            "chr": chr,
+            "complex": complex,
+            "dict": dict,
+            "dir": dir,
+            "enumerate": enumerate,
+            "filter": filter,
+            "float": float,
+            "format": format,
+            "frozenset": frozenset,
+            "hash": hash,
+            "hex": hex,
+            "int": int,
+            "iter": iter,
+            "len": len,
+            "list": list,
+            "map": map,
+            "max": max,
+            "min": min,
+            "next": next,
+            "oct": oct,
+            "ord": ord,
+            "pow": pow,
+            "range": range,
+            "repr": repr,
+            "reversed": reversed,
+            "round": round,
+            "set": set,
+            "slice": slice,
+            "sorted": sorted,
+            "str": str,
+            "sum": sum,
+            "tuple": tuple,
+            "zip": zip,
+            "type": type,
+            "isinstance": isinstance,
+            "issubclass": issubclass,
+            "hasattr": hasattr,
+            "getattr": getattr,
+            "setattr": setattr,
+            "delattr": delattr,
+            "property": property,
+            "staticmethod": staticmethod,
+            "classmethod": classmethod,
+            "super": super,
+            "id": id,
+            "vars": vars,
+            "locals": locals,
+            "globals": globals,
+            "__build_class__": __build_class__,
+            "__name__": "__main__",
+            "__debug__": __debug__,
         }
 
     def __getitem__(self, key):
@@ -106,25 +108,72 @@ class RestrictedBuiltins(Mapping):
     def __len__(self):
         return len(self._safe_builtins)
 
+
 class SafeImporter:
     """安全的模块导入器"""
+
     def __init__(self, allowed_modules=None):
         # 允许导入的模块白名单
         self.allowed_modules = allowed_modules or {
-            'math', 'cmath', 'decimal', 'fractions', 'random', 'statistics',
-            'datetime', 'calendar', 'collections', 'heapq', 'bisect', 'array',
-            'queue', 'itertools', 'functools', 'operator', 'copy', 'pprint',
-            'string', 're', 'json', 'struct', 'hashlib', 'hmac', 'secrets',
-            'time', 'threading', 'contextlib', 'abc', 'atexit', 'logging',
-            'typing', 'enum', 'numbers', 'html', 'xml', 'unicodedata', 'base64',
-            'zlib', 'gzip', 'bz2', 'lzma', 'zipfile', 'tarfile', 'csv', 'configparser',
-            'argparse', 'getopt', 'readline', 'getpass', 'cmd', 'shlex', 'sysconfig',
+            "math",
+            "cmath",
+            "decimal",
+            "fractions",
+            "random",
+            "statistics",
+            "datetime",
+            "calendar",
+            "collections",
+            "heapq",
+            "bisect",
+            "array",
+            "queue",
+            "itertools",
+            "functools",
+            "operator",
+            "copy",
+            "pprint",
+            "string",
+            "re",
+            "json",
+            "struct",
+            "hashlib",
+            "hmac",
+            "secrets",
+            "time",
+            "threading",
+            "contextlib",
+            "abc",
+            "atexit",
+            "logging",
+            "typing",
+            "enum",
+            "numbers",
+            "html",
+            "xml",
+            "unicodedata",
+            "base64",
+            "zlib",
+            "gzip",
+            "bz2",
+            "lzma",
+            "zipfile",
+            "tarfile",
+            "csv",
+            "configparser",
+            "argparse",
+            "getopt",
+            "readline",
+            "getpass",
+            "cmd",
+            "shlex",
+            "sysconfig",
         }
 
         # 模块特定的允许属性
         self.module_attributes = {
-            'sys': {'version', 'version_info', 'platform', 'argv', 'path', 'modules'},
-            'os': {'name', 'environ', 'pathsep', 'sep', 'linesep'},
+            "sys": {"version", "version_info", "platform", "argv", "path", "modules"},
+            "os": {"name", "environ", "pathsep", "sep", "linesep"},
         }
 
     def import_module(self, name, globals=None, locals=None, fromlist=(), level=0):
@@ -139,7 +188,7 @@ class SafeImporter:
         # 如果是从模块导入特定属性，检查这些属性是否允许
         if fromlist:
             for attr in fromlist:
-                if attr.startswith('_'):
+                if attr.startswith("_"):
                     raise SecurityError(f"禁止访问以下划线开头的属性: {attr}")
 
                 # 检查模块特定的属性限制
@@ -148,6 +197,7 @@ class SafeImporter:
 
         return module
 
+
 class ASTValidator(ast.NodeVisitor):
     """AST 验证器，用于检查和限制代码结构"""
 
@@ -155,67 +205,210 @@ class ASTValidator(ast.NodeVisitor):
         # 允许的节点类型白名单
         self.allowed_nodes = {
             # 模块和函数定义
-            ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda,
-
+            ast.Module,
+            ast.FunctionDef,
+            ast.AsyncFunctionDef,
+            ast.ClassDef,
+            ast.Lambda,
             # 控制流
-            ast.If, ast.For, ast.AsyncFor, ast.While, ast.Break, ast.Continue,
-            ast.Try, ast.With, ast.AsyncWith, ast.Raise, ast.Assert, ast.Pass,
-
+            ast.If,
+            ast.For,
+            ast.AsyncFor,
+            ast.While,
+            ast.Break,
+            ast.Continue,
+            ast.Try,
+            ast.With,
+            ast.AsyncWith,
+            ast.Raise,
+            ast.Assert,
+            ast.Pass,
             # 作用域和变量
-            ast.Global, ast.Nonlocal, ast.Delete, ast.Assign, ast.AugAssign, ast.AnnAssign,
+            ast.Global,
+            ast.Nonlocal,
+            ast.Delete,
+            ast.Assign,
+            ast.AugAssign,
+            ast.AnnAssign,
             ast.NamedExpr,
-
             # 表达式
-            ast.Expr, ast.UnaryOp, ast.BinOp, ast.BoolOp, ast.Compare, ast.Call,
-            ast.IfExp, ast.Attribute, ast.Subscript, ast.Starred, ast.Name, ast.Constant,
-            ast.JoinedStr, ast.FormattedValue,
-
+            ast.Expr,
+            ast.UnaryOp,
+            ast.BinOp,
+            ast.BoolOp,
+            ast.Compare,
+            ast.Call,
+            ast.IfExp,
+            ast.Attribute,
+            ast.Subscript,
+            ast.Starred,
+            ast.Name,
+            ast.Constant,
+            ast.JoinedStr,
+            ast.FormattedValue,
             # 集合
-            ast.List, ast.Tuple, ast.Set, ast.Dict, ast.ListComp, ast.SetComp,
-            ast.DictComp, ast.GeneratorExp,
-
+            ast.List,
+            ast.Tuple,
+            ast.Set,
+            ast.Dict,
+            ast.ListComp,
+            ast.SetComp,
+            ast.DictComp,
+            ast.GeneratorExp,
             # 其他
-            ast.Slice, ast.Index, ast.ExtSlice, ast.comprehension, ast.arguments,
-            ast.arg, ast.keyword, ast.alias, ast.withitem, ast.excepthandler,
+            ast.Slice,
+            ast.Index,
+            ast.ExtSlice,
+            ast.comprehension,
+            ast.arguments,
+            ast.arg,
+            ast.keyword,
+            ast.alias,
+            ast.withitem,
+            ast.excepthandler,
         }
 
         # 禁止的节点类型黑名单
         self.forbidden_nodes = {
-            ast.Yield, ast.YieldFrom, ast.Await,  # 生成器和协程
+            ast.Yield,
+            ast.YieldFrom,
+            ast.Await,  # 生成器和协程
         }
 
         # 禁止的函数和属性黑名单
         self.forbidden_calls = {
-            'eval', 'exec', 'execfile', 'compile', 'input', 'open',
-            'exit', 'quit', 'help', 'license', 'copyright', 'credits',
+            "eval",
+            "exec",
+            "execfile",
+            "compile",
+            "input",
+            "open",
+            "exit",
+            "quit",
+            "help",
+            "license",
+            "copyright",
+            "credits",
         }
 
         self.forbidden_attributes = {
-            '__subclasses__', '__bases__', '__mro__', '__class__', '__dict__',
-            '__globals__', '__closure__', '__code__', '__func__', '__self__',
-            '__module__', '__builtins__', '__import__', '__getattribute__',
-            '__getattr__', '__setattr__', '__delattr__', '__dir__', '__get__',
-            '__set__', '__delete__', '__slots__', '__weakref__', '__next__',
-            '__enter__', '__exit__', '__aenter__', '__aexit__', '__iter__',
-            '__anext__', '__await__', '__call__', '__new__', '__init__',
-            '__init_subclass__', '__prepare__', '__instancecheck__',
-            '__subclasscheck__', '__getitem__', '__setitem__', '__delitem__',
-            '__contains__', '__len__', '__iter__', '__reversed__', '__add__',
-            '__sub__', '__mul__', '__matmul__', '__truediv__', '__floordiv__',
-            '__mod__', '__divmod__', '__pow__', '__lshift__', '__rshift__',
-            '__and__', '__xor__', '__or__', '__radd__', '__rsub__', '__rmul__',
-            '__rmatmul__', '__rtruediv__', '__rfloordiv__', '__rmod__',
-            '__rdivmod__', '__rpow__', '__rlshift__', '__rrshift__', '__rand__',
-            '__rxor__', '__ror__', '__iadd__', '__isub__', '__imul__',
-            '__imatmul__', '__itruediv__', '__ifloordiv__', '__imod__',
-            '__ipow__', '__ilshift__', '__irshift__', '__iand__', '__ixor__',
-            '__ior__', '__neg__', '__pos__', '__abs__', '__invert__', '__complex__',
-            '__int__', '__float__', '__index__', '__round__', '__trunc__',
-            '__floor__', '__ceil__', '__bool__', '__hash__', '__str__',
-            '__repr__', '__bytes__', '__format__', '__lt__', '__le__', '__eq__',
-            '__ne__', '__gt__', '__ge__', '__getnewargs__', '__getnewargs_ex__',
-            '__getstate__', '__setstate__', '__reduce__', '__reduce_ex__',
-            '__sizeof__', '__dir__', '__init__', '__subclasshook__',
+            "__subclasses__",
+            "__bases__",
+            "__mro__",
+            "__class__",
+            "__dict__",
+            "__globals__",
+            "__closure__",
+            "__code__",
+            "__func__",
+            "__self__",
+            "__module__",
+            "__builtins__",
+            "__import__",
+            "__getattribute__",
+            "__getattr__",
+            "__setattr__",
+            "__delattr__",
+            "__dir__",
+            "__get__",
+            "__set__",
+            "__delete__",
+            "__slots__",
+            "__weakref__",
+            "__next__",
+            "__enter__",
+            "__exit__",
+            "__aenter__",
+            "__aexit__",
+            "__iter__",
+            "__anext__",
+            "__await__",
+            "__call__",
+            "__new__",
+            "__init__",
+            "__init_subclass__",
+            "__prepare__",
+            "__instancecheck__",
+            "__subclasscheck__",
+            "__getitem__",
+            "__setitem__",
+            "__delitem__",
+            "__contains__",
+            "__len__",
+            "__reversed__",
+            "__add__",
+            "__sub__",
+            "__mul__",
+            "__matmul__",
+            "__truediv__",
+            "__floordiv__",
+            "__mod__",
+            "__divmod__",
+            "__pow__",
+            "__lshift__",
+            "__rshift__",
+            "__and__",
+            "__xor__",
+            "__or__",
+            "__radd__",
+            "__rsub__",
+            "__rmul__",
+            "__rmatmul__",
+            "__rtruediv__",
+            "__rfloordiv__",
+            "__rmod__",
+            "__rdivmod__",
+            "__rpow__",
+            "__rlshift__",
+            "__rrshift__",
+            "__rand__",
+            "__rxor__",
+            "__ror__",
+            "__iadd__",
+            "__isub__",
+            "__imul__",
+            "__imatmul__",
+            "__itruediv__",
+            "__ifloordiv__",
+            "__imod__",
+            "__ipow__",
+            "__ilshift__",
+            "__irshift__",
+            "__iand__",
+            "__ixor__",
+            "__ior__",
+            "__neg__",
+            "__pos__",
+            "__abs__",
+            "__invert__",
+            "__complex__",
+            "__int__",
+            "__float__",
+            "__index__",
+            "__round__",
+            "__trunc__",
+            "__floor__",
+            "__ceil__",
+            "__bool__",
+            "__hash__",
+            "__str__",
+            "__repr__",
+            "__bytes__",
+            "__format__",
+            "__lt__",
+            "__le__",
+            "__eq__",
+            "__ne__",
+            "__gt__",
+            "__ge__",
+            "__getnewargs__",
+            "__getnewargs_ex__",
+            "__getstate__",
+            "__setstate__",
+            "__reduce__",
+            "__reduce_ex__",
+            "__sizeof__",
+            "__subclasshook__",
         }
 
     def validate(self, node):
@@ -231,14 +424,34 @@ class ASTValidator(ast.NodeVisitor):
     def visit_Import(self, node):
         """检查导入语句"""
         for alias in node.names:
-            if alias.name.startswith('_'):
+            if alias.name.startswith("_"):
                 raise SecurityError(f"禁止导入以下划线开头的模块: {alias.name}")
 
             # 检查模块黑名单
-            forbidden_modules = {'os', 'sys', 'io', 'socket', 'subprocess', 'ctypes',
-                                'mmap', 'fcntl', 'select', 'selectors', 'signal',
-                                'resource', 'pwd', 'grp', 'termios', 'tty', 'pty',
-                                'fcntl', 'posix', 'nt', '_winreg', 'winreg', 'msvcrt'}
+            forbidden_modules = {
+                "os",
+                "sys",
+                "io",
+                "socket",
+                "subprocess",
+                "ctypes",
+                "mmap",
+                "fcntl",
+                "select",
+                "selectors",
+                "signal",
+                "resource",
+                "pwd",
+                "grp",
+                "termios",
+                "tty",
+                "pty",
+                "posix",
+                "nt",
+                "_winreg",
+                "winreg",
+                "msvcrt",
+            }
 
             if alias.name in forbidden_modules:
                 raise SecurityError(f"禁止导入模块: {alias.name}")
@@ -247,21 +460,41 @@ class ASTValidator(ast.NodeVisitor):
 
     def visit_ImportFrom(self, node):
         """检查从模块导入语句"""
-        if node.module and node.module.startswith('_'):
+        if node.module and node.module.startswith("_"):
             raise SecurityError(f"禁止从以下划线开头的模块导入: {node.module}")
 
         # 检查模块黑名单
-        forbidden_modules = {'os', 'sys', 'io', 'socket', 'subprocess', 'ctypes',
-                            'mmap', 'fcntl', 'select', 'selectors', 'signal',
-                            'resource', 'pwd', 'grp', 'termios', 'tty', 'pty',
-                            'fcntl', 'posix', 'nt', '_winreg', 'winreg', 'msvcrt'}
+        forbidden_modules = {
+            "os",
+            "sys",
+            "io",
+            "socket",
+            "subprocess",
+            "ctypes",
+            "mmap",
+            "fcntl",
+            "select",
+            "selectors",
+            "signal",
+            "resource",
+            "pwd",
+            "grp",
+            "termios",
+            "tty",
+            "pty",
+            "posix",
+            "nt",
+            "_winreg",
+            "winreg",
+            "msvcrt",
+        }
 
         if node.module in forbidden_modules:
             raise SecurityError(f"禁止从模块导入: {node.module}")
 
         # 检查导入的属性
         for alias in node.names:
-            if alias.name.startswith('_'):
+            if alias.name.startswith("_"):
                 raise SecurityError(f"禁止导入以下划线开头的属性: {alias.name}")
 
             if alias.name in self.forbidden_attributes:
@@ -272,9 +505,8 @@ class ASTValidator(ast.NodeVisitor):
     def visit_Call(self, node):
         """检查函数调用"""
         # 检查直接调用危险函数
-        if isinstance(node.func, ast.Name):
-            if node.func.id in self.forbidden_calls:
-                raise SecurityError(f"禁止调用函数: {node.func.id}")
+        if isinstance(node.func, ast.Name) and node.func.id in self.forbidden_calls:
+            raise SecurityError(f"禁止调用函数: {node.func.id}")
 
         # 检查调用危险方法
         if isinstance(node.func, ast.Attribute):
@@ -293,114 +525,115 @@ class ASTValidator(ast.NodeVisitor):
 
         self.generic_visit(node)
 
+
 class BytecodeValidator:
     """字节码验证器，用于检查和过滤危险操作码"""
 
     def __init__(self):
         # 允许的操作码白名单
         self.allowed_opcodes = {
-            opcode.opmap['POP_TOP'],
-            opcode.opmap['ROT_TWO'],
-            opcode.opmap['ROT_THREE'],
-            opcode.opmap['DUP_TOP'],
-            opcode.opmap['DUP_TOP_TWO'],
-            opcode.opmap['NOP'],
-            opcode.opmap['UNARY_POSITIVE'],
-            opcode.opmap['UNARY_NEGATIVE'],
-            opcode.opmap['UNARY_NOT'],
-            opcode.opmap['UNARY_INVERT'],
-            opcode.opmap['BINARY_POWER'],
-            opcode.opmap['BINARY_MULTIPLY'],
-            opcode.opmap['BINARY_FLOOR_DIVIDE'],
-            opcode.opmap['BINARY_TRUE_DIVIDE'],
-            opcode.opmap['BINARY_MODULO'],
-            opcode.opmap['BINARY_ADD'],
-            opcode.opmap['BINARY_SUBTRACT'],
-            opcode.opmap['BINARY_SUBSCR'],
-            opcode.opmap['BINARY_LSHIFT'],
-            opcode.opmap['BINARY_RSHIFT'],
-            opcode.opmap['BINARY_AND'],
-            opcode.opmap['BINARY_XOR'],
-            opcode.opmap['BINARY_OR'],
-            opcode.opmap['INPLACE_ADD'],
-            opcode.opmap['INPLACE_SUBTRACT'],
-            opcode.opmap['INPLACE_MULTIPLY'],
-            opcode.opmap['INPLACE_FLOOR_DIVIDE'],
-            opcode.opmap['INPLACE_TRUE_DIVIDE'],
-            opcode.opmap['INPLACE_MODULO'],
-            opcode.opmap['INPLACE_POWER'],
-            opcode.opmap['INPLACE_LSHIFT'],
-            opcode.opmap['INPLACE_RSHIFT'],
-            opcode.opmap['INPLACE_AND'],
-            opcode.opmap['INPLACE_XOR'],
-            opcode.opmap['INPLACE_OR'],
-            opcode.opmap['STORE_SUBSCR'],
-            opcode.opmap['DELETE_SUBSCR'],
-            opcode.opmap['GET_ITER'],
-            opcode.opmap['GET_YIELD_FROM_ITER'],
-            opcode.opmap['PRINT_EXPR'],
-            opcode.opmap['LOAD_BUILD_CLASS'],
-            opcode.opmap['YIELD_FROM'],
-            opcode.opmap['SET_ADD'],
-            opcode.opmap['LIST_APPEND'],
-            opcode.opmap['MAP_ADD'],
-            opcode.opmap['LOAD_CONST'],
-            opcode.opmap['LOAD_NAME'],
-            opcode.opmap['LOAD_GLOBAL'],
-            opcode.opmap['LOAD_ATTR'],
-            opcode.opmap['COMPARE_OP'],
-            opcode.opmap['IMPORT_NAME'],
-            opcode.opmap['IMPORT_FROM'],
-            opcode.opmap['JUMP_FORWARD'],
-            opcode.opmap['JUMP_IF_FALSE_OR_POP'],
-            opcode.opmap['JUMP_IF_TRUE_OR_POP'],
-            opcode.opmap['JUMP_ABSOLUTE'],
-            opcode.opmap['POP_JUMP_IF_FALSE'],
-            opcode.opmap['POP_JUMP_IF_TRUE'],
-            opcode.opmap['LOAD_FAST'],
-            opcode.opmap['STORE_FAST'],
-            opcode.opmap['DELETE_FAST'],
-            opcode.opmap['LOAD_CLOSURE'],
-            opcode.opmap['LOAD_DEREF'],
-            opcode.opmap['STORE_DEREF'],
-            opcode.opmap['DELETE_DEREF'],
-            opcode.opmap['RAISE_VARARGS'],
-            opcode.opmap['CALL_FUNCTION'],
-            opcode.opmap['CALL_FUNCTION_KW'],
-            opcode.opmap['CALL_FUNCTION_EX'],
-            opcode.opmap['LOAD_METHOD'],
-            opcode.opmap['CALL_METHOD'],
-            opcode.opmap['LIST_EXTEND'],
-            opcode.opmap['SET_UPDATE'],
-            opcode.opmap['DICT_UPDATE'],
-            opcode.opmap['DICT_MERGE'],
-            opcode.opmap['FORMAT_VALUE'],
-            opcode.opmap['BUILD_CONST_KEY_MAP'],
-            opcode.opmap['BUILD_STRING'],
-            opcode.opmap['BUILD_TUPLE'],
-            opcode.opmap['BUILD_LIST'],
-            opcode.opmap['BUILD_SET'],
-            opcode.opmap['BUILD_MAP'],
-            opcode.opmap['SETUP_ANNOTATIONS'],
-            opcode.opmap['LOAD_ASSERTION_ERROR'],
-            opcode.opmap['LIST_TO_TUPLE'],
+            opcode.opmap["POP_TOP"],
+            opcode.opmap["ROT_TWO"],
+            opcode.opmap["ROT_THREE"],
+            opcode.opmap["DUP_TOP"],
+            opcode.opmap["DUP_TOP_TWO"],
+            opcode.opmap["NOP"],
+            opcode.opmap["UNARY_POSITIVE"],
+            opcode.opmap["UNARY_NEGATIVE"],
+            opcode.opmap["UNARY_NOT"],
+            opcode.opmap["UNARY_INVERT"],
+            opcode.opmap["BINARY_POWER"],
+            opcode.opmap["BINARY_MULTIPLY"],
+            opcode.opmap["BINARY_FLOOR_DIVIDE"],
+            opcode.opmap["BINARY_TRUE_DIVIDE"],
+            opcode.opmap["BINARY_MODULO"],
+            opcode.opmap["BINARY_ADD"],
+            opcode.opmap["BINARY_SUBTRACT"],
+            opcode.opmap["BINARY_SUBSCR"],
+            opcode.opmap["BINARY_LSHIFT"],
+            opcode.opmap["BINARY_RSHIFT"],
+            opcode.opmap["BINARY_AND"],
+            opcode.opmap["BINARY_XOR"],
+            opcode.opmap["BINARY_OR"],
+            opcode.opmap["INPLACE_ADD"],
+            opcode.opmap["INPLACE_SUBTRACT"],
+            opcode.opmap["INPLACE_MULTIPLY"],
+            opcode.opmap["INPLACE_FLOOR_DIVIDE"],
+            opcode.opmap["INPLACE_TRUE_DIVIDE"],
+            opcode.opmap["INPLACE_MODULO"],
+            opcode.opmap["INPLACE_POWER"],
+            opcode.opmap["INPLACE_LSHIFT"],
+            opcode.opmap["INPLACE_RSHIFT"],
+            opcode.opmap["INPLACE_AND"],
+            opcode.opmap["INPLACE_XOR"],
+            opcode.opmap["INPLACE_OR"],
+            opcode.opmap["STORE_SUBSCR"],
+            opcode.opmap["DELETE_SUBSCR"],
+            opcode.opmap["GET_ITER"],
+            opcode.opmap["GET_YIELD_FROM_ITER"],
+            opcode.opmap["PRINT_EXPR"],
+            opcode.opmap["LOAD_BUILD_CLASS"],
+            opcode.opmap["YIELD_FROM"],
+            opcode.opmap["SET_ADD"],
+            opcode.opmap["LIST_APPEND"],
+            opcode.opmap["MAP_ADD"],
+            opcode.opmap["LOAD_CONST"],
+            opcode.opmap["LOAD_NAME"],
+            opcode.opmap["LOAD_GLOBAL"],
+            opcode.opmap["LOAD_ATTR"],
+            opcode.opmap["COMPARE_OP"],
+            opcode.opmap["IMPORT_NAME"],
+            opcode.opmap["IMPORT_FROM"],
+            opcode.opmap["JUMP_FORWARD"],
+            opcode.opmap["JUMP_IF_FALSE_OR_POP"],
+            opcode.opmap["JUMP_IF_TRUE_OR_POP"],
+            opcode.opmap["JUMP_ABSOLUTE"],
+            opcode.opmap["POP_JUMP_IF_FALSE"],
+            opcode.opmap["POP_JUMP_IF_TRUE"],
+            opcode.opmap["LOAD_FAST"],
+            opcode.opmap["STORE_FAST"],
+            opcode.opmap["DELETE_FAST"],
+            opcode.opmap["LOAD_CLOSURE"],
+            opcode.opmap["LOAD_DEREF"],
+            opcode.opmap["STORE_DEREF"],
+            opcode.opmap["DELETE_DEREF"],
+            opcode.opmap["RAISE_VARARGS"],
+            opcode.opmap["CALL_FUNCTION"],
+            opcode.opmap["CALL_FUNCTION_KW"],
+            opcode.opmap["CALL_FUNCTION_EX"],
+            opcode.opmap["LOAD_METHOD"],
+            opcode.opmap["CALL_METHOD"],
+            opcode.opmap["LIST_EXTEND"],
+            opcode.opmap["SET_UPDATE"],
+            opcode.opmap["DICT_UPDATE"],
+            opcode.opmap["DICT_MERGE"],
+            opcode.opmap["FORMAT_VALUE"],
+            opcode.opmap["BUILD_CONST_KEY_MAP"],
+            opcode.opmap["BUILD_STRING"],
+            opcode.opmap["BUILD_TUPLE"],
+            opcode.opmap["BUILD_LIST"],
+            opcode.opmap["BUILD_SET"],
+            opcode.opmap["BUILD_MAP"],
+            opcode.opmap["SETUP_ANNOTATIONS"],
+            opcode.opmap["LOAD_ASSERTION_ERROR"],
+            opcode.opmap["LIST_TO_TUPLE"],
         }
 
         # 禁止的操作码黑名单
         self.forbidden_opcodes = {
-            opcode.opmap['IMPORT_STAR'],  # 禁止from module import *
-            opcode.opmap['EXEC_STMT'],    # 禁止exec语句
-            opcode.opmap['BREAK_LOOP'],   # 禁止break循环
-            opcode.opmap['CONTINUE_LOOP'],# 禁止continue循环
-            opcode.opmap['SETUP_WITH'],   # 禁止with语句
-            opcode.opmap['WITH_CLEANUP'], # 禁止with语句
-            opcode.opmap['SETUP_ASYNC_WITH'], # 禁止async with语句
-            opcode.opmap['BEFORE_ASYNC_WITH'], # 禁止async with语句
-            opcode.opmap['END_ASYNC_FOR'], # 禁止async for语句
-            opcode.opmap['SETUP_FINALLY'], # 禁止try/finally语句
-            opcode.opmap['POP_BLOCK'],    # 禁止块操作
-            opcode.opmap['SETUP_EXCEPT'], # 禁止try/except语句
-            opcode.opmap['SETUP_LOOP'],   # 禁止循环
+            opcode.opmap["IMPORT_STAR"],  # 禁止from module import *
+            opcode.opmap["EXEC_STMT"],  # 禁止exec语句
+            opcode.opmap["BREAK_LOOP"],  # 禁止break循环
+            opcode.opmap["CONTINUE_LOOP"],  # 禁止continue循环
+            opcode.opmap["SETUP_WITH"],  # 禁止with语句
+            opcode.opmap["WITH_CLEANUP"],  # 禁止with语句
+            opcode.opmap["SETUP_ASYNC_WITH"],  # 禁止async with语句
+            opcode.opmap["BEFORE_ASYNC_WITH"],  # 禁止async with语句
+            opcode.opmap["END_ASYNC_FOR"],  # 禁止async for语句
+            opcode.opmap["SETUP_FINALLY"],  # 禁止try/finally语句
+            opcode.opmap["POP_BLOCK"],  # 禁止块操作
+            opcode.opmap["SETUP_EXCEPT"],  # 禁止try/except语句
+            opcode.opmap["SETUP_LOOP"],  # 禁止循环
         }
 
     def validate(self, code_obj):
@@ -414,10 +647,11 @@ class BytecodeValidator:
             if instr.opcode not in self.allowed_opcodes:
                 raise SecurityError(f"不允许的操作码: {instr.opname}")
 
+
 class ResourceMonitor(threading.Thread):
     """资源监视器，用于监控代码执行的资源使用情况"""
 
-    def __init__(self, interval=0.1, memory_limit=100*1024*1024, instruction_limit=1000000):
+    def __init__(self, interval=0.1, memory_limit=100 * 1024 * 1024, instruction_limit=1000000):
         super().__init__()
         self.interval = interval
         self.memory_limit = memory_limit
@@ -435,7 +669,9 @@ class ResourceMonitor(threading.Thread):
             self.max_memory = max(self.max_memory, current_memory)
 
             if current_memory > self.memory_limit:
-                raise ResourceLimitError(f"内存使用超过限制: {current_memory} > {self.memory_limit}")
+                raise ResourceLimitError(
+                    f"内存使用超过限制: {current_memory} > {self.memory_limit}"
+                )
 
     def stop(self):
         """停止监控"""
@@ -450,12 +686,15 @@ class ResourceMonitor(threading.Thread):
         """计数指令执行"""
         self.instruction_count += 1
         if self.instruction_count > self.instruction_limit:
-            raise ResourceLimitError(f"指令执行超过限制: {self.instruction_count} > {self.instruction_limit}")
+            raise ResourceLimitError(
+                f"指令执行超过限制: {self.instruction_count} > {self.instruction_limit}"
+            )
+
 
 class Sandbox:
     """Python 沙盒执行环境"""
 
-    def __init__(self, timeout=30, memory_limit=100*1024*1024, instruction_limit=1000000):
+    def __init__(self, timeout=30, memory_limit=100 * 1024 * 1024, instruction_limit=1000000):
         self.timeout = timeout
         self.memory_limit = memory_limit
         self.instruction_limit = instruction_limit
@@ -463,21 +702,20 @@ class Sandbox:
         self.bytecode_validator = BytecodeValidator()
         self.importer = SafeImporter()
         self.resource_monitor = ResourceMonitor(
-            memory_limit=memory_limit,
-            instruction_limit=instruction_limit
+            memory_limit=memory_limit, instruction_limit=instruction_limit
         )
 
     def create_restricted_globals(self):
         """创建受限制的全局变量环境"""
         restricted_globals = {
-            '__builtins__': RestrictedBuiltins(),
-            '__name__': '__main__',
-            '__file__': None,
-            '__package__': None,
-            '__doc__': None,
-            '__loader__': None,
-            '__spec__': None,
-            '__import__': self.importer.import_module,
+            "__builtins__": RestrictedBuiltins(),
+            "__name__": "__main__",
+            "__file__": None,
+            "__package__": None,
+            "__doc__": None,
+            "__loader__": None,
+            "__spec__": None,
+            "__import__": self.importer.import_module,
         }
         return restricted_globals
 
@@ -502,7 +740,7 @@ class Sandbox:
         try:
             tree = ast.parse(code)
         except SyntaxError as e:
-            raise SandboxError(f"语法错误: {e}")
+            raise SandboxError(f"语法错误: {e}") from e
 
         # 验证AST
         try:
@@ -512,9 +750,9 @@ class Sandbox:
 
         # 编译AST
         try:
-            code_obj = compile(tree, '<string>', 'exec')
+            code_obj = compile(tree, "<string>", "exec")
         except Exception as e:
-            raise SandboxError(f"编译错误: {e}")
+            raise SandboxError(f"编译错误: {e}") from e
 
         # 验证字节码
         try:
@@ -561,16 +799,15 @@ class Sandbox:
             raise TimeoutError(f"执行超时: {self.timeout}秒")
 
         if exception:
-            if isinstance(exception, SecurityError):
-                raise exception
-            elif isinstance(exception, ResourceLimitError):
+            if isinstance(exception, (SecurityError, ResourceLimitError)):
                 raise exception
             else:
                 raise SandboxError(f"执行错误: {exception}")
 
         return result
 
+
 # 示例使用
-if __name__ == '__main__':
+if __name__ == "__main__":
     # 创建沙盒实例
-    sandbox = Sandbox(timeout=10, memory_limit=50*1024*1024, instruction_limit=500000)
+    sandbox = Sandbox(timeout=10, memory_limit=50 * 1024 * 1024, instruction_limit=500000)

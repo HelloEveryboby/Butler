@@ -28,7 +28,9 @@ class DownloadManager:
         self._on_progress: Callable[[dict], None] | None = None
 
     # ---------- 生命周期 ----------
-    def start(self, download_dir: str = "", max_concurrent: int = 10, max_connection: int = 16) -> dict[str, Any]:
+    def start(
+        self, download_dir: str = "", max_concurrent: int = 10, max_connection: int = 16
+    ) -> dict[str, Any]:
         """启动 Aria2 并开始轮询"""
         result = start_aria2(
             download_dir=download_dir,
@@ -54,7 +56,9 @@ class DownloadManager:
         return True
 
     # ---------- 下载操作 ----------
-    def add_url(self, url: str, filename: str | None = None, dir: str | None = None) -> dict[str, Any]:
+    def add_url(
+        self, url: str, filename: str | None = None, dir: str | None = None
+    ) -> dict[str, Any]:
         """添加下载链接"""
         self.ensure_running()
         gid = self.rpc.download(url, filename, dir)
@@ -145,7 +149,13 @@ class DownloadManager:
         try:
             return self.rpc.get_speed()
         except:
-            return {"download_speed": 0, "upload_speed": 0, "num_active": 0, "num_waiting": 0, "num_stopped": 0}
+            return {
+                "download_speed": 0,
+                "upload_speed": 0,
+                "num_active": 0,
+                "num_waiting": 0,
+                "num_stopped": 0,
+            }
 
     # ---------- 限速 ----------
     def set_speed_limit(self, download: str = "0", upload: str = "0") -> None:
@@ -233,7 +243,7 @@ class DownloadManager:
 def _human_size(size: int) -> str:
     if size <= 0:
         return "0 B"
-    for unit in ['B', 'KB', 'MB', 'GB', 'TB']:
+    for unit in ["B", "KB", "MB", "GB", "TB"]:
         if size < 1024:
             return f"{size:.1f} {unit}"
         size /= 1024
@@ -246,7 +256,7 @@ def _human_time(seconds: float) -> str:
     if seconds < 60:
         return f"{int(seconds)}秒"
     if seconds < 3600:
-        return f"{int(seconds//60)}分{int(seconds%60)}秒"
+        return f"{int(seconds // 60)}分{int(seconds % 60)}秒"
     h = int(seconds // 3600)
     m = int((seconds % 3600) // 60)
     return f"{h}小时{m}分"

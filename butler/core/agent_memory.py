@@ -48,9 +48,7 @@ class AgentMemory:
         else:
             self.db_path = Path(db_path)
         self.markdown_path = (
-            Path(markdown_path)
-            if markdown_path
-            else BUTLER_MEMORY_DIR / "MEMORY.md"
+            Path(markdown_path) if markdown_path else BUTLER_MEMORY_DIR / "MEMORY.md"
         )
         if self.enabled:
             self._ensure_schema()

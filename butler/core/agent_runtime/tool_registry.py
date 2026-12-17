@@ -16,7 +16,8 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from .types import PermissionLevel, ToolDefinition, ToolResult
 
@@ -296,11 +297,7 @@ class ToolRegistry:
 
     def get_read_only_tools(self) -> list[str]:
         """获取所有只读工具名称（可并行执行）。"""
-        return [
-            name
-            for name, executor in self._tools.items()
-            if executor.definition.is_read_only
-        ]
+        return [name for name, executor in self._tools.items() if executor.definition.is_read_only]
 
     def get_concurrency_safe_tools(self) -> list[str]:
         """获取所有并发安全工具名称。"""

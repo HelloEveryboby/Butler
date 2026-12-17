@@ -18,7 +18,6 @@ import json
 import re
 import threading
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 
 def _escape_regex(s: str) -> str:
@@ -31,10 +30,10 @@ def _is_word_boundary_sensitive(source: str) -> bool:
     return bool(source) and bool(re.match(r"[A-Za-z0-9]", source[0]))
 
 
-def _normalize_terms(terms: List[Tuple[str, str]]) -> List[Tuple[str, str]]:
+def _normalize_terms(terms: list[tuple[str, str]]) -> list[tuple[str, str]]:
     """去重 + 长词优先（决定正则 alternation 的匹配顺序）。"""
     seen = set()
-    unique: List[Tuple[str, str]] = []
+    unique: list[tuple[str, str]] = []
     for src, tgt in terms:
         if not src or not tgt:
             continue
@@ -47,7 +46,7 @@ def _normalize_terms(terms: List[Tuple[str, str]]) -> List[Tuple[str, str]]:
     return unique
 
 
-def apply_glossary(text: str, terms: List[Tuple[str, str]]) -> str:
+def apply_glossary(text: str, terms: list[tuple[str, str]]) -> str:
     """对 `text` 应用术语表（source → target），纯函数，便于单测。
 
     采用【单次正则替换】而不是逐条替换，从而保证：
@@ -83,7 +82,7 @@ class Glossary:
 
     def __init__(self, glossary_file: str):
         self.glossary_file = Path(glossary_file)
-        self._terms: Dict[str, str] = {}
+        self._terms: dict[str, str] = {}
         self._lock = threading.Lock()
         self._load()
 
@@ -110,7 +109,7 @@ class Glossary:
             self._terms[source.strip()] = target.strip()
             self._save()
 
-    def add_many(self, terms: Dict[str, str]) -> None:
+    def add_many(self, terms: dict[str, str]) -> None:
         """批量添加术语（如来自 AI 上下文的术语表）。"""
         with self._lock:
             for src, tgt in terms.items():
@@ -125,10 +124,10 @@ class Glossary:
                 return True
             return False
 
-    def get(self, source: str) -> Optional[str]:
+    def get(self, source: str) -> str | None:
         return self._terms.get(source)
 
-    def all(self) -> Dict[str, str]:
+    def all(self) -> dict[str, str]:
         return dict(self._terms)
 
     def clear(self) -> None:

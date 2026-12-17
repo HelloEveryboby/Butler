@@ -1,10 +1,21 @@
 """测试配置 + 公共 fixtures"""
 
 import asyncio
-from typing import AsyncGenerator
+import contextlib
+import os
+
+# 使用文件 SQLite 做测试（避免 in-memory 多连接问题）
+import tempfile
+from collections.abc import AsyncGenerator
 
 import pytest
 import pytest_asyncio
+from app.database import Base, get_db
+
+# 导入所有模型以注册到 Base.metadata
+from app.models import protection, scan, threat, traffic  # noqa: F401
+from app.models import user as user_model  # noqa: F401 - 导入即注册 metadata，避免与局部变量 user 撞名
+from app.utils.security import create_access_token, create_api_key, hash_password
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -12,33 +23,19 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.database import Base, get_db
-from app.utils.security import create_access_token, create_api_key, hash_password
-
-# 导入所有模型以注册到 Base.metadata
-from app.models import user, threat, scan, traffic, protection  # noqa: F401
-
-# 使用文件 SQLite 做测试（避免 in-memory 多连接问题）
-import tempfile
-import os
-
 _test_db_fd, _test_db_path = tempfile.mkstemp(suffix=".db")
 os.close(_test_db_fd)
 TEST_DATABASE_URL = f"sqlite+aiosqlite:///{_test_db_path}"
 
 engine = create_async_engine(TEST_DATABASE_URL, echo=False)
-TestSessionLocal = async_sessionmaker(
-    engine, class_=AsyncSession, expire_on_commit=False
-)
+TestSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
 @pytest.fixture(scope="session", autouse=True)
 def cleanup_test_db():
     yield
-    try:
+    with contextlib.suppress(OSError):
         os.unlink(_test_db_path)
-    except OSError:
-        pass
 
 
 @pytest.fixture(scope="session")

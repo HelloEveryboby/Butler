@@ -13,32 +13,36 @@ Dream 观察信号 (Observation Signals) — 论文附录 B.2 "failure interpret
 
 from __future__ import annotations
 
-from typing import Iterable, Optional
+from collections.abc import Iterable
 
 # 可修复的实现层失败：只降低优先级，不永久关闭分支。
-REPAIRABLE_FAIL_CLASSES = frozenset({
-    "compile_error",
-    "compile_other",
-    "runtime_error",
-    "shape_error",
-    "mask_error",
-    "layout_error",
-    "correctness",
-    "assertion",
-    "test_failure",
-    "output_mismatch",
-})
+REPAIRABLE_FAIL_CLASSES = frozenset(
+    {
+        "compile_error",
+        "compile_other",
+        "runtime_error",
+        "shape_error",
+        "mask_error",
+        "layout_error",
+        "correctness",
+        "assertion",
+        "test_failure",
+        "output_mismatch",
+    }
+)
 
 # 硬失败：环境/依赖/资源/权限问题，重试同一分支通常无意义。
-HARD_FAIL_CLASSES = frozenset({
-    "env_missing",
-    "environment",
-    "dependency",
-    "resource_limit",
-    "permission",
-    "timeout",
-    "oom",
-})
+HARD_FAIL_CLASSES = frozenset(
+    {
+        "env_missing",
+        "environment",
+        "dependency",
+        "resource_limit",
+        "permission",
+        "timeout",
+        "oom",
+    }
+)
 
 SUCCESS_FAIL_CLASSES = frozenset({"", "ok", "none", None})
 
@@ -73,11 +77,13 @@ def is_hard_failure(node) -> bool:
     return getattr(node, "fail_class", None) in HARD_FAIL_CLASSES
 
 
-def successful_anchor(nodes: Iterable) -> Optional[float]:
+def successful_anchor(nodes: Iterable) -> float | None:
     """分支历史中成功评估的最高分（没有则 None）。"""
-    scores = [n.score for n in nodes
-              if n is not None and n.score is not None
-              and is_successful_observation(n)]
+    scores = [
+        n.score
+        for n in nodes
+        if n is not None and n.score is not None and is_successful_observation(n)
+    ]
     return max(scores) if scores else None
 
 
@@ -89,13 +95,13 @@ def probe_improved_vs_parent(node, parent) -> bool:
     return node.score > parent.score
 
 
-def probe_improved_vs_baseline(node, baseline_score: Optional[float]) -> bool:
+def probe_improved_vs_baseline(node, baseline_score: float | None) -> bool:
     if node is None or node.score is None or baseline_score is None:
         return False
     return node.score > baseline_score
 
 
-def branch_promising(nodes: Iterable, baseline_score: Optional[float] = None) -> bool:
+def branch_promising(nodes: Iterable, baseline_score: float | None = None) -> bool:
     """分支是否值得继续：有成功锚点且未低于基线。"""
     anchor = successful_anchor(nodes)
     if anchor is None:

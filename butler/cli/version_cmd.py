@@ -53,10 +53,7 @@ def cmd_restore(args: argparse.Namespace) -> int:
 
 def cmd_prune(args: argparse.Namespace) -> int:
     result = _store().prune(args.keep)
-    print(
-        f"prune: 删除 {result['deleted_records']} 条记录，"
-        f"释放 {result['freed_bytes']} 字节"
-    )
+    print(f"prune: 删除 {result['deleted_records']} 条记录，释放 {result['freed_bytes']} 字节")
     return 0
 
 

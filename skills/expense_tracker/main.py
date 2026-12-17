@@ -1,35 +1,49 @@
 """Butler Expense Tracker Skill - Personal finance tracking with local JSON storage."""
+
 import json
 import os
 import time
 import uuid
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_FILE = os.path.join(SKILL_DIR, "expenses.json")
 
 _CATEGORIES = [
-    "餐饮", "交通", "购物", "娱乐", "住房", "水电", "医疗",
-    "教育", "通讯", "服饰", "日用", "工资", "奖金", "投资", "其他",
+    "餐饮",
+    "交通",
+    "购物",
+    "娱乐",
+    "住房",
+    "水电",
+    "医疗",
+    "教育",
+    "通讯",
+    "服饰",
+    "日用",
+    "工资",
+    "奖金",
+    "投资",
+    "其他",
 ]
 
 
-def _load_data() -> Dict[str, List[Dict]]:
+def _load_data() -> dict[str, list[dict]]:
     """加载记账数据。"""
     if not os.path.exists(DATA_FILE):
         return {"records": []}
     try:
-        with open(DATA_FILE, "r", encoding="utf-8") as f:
+        with open(DATA_FILE, encoding="utf-8") as f:
             data = json.load(f)
         if "records" not in data:
             data["records"] = []
         return data
-    except (json.JSONDecodeError, IOError):
+    except (OSError, json.JSONDecodeError):
         return {"records": []}
 
 
-def _save_data(data: Dict) -> None:
+def _save_data(data: dict) -> None:
     """保存记账数据。"""
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
@@ -39,8 +53,9 @@ def _today_str() -> str:
     return datetime.now().strftime("%Y-%m-%d")
 
 
-def add_expense(amount: float, category: str, description: str = "",
-                date: str = "", income: bool = False) -> Dict:
+def add_expense(
+    amount: float, category: str, description: str = "", date: str = "", income: bool = False
+) -> dict:
     """添加一笔收支记录。"""
     try:
         amount = float(amount)
@@ -78,8 +93,7 @@ def add_expense(amount: float, category: str, description: str = "",
     }
 
 
-def list_expenses(month: str = "", category: str = "",
-                  limit: int = 20) -> str:
+def list_expenses(month: str = "", category: str = "", limit: int = 20) -> str:
     """查询记录。"""
     data = _load_data()
     records = data["records"]
@@ -102,13 +116,12 @@ def list_expenses(month: str = "", category: str = "",
         color = "💚" if r["type"] == "income" else "💸"
         desc = f" - {r['description']}" if r["description"] else ""
         lines.append(
-            f"`{r['id']}` | {r['date']} | {r['category']} | "
-            f"{color} {sign}{r['amount']:.2f}{desc}"
+            f"`{r['id']}` | {r['date']} | {r['category']} | {color} {sign}{r['amount']:.2f}{desc}"
         )
     return "\n".join(lines)
 
 
-def delete_expense(record_id: str) -> Dict:
+def delete_expense(record_id: str) -> dict:
     """按 ID 删除记录。"""
     data = _load_data()
     before = len(data["records"])
@@ -141,7 +154,7 @@ def generate_report(month: str = "") -> str:
     balance = total_income - total_expense
 
     # 按类别统计支出
-    cat_expense: Dict[str, float] = {}
+    cat_expense: dict[str, float] = {}
     for r in records:
         if r["type"] == "expense":
             cat_expense[r["category"]] = cat_expense.get(r["category"], 0) + r["amount"]
@@ -151,13 +164,13 @@ def generate_report(month: str = "") -> str:
     lines = [
         f"### 📊 {title}",
         "",
-        f"| 项目 | 金额 (元) |",
-        f"|------|----------|",
+        "| 项目 | 金额 (元) |",
+        "|------|----------|",
         f"| 💰 总收入 | {total_income:.2f} |",
         f"| 💸 总支出 | {total_expense:.2f} |",
         f"| 📈 结余 | {balance:.2f} |",
         "",
-        f"**支出类别分布**：",
+        "**支出类别分布**：",
         "",
     ]
 

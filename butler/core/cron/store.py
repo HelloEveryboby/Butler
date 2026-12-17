@@ -18,9 +18,12 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from butler.core.constants import SCHEDULED_TASKS_DB
+
+if TYPE_CHECKING:  # 只用于注解，运行时不引入
+    from datetime import datetime
 
 DEFAULT_DB_PATH = SCHEDULED_TASKS_DB
 
@@ -299,9 +302,7 @@ class ScheduleStore:
 
     def get(self, task_id: str) -> ScheduledTask | None:
         with self._connect() as conn:
-            row = conn.execute(
-                "SELECT * FROM schedule_tasks WHERE id = ?", (task_id,)
-            ).fetchone()
+            row = conn.execute("SELECT * FROM schedule_tasks WHERE id = ?", (task_id,)).fetchone()
         return _row_to_task(row) if row else None
 
     def find_by_name(self, name: str) -> ScheduledTask | None:
@@ -472,17 +473,14 @@ class ScheduleStore:
     def recent_runs(self, task_id: str, *, limit: int = 10) -> list[RunRecord]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT * FROM schedule_runs WHERE task_id = ? "
-                "ORDER BY started_at DESC LIMIT ?",
+                "SELECT * FROM schedule_runs WHERE task_id = ? ORDER BY started_at DESC LIMIT ?",
                 (task_id, limit),
             ).fetchall()
         return [_row_to_run(row) for row in rows]
 
     def get_run(self, run_id: str) -> RunRecord | None:
         with self._connect() as conn:
-            row = conn.execute(
-                "SELECT * FROM schedule_runs WHERE id = ?", (run_id,)
-            ).fetchone()
+            row = conn.execute("SELECT * FROM schedule_runs WHERE id = ?", (run_id,)).fetchone()
         return _row_to_run(row) if row else None
 
     def running_runs(self) -> list[RunRecord]:
@@ -495,11 +493,7 @@ class ScheduleStore:
 
     def sweep_stale(self, now: float, timeout_seconds: float) -> list[RunRecord]:
         """把卡住的"运行中"收尾成超时，避免日志永远显示正在跑。"""
-        stale = [
-            run
-            for run in self.running_runs()
-            if now - run.started_at > timeout_seconds
-        ]
+        stale = [run for run in self.running_runs() if now - run.started_at > timeout_seconds]
         for run in stale:
             self.finish_run(
                 run,
@@ -509,14 +503,14 @@ class ScheduleStore:
         return stale
 
 
-def _from_ts(value: float):
+def _from_ts(value: float) -> datetime:
     from datetime import datetime
     from datetime import timezone as _tz
 
     return datetime.fromtimestamp(value, tz=_tz.utc)
 
 
-def _timestamp(value) -> float | None:
+def _timestamp(value: datetime | None) -> float | None:
     return None if value is None else value.timestamp()
 
 

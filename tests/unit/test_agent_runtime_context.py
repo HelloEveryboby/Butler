@@ -30,12 +30,10 @@ from butler.core.agent_runtime.subagent_manager import (
 )
 from butler.core.agent_runtime.types import (
     ConversationState,
-    Event,
     EventType,
     Message,
     ToolCall,
 )
-
 
 # ── 辅助函数 ────────────────────────────────────────────────────
 
@@ -100,9 +98,7 @@ class TestImportanceScorer:
         """含 error/failed 信号的消息分数应高于普通消息。"""
         scorer = ImportanceScorer()
         plain = Message(role="assistant", content="just some normal response text")
-        with_error = Message(
-            role="assistant", content="error: something failed in the code"
-        )
+        with_error = Message(role="assistant", content="error: something failed in the code")
         assert scorer.score(with_error, 0, 5) > scorer.score(plain, 0, 5)
 
     def test_write_tool_scores_higher_than_read(self):
@@ -177,9 +173,7 @@ class TestBudgetCondenser:
     def test_context_card_generated_with_key_facts(self):
         """被丢弃消息应生成 Context Card，含文件路径与工具名等关键事实。"""
         condenser = BudgetCondenser(target_tokens=5, keep_recent=2)
-        tool_call = ToolCall(
-            id="tc1", name="edit", arguments={"file_path": "/src/app/main.py"}
-        )
+        tool_call = ToolCall(id="tc1", name="edit", arguments={"file_path": "/src/app/main.py"})
         messages = [
             Message(role="user", content="please fix the error in main.py"),
             Message(role="assistant", content="editing", tool_calls=[tool_call]),
@@ -189,9 +183,7 @@ class TestBudgetCondenser:
             Message(role="assistant", content="z" * 40),  # recent
         ]
         result = condenser.condense(messages)
-        cards = [
-            m for m in result if m.role == "system" and "Context Card" in m.content
-        ]
+        cards = [m for m in result if m.role == "system" and "Context Card" in m.content]
         assert len(cards) == 1
         # 文件路径与工具名应被抽取进 card
         assert "main.py" in cards[0].content or "edit" in cards[0].content
@@ -208,20 +200,13 @@ class TestBudgetCondenser:
         ]
         result = condenser.condense(messages)
         # 高分消息（含 error + 路径）保留为独立 user 消息
-        assert any(
-            "error: something failed" in m.content and m.role == "user"
-            for m in result
-        )
+        assert any("error: something failed" in m.content and m.role == "user" for m in result)
         # 有消息被压缩 → 存在 Context Card
-        assert any(
-            m.role == "system" and "Context Card" in m.content for m in result
-        )
+        assert any(m.role == "system" and "Context Card" in m.content for m in result)
 
     def test_max_messages_triggers_compression(self):
         """max_messages 上限触发压缩（即使 token 未超）。"""
-        condenser = BudgetCondenser(
-            target_tokens=100000, max_messages=5, keep_recent=2
-        )
+        condenser = BudgetCondenser(target_tokens=100000, max_messages=5, keep_recent=2)
         messages = _make_messages(10)  # 总 token 极少，但条数 > 5
         result = condenser.condense(messages)
         assert len(result) < len(messages)
@@ -251,6 +236,7 @@ class TestBudgetCondenserLLM:
 
     def test_llm_failure_falls_back_to_structural_card(self):
         """LLM 异常时回退到结构化 Context Card。"""
+
         def failing_summarize(text: str) -> str:
             raise RuntimeError("LLM unavailable")
 
@@ -385,6 +371,7 @@ class TestContextManagerCompact:
 
     def test_compact_reactive_with_llm_summarize(self):
         """REACTIVE 阶段有 LLM 时，被丢弃消息生成 LLM 摘要。"""
+
         def mock_summarize(text: str) -> str:
             return "reactive summary"
 
@@ -433,6 +420,7 @@ class TestContextManagerCompact:
 
     def test_compact_collapse_with_llm_summary(self):
         """COLLAPSE 阶段有 LLM 时生成整体摘要。"""
+
         def mock_summarize(text: str) -> str:
             return "full conversation summary"
 
@@ -449,8 +437,7 @@ class TestContextManagerCompact:
         manager.compact(state, CompactionStage.COLLAPSE)
 
         summary_msgs = [
-            m for m in state.messages
-            if m.role == "system" and "[Conversation Summary" in m.content
+            m for m in state.messages if m.role == "system" and "[Conversation Summary" in m.content
         ]
         assert len(summary_msgs) == 1
         assert "full conversation summary" in summary_msgs[0].content
@@ -465,6 +452,7 @@ class TestContextManagerCompact:
 
     def test_compact_collapse_llm_fallback_on_error(self):
         """COLLAPSE 阶段 LLM 异常时回退到结构化 Context Card。"""
+
         def failing_handler(text: str) -> str:
             raise RuntimeError("LLM error")
 
@@ -602,6 +590,7 @@ class TestContextManagerCustomCondenser:
 
     def test_custom_condenser_in_auto_with_llm_handler(self):
         """ContextManager 可同时配置自定义 condenser 和 llm_summarize_handler。"""
+
         class CountingCondenser(Condenser):
             def __init__(self):
                 self.call_count = 0
@@ -1015,7 +1004,7 @@ class TestSubagentManagerMatchAgent:
 class TestSubagentManagerCreateIsolatedTools:
     """SubagentManager._create_isolated_tools 测试。"""
 
-    def _make_parent_tools(self) -> "ToolRegistry":
+    def _make_parent_tools(self):
         """创建包含多个工具的父注册表。"""
         from butler.core.agent_runtime.tool_registry import ToolRegistry
 
@@ -1111,12 +1100,14 @@ class TestSubagentManagerCreateIsolatedTools:
 
 def _make_llm_handler(response: str = "done"):
     """生成一个返回指定响应的 LLM handler。"""
+
     def handler(**kwargs):
         return {
             "content": response,
             "tool_calls": [],
             "stop_reason": "end_turn",
         }
+
     return handler
 
 
@@ -1206,12 +1197,8 @@ class TestSubagentManagerDelegate:
             parent_runtime=parent_runtime,
         )
 
-        spawn_events = parent_runtime.events.get_events_by_type(
-            EventType.SUBAGENT_SPAWN
-        )
-        return_events = parent_runtime.events.get_events_by_type(
-            EventType.SUBAGENT_RETURN
-        )
+        spawn_events = parent_runtime.events.get_events_by_type(EventType.SUBAGENT_SPAWN)
+        return_events = parent_runtime.events.get_events_by_type(EventType.SUBAGENT_RETURN)
 
         assert len(spawn_events) == 1
         assert spawn_events[0].data["agent_name"] == "worker"
@@ -1329,9 +1316,7 @@ class TestSubagentManagerDelegate:
         assert manager.depth == 0
 
         # 应有 SUBAGENT_RETURN 事件（即使子代理出错，delegate 仍会发出返回事件）
-        return_events = parent_runtime.events.get_events_by_type(
-            EventType.SUBAGENT_RETURN
-        )
+        return_events = parent_runtime.events.get_events_by_type(EventType.SUBAGENT_RETURN)
         assert len(return_events) == 1
         assert return_events[0].data["stop_reason"] == "error"
 
@@ -1379,9 +1364,7 @@ class TestSubagentManagerDelegate:
             parent_runtime=parent_runtime,
         )
 
-        spawn_events = parent_runtime.events.get_events_by_type(
-            EventType.SUBAGENT_SPAWN
-        )
+        spawn_events = parent_runtime.events.get_events_by_type(EventType.SUBAGENT_SPAWN)
         assert len(spawn_events) == 1
         # 深度应为当前深度 + 1 = 3
         assert spawn_events[0].data["depth"] == 3

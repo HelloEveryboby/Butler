@@ -26,11 +26,11 @@ from __future__ import annotations
 import concurrent.futures
 import logging
 import threading
-import time
 import uuid
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from .context_manager import CompactionStage, ContextManager
 from .event_stream import EventStream
@@ -42,7 +42,6 @@ from .types import (
     Event,
     EventType,
     Message,
-    PermissionLevel,
     StopReason,
     ToolCall,
     ToolResult,
@@ -249,16 +248,12 @@ class AgentRuntime:
         if self._state is None:
             self._state = ConversationState(messages=initial_messages)
             if self.config.system_prompt:
-                self._state.append(
-                    Message(role="system", content=self.config.system_prompt)
-                )
+                self._state.append(Message(role="system", content=self.config.system_prompt))
 
         # 续跑时只追加新输入，避免把历史用户消息重复塞一遍
         if not resumed or user_input:
             self._state.append(Message(role="user", content=user_input))
-            self.events.emit(
-                Event.create(EventType.MESSAGE, role="user", content=user_input)
-            )
+            self.events.emit(Event.create(EventType.MESSAGE, role="user", content=user_input))
 
         if self._session_id is None and self.config.checkpoint_dir:
             self._session_id = uuid.uuid4().hex[:12]
@@ -342,7 +337,7 @@ class AgentRuntime:
 
                 results = self._execute_tool_calls(tool_calls)
                 failures: list[tuple[str, str]] = []
-                for tc, result in zip(tool_calls, results):
+                for tc, result in zip(tool_calls, results, strict=False):
                     if result is None:
                         continue
                     self._state.append(result.to_message())
@@ -375,9 +370,7 @@ class AgentRuntime:
 
                 # ── 反思阶段（Reflect）：评估进展，判定继续/修正/完成 ──
                 if self.reflector:
-                    reflection = self.reflector.reflect(
-                        user_input, plan, self._build_transcript()
-                    )
+                    reflection = self.reflector.reflect(user_input, plan, self._build_transcript())
                     if reflection:
                         if reflection.is_done:
                             # 判定完成：提示 LLM 生成最终回复，下一轮自然结束（不再调工具）
@@ -421,9 +414,7 @@ class AgentRuntime:
                 self._executor.shutdown(wait=False)
                 self._executor = None
 
-        self.events.emit(
-            Event.create(EventType.STOP, reason=stop_reason.value, turns=turns_used)
-        )
+        self.events.emit(Event.create(EventType.STOP, reason=stop_reason.value, turns=turns_used))
 
         final_response = self._get_final_response()
 
@@ -475,9 +466,7 @@ class AgentRuntime:
                 if not self._is_context_error(e) or attempt >= retries:
                     raise
                 stage = stages[min(attempt, len(stages) - 1)]
-                logger.warning(
-                    f"Context limit hit, compacting with {stage.value} and retrying"
-                )
+                logger.warning(f"Context limit hit, compacting with {stage.value} and retrying")
                 assert self._state is not None
                 result = self.context.compact(self._state, stage)
                 self.events.emit(Event.create(EventType.COMPACTION, **result))
@@ -513,9 +502,8 @@ class AgentRuntime:
                     results[remaining] = self._cancelled_result(tool_calls[remaining])
                 break
 
-            if (
-                self.config.max_parallel_tools <= 1
-                or not self._is_concurrency_safe(tool_calls[index])
+            if self.config.max_parallel_tools <= 1 or not self._is_concurrency_safe(
+                tool_calls[index]
             ):
                 results[index] = self._execute_tool_call(tool_calls[index])
                 index += 1
@@ -530,7 +518,7 @@ class AgentRuntime:
 
         return [
             result if result is not None else self._cancelled_result(tc)
-            for result, tc in zip(results, tool_calls)
+            for result, tc in zip(results, tool_calls, strict=False)
         ]
 
     def _is_concurrency_safe(self, tool_call: ToolCall) -> bool:
@@ -559,7 +547,7 @@ class AgentRuntime:
 
         return [
             slot if slot is not None else self._cancelled_result(tc)
-            for slot, tc in zip(slots, group)
+            for slot, tc in zip(slots, group, strict=False)
         ]
 
     @staticmethod
@@ -640,9 +628,7 @@ class AgentRuntime:
             )
 
             if self.config.auto_confirm_handler:
-                approved = self.config.auto_confirm_handler(
-                    tool_call.name, tool_call.arguments
-                )
+                approved = self.config.auto_confirm_handler(tool_call.name, tool_call.arguments)
             else:
                 approved = False
 
@@ -682,8 +668,7 @@ class AgentRuntime:
         except TimeoutError:
             future.cancel()
             logger.error(
-                f"Tool '{tool_call.name}' timed out after "
-                f"{self.config.tool_execution_timeout}s"
+                f"Tool '{tool_call.name}' timed out after {self.config.tool_execution_timeout}s"
             )
             self.events.emit(
                 Event.create(

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """动词识别引擎产出的标准意图 handler（本地精确执行）。
 
 由 butler/core/verb_engine.py 识别出规范意图后，经 intent_registry 分发到此。
@@ -8,11 +7,10 @@
 
 from __future__ import annotations
 
-import re
 import shutil
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 from butler.core.intent_dispatcher import register_intent
 
@@ -52,12 +50,11 @@ def _capture_screen(scope: str = "fullscreen") -> Path:
         pyautogui.screenshot(str(out))
         return out
     except Exception as exc:
-        raise RuntimeError(f"截屏失败: {exc}")
+        raise RuntimeError(f"截屏失败: {exc}") from exc
 
 
 @register_intent("screen.capture", requires_entities=False)
-def handle_screen_capture(entities: Optional[Dict[str, Any]] = None,
-                          butler_app=None, **kwargs) -> str:
+def handle_screen_capture(entities: dict[str, Any] | None = None, butler_app=None, **kwargs) -> str:
     """截取当前画面（全屏/区域/窗口）。"""
     entities = entities or {}
     scope = str(entities.get("scope", "fullscreen"))
@@ -70,8 +67,7 @@ def handle_screen_capture(entities: Optional[Dict[str, Any]] = None,
 
 
 @register_intent("file.move")
-def handle_file_move(entities: Optional[Dict[str, Any]] = None,
-                     butler_app=None, **kwargs) -> str:
+def handle_file_move(entities: dict[str, Any] | None = None, butler_app=None, **kwargs) -> str:
     """移动文件/文件夹到目标位置。"""
     entities = entities or {}
     src = entities.get("path") or entities.get("source")
@@ -91,8 +87,7 @@ def handle_file_move(entities: Optional[Dict[str, Any]] = None,
 
 
 @register_intent("file.copy")
-def handle_file_copy(entities: Optional[Dict[str, Any]] = None,
-                     butler_app=None, **kwargs) -> str:
+def handle_file_copy(entities: dict[str, Any] | None = None, butler_app=None, **kwargs) -> str:
     """复制文件/文件夹到目标位置。"""
     entities = entities or {}
     src = entities.get("path") or entities.get("source")
@@ -115,14 +110,13 @@ def handle_file_copy(entities: Optional[Dict[str, Any]] = None,
 
 
 @register_intent("file.rename")
-def handle_file_rename(entities: Optional[Dict[str, Any]] = None,
-                       butler_app=None, **kwargs) -> str:
+def handle_file_rename(entities: dict[str, Any] | None = None, butler_app=None, **kwargs) -> str:
     """重命名文件/文件夹。"""
     entities = entities or {}
     src = entities.get("path")
     new_name = entities.get("name")
     if not src or not new_name:
-        return "请给出文件路径和新名字（例：把 /a/old.txt 改名为 \"new\"）。"
+        return '请给出文件路径和新名字（例：把 /a/old.txt 改名为 "new"）。'
     src_path = Path(src).expanduser()
     if not src_path.exists():
         return f"找不到路径: {src_path}"
@@ -135,8 +129,7 @@ def handle_file_rename(entities: Optional[Dict[str, Any]] = None,
 
 
 @register_intent("file.delete", requires_entities=False)
-def handle_file_delete(entities: Optional[Dict[str, Any]] = None,
-                       butler_app=None, **kwargs) -> str:
+def handle_file_delete(entities: dict[str, Any] | None = None, butler_app=None, **kwargs) -> str:
     """删除文件/文件夹（破坏性操作，必须显式确认）。"""
     entities = entities or {}
     src = entities.get("path")
@@ -151,6 +144,7 @@ def handle_file_delete(entities: Optional[Dict[str, Any]] = None,
         return msg if success else f"删除失败: {msg}"
     except Exception:
         import os
+
         target = Path(src).expanduser()
         if not target.exists():
             return f"找不到路径: {target}"
@@ -162,14 +156,13 @@ def handle_file_delete(entities: Optional[Dict[str, Any]] = None,
 
 
 @register_intent("textfile.edit", requires_entities=False)
-def handle_textfile_edit(entities: Optional[Dict[str, Any]] = None,
-                         butler_app=None, **kwargs) -> str:
+def handle_textfile_edit(entities: dict[str, Any] | None = None, butler_app=None, **kwargs) -> str:
     """编辑文本文档：写入内容（原文件先备份为 .bak）。"""
     entities = entities or {}
     src = entities.get("path")
     content = entities.get("content")
     if not src or content is None:
-        return "请给出文件路径和要写入的内容（例：编辑 notes.txt 写入 \"第一行内容\"）。"
+        return '请给出文件路径和要写入的内容（例：编辑 notes.txt 写入 "第一行内容"）。'
     target = Path(src).expanduser()
     try:
         target.parent.mkdir(parents=True, exist_ok=True)

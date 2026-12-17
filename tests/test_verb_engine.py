@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """动词识别引擎评测：tests/nlu_cases.yaml 同义表述归一准确率 ≥ 95%。"""
 
 from pathlib import Path
@@ -17,7 +16,7 @@ def engine():
 
 
 def _load_cases():
-    with open(CASES_PATH, "r", encoding="utf-8") as f:
+    with open(CASES_PATH, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
@@ -36,22 +35,26 @@ def test_nlu_cases(engine, case):
 
     if case.get("no_match"):
         # 干扰样本：要么无匹配，要么低置信度（绝不允许高置信度误命中）
-        assert not matches or matches[0].need_confirm, \
+        assert not matches or matches[0].need_confirm, (
             f"干扰样本被高置信度误命中: {case['text']} → {matches[0].intent_id}"
+        )
         return
 
     assert matches, f"未识别: {case['text']}"
     top = matches[0]
-    assert top.intent_id == case["intent"], \
+    assert top.intent_id == case["intent"], (
         f"意图错误: {case['text']} → {top.intent_id} (期望 {case['intent']}, 置信度 {top.confidence})"
+    )
 
     if "scope" in case:
-        assert top.slots.get("scope") == case["scope"], \
+        assert top.slots.get("scope") == case["scope"], (
             f"范围槽位错误: {case['text']} → {top.slots.get('scope')} (期望 {case['scope']})"
+        )
 
     if "count" in case:
-        assert len(matches) == case["count"], \
+        assert len(matches) == case["count"], (
             f"复合句拆分数量错误: {case['text']} → {len(matches)} (期望 {case['count']})"
+        )
 
 
 def test_accuracy_report(engine):

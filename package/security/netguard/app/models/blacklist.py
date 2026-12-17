@@ -1,7 +1,7 @@
 """IP 黑名单记录模型"""
 
-from sqlalchemy import Integer, ForeignKey, JSON, String, BigInteger
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import JSON, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
 

@@ -33,7 +33,7 @@ class User(TimestampMixin, Base):
 
 
 # 延迟导入以解决循环引用（relationship 字符串引用已在上面声明）
-from app.models.threat import ThreatRecord  # noqa: E402, F401
-from app.models.scan import ScanRecord  # noqa: E402, F401
-from app.models.traffic import TrafficAnalysisRecord  # noqa: E402, F401
 from app.models.protection import ProtectionEvent  # noqa: E402, F401
+from app.models.scan import ScanRecord  # noqa: E402, F401
+from app.models.threat import ThreatRecord  # noqa: E402, F401
+from app.models.traffic import TrafficAnalysisRecord  # noqa: E402, F401

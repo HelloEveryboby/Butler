@@ -1,12 +1,10 @@
-# -*- coding: utf-8 -*-
 """Butler TUI 主入口 - 启动完整的终端用户界面."""
 
-import sys
-import os
 import json
-import time
-import threading
 import logging
+import sys
+import threading
+import time
 from pathlib import Path
 
 # 确保项目根目录在 sys.path 中
@@ -17,24 +15,34 @@ if str(project_root) not in sys.path:
 lib_path = project_root / "lib_external"
 if lib_path.exists():
     import site
+
     site.addsitedir(str(lib_path))
 
+import contextlib
+
+from textual import on
 from textual.app import App
-from textual.containers import Container, Horizontal, Vertical, VerticalScroll
-from textual.widgets import (
-    Header, Footer, Input, Button, Label, ListView, ListItem,
-    Tab, Tabs, Tree, DataTable, Static, RadioButton, RadioSet,
-    Select, Switch, ProgressBar,
-)
-from textual.widgets.tree import TreeNode
-from textual.screen import Screen, ModalScreen
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.reactive import reactive
-from textual import on, work
-from butler.tui.content_panels import ReaderPanel, ScanPanel
-from rich.markdown import Markdown as RichMarkdown
+from textual.widgets import (
+    Button,
+    DataTable,
+    Footer,
+    Header,
+    Input,
+    Label,
+    ListItem,
+    ListView,
+    Select,
+    Static,
+    Tab,
+    Tabs,
+    Tree,
+)
 
 from butler.core.environment import run_preflight_check
 from butler.core.event_bus import event_bus
+from butler.tui.content_panels import ReaderPanel, ScanPanel
 
 logging.basicConfig(level=logging.WARNING)
 logger = logging.getLogger("ButlerTUI")
@@ -365,6 +373,11 @@ class ButlerTUI(App):
         self._init_agents_view()
         self._init_timemachine_view()
         self._init_settings_view()
+        # 默认把焦点放到聊天输入框：否则用户打开界面直接打字，
+        # 字符会被侧边栏列表吃掉，看不到任何反应。
+        with contextlib.suppress(Exception):
+            self.query_one("#chat-input").focus()
+
         # 如果启动前已设置特殊状态（如演示模式），保留它
         if self.status_message == "就绪":
             self._update_status("Butler TUI 就绪")
@@ -374,11 +387,19 @@ class ButlerTUI(App):
     def _set_view(self, view_key: str):
         self.current_view = view_key
         for view_id in [
-            "view-chat", "view-dashboard", "view-tools",
-            "view-memory", "view-tasks", "view-skills",
-            "view-tools2", "view-packages", "view-agents",
-            "view-reader", "view-scan",
-            "view-timemachine", "view-settings"
+            "view-chat",
+            "view-dashboard",
+            "view-tools",
+            "view-memory",
+            "view-tasks",
+            "view-skills",
+            "view-tools2",
+            "view-packages",
+            "view-agents",
+            "view-reader",
+            "view-scan",
+            "view-timemachine",
+            "view-settings",
         ]:
             v = self.query_one(f"#{view_id}")
             if v:
@@ -476,6 +497,7 @@ class ButlerTUI(App):
         cmd_part = cmd_part.strip()
 
         from butler.tui.command_catalog import find_command
+
         results = find_command(cmd_part, limit=8)
         if results:
             self._hint_results = [c for c, _ in results]
@@ -495,12 +517,14 @@ class ButlerTUI(App):
         # 挂载新条目
         lines = []
         for i, cmd in enumerate(self._hint_results):
-            selected = (i == self._hint_index)
+            selected = i == self._hint_index
             marker = "▶ " if selected else "  "
-            lines.append(Static(
-                f"{marker}[bold]/{cmd.name:<14}[/bold] [dim]{cmd.description}[/dim]  [green]{cmd.usage}[/green]",
-                classes="hint-line" + (" hint-selected" if selected else ""),
-            ))
+            lines.append(
+                Static(
+                    f"{marker}[bold]/{cmd.name:<14}[/bold] [dim]{cmd.description}[/dim]  [green]{cmd.usage}[/green]",
+                    classes="hint-line" + (" hint-selected" if selected else ""),
+                )
+            )
         if lines:
             panel.mount(*lines)
         panel.display = True
@@ -521,10 +545,8 @@ class ButlerTUI(App):
         if inp:
             inp.value = f"/{cmd.name} "
             inp.focus()
-            try:
+            with contextlib.suppress(Exception):
                 inp.cursor_position = len(inp.value)
-            except Exception:
-                pass
         self._hide_hints()
 
     def on_key(self, event):
@@ -689,8 +711,8 @@ class ButlerTUI(App):
 
     def _parse_pending_input(self, pending: str, text: str, preset: dict) -> dict:
         """解析 pending tool 的用户输入, 支持 Linux 选项和简单位置参数."""
-        from butler.tui.linux_parser import parse_pipeline, merge_flags_with_defs
         from butler.tui.command_catalog import FLAG_REGISTRY
+        from butler.tui.linux_parser import merge_flags_with_defs, parse_pipeline
 
         # 反向查找命令名
         cmd_name = pending.replace("skill_", "").replace("skill_", "")
@@ -731,9 +753,13 @@ class ButlerTUI(App):
 
     def _try_linux_command(self, text: str) -> bool:
         """尝试解析并执行 Linux 风格命令 (无 / 前缀)."""
-        from butler.tui.command_catalog import _BY_NAME, _BY_ALIAS, FLAG_REGISTRY
-        from butler.tui.linux_parser import parse_pipeline, merge_flags_with_defs, format_help
-        from butler.tui.os_command_adapter import is_os_command, execute_os_command, list_os_commands
+        from butler.tui.command_catalog import _BY_ALIAS, _BY_NAME, FLAG_REGISTRY
+        from butler.tui.linux_parser import format_help, merge_flags_with_defs, parse_pipeline
+        from butler.tui.os_command_adapter import (
+            execute_os_command,
+            is_os_command,
+            list_os_commands,
+        )
 
         pipeline = parse_pipeline(text)
         if not pipeline.stages:
@@ -745,6 +771,7 @@ class ButlerTUI(App):
         # ── 命令解释器 / 翻译器 / 对比器 ──
         if cmd_name in ("cmd_explain", "explain"):
             from butler.tui.os_command_adapter import explain_command
+
             flag_defs = FLAG_REGISTRY.get(cmd_name, [])
             params = merge_flags_with_defs(first, flag_defs)
             target_cmd = params.get("cmd_name", "")
@@ -756,7 +783,7 @@ class ButlerTUI(App):
                     "  cmd_explain -c <命令名>       # 解释命令 + 三平台翻译\n"
                     "  cmd_explain -c ls -a '-la /tmp'  # 附参数说明\n"
                     "  别名: explain\n",
-                    "system"
+                    "system",
                 )
                 return True
             self._append_chat(explain_command(target_cmd, args_list), "ai")
@@ -764,6 +791,7 @@ class ButlerTUI(App):
 
         if cmd_name == "cmd_translate":
             from butler.tui.os_command_adapter import translate_command_line
+
             flag_defs = FLAG_REGISTRY.get(cmd_name, [])
             params = merge_flags_with_defs(first, flag_defs)
             cmd_line = params.get("command_line", "")
@@ -774,16 +802,13 @@ class ButlerTUI(App):
                     "  cmd_translate -c 'ls -la /home'          # 翻译到三平台\n"
                     "  cmd_translate -c 'dir /s' -t linux       # 翻译到指定平台\n"
                     "  cmd_translate -c 'grep error log' -t windows\n",
-                    "system"
+                    "system",
                 )
                 return True
             if target_os and target_os.lower() in ("linux", "windows", "macos"):
                 result = translate_command_line(cmd_line, target_os.lower())
                 self._append_chat(
-                    f"🔄 翻译到 {target_os.upper()}:\n"
-                    f"  输入: {cmd_line}\n"
-                    f"  输出: {result}",
-                    "ai"
+                    f"🔄 翻译到 {target_os.upper()}:\n  输入: {cmd_line}\n  输出: {result}", "ai"
                 )
             else:
                 lines = [f"🔄 跨平台翻译: {cmd_line}\n"]
@@ -795,6 +820,7 @@ class ButlerTUI(App):
 
         if cmd_name in ("cmd_compare", "compare"):
             from butler.tui.os_command_adapter import compare_commands
+
             flag_defs = FLAG_REGISTRY.get(cmd_name, [])
             params = merge_flags_with_defs(first, flag_defs)
             commands_str = params.get("commands", "")
@@ -813,7 +839,7 @@ class ButlerTUI(App):
                     "  cmd_compare ls, grep, ping, find\n"
                     "  compare -l 'ls -la,dir,find'\n"
                     "别名: compare\n",
-                    "system"
+                    "system",
                 )
                 return True
             self._append_chat(compare_commands(cmd_list), "ai")
@@ -831,14 +857,16 @@ class ButlerTUI(App):
             for key, val in first.flags.items():
                 if key == "__help__":
                     # OS 命令的 --help: 显示 man 风格信息
-                    resolved = __import__("butler.tui.os_command_adapter", fromlist=["resolve_command"]).resolve_command(cmd_name)
+                    resolved = __import__(
+                        "butler.tui.os_command_adapter", fromlist=["resolve_command"]
+                    ).resolve_command(cmd_name)
                     resolved_str = " ".join(resolved) if resolved else "N/A"
                     self._append_chat(
                         f"命令: {cmd_name}\n"
                         f"平台映射: {resolved_str}\n"
                         f"用法: {cmd_name} [选项] [参数]\n"
                         f"支持管道 | 和重定向 >",
-                        "system"
+                        "system",
                     )
                     return True
                 if val is True:
@@ -873,11 +901,13 @@ class ButlerTUI(App):
                             keyword = " ".join(pipe_args) if pipe_args else ""
                             ignore_case = stage.flags.get("i") or stage.flags.get("ignore-case")
                             if ignore_case:
-                                filtered = [ln for ln in result_str.split("\n")
-                                            if keyword.lower() in ln.lower()]
+                                filtered = [
+                                    ln
+                                    for ln in result_str.split("\n")
+                                    if keyword.lower() in ln.lower()
+                                ]
                             else:
-                                filtered = [ln for ln in result_str.split("\n")
-                                            if keyword in ln]
+                                filtered = [ln for ln in result_str.split("\n") if keyword in ln]
                             result_str = "\n".join(filtered) if filtered else "(无匹配)"
                         elif pipe_cmd in ("head",):
                             n = int(pipe_args[0]) if pipe_args else 10
@@ -901,14 +931,24 @@ class ButlerTUI(App):
                         else:
                             # 通用: 直接执行 OS 命令, 通过 stdin 传数据
                             import subprocess
+
                             try:
                                 r = subprocess.run(
-                                    __import__("butler.tui.os_command_adapter", fromlist=["resolve_command"]).resolve_command(pipe_cmd) + pipe_args,
-                                    input=result_str, capture_output=True, text=True, timeout=30
+                                    __import__(
+                                        "butler.tui.os_command_adapter",
+                                        fromlist=["resolve_command"],
+                                    ).resolve_command(pipe_cmd)
+                                    + pipe_args,
+                                    input=result_str,
+                                    capture_output=True,
+                                    text=True,
+                                    timeout=30,
                                 )
                                 result_str = r.stdout if r.stdout else "(无输出)"
                             except Exception:
-                                self._append_chat(f"  | {pipe_cmd} (管道命令失败, 已跳过)", "system")
+                                self._append_chat(
+                                    f"  | {pipe_cmd} (管道命令失败, 已跳过)", "system"
+                                )
                     else:
                         self._append_chat(f"  | {pipe_cmd} (不支持的管道命令, 已跳过)", "system")
 
@@ -922,7 +962,7 @@ class ButlerTUI(App):
                         self._append_chat(f"❌ 写入失败: {e}", "error")
                 else:
                     tag = "ok" if result.success else "error"
-                    prefix = "" if result.success else f"❌ "
+                    prefix = "" if result.success else "❌ "
                     self._append_chat(f"{prefix}{result_str}", tag)
                 return True
 
@@ -966,9 +1006,9 @@ class ButlerTUI(App):
         # 处理 --no-dry-run 布尔开关
         if params.pop("no_dry_run", None):
             params["dry_run"] = False
-        elif "dry_run" not in params:
+        elif "dry_run" not in params:  # noqa: SIM102 - 拆开写更清楚：外层是守卫，内层是动作
             # 默认 dry_run=True (仅对需要它的命令)
-            if tool_name in ("skill_uninstall_do", "skill_junk_clean"):
+            if tool_name in ("skill_uninstall_do", "skill_junk_clean"):  # noqa: SIM102 - 与上面的 elif 分支语义分开
                 params["dry_run"] = True
 
         # 处理 > 重定向
@@ -989,17 +1029,17 @@ class ButlerTUI(App):
             if result is not None:
                 result_str = str(result)
                 # 将结果传递给后续管道命令
-                for i, stage in enumerate(pipeline.stages[1:], 1):
+                for _i, stage in enumerate(pipeline.stages[1:], 1):
                     pipe_cmd = stage.name.lower()
                     if pipe_cmd in ("grep", "find", "filter"):
                         # 简易 grep: 按关键词过滤结果行
                         keyword = stage.positionals[0] if stage.positionals else ""
                         if stage.flags.get("i") or stage.flags.get("ignore-case"):
-                            filtered = [ln for ln in result_str.split("\n")
-                                        if keyword.lower() in ln.lower()]
+                            filtered = [
+                                ln for ln in result_str.split("\n") if keyword.lower() in ln.lower()
+                            ]
                         else:
-                            filtered = [ln for ln in result_str.split("\n")
-                                        if keyword in ln]
+                            filtered = [ln for ln in result_str.split("\n") if keyword in ln]
                         result_str = "\n".join(filtered) if filtered else "(无匹配)"
                     elif pipe_cmd in ("head", "first"):
                         n = int(stage.positionals[0]) if stage.positionals else 10
@@ -1023,13 +1063,16 @@ class ButlerTUI(App):
 
     def _execute_tool_capture(self, tool_name: str, params: dict) -> str | None:
         """执行工具并捕获输出文本 (不直接显示到聊天区)."""
-        import io, contextlib
-        captured = io.StringIO()
+        import io
+
+        io.StringIO()
         # 临时替换 _append_chat 以捕获输出
         original_append = self._append_chat
         captured_lines = []
+
         def capture_append(text, tag="ai"):
             captured_lines.append(text)
+
         self._append_chat = capture_append
         try:
             self._execute_tool(tool_name, params)
@@ -1069,7 +1112,10 @@ class ButlerTUI(App):
             "file_delete": ("file", lambda a: {"op": "delete", "path": a}),
             "file_list": ("file", lambda a: {"op": "list", "path": a}),
             "monitor": ("monitor", lambda a: {}),
-            "dep_install": ("dependency", lambda a: {"op": "install", "package": a} if a else {"op": "install"}),
+            "dep_install": (
+                "dependency",
+                lambda a: {"op": "install", "package": a} if a else {"op": "install"},
+            ),
             "dep_all": ("dependency", lambda a: {"op": "install_all"}),
             "dep_setup": ("dependency", lambda a: {"op": "setup_runtime"}),
             "doctor": ("doctor", lambda a: {}),
@@ -1082,35 +1128,81 @@ class ButlerTUI(App):
             # ── 技能命令 (无 AI 可用) ──
             "markitdown": ("skill_markitdown", lambda a: {"path": a}),
             "docx_read": ("skill_docx", lambda a: {"action": "read", "file_path": a}),
-            "docx_create": ("skill_docx", lambda a: self._parse_pipe_input(a, ["output", "title", "content"], {"action": "create"})),
+            "docx_create": (
+                "skill_docx",
+                lambda a: self._parse_pipe_input(
+                    a, ["output", "title", "content"], {"action": "create"}
+                ),
+            ),
             "pdf_extract": ("skill_pdf", lambda a: {"action": "extract_text", "file_path": a}),
-            "pdf_merge": ("skill_pdf", lambda a: self._parse_pipe_input(a, ["files", "output"], {"action": "merge"})),
+            "pdf_merge": (
+                "skill_pdf",
+                lambda a: self._parse_pipe_input(a, ["files", "output"], {"action": "merge"}),
+            ),
             "pdf_split": ("skill_pdf", lambda a: {"action": "split", "file_path": a}),
-            "archive_compress": ("skill_archive", lambda a: self._parse_pipe_input(a, ["archive_path", "targets", "password"], {"action": "compress"})),
-            "archive_extract": ("skill_archive", lambda a: self._parse_pipe_input(a, ["archive_path", "output_dir", "password"], {"action": "extract"})),
-            "archive_list": ("skill_archive", lambda a: {"action": "list_contents", "archive_path": a}),
-            "archive_preview": ("skill_archive", lambda a: self._parse_pipe_input(a, ["archive_path", "file_in_zip", "password"], {"action": "preview"})),
+            "archive_compress": (
+                "skill_archive",
+                lambda a: self._parse_pipe_input(
+                    a, ["archive_path", "targets", "password"], {"action": "compress"}
+                ),
+            ),
+            "archive_extract": (
+                "skill_archive",
+                lambda a: self._parse_pipe_input(
+                    a, ["archive_path", "output_dir", "password"], {"action": "extract"}
+                ),
+            ),
+            "archive_list": (
+                "skill_archive",
+                lambda a: {"action": "list_contents", "archive_path": a},
+            ),
+            "archive_preview": (
+                "skill_archive",
+                lambda a: self._parse_pipe_input(
+                    a, ["archive_path", "file_in_zip", "password"], {"action": "preview"}
+                ),
+            ),
             "uninstaller": ("skill_uninstaller", lambda a: self._parse_skill_action(a, "list")),
             "sys_clean": ("skill_sys_clean", lambda a: self._parse_skill_action(a, "help")),
             "media_scan": ("skill_media_scan", lambda a: {}),
             "storage_hub": ("skill_storage_hub", lambda a: self._parse_skill_action(a, "list")),
             "clip_magic": ("skill_clip_magic", lambda a: {}),
             "sec_scan": ("skill_sec_scan", lambda a: {"target": a}),
-            "web_sec_test": ("skill_web_sec_test", lambda a: self._parse_pipe_input(a, ["target", "mode"], {"action": "test"})),
-            "format_convert": ("skill_format_convert", lambda a: self._parse_pipe_input(a, ["input", "to_fmt"], {"action": "run"})),
+            "web_sec_test": (
+                "skill_web_sec_test",
+                lambda a: self._parse_pipe_input(a, ["target", "mode"], {"action": "test"}),
+            ),
+            "format_convert": (
+                "skill_format_convert",
+                lambda a: self._parse_pipe_input(a, ["input", "to_fmt"], {"action": "run"}),
+            ),
             # ── 技能控制命令 ──
             "skill_stop": ("skill_stop", lambda a: {"skill": a}),
             "skill_status": ("skill_status", lambda a: {"skill": a}),
             "clip_history": ("skill_clip_history", lambda a: {}),
             "uninstall_scan": ("skill_uninstall_scan", lambda a: {"name": a}),
-            "uninstall_do": ("skill_uninstall_do", lambda a: self._parse_pipe_input(a, ["name", "dry_run"], {})),
+            "uninstall_do": (
+                "skill_uninstall_do",
+                lambda a: self._parse_pipe_input(a, ["name", "dry_run"], {}),
+            ),
             "junk_scan": ("skill_junk_scan", lambda a: self._parse_skill_action(a, "scan")),
-            "junk_clean": ("skill_junk_clean", lambda a: self._parse_pipe_input(a, ["dry_run"], {})),
+            "junk_clean": (
+                "skill_junk_clean",
+                lambda a: self._parse_pipe_input(a, ["dry_run"], {}),
+            ),
             "sys_info": ("skill_sys_info", lambda a: {}),
             "top_procs": ("skill_top_procs", lambda a: self._parse_pipe_input(a, ["sort_by"], {})),
-            "cloud_list": ("skill_cloud_list", lambda a: self._parse_pipe_input(a, ["drive", "path"], {})),
+            "cloud_list": (
+                "skill_cloud_list",
+                lambda a: self._parse_pipe_input(a, ["drive", "path"], {}),
+            ),
             "cloud_search": ("skill_cloud_search", lambda a: {"query": a}),
-            "cloud_transfer": ("skill_cloud_transfer", lambda a: self._parse_pipe_input(a, ["src_drive", "dst_drive", "file_name", "source_path", "dst_path"], {})),
+            "cloud_transfer": (
+                "skill_cloud_transfer",
+                lambda a: self._parse_pipe_input(
+                    a, ["src_drive", "dst_drive", "file_name", "source_path", "dst_path"], {}
+                ),
+            ),
             "cloud_status": ("skill_cloud_status", lambda a: {"task_id": a}),
             "cloud_duplicates": ("skill_cloud_duplicates", lambda a: {}),
             "track_start": ("skill_track_start", lambda a: {}),
@@ -1166,11 +1258,11 @@ class ButlerTUI(App):
 
     def _parse_convert_input(self, text: str) -> dict:
         """解析转换输入 (格式: input -> output 或 input output)."""
-        if "->" in text:
-            parts = [p.strip() for p in text.split("->", 1)]
-        else:
-            parts = text.split(None, 1)
-        return {"input": parts[0] if len(parts) > 0 else "", "output": parts[1] if len(parts) > 1 else ""}
+        parts = [p.strip() for p in text.split("->", 1)] if "->" in text else text.split(None, 1)
+        return {
+            "input": parts[0] if len(parts) > 0 else "",
+            "output": parts[1] if len(parts) > 1 else "",
+        }
 
     def _parse_file_input(self, text: str, default_op: str) -> dict:
         """解析文件输入 (格式: operation | path [| content])."""
@@ -1213,17 +1305,17 @@ class ButlerTUI(App):
         i = 1
         while i < len(parts):
             arg = parts[i]
-            if arg.startswith('--'):
+            if arg.startswith("--"):
                 key = arg[2:]
-                if i + 1 < len(parts) and not parts[i + 1].startswith('--'):
+                if i + 1 < len(parts) and not parts[i + 1].startswith("--"):
                     args[key] = parts[i + 1]
                     i += 2
                 else:
                     args[key] = True
                     i += 1
-            elif arg.startswith('-'):
+            elif arg.startswith("-"):
                 key = arg[1:]
-                if i + 1 < len(parts) and not parts[i + 1].startswith('-'):
+                if i + 1 < len(parts) and not parts[i + 1].startswith("-"):
                     args[key] = parts[i + 1]
                     i += 2
                 else:
@@ -1240,7 +1332,13 @@ class ButlerTUI(App):
         name = parts[0].lower()
         arg = parts[1].strip() if len(parts) > 1 else ""
 
-        from butler.tui.command_catalog import get_command, suggest_for_unknown, format_command_help, format_command_overview, find_by_intent
+        from butler.tui.command_catalog import (
+            find_by_intent,
+            format_command_help,
+            format_command_overview,
+            get_command,
+            suggest_for_unknown,
+        )
 
         # ── 特殊元命令 (不注册在目录里) ──
         if name in ("help", "h", "?", "帮助", "bz"):
@@ -1256,10 +1354,12 @@ class ButlerTUI(App):
                         lines = [f"未找到命令 '{arg}'，相似命令:"]
                         for s in suggestions:
                             lines.append(f"  /{s.name}  —  {s.description}")
-                        lines.append(f"\n输入 /help <命令名> 查看详细用法")
+                        lines.append("\n输入 /help <命令名> 查看详细用法")
                         self._append_chat("\n".join(lines), "system")
                     else:
-                        self._append_chat(f"未找到命令 '{arg}'，输入 /commands 浏览所有命令", "error")
+                        self._append_chat(
+                            f"未找到命令 '{arg}'，输入 /commands 浏览所有命令", "error"
+                        )
             else:
                 self._append_chat(format_command_overview(), "system")
             return
@@ -1270,24 +1370,38 @@ class ButlerTUI(App):
 
         if name in ("howto", "how", "怎么做", "如何", "怎么"):
             if not arg:
-                self._append_chat("用法: /howto <你想做什么>\n示例: /howto 我想加密一个文件", "system")
+                self._append_chat(
+                    "用法: /howto <你想做什么>\n示例: /howto 我想加密一个文件", "system"
+                )
                 return
             results = find_by_intent(arg, limit=3)
             if results:
                 lines = [f"根据「{arg}」，推荐以下命令:"]
                 for cmd_entry, score in results:
                     stars = "★" * max(1, int(score * 5))
-                    lines.append(f"  [cyan]/{cmd_entry.name}[/cyan]  {cmd_entry.description}  {stars}")
+                    lines.append(
+                        f"  [cyan]/{cmd_entry.name}[/cyan]  {cmd_entry.description}  {stars}"
+                    )
                     lines.append(f"    用法: {cmd_entry.usage}")
-                lines.append(f"\n输入 /help <命令名> 查看详细用法")
+                lines.append("\n输入 /help <命令名> 查看详细用法")
                 self._append_chat("\n".join(lines), "system")
             else:
-                self._append_chat(f"没有找到匹配「{arg}」的命令，试试 /commands 浏览所有命令", "error")
+                self._append_chat(
+                    f"没有找到匹配「{arg}」的命令，试试 /commands 浏览所有命令", "error"
+                )
             return
 
         # ── 命令解释/翻译/对比 (转发给 Linux 风格处理器) ──
-        if name in ("cmd_explain", "explain", "cmd_translate", "cmd_compare", "compare",
-                    "os_help", "oslist", "oscommands"):
+        if name in (
+            "cmd_explain",
+            "explain",
+            "cmd_translate",
+            "cmd_compare",
+            "compare",
+            "os_help",
+            "oslist",
+            "oscommands",
+        ):
             # 去掉 / 前缀, 用 Linux 解析器统一处理 (支持 -c / -t / -l 等选项)
             reconstructed = cmd[1:]
             if self._try_linux_command(reconstructed):
@@ -1302,20 +1416,19 @@ class ButlerTUI(App):
             suggestions = suggest_for_unknown(name)
             if suggestions:
                 lines = [f"未知命令: /{name}"]
-                lines.append(f"你是想说?")
+                lines.append("你是想说?")
                 for s in suggestions:
                     lines.append(f"  [cyan]/{s.name}[/cyan]  —  {s.description}")
-                lines.append(f"\n输入 /commands 浏览所有命令，或 /howto <描述> 按意图搜索")
+                lines.append("\n输入 /commands 浏览所有命令，或 /howto <描述> 按意图搜索")
                 self._append_chat("\n".join(lines), "error")
             else:
                 self._append_chat(
                     f"未知命令: /{name}\n输入 /help 查看命令列表，/commands 浏览分类，或 /howto <你想做什么> 按意图搜索",
-                    "error"
+                    "error",
                 )
 
     def _dispatch_catalog_command(self, entry, arg: str):
         """根据目录条目分发命令执行."""
-        from butler.tui.command_catalog import CommandEntry
         name = entry.name
 
         # ── 无参数命令，缺少参数时提示 ──
@@ -1379,13 +1492,15 @@ class ButlerTUI(App):
             # 工具类命令 → 走 _try_tool_command
             tool_handled = self._try_tool_command(f"/{name} {arg}".strip())
             if not tool_handled:
-                self._append_chat(f"命令 /{name} 已注册但暂未实现 TUI 快捷调用，请使用 /help {name} 查看替代方式", "system")
+                self._append_chat(
+                    f"命令 /{name} 已注册但暂未实现 TUI 快捷调用，请使用 /help {name} 查看替代方式",
+                    "system",
+                )
 
     def _simulate_butler_response(self, text: str):
         self._append_chat(
-            f"[演示模式] Butler 收到: '{text}'。\n"
-            f"启动完整 Butler 运行时后将启用真实 AI 对话能力。",
-            "ai"
+            f"[演示模式] Butler 收到: '{text}'。\n启动完整 Butler 运行时后将启用真实 AI 对话能力。",
+            "ai",
         )
 
     def _show_status(self):
@@ -1422,240 +1537,277 @@ class ButlerTUI(App):
         # Add interactive buttons for the active tab
         self._mount_tool_buttons(content, tab_id)
 
+    _TOOL_FORM_TEXTS = {
+        "tools-network": (
+            "[bold cyan]🌐 网络工具[/bold cyan]\n\n"
+            "[bold]爬虫:[/bold]\n"
+            "  URL输入爬取:  /crawl_url <url>\n"
+            "  关键词搜索爬取:  /crawl_query <keyword>\n\n"
+            "[bold]邮件:[/bold]\n"
+            "  发送邮件:  /email_send <to> <subject> <body>\n"
+            "  接收邮件:  /email_recv\n\n"
+            "[bold]图片搜索:[/bold]\n"
+            "  关键词搜图:  /img_search <keyword>\n"
+            "  本地图片识别:  /img_local <path>\n\n"
+            "[bold]天气:[/bold]\n"
+            "  查询天气:  /weather <city>\n\n"
+            "[bold]翻译:[/bold]\n"
+            "  翻译文本:  /translate <text>\n"
+            "  翻译文件:  /translate_file <path>\n"
+            "  翻译网页:  /translate_url <url>\n"
+        ),
+        "tools-security": (
+            "[bold yellow]🔐 安全工具[/bold yellow]\n\n"
+            "[bold]文件加密:[/bold]\n"
+            "  AES加密:  /encrypt <path>\n"
+            "  AES解密:  /decrypt <path>\n\n"
+            "[bold]安全审计:[/bold]\n"
+            "  全面安全审计:  /audit_security\n"
+            "  目录审计:  /audit_dir <path>\n"
+        ),
+        "tools-doc": (
+            "[bold green]📄 文档工具[/bold green]\n\n"
+            "[bold]格式转换:[/bold]\n"
+            "  文件转换:  /convert <input> <output>\n\n"
+            "[bold]文件管理:[/bold]\n"
+            "  创建文件:  /file_create <path> [content]\n"
+            "  读取文件:  /file_read <path>\n"
+            "  删除文件:  /file_delete <path>\n"
+            "  列出目录:  /file_list <path>\n"
+        ),
+        "tools-system": (
+            "[bold magenta]⚙️ 系统工具[/bold magenta]\n\n"
+            "[bold]系统监控:[/bold]\n"
+            "  运行监控:  /monitor\n\n"
+            "[bold]依赖管理:[/bold]\n"
+            "  安装依赖:  /dep_install [package]\n"
+            "  全量安装:  /dep_all\n\n"
+            "[bold]系统诊断:[/bold]\n"
+            "  一键诊断:  /doctor\n\n"
+            "[bold]技能管理:[/bold]\n"
+            "  列出技能:  /skills_list\n"
+            "  查找技能:  /skills_find <keyword>\n"
+        ),
+        "tools-skills": (
+            "[bold cyan]🧰 技能工具箱 (Linux 风格, 无需 AI)[/bold cyan]\n\n"
+            "[bold]文档处理:[/bold]\n"
+            "  markitdown -i <文件> [-o <输出>]\n"
+            "  docx_read -i <文件>\n"
+            "  docx_create -o <路径> -t <标题> -c <内容>\n"
+            "  pdf_extract -i <文件>\n"
+            "  pdf_merge -i <文件1,文件2> -o <输出>\n"
+            "  pdf_split -i <文件> [-o <目录>]\n"
+            "  format_convert -i <输入> -f <docx|epub|png|html>\n\n"
+            "[bold]压缩归档:[/bold]\n"
+            "  archive_compress -o <输出> -t <目标> [-p <密码>]\n"
+            "  archive_extract -i <压缩包> [-d <目录>] [-p <密码>]\n"
+            "  archive_list -i <压缩包>\n"
+            "  archive_preview -i <压缩包> -f <包内文件> [-p <密码>]\n\n"
+            "[bold]系统管理:[/bold]\n"
+            "  uninstaller [--action list|uninstall] [-n <软件名>]\n"
+            "  uninstall_scan -n <软件名>\n"
+            "  uninstall_do -n <软件名> [--no-dry-run]\n"
+            "  junk_scan [--categories <类型>]\n"
+            "  junk_clean [--no-dry-run]\n"
+            "  sys_info\n"
+            "  top_procs [-s cpu|memory] [-n <数量>]\n\n"
+            "[bold]安装追踪 (3步流程):[/bold]\n"
+            "  track_start    # 安装前快照\n"
+            "  track_stop     # 安装后差异\n"
+            "  track_clean    # 执行清理\n\n"
+            "[bold]媒体与存储:[/bold]\n"
+            "  media_scan\n"
+            "  storage_hub [--action list]\n"
+            "  cloud_list -d <云盘ID> [-p <路径>]\n"
+            "  cloud_search -q <关键词>\n"
+            "  cloud_transfer -s <源盘> -d <目标盘> -f <文件名>\n"
+            "  cloud_status -t <任务ID>\n"
+            "  cloud_duplicates\n\n"
+            "[bold]剪贴板服务:[/bold]\n"
+            "  clip_magic              # 启动\n"
+            "  skill_stop -n clip_magic   # 停止\n"
+            "  skill_status -n clip_magic # 状态\n"
+            "  clip_history            # 历史\n\n"
+            "[bold]安全测试:[/bold]\n"
+            "  sec_scan -t <目标IP> [-p <端口>]\n"
+            "  web_sec_test -t <URL> [-m recon|scan|full]\n\n"
+            "[bold]管道与重定向:[/bold]\n"
+            "  pdf_extract -i paper.pdf | grep keyword\n"
+            "  sys_info > system_snapshot.txt\n"
+            "  uninstaller | head 5\n\n"
+            "[bold]帮助:[/bold]\n"
+            "  任意命令 --help 或 -h 查看用法\n\n"
+            "[bold cyan]🖥️ OS 原生命令 (跨平台)[/bold cyan]\n\n"
+            "[bold]文件操作:[/bold]  ls cat cp mv rm mkdir touch pwd ln chmod\n"
+            "[bold]搜索:[/bold]      find grep locate which whereis rg\n"
+            "[bold]进程:[/bold]      ps top kill killall tasklist taskkill\n"
+            "[bold]网络:[/bold]      ping ifconfig ipconfig netstat curl wget ssh nslookup\n"
+            "[bold]系统:[/bold]      uname uptime free lscpu whoami env hostname date\n"
+            "[bold]文本:[/bold]      echo sed awk sort uniq cut tr tee xargs jq wc diff\n"
+            "[bold]包管理:[/bold]    apt brew pip winget\n"
+            "[bold]压缩:[/bold]      tar zip unzip gzip\n"
+            "[bold]macOS:[/bold]     open pbcopy pbpaste say defaults\n"
+            "[bold]Windows:[/bold]   dir type copy move del systeminfo where findstr clip\n"
+            "[bold]服务:[/bold]      systemctl crontab sudo nohup watch sleep\n\n"
+            "[bold]OS 命令示例:[/bold]\n"
+            "  ls -la /tmp\n"
+            "  cat config.yaml | grep port\n"
+            "  ping -c 4 8.8.8.8\n"
+            "  ps aux | head 10\n"
+            "  find / -name '*.py' 2>/dev/null | head 20\n"
+            "  ls > files.txt\n"
+            "  os_help                    # 列出所有支持的 OS 命令\n"
+        ),
+    }
+
     def _build_tools_form(self, tab_id: str) -> str:
-        if tab_id == "tools-network":
-            return (
-                "[bold cyan]🌐 网络工具[/bold cyan]\n\n"
-                "[bold]爬虫:[/bold]\n"
-                "  URL输入爬取:  /crawl_url <url>\n"
-                "  关键词搜索爬取:  /crawl_query <keyword>\n\n"
-                "[bold]邮件:[/bold]\n"
-                "  发送邮件:  /email_send <to> <subject> <body>\n"
-                "  接收邮件:  /email_recv\n\n"
-                "[bold]图片搜索:[/bold]\n"
-                "  关键词搜图:  /img_search <keyword>\n"
-                "  本地图片识别:  /img_local <path>\n\n"
-                "[bold]天气:[/bold]\n"
-                "  查询天气:  /weather <city>\n\n"
-                "[bold]翻译:[/bold]\n"
-                "  翻译文本:  /translate <text>\n"
-                "  翻译文件:  /translate_file <path>\n"
-                "  翻译网页:  /translate_url <url>\n"
-            )
-        elif tab_id == "tools-security":
-            return (
-                "[bold yellow]🔐 安全工具[/bold yellow]\n\n"
-                "[bold]文件加密:[/bold]\n"
-                "  AES加密:  /encrypt <path>\n"
-                "  AES解密:  /decrypt <path>\n\n"
-                "[bold]安全审计:[/bold]\n"
-                "  全面安全审计:  /audit_security\n"
-                "  目录审计:  /audit_dir <path>\n"
-            )
-        elif tab_id == "tools-doc":
-            return (
-                "[bold green]📄 文档工具[/bold green]\n\n"
-                "[bold]格式转换:[/bold]\n"
-                "  文件转换:  /convert <input> <output>\n\n"
-                "[bold]文件管理:[/bold]\n"
-                "  创建文件:  /file_create <path> [content]\n"
-                "  读取文件:  /file_read <path>\n"
-                "  删除文件:  /file_delete <path>\n"
-                "  列出目录:  /file_list <path>\n"
-            )
-        elif tab_id == "tools-system":
-            return (
-                "[bold magenta]⚙️ 系统工具[/bold magenta]\n\n"
-                "[bold]系统监控:[/bold]\n"
-                "  运行监控:  /monitor\n\n"
-                "[bold]依赖管理:[/bold]\n"
-                "  安装依赖:  /dep_install [package]\n"
-                "  全量安装:  /dep_all\n\n"
-                "[bold]系统诊断:[/bold]\n"
-                "  一键诊断:  /doctor\n\n"
-                "[bold]技能管理:[/bold]\n"
-                "  列出技能:  /skills_list\n"
-                "  查找技能:  /skills_find <keyword>\n"
-            )
-        elif tab_id == "tools-skills":
-            return (
-                "[bold cyan]🧰 技能工具箱 (Linux 风格, 无需 AI)[/bold cyan]\n\n"
-                "[bold]文档处理:[/bold]\n"
-                "  markitdown -i <文件> [-o <输出>]\n"
-                "  docx_read -i <文件>\n"
-                "  docx_create -o <路径> -t <标题> -c <内容>\n"
-                "  pdf_extract -i <文件>\n"
-                "  pdf_merge -i <文件1,文件2> -o <输出>\n"
-                "  pdf_split -i <文件> [-o <目录>]\n"
-                "  format_convert -i <输入> -f <docx|epub|png|html>\n\n"
-                "[bold]压缩归档:[/bold]\n"
-                "  archive_compress -o <输出> -t <目标> [-p <密码>]\n"
-                "  archive_extract -i <压缩包> [-d <目录>] [-p <密码>]\n"
-                "  archive_list -i <压缩包>\n"
-                "  archive_preview -i <压缩包> -f <包内文件> [-p <密码>]\n\n"
-                "[bold]系统管理:[/bold]\n"
-                "  uninstaller [--action list|uninstall] [-n <软件名>]\n"
-                "  uninstall_scan -n <软件名>\n"
-                "  uninstall_do -n <软件名> [--no-dry-run]\n"
-                "  junk_scan [--categories <类型>]\n"
-                "  junk_clean [--no-dry-run]\n"
-                "  sys_info\n"
-                "  top_procs [-s cpu|memory] [-n <数量>]\n\n"
-                "[bold]安装追踪 (3步流程):[/bold]\n"
-                "  track_start    # 安装前快照\n"
-                "  track_stop     # 安装后差异\n"
-                "  track_clean    # 执行清理\n\n"
-                "[bold]媒体与存储:[/bold]\n"
-                "  media_scan\n"
-                "  storage_hub [--action list]\n"
-                "  cloud_list -d <云盘ID> [-p <路径>]\n"
-                "  cloud_search -q <关键词>\n"
-                "  cloud_transfer -s <源盘> -d <目标盘> -f <文件名>\n"
-                "  cloud_status -t <任务ID>\n"
-                "  cloud_duplicates\n\n"
-                "[bold]剪贴板服务:[/bold]\n"
-                "  clip_magic              # 启动\n"
-                "  skill_stop -n clip_magic   # 停止\n"
-                "  skill_status -n clip_magic # 状态\n"
-                "  clip_history            # 历史\n\n"
-                "[bold]安全测试:[/bold]\n"
-                "  sec_scan -t <目标IP> [-p <端口>]\n"
-                "  web_sec_test -t <URL> [-m recon|scan|full]\n\n"
-                "[bold]管道与重定向:[/bold]\n"
-                "  pdf_extract -i paper.pdf | grep keyword\n"
-                "  sys_info > system_snapshot.txt\n"
-                "  uninstaller | head 5\n\n"
-                "[bold]帮助:[/bold]\n"
-                "  任意命令 --help 或 -h 查看用法\n\n"
-                "[bold cyan]🖥️ OS 原生命令 (跨平台)[/bold cyan]\n\n"
-                "[bold]文件操作:[/bold]  ls cat cp mv rm mkdir touch pwd ln chmod\n"
-                "[bold]搜索:[/bold]      find grep locate which whereis rg\n"
-                "[bold]进程:[/bold]      ps top kill killall tasklist taskkill\n"
-                "[bold]网络:[/bold]      ping ifconfig ipconfig netstat curl wget ssh nslookup\n"
-                "[bold]系统:[/bold]      uname uptime free lscpu whoami env hostname date\n"
-                "[bold]文本:[/bold]      echo sed awk sort uniq cut tr tee xargs jq wc diff\n"
-                "[bold]包管理:[/bold]    apt brew pip winget\n"
-                "[bold]压缩:[/bold]      tar zip unzip gzip\n"
-                "[bold]macOS:[/bold]     open pbcopy pbpaste say defaults\n"
-                "[bold]Windows:[/bold]   dir type copy move del systeminfo where findstr clip\n"
-                "[bold]服务:[/bold]      systemctl crontab sudo nohup watch sleep\n\n"
-                "[bold]OS 命令示例:[/bold]\n"
-                "  ls -la /tmp\n"
-                "  cat config.yaml | grep port\n"
-                "  ping -c 4 8.8.8.8\n"
-                "  ps aux | head 10\n"
-                "  find / -name '*.py' 2>/dev/null | head 20\n"
-                "  ls > files.txt\n"
-                "  os_help                    # 列出所有支持的 OS 命令\n"
-            )
+        """按工具分类返回帮助文案；未分类的页签返回空串。"""
+        return self._TOOL_FORM_TEXTS.get(tab_id, "")
+
         return ""
 
     def _mount_tool_buttons(self, content, tab_id: str):
         """为当前工具分类挂载快捷执行按钮."""
-        from textual.widgets import Button
         from textual.containers import Horizontal
+        from textual.widgets import Button
 
         if tab_id == "tools-network":
             content.mount(Label("  快速操作:"))
-            content.mount(Horizontal(
-                Button("🌐 爬取网页", id="tool-crawl-url", variant="primary"),
-                Button("📧 发邮件", id="tool-email-send", variant="success"),
-                Button("☀️ 天气", id="tool-weather", variant="warning"),
-            ))
-            content.mount(Horizontal(
-                Button("🌐 翻译", id="tool-translate", variant="primary"),
-                Button("🖼️ 搜图", id="tool-img-search", variant="success"),
-            ))
+            content.mount(
+                Horizontal(
+                    Button("🌐 爬取网页", id="tool-crawl-url", variant="primary"),
+                    Button("📧 发邮件", id="tool-email-send", variant="success"),
+                    Button("☀️ 天气", id="tool-weather", variant="warning"),
+                )
+            )
+            content.mount(
+                Horizontal(
+                    Button("🌐 翻译", id="tool-translate", variant="primary"),
+                    Button("🖼️ 搜图", id="tool-img-search", variant="success"),
+                )
+            )
 
         elif tab_id == "tools-security":
-            content.mount(Horizontal(
-                Button("🔐 加密文件", id="tool-encrypt", variant="primary"),
-                Button("🔓 解密文件", id="tool-decrypt", variant="warning"),
-                Button("🛡️ 安全审计", id="tool-audit-security", variant="error"),
-            ))
+            content.mount(
+                Horizontal(
+                    Button("🔐 加密文件", id="tool-encrypt", variant="primary"),
+                    Button("🔓 解密文件", id="tool-decrypt", variant="warning"),
+                    Button("🛡️ 安全审计", id="tool-audit-security", variant="error"),
+                )
+            )
 
         elif tab_id == "tools-doc":
-            content.mount(Horizontal(
-                Button("🔄 格式转换", id="tool-convert", variant="primary"),
-                Button("📁 文件管理", id="tool-file-mgr", variant="success"),
-            ))
+            content.mount(
+                Horizontal(
+                    Button("🔄 格式转换", id="tool-convert", variant="primary"),
+                    Button("📁 文件管理", id="tool-file-mgr", variant="success"),
+                )
+            )
 
         elif tab_id == "tools-system":
-            content.mount(Horizontal(
-                Button("📊 系统监控", id="tool-monitor", variant="primary"),
-                Button("📦 依赖管理", id="tool-dependency", variant="success"),
-                Button("🔍 系统诊断", id="tool-doctor", variant="warning"),
-                Button("🛠️ 技能列表", id="tool-skills-list", variant="default"),
-            ))
+            content.mount(
+                Horizontal(
+                    Button("📊 系统监控", id="tool-monitor", variant="primary"),
+                    Button("📦 依赖管理", id="tool-dependency", variant="success"),
+                    Button("🔍 系统诊断", id="tool-doctor", variant="warning"),
+                    Button("🛠️ 技能列表", id="tool-skills-list", variant="default"),
+                )
+            )
 
         elif tab_id == "tools-skills":
             content.mount(Label("  快速操作:"))
-            content.mount(Horizontal(
-                Button("📄 转 Markdown", id="skill-btn-markitdown", variant="primary"),
-                Button("📝 读 Word", id="skill-btn-docx-read", variant="success"),
-                Button("✍️ 建 Word", id="skill-btn-docx-create", variant="success"),
-            ))
-            content.mount(Horizontal(
-                Button("📑 提取 PDF", id="skill-btn-pdf-extract", variant="primary"),
-                Button("🔗 合并 PDF", id="skill-btn-pdf-merge", variant="primary"),
-                Button("✂️ 拆分 PDF", id="skill-btn-pdf-split", variant="primary"),
-            ))
-            content.mount(Horizontal(
-                Button("🔄 格式转换", id="skill-btn-format-convert", variant="success"),
-            ))
+            content.mount(
+                Horizontal(
+                    Button("📄 转 Markdown", id="skill-btn-markitdown", variant="primary"),
+                    Button("📝 读 Word", id="skill-btn-docx-read", variant="success"),
+                    Button("✍️ 建 Word", id="skill-btn-docx-create", variant="success"),
+                )
+            )
+            content.mount(
+                Horizontal(
+                    Button("📑 提取 PDF", id="skill-btn-pdf-extract", variant="primary"),
+                    Button("🔗 合并 PDF", id="skill-btn-pdf-merge", variant="primary"),
+                    Button("✂️ 拆分 PDF", id="skill-btn-pdf-split", variant="primary"),
+                )
+            )
+            content.mount(
+                Horizontal(
+                    Button("🔄 格式转换", id="skill-btn-format-convert", variant="success"),
+                )
+            )
             content.mount(Label("  压缩归档:"))
-            content.mount(Horizontal(
-                Button("📦 压缩", id="skill-btn-archive-compress", variant="primary"),
-                Button("📤 解压", id="skill-btn-archive-extract", variant="success"),
-                Button("📋 列出内容", id="skill-btn-archive-list", variant="default"),
-            ))
+            content.mount(
+                Horizontal(
+                    Button("📦 压缩", id="skill-btn-archive-compress", variant="primary"),
+                    Button("📤 解压", id="skill-btn-archive-extract", variant="success"),
+                    Button("📋 列出内容", id="skill-btn-archive-list", variant="default"),
+                )
+            )
             content.mount(Label("  系统管理:"))
-            content.mount(Horizontal(
-                Button("📜 软件列表", id="skill-btn-uninstaller", variant="warning"),
-                Button("🔍 残留扫描", id="skill-btn-uninstall-scan", variant="warning"),
-                Button("🗑️ 深度卸载", id="skill-btn-uninstall-do", variant="error"),
-            ))
-            content.mount(Horizontal(
-                Button("🧹 垃圾扫描", id="skill-btn-junk-scan", variant="warning"),
-                Button("🧽 垃圾清理", id="skill-btn-junk-clean", variant="error"),
-                Button("📊 系统信息", id="skill-btn-sys-info", variant="primary"),
-            ))
-            content.mount(Horizontal(
-                Button("📈 Top进程", id="skill-btn-top-procs", variant="primary"),
-                Button("🎵 媒体扫描", id="skill-btn-media-scan", variant="success"),
-            ))
+            content.mount(
+                Horizontal(
+                    Button("📜 软件列表", id="skill-btn-uninstaller", variant="warning"),
+                    Button("🔍 残留扫描", id="skill-btn-uninstall-scan", variant="warning"),
+                    Button("🗑️ 深度卸载", id="skill-btn-uninstall-do", variant="error"),
+                )
+            )
+            content.mount(
+                Horizontal(
+                    Button("🧹 垃圾扫描", id="skill-btn-junk-scan", variant="warning"),
+                    Button("🧽 垃圾清理", id="skill-btn-junk-clean", variant="error"),
+                    Button("📊 系统信息", id="skill-btn-sys-info", variant="primary"),
+                )
+            )
+            content.mount(
+                Horizontal(
+                    Button("📈 Top进程", id="skill-btn-top-procs", variant="primary"),
+                    Button("🎵 媒体扫描", id="skill-btn-media-scan", variant="success"),
+                )
+            )
             content.mount(Label("  安装追踪 (3步):"))
-            content.mount(Horizontal(
-                Button("1️⃣ 安装前快照", id="skill-btn-track-start", variant="default"),
-                Button("2️⃣ 安装后差异", id="skill-btn-track-stop", variant="default"),
-                Button("3️⃣ 执行清理", id="skill-btn-track-clean", variant="error"),
-            ))
+            content.mount(
+                Horizontal(
+                    Button("1️⃣ 安装前快照", id="skill-btn-track-start", variant="default"),
+                    Button("2️⃣ 安装后差异", id="skill-btn-track-stop", variant="default"),
+                    Button("3️⃣ 执行清理", id="skill-btn-track-clean", variant="error"),
+                )
+            )
             content.mount(Label("  云盘操作:"))
-            content.mount(Horizontal(
-                Button("☁️ 云盘列表", id="skill-btn-storage-hub", variant="primary"),
-                Button("📁 列出文件", id="skill-btn-cloud-list", variant="primary"),
-                Button("🔍 搜索文件", id="skill-btn-cloud-search", variant="success"),
-            ))
-            content.mount(Horizontal(
-                Button("📋 传输状态", id="skill-btn-cloud-status", variant="default"),
-                Button("🔁 查找重复", id="skill-btn-cloud-dup", variant="default"),
-            ))
+            content.mount(
+                Horizontal(
+                    Button("☁️ 云盘列表", id="skill-btn-storage-hub", variant="primary"),
+                    Button("📁 列出文件", id="skill-btn-cloud-list", variant="primary"),
+                    Button("🔍 搜索文件", id="skill-btn-cloud-search", variant="success"),
+                )
+            )
+            content.mount(
+                Horizontal(
+                    Button("📋 传输状态", id="skill-btn-cloud-status", variant="default"),
+                    Button("🔁 查找重复", id="skill-btn-cloud-dup", variant="default"),
+                )
+            )
             content.mount(Label("  剪贴板服务:"))
-            content.mount(Horizontal(
-                Button("▶️ 启动", id="skill-btn-clip-magic", variant="success"),
-                Button("⏹️ 停止", id="skill-btn-clip-stop", variant="error"),
-                Button("📊 状态", id="skill-btn-clip-status", variant="primary"),
-                Button("📋 历史", id="skill-btn-clip-history", variant="default"),
-            ))
+            content.mount(
+                Horizontal(
+                    Button("▶️ 启动", id="skill-btn-clip-magic", variant="success"),
+                    Button("⏹️ 停止", id="skill-btn-clip-stop", variant="error"),
+                    Button("📊 状态", id="skill-btn-clip-status", variant="primary"),
+                    Button("📋 历史", id="skill-btn-clip-history", variant="default"),
+                )
+            )
             content.mount(Label("  安全测试:"))
-            content.mount(Horizontal(
-                Button("🔍 端口扫描", id="skill-btn-sec-scan", variant="error"),
-                Button("🛡️ Web 测试", id="skill-btn-web-sec", variant="error"),
-            ))
+            content.mount(
+                Horizontal(
+                    Button("🔍 端口扫描", id="skill-btn-sec-scan", variant="error"),
+                    Button("🛡️ Web 测试", id="skill-btn-web-sec", variant="error"),
+                )
+            )
             content.mount(Label("  服务控制:"))
-            content.mount(Horizontal(
-                Button("📊 全部状态", id="skill-btn-all-status", variant="primary"),
-            ))
+            content.mount(
+                Horizontal(
+                    Button("📊 全部状态", id="skill-btn-all-status", variant="primary"),
+                )
+            )
 
     @on(Tabs.TabActivated, "#view-tools Tabs")
     def _on_tools_tab_changed(self, event):
@@ -1699,11 +1851,15 @@ class ButlerTUI(App):
 
     @on(Button.Pressed, "#tool-convert")
     def _on_tool_convert_btn(self, _event):
-        self._prompt_and_execute("convert", "请输入 输入文件路径 和 输出文件路径 (格式: input -> output):")
+        self._prompt_and_execute(
+            "convert", "请输入 输入文件路径 和 输出文件路径 (格式: input -> output):"
+        )
 
     @on(Button.Pressed, "#tool-file-mgr")
     def _on_tool_file_btn(self, _event):
-        self._prompt_and_execute("file", "文件操作 (create/read/delete/list)，输入: operation | path [| content]:")
+        self._prompt_and_execute(
+            "file", "文件操作 (create/read/delete/list)，输入: operation | path [| content]:"
+        )
 
     @on(Button.Pressed, "#tool-monitor")
     def _on_tool_monitor_btn(self, _event):
@@ -1711,7 +1867,9 @@ class ButlerTUI(App):
 
     @on(Button.Pressed, "#tool-dependency")
     def _on_tool_dep_btn(self, _event):
-        self._prompt_and_execute("dependency", "依赖管理 (install/all/setup)，输入: operation [| package]:")
+        self._prompt_and_execute(
+            "dependency", "依赖管理 (install/all/setup)，输入: operation [| package]:"
+        )
 
     @on(Button.Pressed, "#tool-doctor")
     def _on_tool_doctor_btn(self, _event):
@@ -1913,34 +2071,38 @@ class ButlerTUI(App):
             shown = content[:display_limit]
             note = ""
             if len(content) > display_limit:
-                note = f"\n...（聊天区仅显示前 {display_limit} 字符，完整内容请在压缩包浏览器中预览）"
+                note = (
+                    f"\n...（聊天区仅显示前 {display_limit} 字符，完整内容请在压缩包浏览器中预览）"
+                )
             elif truncated:
                 note = "\n...（文件过大，已截断）"
             return f"{header}\n──────────\n{shown}{note}"
-        extra = "（已加载预览数据）" if result.get("data_base64") else "（文件过大，未附带预览数据）"
-        return (
-            f"{header}\n类型: {kind} {extra}\n"
-            "提示: 在压缩包浏览器中双击该文件可用外部程序打开。"
+        extra = (
+            "（已加载预览数据）" if result.get("data_base64") else "（文件过大，未附带预览数据）"
         )
+        return f"{header}\n类型: {kind} {extra}\n提示: 在压缩包浏览器中双击该文件可用外部程序打开。"
 
     def _execute_tool(self, tool_name: str, params: dict):
         """执行指定工具."""
         try:
             if tool_name == "crawl_url":
                 from package.network.crawler import run as crawl_run
+
                 url = params.get("url", "")
                 self._append_chat(f"🌐 正在爬取: {url}", "system")
                 crawl_run(url=url)
-                self._append_chat(f"✅ 爬取完成", "ok")
+                self._append_chat("✅ 爬取完成", "ok")
 
             elif tool_name == "crawl_query":
                 from package.network.crawler import run as crawl_run
+
                 query = params.get("query", "")
                 crawl_run(search_query=query)
                 self._append_chat("✅ 搜索爬取完成", "ok")
 
             elif tool_name == "email":
                 from package.network.e_mail import EmailAssistant
+
                 assistant = EmailAssistant()
                 action = params.get("action", "receive")
                 if action == "send":
@@ -1959,6 +2121,7 @@ class ButlerTUI(App):
 
             elif tool_name == "img_search":
                 from package.network.image_search_tool import run as img_run
+
                 query = params.get("query", "")
                 img_run(query=query)
                 self._append_chat("✅ 图片搜索完成", "ok")
@@ -1977,17 +2140,20 @@ class ButlerTUI(App):
 
             elif tool_name == "audit_security":
                 from butler.core.sec_utils.audit import run_security_audit
+
                 result = run_security_audit()
                 self._append_chat(str(result), "ai")
 
             elif tool_name == "audit_dir":
                 from package.core_utils.system_executor_tool import run as audit_run
+
                 path = params.get("path", "")
                 audit_run(dir=path)
                 self._append_chat("✅ 目录审计完成", "ok")
 
             elif tool_name == "convert":
                 from package.document.file_converter import run as conv_run
+
                 inp = params.get("input", "")
                 out = params.get("output", "")
                 conv_run(input_file=inp, output_file=out)
@@ -1995,6 +2161,7 @@ class ButlerTUI(App):
 
             elif tool_name == "file":
                 from package.file_system.file_manager import FileManager
+
                 fm = FileManager()
                 op = params.get("op", "list")
                 path = params.get("path", "")
@@ -2011,17 +2178,21 @@ class ButlerTUI(App):
                 elif op == "list":
                     success, items = fm.list_directory(path)
                     if success:
-                        self._append_chat(f"📂 {path}:\n" + "\n".join(f"  - {i}" for i in items), "ai")
+                        self._append_chat(
+                            f"📂 {path}:\n" + "\n".join(f"  - {i}" for i in items), "ai"
+                        )
                     else:
                         self._append_chat(f"❌ {items}", "error")
 
             elif tool_name == "monitor":
                 from package.core_utils.health_monitor import run as monitor_run
+
                 monitor_run()
                 self._append_chat("✅ 系统监控完成", "ok")
 
             elif tool_name == "dependency":
                 from package.core_utils.dependency_manager import run as dep_run
+
                 op = params.get("op", "install")
                 pkg = params.get("package", "")
                 result = dep_run(command=op, package=pkg)
@@ -2032,6 +2203,7 @@ class ButlerTUI(App):
 
             elif tool_name == "skills_list":
                 from butler.core.skill_manager import SkillManager
+
                 try:
                     sm = SkillManager()
                     sm.load_skills()
@@ -2045,22 +2217,23 @@ class ButlerTUI(App):
             elif tool_name == "tool_list":
                 try:
                     from butler.core.tool_bridge import list_tools
+
                     tools = list_tools()
                     text = "🔧 Butler 辅助工具:\n"
                     text += "═" * 40 + "\n"
-                    always = [t for t in tools if t['permission_level'] == 'always_allow']
-                    confirm = [t for t in tools if t['permission_level'] == 'require_confirm']
+                    always = [t for t in tools if t["permission_level"] == "always_allow"]
+                    confirm = [t for t in tools if t["permission_level"] == "require_confirm"]
                     if always:
                         text += f"\n  🔓 自动执行 ({len(always)} 个):\n"
                         for t in always:
-                            ro = "👁" if t.get('is_read_only') else "  "
-                            ds = "💥" if t.get('is_destructive') else "  "
+                            ro = "👁" if t.get("is_read_only") else "  "
+                            ds = "💥" if t.get("is_destructive") else "  "
                             text += f"  {ro}{ds} {t['name']:<20} {t['description'][:50]}\n"
                     if confirm:
                         text += f"\n  🔐 需确认 ({len(confirm)} 个):\n"
                         for t in confirm:
-                            ro = "👁" if t.get('is_read_only') else "  "
-                            ds = "💥" if t.get('is_destructive') else "  "
+                            ro = "👁" if t.get("is_read_only") else "  "
+                            ds = "💥" if t.get("is_destructive") else "  "
                             text += f"  {ro}{ds} {t['name']:<20} {t['description'][:50]}\n"
                     text += f"\n  TOTAL {len(tools)} | 只读 {len([t for t in tools if t.get('is_read_only')])} | 破坏性 {len([t for t in tools if t.get('is_destructive')])}"
                     self._append_chat(text, "ai")
@@ -2076,13 +2249,16 @@ class ButlerTUI(App):
                     return
                 try:
                     from butler.core.tool_bridge import ToolContext
+
                     ctx = ToolContext()
                     result = ctx.execute(tool_name, **tool_args)
-                    if result.get('success'):
-                        content = result.get('content', '')
+                    if result.get("success"):
+                        content = result.get("content", "")
                         self._append_chat(f"✅ {tool_name} 执行成功:\n{content[:3000]}", "ai")
                     else:
-                        self._append_chat(f"❌ {tool_name} 执行失败: {result.get('error', 'Unknown')}", "error")
+                        self._append_chat(
+                            f"❌ {tool_name} 执行失败: {result.get('error', 'Unknown')}", "error"
+                        )
                 except Exception as e:
                     self._append_chat(f"❌ 工具执行异常: {e}", "error")
 
@@ -2093,6 +2269,7 @@ class ButlerTUI(App):
                     return
                 try:
                     from butler.core.tool_bridge import ToolContext
+
                     ctx = ToolContext()
                     info = ctx.info(tool_name)
                     if info:
@@ -2104,14 +2281,14 @@ class ButlerTUI(App):
                         text += f"  只读:       {'是' if info['is_read_only'] else '否'}\n"
                         text += f"  破坏性:     {'是' if info['is_destructive'] else '否'}\n"
                         text += f"  并发安全:   {'是' if info['is_concurrency_safe'] else '否'}\n"
-                        schema = info.get('parameters_schema', {})
-                        if schema and schema.get('properties'):
-                            text += f"\n  参数定义:\n"
-                            required = schema.get('required', [])
-                            for pname, pdef in schema['properties'].items():
+                        schema = info.get("parameters_schema", {})
+                        if schema and schema.get("properties"):
+                            text += "\n  参数定义:\n"
+                            required = schema.get("required", [])
+                            for pname, pdef in schema["properties"].items():
                                 req = " (必填)" if pname in required else ""
-                                ptype = pdef.get('type', 'string')
-                                desc = pdef.get('description', '')
+                                ptype = pdef.get("type", "string")
+                                desc = pdef.get("description", "")
                                 text += f"    - {pname} [{ptype}]{req}\n      {desc}\n"
                         self._append_chat(text, "ai")
                     else:
@@ -2122,6 +2299,7 @@ class ButlerTUI(App):
             # ── 技能执行 (无 AI 可用) ──
             elif tool_name == "skill_markitdown":
                 from butler.core.capabilities import capability_registry
+
                 path = params.get("path") or params.get("input") or params.get("file") or ""
                 if not path:
                     self._append_chat("用法: /markitdown <文件路径>", "system")
@@ -2133,22 +2311,27 @@ class ButlerTUI(App):
 
             elif tool_name == "skill_docx":
                 from butler.core.capabilities import capability_registry
+
                 action = params.get("action", "read")
                 result = capability_registry.execute("documents", f"docx_{action}", params)
                 self._append_chat(self._capability_result_text(result), "ai")
 
             elif tool_name == "skill_pdf":
                 from butler.core.capabilities import capability_registry
+
                 action = params.get("action", "extract_text")
                 result = capability_registry.execute("documents", action, params)
                 self._append_chat(self._capability_result_text(result), "ai")
 
             elif tool_name == "skill_archive":
                 from butler.core.capabilities import capability_registry
+
                 action = params.get("action", "list_contents")
                 archive_action = {
-                    "compress": "archive", "zip": "archive",
-                    "extract": "extract", "unzip": "extract",
+                    "compress": "archive",
+                    "zip": "archive",
+                    "extract": "extract",
+                    "unzip": "extract",
                     "preview": "preview_archive",
                 }.get(action, "list_archive")
                 result = capability_registry.execute("system", archive_action, params)
@@ -2159,12 +2342,14 @@ class ButlerTUI(App):
 
             elif tool_name == "skill_uninstaller":
                 from butler.core.capabilities import capability_registry
+
                 action = params.get("action", "list")
                 result = capability_registry.execute("system", action, params)
                 self._append_chat(self._capability_result_text(result), "ai")
 
             elif tool_name == "skill_sys_clean":
                 from butler.core.capabilities import capability_registry
+
                 action = params.get("action", "help")
                 if action == "track":
                     result = capability_registry.execute("system", "track", params)
@@ -2179,6 +2364,7 @@ class ButlerTUI(App):
 
             elif tool_name == "skill_media_scan":
                 from butler.core.capabilities import capability_registry
+
                 result = capability_registry.execute("media", "scan", {"kind": "media"})
                 library = result.get("library", []) if isinstance(result, dict) else []
                 if library:
@@ -2186,14 +2372,16 @@ class ButlerTUI(App):
                     image_files = [f for f in library if f.get("type") == "image"]
                     self._append_chat(
                         f"🎵 扫描完成: {len(audio_files)} 个音频, {len(image_files)} 张图片\n"
-                        f"前 10 个文件:\n" + "\n".join(f"  - {f.get('name', '?')}" for f in library[:10]),
-                        "ai"
+                        f"前 10 个文件:\n"
+                        + "\n".join(f"  - {f.get('name', '?')}" for f in library[:10]),
+                        "ai",
                     )
                 else:
                     self._append_chat("未找到媒体文件", "system")
 
             elif tool_name == "skill_storage_hub":
                 from butler.core.capabilities import capability_registry
+
                 action = params.get("action", "list")
                 if action == "list":
                     result = capability_registry.execute("system", "storage", {})
@@ -2210,11 +2398,13 @@ class ButlerTUI(App):
 
             elif tool_name == "skill_clip_magic":
                 from skills.skill_clip_magic.clip_analyzer import handle_request
+
                 result = handle_request("run")
                 self._append_chat(f"📋 {result}", "ok")
 
             elif tool_name == "skill_sec_scan":
                 from butler.core.capabilities import capability_registry
+
                 target = params.get("target", "127.0.0.1")
                 self._append_chat(f"🔍 SYN 扫描目标: {target}", "system")
                 result = capability_registry.execute("system", "sec_scan", {"target": target})
@@ -2222,6 +2412,7 @@ class ButlerTUI(App):
 
             elif tool_name == "skill_web_sec_test":
                 from butler.core.capabilities import capability_registry
+
                 target = params.get("target", "")
                 mode = params.get("mode", "full")
                 if not target:
@@ -2237,6 +2428,7 @@ class ButlerTUI(App):
 
             elif tool_name == "skill_format_convert":
                 from butler.core.capabilities import capability_registry
+
                 inp = params.get("input", "")
                 to_fmt = params.get("to_fmt", "docx")
                 if not inp:
@@ -2253,12 +2445,17 @@ class ButlerTUI(App):
             elif tool_name == "skill_stop":
                 skill_name = params.get("skill", "").strip()
                 if not skill_name:
-                    self._append_chat("用法: /skill_stop <技能名>\n支持: clip_magic, focus, pixel_pet", "system")
+                    self._append_chat(
+                        "用法: /skill_stop <技能名>\n支持: clip_magic, focus, pixel_pet", "system"
+                    )
                     return
                 self._append_chat(f"⏹️ 停止技能: {skill_name}", "system")
                 try:
                     if skill_name in ("clip_magic", "clipmagic"):
-                        from skills.skill_clip_magic.clip_analyzer import handle_request as clip_handler
+                        from skills.skill_clip_magic.clip_analyzer import (
+                            handle_request as clip_handler,
+                        )
+
                         result = clip_handler("stop")
                     elif skill_name in ("focus", "focus_mode"):
                         if self.command_callback:
@@ -2278,7 +2475,10 @@ class ButlerTUI(App):
                     # 列出所有后台技能状态
                     lines = ["📊 后台技能状态:"]
                     try:
-                        from skills.skill_clip_magic.clip_analyzer import handle_request as clip_handler
+                        from skills.skill_clip_magic.clip_analyzer import (
+                            handle_request as clip_handler,
+                        )
+
                         lines.append(f"  ClipMagic: {clip_handler('status')}")
                     except Exception:
                         lines.append("  ClipMagic: (无法查询)")
@@ -2288,7 +2488,10 @@ class ButlerTUI(App):
                 else:
                     try:
                         if skill_name in ("clip_magic", "clipmagic"):
-                            from skills.skill_clip_magic.clip_analyzer import handle_request as clip_handler
+                            from skills.skill_clip_magic.clip_analyzer import (
+                                handle_request as clip_handler,
+                            )
+
                             result = clip_handler("status")
                         else:
                             result = f"未知技能: {skill_name}"
@@ -2298,12 +2501,14 @@ class ButlerTUI(App):
 
             elif tool_name == "skill_clip_history":
                 from skills.skill_clip_magic.clip_analyzer import handle_request as clip_handler
+
                 result = clip_handler("history")
                 self._append_chat(str(result), "ai")
 
             # ── 卸载子操作 ──
             elif tool_name == "skill_uninstall_scan":
                 from butler.core.capabilities import capability_registry
+
                 name = params.get("name", "").strip()
                 if not name:
                     self._append_chat("用法: /uninstall_scan <软件名>", "system")
@@ -2314,6 +2519,7 @@ class ButlerTUI(App):
 
             elif tool_name == "skill_uninstall_do":
                 from butler.core.capabilities import capability_registry
+
                 name = params.get("name", "").strip()
                 if not name:
                     self._append_chat("用法: /uninstall_do <软件名> [| dry_run]", "system")
@@ -2329,29 +2535,31 @@ class ButlerTUI(App):
             # ── 垃圾清理子操作 ──
             elif tool_name == "skill_junk_scan":
                 from butler.core.capabilities import capability_registry
+
                 self._append_chat("🧹 扫描系统垃圾文件...", "system")
                 result = capability_registry.execute("system", "scan_junk", {})
                 self._append_chat(self._capability_result_text(result), "ai")
 
             elif tool_name == "skill_junk_clean":
                 from butler.core.capabilities import capability_registry
+
                 dry_run = params.get("dry_run", "true")
                 dry_run = dry_run != "false"
                 self._append_chat(f"🧹 清理垃圾文件 (dry_run={dry_run})...", "system")
-                result = capability_registry.execute(
-                    "system", "clean_junk", {"dry_run": dry_run}
-                )
+                result = capability_registry.execute("system", "clean_junk", {"dry_run": dry_run})
                 self._append_chat(self._capability_result_text(result), "ai")
 
             # ── 系统信息子操作 ──
             elif tool_name == "skill_sys_info":
                 from butler.core.capabilities import capability_registry
+
                 self._append_chat("📊 获取系统信息...", "system")
                 result = capability_registry.execute("system", "system_info", {})
                 self._append_chat(self._capability_result_text(result), "ai")
 
             elif tool_name == "skill_top_procs":
                 from butler.core.capabilities import capability_registry
+
                 sort_by = params.get("sort_by", "cpu") or "cpu"
                 self._append_chat(f"📈 Top 进程 (按 {sort_by} 排序)...", "system")
                 result = capability_registry.execute(
@@ -2362,6 +2570,7 @@ class ButlerTUI(App):
             # ── 云盘子操作 ──
             elif tool_name == "skill_cloud_list":
                 from butler.core.capabilities import capability_registry
+
                 drive = params.get("drive", "")
                 path = params.get("path", "/")
                 if not drive:
@@ -2374,6 +2583,7 @@ class ButlerTUI(App):
 
             elif tool_name == "skill_cloud_search":
                 from butler.core.capabilities import capability_registry
+
                 query = params.get("query", "")
                 if not query:
                     self._append_chat("用法: /cloud_search <关键词>", "system")
@@ -2384,11 +2594,14 @@ class ButlerTUI(App):
 
             elif tool_name == "skill_cloud_transfer":
                 from butler.core.capabilities import capability_registry
+
                 src = params.get("src_drive", "")
                 dst = params.get("dst_drive", "")
                 fname = params.get("file_name", "")
                 if not src or not dst or not fname:
-                    self._append_chat("用法: /cloud_transfer <源盘> | <目标盘> | <文件名>", "system")
+                    self._append_chat(
+                        "用法: /cloud_transfer <源盘> | <目标盘> | <文件名>", "system"
+                    )
                     return
                 self._append_chat(f"☁️ 传输 {fname}: {src} → {dst}", "system")
                 result = capability_registry.execute(
@@ -2406,6 +2619,7 @@ class ButlerTUI(App):
 
             elif tool_name == "skill_cloud_status":
                 from butler.core.capabilities import capability_registry
+
                 task_id = params.get("task_id", "")
                 if not task_id:
                     self._append_chat("用法: /cloud_status <任务ID>", "system")
@@ -2417,6 +2631,7 @@ class ButlerTUI(App):
 
             elif tool_name == "skill_cloud_duplicates":
                 from butler.core.capabilities import capability_registry
+
                 self._append_chat("🔍 查找重复文件...", "system")
                 result = capability_registry.execute("system", "duplicates", {})
                 self._append_chat(self._capability_result_text(result), "ai")
@@ -2424,18 +2639,21 @@ class ButlerTUI(App):
             # ── 安装追踪子操作 ──
             elif tool_name == "skill_track_start":
                 from butler.core.capabilities import capability_registry
+
                 self._append_chat("📸 捕获安装前快照...", "system")
                 result = capability_registry.execute("system", "track", {})
                 self._append_chat(self._capability_result_text(result), "system")
 
             elif tool_name == "skill_track_stop":
                 from butler.core.capabilities import capability_registry
+
                 self._append_chat("📸 捕获安装后快照并生成差异...", "system")
                 result = capability_registry.execute("system", "stop_track", {})
                 self._append_chat(self._capability_result_text(result), "ai")
 
             elif tool_name == "skill_track_clean":
                 from butler.core.capabilities import capability_registry
+
                 self._append_chat("🧹 执行残留清理...", "system")
                 result = capability_registry.execute("system", "execute_clean", {})
                 self._append_chat(self._capability_result_text(result), "ai")
@@ -2489,41 +2707,57 @@ class ButlerTUI(App):
             tasks_table.add_columns("ID", "任务", "状态", "负责人")
             tasks = self._get_sample_tasks()
             for t in tasks[:5]:
-                status_icon = {"pending": "⏳", "in_progress": "▶️", "completed": "✅"}.get(t["status"], "❓")
-                tasks_table.add_row(str(t["id"]), t["subject"], f"{status_icon} {t['status']}", t.get("owner", "-"))
+                status_icon = {"pending": "⏳", "in_progress": "▶️", "completed": "✅"}.get(
+                    t["status"], "❓"
+                )
+                tasks_table.add_row(
+                    str(t["id"]), t["subject"], f"{status_icon} {t['status']}", t.get("owner", "-")
+                )
 
     def _get_system_info(self) -> str:
         try:
             import psutil
+
             cpu = psutil.cpu_percent(interval=0.5)
             mem = psutil.virtual_memory()
             disk = psutil.disk_usage("/")
             return (
                 f"[bold]系统资源[/bold]\n"
                 f"  CPU: {cpu}%\n"
-                f"  内存: {mem.percent}% ({mem.used//1024//1024}MB / {mem.total//1024//1024}MB)\n"
-                f"  磁盘: {disk.percent}% ({disk.free//1024//1024//1024}GB 可用)\n"
+                f"  内存: {mem.percent}% ({mem.used // 1024 // 1024}MB / {mem.total // 1024 // 1024}MB)\n"
+                f"  磁盘: {disk.percent}% ({disk.free // 1024 // 1024 // 1024}GB 可用)\n"
             )
         except Exception:
             return "[bold]系统资源[/bold]\n  （需要 psutil 包）"
 
     def _get_memory_info(self) -> str:
         return (
-            f"[bold]Butler 记忆[/bold]\n"
-            f"  后端: SQLite (本地)\n"
-            f"  状态: 已连接\n"
-            f"  长期记忆: 已激活\n"
-            f"  做梦引擎: 就绪\n"
+            "[bold]Butler 记忆[/bold]\n"
+            "  后端: SQLite (本地)\n"
+            "  状态: 已连接\n"
+            "  长期记忆: 已激活\n"
+            "  做梦引擎: 就绪\n"
         )
 
     def _get_sample_tasks(self):
         try:
             from butler.core.task_manager import task_manager
+
             return task_manager.list_business_tasks()
         except Exception:
             return [
-                {"id": 1, "subject": "示例任务: 配置 API 密钥", "status": "pending", "owner": "user"},
-                {"id": 2, "subject": "示例任务: 检查系统健康", "status": "in_progress", "owner": "system"},
+                {
+                    "id": 1,
+                    "subject": "示例任务: 配置 API 密钥",
+                    "status": "pending",
+                    "owner": "user",
+                },
+                {
+                    "id": 2,
+                    "subject": "示例任务: 检查系统健康",
+                    "status": "in_progress",
+                    "owner": "system",
+                },
             ]
 
     # ------------------------ Memory View ------------------------ #
@@ -2556,7 +2790,6 @@ class ButlerTUI(App):
 
     def _get_memos(self) -> str:
         try:
-            from butler.core.memory.memory_engine import UnifiedMemoryEngine
             return "📝 Butler 备忘录\n\n（记忆引擎就绪后显示实际内容）"
         except Exception:
             return "📝 Butler 备忘录\n\n（记忆模块加载中...）"
@@ -2588,13 +2821,15 @@ class ButlerTUI(App):
         table.clear()
         tasks = self._get_sample_tasks()
         for t in tasks:
-            status_icon = {"pending": "⏳", "in_progress": "▶️", "completed": "✅"}.get(t["status"], "❓")
+            status_icon = {"pending": "⏳", "in_progress": "▶️", "completed": "✅"}.get(
+                t["status"], "❓"
+            )
             table.add_row(
                 str(t["id"]),
                 t["subject"],
                 f"{status_icon} {t['status']}",
                 t.get("owner", "-"),
-                "详情"
+                "详情",
             )
 
     @on(Button.Pressed, "#btn-new-task")
@@ -2655,22 +2890,22 @@ class ButlerTUI(App):
             tag = "🐍" if access_level == "user" else "📖"
             label.update(f"{tag} {skill_id}")
         if btn_run:
-            btn_run.disabled = (access_level != "user")
+            btn_run.disabled = access_level != "user"
         if btn_view:
             btn_view.disabled = False
 
     @on(Tree.NodeHighlighted, "#skills-tree-user")
     def _on_skill_tree_user_highlighted(self, event):
         node = event.node
-        if node and hasattr(node, 'skill_id'):
-            self._skill_selected_id = (node.skill_id, 'user')
+        if node and hasattr(node, "skill_id"):
+            self._skill_selected_id = (node.skill_id, "user")
             self._update_skill_action_bar()
 
     @on(Tree.NodeHighlighted, "#skills-tree-agent")
     def _on_skill_tree_agent_highlighted(self, event):
         node = event.node
-        if node and hasattr(node, 'skill_id'):
-            self._skill_selected_id = (node.skill_id, 'agent')
+        if node and hasattr(node, "skill_id"):
+            self._skill_selected_id = (node.skill_id, "agent")
             self._update_skill_action_bar()
 
     @on(Button.Pressed, "#btn-skill-run")
@@ -2694,6 +2929,7 @@ class ButlerTUI(App):
         skills = self._discover_skills_local()
         if skill_id in skills:
             from butler.core.skill_registry import read_skill_contents
+
             path = skills[skill_id]
             contents = read_skill_contents(path)
             if contents:
@@ -2703,10 +2939,13 @@ class ButlerTUI(App):
                 manifest_path = path / "manifest.json"
                 if manifest_path.exists():
                     try:
-                        data = json.loads(manifest_path.read_text(encoding='utf-8'))
-                        self._append_chat(f"📖 {skill_id} manifest.json:\n{json.dumps(data, ensure_ascii=False, indent=2)}", "ai")
+                        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+                        self._append_chat(
+                            f"📖 {skill_id} manifest.json:\n{json.dumps(data, ensure_ascii=False, indent=2)}",
+                            "ai",
+                        )
                     except Exception:
-                        self._append_chat(f"❌ 读取 manifest.json 失败", "error")
+                        self._append_chat("❌ 读取 manifest.json 失败", "error")
                 else:
                     self._append_chat(f"⚠️  {skill_id} 无 SKILL.md 或 manifest.json", "system")
 
@@ -2721,21 +2960,25 @@ class ButlerTUI(App):
         if meta:
             access_info = "🐍 可调用技能" if access_level == "user" else "📖 Agent 技能 (AI-only)"
             self._append_chat(f"  类型: {access_info}", "ai")
-            for key in ['name', 'version', 'description', 'author', 'format']:
+            for key in ["name", "version", "description", "author", "format"]:
                 if meta.get(key):
                     self._append_chat(f"  {key}: {meta[key]}", "ai")
-            if meta.get('actions'):
+            if meta.get("actions"):
                 self._append_chat(f"  动作: {', '.join(meta['actions'])}", "ai")
             if access_level == "agent":
-                self._append_chat(f"  ⚠️  此技能无 Python 入口，仅能通过 AI 对话使用", "system")
-                self._append_chat(f"     如需手动调用，需在目录中添加 main.py 或 __init__.py", "system")
+                self._append_chat("  ⚠️  此技能无 Python 入口，仅能通过 AI 对话使用", "system")
+                self._append_chat(
+                    "     如需手动调用，需在目录中添加 main.py 或 __init__.py", "system"
+                )
 
     def _discover_skills_local(self) -> dict:
         from butler.core.skill_registry import discover_skills
+
         return discover_skills()
 
     def _load_skill_meta_local(self, skill_id: str) -> dict:
         from butler.core.skill_registry import get_skill
+
         result = get_skill(skill_id)
         if result is None:
             return {}
@@ -2761,18 +3004,18 @@ class ButlerTUI(App):
             for skill_id in sorted(skills.keys()):
                 path = skills[skill_id]
                 meta = self._load_skill_meta_local(skill_id)
-                has_py = meta.get('has_python', False)
-                access_level = 'user' if has_py else 'agent'
-                name = meta.get('name', skill_id)
-                desc = meta.get('description', '无描述')
-                version = meta.get('version', '?')
+                has_py = meta.get("has_python", False)
+                access_level = "user" if has_py else "agent"
+                name = meta.get("name", skill_id)
+                desc = meta.get("description", "无描述")
+                version = meta.get("version", "?")
 
-                if access_level == 'user':
+                if access_level == "user":
                     node = tree_user.root.add(f"🐍 {skill_id} v{version}", expand=False)
                     node.skill_id = skill_id
                     node.add(f"名称: {name}")
                     node.add(f"描述: {desc}")
-                    actions = meta.get('actions', [])
+                    actions = meta.get("actions", [])
                     if actions:
                         node.add(f"动作: {', '.join(actions)}")
                     node.add(f"路径: {path}")
@@ -2782,10 +3025,10 @@ class ButlerTUI(App):
                     node.skill_id = skill_id
                     node.add(f"名称: {name}")
                     node.add(f"描述: {desc}")
-                    keywords = meta.get('keywords', [])
+                    keywords = meta.get("keywords", [])
                     if keywords:
                         node.add(f"关键词: {', '.join(keywords)}")
-                    node.add(f"⚠️ 纯指令集，无 Python 入口")
+                    node.add("⚠️ 纯指令集，无 Python 入口")
                     node.add(f"路径: {path}")
                     agent_count += 1
 
@@ -2807,11 +3050,13 @@ class ButlerTUI(App):
         self._tool_selected = None
         filter_select = self.query_one("#tool-filter", Select)
         if filter_select:
-            filter_select.set_options([
-                ("全部", ""),
-                ("自动执行", "always_allow"),
-                ("需确认", "require_confirm"),
-            ])
+            filter_select.set_options(
+                [
+                    ("全部", ""),
+                    ("自动执行", "always_allow"),
+                    ("需确认", "require_confirm"),
+                ]
+            )
 
     def _refresh_tools(self):
         table = self.query_one("#tools-table", DataTable)
@@ -2822,14 +3067,15 @@ class ButlerTUI(App):
 
         try:
             from butler.core.tool_bridge import list_tools
+
             tools = list_tools()
             for t in tools:
-                perm_icon = "🔓" if t['permission_level'] == 'always_allow' else "🔐"
-                ro = "👁" if t.get('is_read_only') else "✏️"
-                ds = "💥" if t.get('is_destructive') else ""
+                perm_icon = "🔓" if t["permission_level"] == "always_allow" else "🔐"
+                ro = "👁" if t.get("is_read_only") else "✏️"
+                ds = "💥" if t.get("is_destructive") else ""
                 table.add_row(
-                    t['name'],
-                    t['description'][:45],
+                    t["name"],
+                    t["description"][:45],
                     f"{perm_icon} {t['permission_level']}",
                     ro,
                     ds,
@@ -2863,6 +3109,7 @@ class ButlerTUI(App):
         self._append_chat(f"🔧 工具详情: {name}", "system")
         try:
             from butler.core.tool_bridge import ToolContext
+
             ctx = ToolContext()
             info = ctx.info(name)
             if info:
@@ -2870,13 +3117,16 @@ class ButlerTUI(App):
                 self._append_chat(f"  权限: {info['permission_level']}", "ai")
                 self._append_chat(f"  只读: {'是' if info['is_read_only'] else '否'}", "ai")
                 self._append_chat(f"  破坏性: {'是' if info['is_destructive'] else '否'}", "ai")
-                schema = info.get('parameters_schema', {})
-                if schema.get('properties'):
-                    self._append_chat(f"  参数:", "ai")
-                    required = schema.get('required', [])
-                    for pname, pdef in schema['properties'].items():
+                schema = info.get("parameters_schema", {})
+                if schema.get("properties"):
+                    self._append_chat("  参数:", "ai")
+                    required = schema.get("required", [])
+                    for pname, pdef in schema["properties"].items():
                         req = " (必填)" if pname in required else ""
-                        self._append_chat(f"    - {pname} [{pdef.get('type', 'string')}]{req}: {pdef.get('description', '')}", "ai")
+                        self._append_chat(
+                            f"    - {pname} [{pdef.get('type', 'string')}]{req}: {pdef.get('description', '')}",
+                            "ai",
+                        )
         except Exception as e:
             self._append_chat(f"❌ 获取工具信息失败: {e}", "error")
 
@@ -2889,10 +3139,11 @@ class ButlerTUI(App):
         self._append_chat(f"▶ 执行工具: {name}", "system")
         try:
             from butler.core.tool_bridge import ToolContext
+
             ctx = ToolContext()
             result = ctx.execute(name)
-            if result.get('success'):
-                content = result.get('content', '')
+            if result.get("success"):
+                content = result.get("content", "")
                 self._append_chat(f"✅ 执行成功\n{content[:2000]}", "ai")
             else:
                 self._append_chat(f"❌ 执行失败: {result.get('error', 'Unknown')}", "error")
@@ -2915,12 +3166,13 @@ class ButlerTUI(App):
 
         try:
             from butler.package_runtime.loader import PackageLoader
+
             loader = PackageLoader()
             packages = loader.registry.list_packages()
             for p in packages:
-                manifest = loader.get_manifest(p['name'])
+                manifest = loader.get_manifest(p["name"])
                 ptype = manifest.type if manifest else "unknown"
-                table.add_row(p['name'], p['version'], p['status'], ptype)
+                table.add_row(p["name"], p["version"], p["status"], ptype)
         except Exception:
             table.add_row("(包列表加载中...)", "", "", "")
 
@@ -2938,6 +3190,7 @@ class ButlerTUI(App):
         self._append_chat(f"正在安装包: {path}", "system")
         try:
             from butler.package_runtime.loader import PackageLoader
+
             loader = PackageLoader()
             if loader.install(path):
                 self._append_chat(f"✅ 包安装成功: {path}", "ok")
@@ -2960,10 +3213,11 @@ class ButlerTUI(App):
 
         try:
             from butler.package_runtime.loader import PackageLoader
+
             loader = PackageLoader()
             packages = loader.registry.list_packages()
             for p in packages:
-                manifest = loader.get_manifest(p['name'])
+                manifest = loader.get_manifest(p["name"])
                 if manifest and manifest.type == "agent":
                     tree.root.add(
                         f"🤖 {p['name']} v{p['version']}",
@@ -2996,11 +3250,12 @@ class ButlerTUI(App):
 
         try:
             from butler.agent.agent import Agent
+
             agent = Agent(role=role)
             self._append_chat(f"⏳ 员工 [{role}] 正在执行任务...", "system")
             result = agent.run_task(task)
             self._append_chat(f"✅ 任务完成: {result.get('status', 'unknown')}", "ok")
-            if result.get('report'):
+            if result.get("report"):
                 self._append_chat(f"📋 汇报:\n{result['report']}", "ai")
         except Exception as e:
             self._append_chat(f"❌ 执行失败: {e}", "error")
@@ -3019,18 +3274,17 @@ class ButlerTUI(App):
 
         try:
             from butler.core.time_machine import time_machine
+
             now = time.time()
             snapshots = time_machine.get_range(now - 3600, now)
             for s in snapshots[-20:]:
                 ts = s.get("timestamp", 0)
                 import datetime
+
                 dt = datetime.datetime.fromtimestamp(ts)
                 cat = s.get("category", "unknown")
                 payload = s.get("payload", {})
-                if isinstance(payload, dict):
-                    detail = str(payload)[:100]
-                else:
-                    detail = str(payload)[:100]
+                detail = str(payload)[:100] if isinstance(payload, dict) else str(payload)[:100]
                 table.add_row(dt.strftime("%H:%M:%S"), cat, detail)
         except Exception:
             table.add_row("(时光机数据加载中...)", "", "")
@@ -3051,17 +3305,16 @@ class ButlerTUI(App):
     def _build_settings_html(self) -> str:
         # 动态读取当前 AI 提供商配置
         try:
-            from butler.core.config_model import PROVIDER_DEFAULTS, PROVIDER_KEY_PATHS
             import os as _os
+
+            from butler.core.config_model import PROVIDER_DEFAULTS
+
             _provider = _os.getenv("AI_PROVIDER", "deepseek") or "deepseek"
             _defaults = PROVIDER_DEFAULTS.get(_provider, PROVIDER_DEFAULTS["deepseek"])
             _label = _os.getenv("CUSTOM_PROVIDER_NAME", "") or ""
             _key_env = _defaults["key_env"]
             _kv = _os.getenv(_key_env, "") or ""
-            if _kv and "YOUR_" not in _kv:
-                _key_status = f"{_kv[:4]}***（已配置）"
-            else:
-                _key_status = "未配置"
+            _key_status = f"{_kv[:4]}***（已配置）" if _kv and "YOUR_" not in _kv else "未配置"
             _name = _defaults["display_name"] + (f"（{_label}）" if _label else "")
             _api_lines = [
                 "[bold]🔑 API 配置[/bold]",
@@ -3087,14 +3340,16 @@ class ButlerTUI(App):
             "  可选: dark, light, google, apple\n",
         ]
         lines.extend(_api_lines)
-        lines.extend([
-            "[bold]🔊 语音[/bold]",
-            "  模式: offline",
-            "  可选: offline, local, online\n",
-            "[bold]💾 存储[/bold]",
-            "  记忆后端: SQLite",
-            "  数据目录: data/butler_memory/\n",
-        ])
+        lines.extend(
+            [
+                "[bold]🔊 语音[/bold]",
+                "  模式: offline",
+                "  可选: offline, local, online\n",
+                "[bold]💾 存储[/bold]",
+                "  记忆后端: SQLite",
+                "  数据目录: data/butler_memory/\n",
+            ]
+        )
         return "\n".join(lines)
 
     @on(Tabs.TabActivated, "#view-settings Tabs")
@@ -3107,6 +3362,7 @@ class ButlerTUI(App):
         self._append_chat(f"🌤️ 查询天气: {city}", "system")
         try:
             from package.network.weather import get_weather_from_web
+
             res = get_weather_from_web(city)
             if res:
                 msg = f"☀️ {city} 天气:\n"
@@ -3121,8 +3377,10 @@ class ButlerTUI(App):
     def _tool_encrypt(self, path: str):
         self._append_chat(f"🔐 加密文件: {path}", "system")
         try:
-            from package.security.encrypt import DualLayerEncryptor
             import getpass
+
+            from package.security.encrypt import DualLayerEncryptor
+
             core_code = getpass.getpass("请输入 6 位核心码: ")
             result = DualLayerEncryptor().encrypt_file(path, core_code)
             self._append_chat(f"✅ 加密成功: {result}", "ok")
@@ -3132,8 +3390,10 @@ class ButlerTUI(App):
     def _tool_decrypt(self, path: str):
         self._append_chat(f"🔓 解密文件: {path}", "system")
         try:
-            from package.security.encrypt import DualLayerEncryptor
             import getpass
+
+            from package.security.encrypt import DualLayerEncryptor
+
             core_code = getpass.getpass("请输入 6 位核心码: ")
             result = DualLayerEncryptor().decrypt_file(path, core_code)
             self._append_chat(f"✅ 解密成功: {result}", "ok")
@@ -3144,6 +3404,7 @@ class ButlerTUI(App):
         self._append_chat(f"🌐 翻译: {text}", "system")
         try:
             from package.document.translators import translate_text
+
             result = translate_text(text)
             self._append_chat(f"翻译结果: {result}", "ai")
         except Exception as e:
@@ -3152,9 +3413,11 @@ class ButlerTUI(App):
     def _tool_doctor(self):
         self._append_chat("🔍 运行系统诊断...", "system")
         try:
-            from butler.cli.doctor_cmd import run_doctor
-            from io import StringIO
             import sys
+            from io import StringIO
+
+            from butler.cli.doctor_cmd import run_doctor
+
             old_stdout = sys.stdout
             sys.stdout = StringIO()
             run_doctor()
@@ -3178,7 +3441,9 @@ class ButlerTUI(App):
                 try:
                     msg_type, payload = self._msg_queue.pop(0)
                     if msg_type == "chat":
-                        self._append_chat(str(payload.get("text", "")), payload.get("tag", "normal"))
+                        self._append_chat(
+                            str(payload.get("text", "")), payload.get("tag", "normal")
+                        )
                     elif msg_type == "status":
                         self._update_status(str(payload))
                 except Exception:
@@ -3209,6 +3474,7 @@ def run_tui():
     # Try to initialize Butler in headless mode
     try:
         from butler.butler_app import Butler, USBScreen
+
         usb_screen = USBScreen(40, 8)
         butler = Butler(root=None, usb_screen=usb_screen, headless=True)
         app.set_butler(butler)
@@ -3231,14 +3497,13 @@ def run_tui():
     except Exception as e:
         logger.error(f"TUI 运行异常: {e}")
         import traceback
+
         traceback.print_exc()
     finally:
         app.on_app_shutdown()
         if app.butler:
-            try:
+            with contextlib.suppress(Exception):
                 app.butler._handle_exit()
-            except Exception:
-                pass
 
 
 if __name__ == "__main__":

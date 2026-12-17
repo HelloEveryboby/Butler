@@ -100,10 +100,12 @@ def load_config(config_path: str = None) -> dict:
     config_files = []
     if config_path:
         config_files.append(config_path)
-    config_files.extend([
-        os.path.expanduser("~/.butler/video_player.json"),
-        os.path.join(os.path.dirname(__file__), "config.json"),
-    ])
+    config_files.extend(
+        [
+            os.path.expanduser("~/.butler/video_player.json"),
+            os.path.join(os.path.dirname(__file__), "config.json"),
+        ]
+    )
 
     for cf in config_files:
         if os.path.isfile(cf):
@@ -156,12 +158,14 @@ def collect_video_files(paths: list[str]) -> list[str]:
 def register_file_associations():
     """注册文件关联"""
     from butler.core.media.video_player.register import register
+
     register()
 
 
 def unregister_file_associations():
     """取消文件关联"""
     from butler.core.media.video_player.register import unregister
+
     unregister()
 
 
@@ -252,9 +256,7 @@ class StandalonePlayer:
             self._print_play_info(result)
         else:
             # 多文件：构建播放列表并播放第一个
-            playlist_id = self.db.create_playlist(
-                f"临时播放列表 {time.strftime('%H:%M')}"
-            )
+            playlist_id = self.db.create_playlist(f"临时播放列表 {time.strftime('%H:%M')}")
             for vid in video_ids:
                 self.db.add_to_playlist(playlist_id, vid)
 
@@ -270,9 +272,11 @@ class StandalonePlayer:
             logger.error(f"播放失败: {result['error']}")
             return
         logger.info(f"正在播放: {result.get('title', '未知')}")
-        logger.info(f"  格式: {result.get('container', '?').upper()} "
-                     f"{result.get('video_codec', '?').upper()} + "
-                     f"{result.get('audio_codec', '?').upper()}")
+        logger.info(
+            f"  格式: {result.get('container', '?').upper()} "
+            f"{result.get('video_codec', '?').upper()} + "
+            f"{result.get('audio_codec', '?').upper()}"
+        )
         logger.info(f"  分辨率: {result.get('resolution', '?')}")
         if result.get("resume_from", 0) > 0:
             logger.info(f"  续播: {format_time(result['resume_from'])}")
@@ -294,12 +298,14 @@ class StandalonePlayer:
             return
 
         stats = self.db.get_stats()
-        print(f"\n{'='*70}")
-        print(f"  Butler 媒体库  |  {stats['video_count']} 个视频  |  "
-              f"{stats['total_size_gb']} GB  |  {stats['total_duration_hours']}h")
-        print(f"{'='*70}")
+        print(f"\n{'=' * 70}")
+        print(
+            f"  Butler 媒体库  |  {stats['video_count']} 个视频  |  "
+            f"{stats['total_size_gb']} GB  |  {stats['total_duration_hours']}h"
+        )
+        print(f"{'=' * 70}")
         print(f"  {'#':<4} {'标题':<30} {'分辨率':<10} {'编码':<10} {'时长':<8} {'大小':<8}")
-        print(f"  {'-'*4} {'-'*30} {'-'*10} {'-'*10} {'-'*8} {'-'*8}")
+        print(f"  {'-' * 4} {'-' * 30} {'-' * 10} {'-' * 10} {'-' * 8} {'-' * 8}")
 
         for i, v in enumerate(videos, 1):
             res = f"{v['height']}p" if v.get("height") else "-"
@@ -355,7 +361,7 @@ class StandalonePlayer:
                 # 尝试搜索
                 results = self.db.search_videos(cmd)
                 if results:
-                    print(f"\n  搜索 \"{cmd}\" 的结果:")
+                    print(f'\n  搜索 "{cmd}" 的结果:')
                     for i, v in enumerate(results[:10], 1):
                         print(f"    {i}. {v['title']}")
                     print()
@@ -392,10 +398,10 @@ def format_time(seconds: float) -> str:
 def format_size(bytes_val: int) -> str:
     if not bytes_val or bytes_val <= 0:
         return "-"
-    gb = bytes_val / (1024 ** 3)
+    gb = bytes_val / (1024**3)
     if gb >= 1:
         return f"{gb:.1f}GB"
-    return f"{bytes_val / (1024 ** 2):.0f}MB"
+    return f"{bytes_val / (1024**2):.0f}MB"
 
 
 def print_help():

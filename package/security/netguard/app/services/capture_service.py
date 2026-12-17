@@ -1,7 +1,6 @@
 """流量抓包服务"""
 
 import asyncio
-import io
 import os
 import tempfile
 import time
@@ -11,14 +10,19 @@ from datetime import datetime, timezone
 class CaptureService:
     """网络流量抓包（需要 root 权限或 pcap 权限）"""
 
-    async def capture(self, interface: str = "eth0", duration: int = 10,
-                      filter_expr: str = "", packet_count: int = 100) -> dict:
+    async def capture(
+        self,
+        interface: str = "eth0",
+        duration: int = 10,
+        filter_expr: str = "",
+        packet_count: int = 100,
+    ) -> dict:
         """
         抓包并返回统计信息。
         注意：需要 root 权限或 CAP_NET_RAW 能力。
         """
         try:
-            from scapy.all import sniff, wrpcap, TCP, UDP, ICMP, IP
+            from scapy.all import ICMP, IP, TCP, UDP, sniff, wrpcap
         except ImportError:
             return {"error": "scapy not installed", "hint": "pip install scapy"}
 
@@ -74,7 +78,9 @@ class CaptureService:
 
         # 排序 top 10
         stats["top_sources"] = dict(sorted(stats["top_sources"].items(), key=lambda x: -x[1])[:10])
-        stats["top_destinations"] = dict(sorted(stats["top_destinations"].items(), key=lambda x: -x[1])[:10])
+        stats["top_destinations"] = dict(
+            sorted(stats["top_destinations"].items(), key=lambda x: -x[1])[:10]
+        )
 
         # 保存 pcap 文件
         pcap_path = None

@@ -13,16 +13,10 @@ from dataclasses import dataclass
 
 _QUOTE_PATTERN = re.compile(r'[“「『](.+?)[”」』]|"([^"\n]{1,300})"')
 
-_ATTR_WORDS = (
-    "低声道|沉声道|喃喃道|怒吼道|笑道|说道|问道|答道|喊道|喝道|说|道|问|答|喊"
-)
+_ATTR_WORDS = "低声道|沉声道|喃喃道|怒吼道|笑道|说道|问道|答道|喊道|喝道|说|道|问|答|喊"
 _PRE_SPEAKER = re.compile(rf"([\u4e00-\u9fa5]{{1,4}}?)(?:{_ATTR_WORDS})[：:，,]?\s*$")
-_POST_SPEAKER = re.compile(
-    rf"^\s*[，,。！？!?…]*\s*([\u4e00-\u9fa5]{{1,4}}?)(?:{_ATTR_WORDS})"
-)
-_ONLY_ATTRIBUTION = re.compile(
-    rf"^[\u4e00-\u9fa5]{{1,4}}(?:{_ATTR_WORDS})[：:，,。！？!?…]*$"
-)
+_POST_SPEAKER = re.compile(rf"^\s*[，,。！？!?…]*\s*([\u4e00-\u9fa5]{{1,4}}?)(?:{_ATTR_WORDS})")
+_ONLY_ATTRIBUTION = re.compile(rf"^[\u4e00-\u9fa5]{{1,4}}(?:{_ATTR_WORDS})[：:，,。！？!?…]*$")
 _SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?；;])")
 _WORD_CHAR = re.compile(r"[\u4e00-\u9fa5A-Za-z0-9]")
 _MODIFIERS = {"低声", "沉声", "轻声", "高声", "喃喃", "冷笑", "怒", "大喊"}
@@ -67,7 +61,7 @@ class Segment:
     index: int
     speaker: str
     text: str
-    kind: str                 # narration | dialogue
+    kind: str  # narration | dialogue
     pause_before_ms: int
     rate: float
     emotion_hint: str = ""
@@ -129,23 +123,23 @@ _NAME_BAD_CHARS = set("说道问答喊笑骂吼叫嚷缓慢轻低沉喃才")
 
 def _valid_name(name: str) -> bool:
     """过滤把"说/道/笑"等引导语误当成人名的抽取结果。"""
-    return bool(name) and name not in _MODIFIERS and not any(
-        char in _NAME_BAD_CHARS for char in name
+    return (
+        bool(name) and name not in _MODIFIERS and not any(char in _NAME_BAD_CHARS for char in name)
     )
 
 
 def _detect_speaker(paragraph: str, match: re.Match) -> str:
-    before = paragraph[max(0, match.start() - 18): match.start()]
+    before = paragraph[max(0, match.start() - 18) : match.start()]
     for found in _PRE_SPEAKER.finditer(before):
         name = found.group(1)
         if _valid_name(name):
             return name
-    after = paragraph[match.end(): match.end() + 20]
+    after = paragraph[match.end() : match.end() + 20]
     found = _POST_SPEAKER.match(after)
     if found and _valid_name(found.group(1)):
         return found.group(1)
     # 兜底：对白所在小句里唯一的人称代词即说话人（避免跨句带入其他角色）
-    clause = re.split(r"[。！？!?\n；;]", paragraph[:match.start()])[-1][-24:]
+    clause = re.split(r"[。！？!?\n；;]", paragraph[: match.start()])[-1][-24:]
     for window in (clause, after):
         pronouns = set(_PRONOUN_PATTERN.findall(window))
         if len(pronouns) == 1:
@@ -171,8 +165,7 @@ class _Builder:
     def last_text(self) -> str:
         return self.segments[-1].text if self.segments else ""
 
-    def add(self, speaker: str, text: str, kind: str, extra_pause: int = 0,
-            hint: str = "") -> None:
+    def add(self, speaker: str, text: str, kind: str, extra_pause: int = 0, hint: str = "") -> None:
         text = text.strip()
         if not text:
             return
@@ -212,10 +205,10 @@ def parse(text: str, default_rate: float = 1.0) -> list[Segment]:
     for paragraph in _paragraphs(text):
         cursor = 0
         for match in _QUOTE_PATTERN.finditer(paragraph):
-            builder.add_narration(paragraph[cursor: match.start()])
+            builder.add_narration(paragraph[cursor : match.start()])
             speaker = _detect_speaker(paragraph, match)
             quote = (match.group(1) or match.group(2) or "").strip()
-            hint = paragraph[max(0, match.start() - 12): match.start()]
+            hint = paragraph[max(0, match.start() - 12) : match.start()]
             builder.add_dialogue(speaker, quote, hint=hint)
             cursor = match.end()
         builder.add_narration(paragraph[cursor:])

@@ -1,5 +1,5 @@
-import sys
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -11,8 +11,9 @@ if str(project_root) not in sys.path:
 from butler.core.battery_manager import battery_manager
 from butler.core.cron_scheduler import cron_scheduler
 from butler.core.dream_engine import DreamEngine
-from butler.core.proactive_agent import ProactiveAgent
 from butler.core.event_bus import event_bus
+from butler.core.proactive_agent import ProactiveAgent
+
 
 def test_battery_manager():
     print("--- Testing BatteryManager ---")
@@ -20,6 +21,7 @@ def test_battery_manager():
     print(f"Status: {percent}%, Plugged: {plugged}")
     print(f"Should Throttle: {battery_manager.should_throttle()}")
     print(f"Sleep Multiplier: {battery_manager.get_sleep_multiplier()}")
+
 
 def test_cron_scheduler():
     print("\n--- Testing CronScheduler ---")
@@ -40,8 +42,10 @@ def test_cron_scheduler():
     else:
         print("CronScheduler test failed (event not fired).")
 
+
 def test_dream_engine():
     print("\n--- Testing DreamEngine ---")
+
     # We need a mock butler app with nlu_service
     class MockNLU:
         def ask_llm(self, prompt, history):
@@ -63,7 +67,7 @@ def test_dream_engine():
 
     memory_md = Path("data/butler_memory/MEMORY.md")
     if memory_md.exists():
-        with open(memory_md, 'r') as f:
+        with open(memory_md) as f:
             content = f.read()
             if "Consolidated Memory" in content:
                 print("DreamEngine test passed.")
@@ -72,11 +76,17 @@ def test_dream_engine():
     else:
         print("DreamEngine test failed (MEMORY.md not created).")
 
+
 def test_proactive_agent():
     print("\n--- Testing ProactiveAgent ---")
+
     class MockButler:
         def __init__(self):
-            self.long_memory = type('obj', (object,), {'logs': type('obj', (object,), {'add_daily_log': lambda x: print(f"Log: {x}")})})
+            self.long_memory = type(
+                "obj",
+                (object,),
+                {"logs": type("obj", (object,), {"add_daily_log": lambda x: print(f"Log: {x}")})},
+            )
 
     butler = MockButler()
     agent = ProactiveAgent(butler)
@@ -87,7 +97,8 @@ def test_proactive_agent():
     # Mock idle time
     agent.last_activity = time.time() - 3 * 3600
     print("Simulating 3 hours idle...")
-    agent.tick() # Should take initiative
+    agent.tick()  # Should take initiative
+
 
 if __name__ == "__main__":
     try:
@@ -98,6 +109,7 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"Test failed with error: {e}")
         import traceback
+
         traceback.print_exc()
     finally:
         # Cleanup

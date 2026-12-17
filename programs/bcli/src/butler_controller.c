@@ -111,6 +111,10 @@ void process_user_command(const char* input) {
     }
 }
 
+/* 这个文件自带一个独立 CLI 入口，但 src/ 下 butler_repl.c 也有 main()。
+ * 两个 main 一起链接会 "multiple definition of main"，所以合并构建时用
+ * -DBCLI_NO_STANDALONE_MAIN 把它排除；单独构建控制器时可去掉该宏。 */
+#ifndef BCLI_NO_STANDALONE_MAIN
 int main(int argc, char** argv) {
     char input[256];
     char serial_res[512];
@@ -146,3 +150,4 @@ int main(int argc, char** argv) {
 
     return 0;
 }
+#endif /* BCLI_NO_STANDALONE_MAIN */

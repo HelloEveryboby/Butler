@@ -6,27 +6,17 @@ Agent Runtime 端到端集成测试。
 """
 
 import json
-import os
-import tempfile
-from pathlib import Path
-from unittest.mock import MagicMock
-
-import pytest
 
 from butler.core.agent_runtime import (
     AgentConfig,
     AgentRuntime,
-    CompactionStage,
     ContextManager,
     EventStream,
     EventType,
-    Message,
-    PermissionLevel,
     PermissionSystem,
     StopReason,
     SubagentDefinition,
     SubagentManager,
-    ToolCall,
     ToolRegistry,
 )
 from butler.core.agent_runtime.builtin_tools import (
@@ -34,12 +24,11 @@ from butler.core.agent_runtime.builtin_tools import (
     register_builtin_tools,
 )
 from butler.core.agent_runtime.permission import (
-    PermissionDecision,
     PermissionMode,
 )
 
-
 # ── 辅助函数 ──────────────────────────────────────────────────
+
 
 def make_tool_call_dict(call_id: str, name: str, arguments: dict) -> dict:
     """构造 OpenAI 格式的 tool_call 字典。"""
@@ -82,9 +71,15 @@ class TestSimpleConversation:
 
     def test_simple_text_response(self, tmp_path):
         """LLM 直接返回文本回复，无工具调用。"""
-        llm = create_mock_llm([
-            {"content": "Hello! How can I help you?", "tool_calls": [], "stop_reason": "end_turn"},
-        ])
+        llm = create_mock_llm(
+            [
+                {
+                    "content": "Hello! How can I help you?",
+                    "tool_calls": [],
+                    "stop_reason": "end_turn",
+                },
+            ]
+        )
 
         registry = ToolRegistry()
         register_builtin_tools(registry, workspace_root=str(tmp_path))
@@ -114,9 +109,11 @@ class TestSimpleConversation:
 
     def test_empty_llm_response(self, tmp_path):
         """LLM 返回空内容时仍正常终止。"""
-        llm = create_mock_llm([
-            {"content": "", "tool_calls": [], "stop_reason": "end_turn"},
-        ])
+        llm = create_mock_llm(
+            [
+                {"content": "", "tool_calls": [], "stop_reason": "end_turn"},
+            ]
+        )
 
         runtime = AgentRuntime(
             config=AgentConfig(llm_call_handler=llm, max_turns=3),
@@ -136,25 +133,31 @@ class TestToolCallFlow:
 
     def test_single_tool_call_then_respond(self, tmp_path):
         """LLM 调用一个工具，然后给出最终回复。"""
-        llm = create_mock_llm([
-            # 第一轮：调用 write 工具
-            {
-                "content": "I'll create the file for you.",
-                "tool_calls": [
-                    make_tool_call_dict("tc1", "write", {
-                        "path": "hello.py",
-                        "content": "print('Hello, World!')",
-                    }),
-                ],
-                "stop_reason": "tool_use",
-            },
-            # 第二轮：给出最终回复
-            {
-                "content": "I've created hello.py with a print statement.",
-                "tool_calls": [],
-                "stop_reason": "end_turn",
-            },
-        ])
+        llm = create_mock_llm(
+            [
+                # 第一轮：调用 write 工具
+                {
+                    "content": "I'll create the file for you.",
+                    "tool_calls": [
+                        make_tool_call_dict(
+                            "tc1",
+                            "write",
+                            {
+                                "path": "hello.py",
+                                "content": "print('Hello, World!')",
+                            },
+                        ),
+                    ],
+                    "stop_reason": "tool_use",
+                },
+                # 第二轮：给出最终回复
+                {
+                    "content": "I've created hello.py with a print statement.",
+                    "tool_calls": [],
+                    "stop_reason": "end_turn",
+                },
+            ]
+        )
 
         registry = ToolRegistry()
         register_builtin_tools(registry, workspace_root=str(tmp_path))
@@ -201,21 +204,23 @@ class TestToolCallFlow:
         (tmp_path / "a.txt").write_text("content A")
         (tmp_path / "b.txt").write_text("content B")
 
-        llm = create_mock_llm([
-            {
-                "content": "Let me read both files.",
-                "tool_calls": [
-                    make_tool_call_dict("tc1", "read", {"path": "a.txt"}),
-                    make_tool_call_dict("tc2", "read", {"path": "b.txt"}),
-                ],
-                "stop_reason": "tool_use",
-            },
-            {
-                "content": "I read both files. A contains 'content A' and B contains 'content B'.",
-                "tool_calls": [],
-                "stop_reason": "end_turn",
-            },
-        ])
+        llm = create_mock_llm(
+            [
+                {
+                    "content": "Let me read both files.",
+                    "tool_calls": [
+                        make_tool_call_dict("tc1", "read", {"path": "a.txt"}),
+                        make_tool_call_dict("tc2", "read", {"path": "b.txt"}),
+                    ],
+                    "stop_reason": "tool_use",
+                },
+                {
+                    "content": "I read both files. A contains 'content A' and B contains 'content B'.",
+                    "tool_calls": [],
+                    "stop_reason": "end_turn",
+                },
+            ]
+        )
 
         registry = ToolRegistry()
         register_builtin_tools(registry, workspace_root=str(tmp_path))
@@ -241,20 +246,22 @@ class TestToolCallFlow:
 
     def test_tool_not_found(self, tmp_path):
         """LLM 调用不存在的工具。"""
-        llm = create_mock_llm([
-            {
-                "content": "Let me use a non-existent tool.",
-                "tool_calls": [
-                    make_tool_call_dict("tc1", "nonexistent_tool", {"arg": "value"}),
-                ],
-                "stop_reason": "tool_use",
-            },
-            {
-                "content": "The tool doesn't exist. Let me try something else.",
-                "tool_calls": [],
-                "stop_reason": "end_turn",
-            },
-        ])
+        llm = create_mock_llm(
+            [
+                {
+                    "content": "Let me use a non-existent tool.",
+                    "tool_calls": [
+                        make_tool_call_dict("tc1", "nonexistent_tool", {"arg": "value"}),
+                    ],
+                    "stop_reason": "tool_use",
+                },
+                {
+                    "content": "The tool doesn't exist. Let me try something else.",
+                    "tool_calls": [],
+                    "stop_reason": "end_turn",
+                },
+            ]
+        )
 
         registry = ToolRegistry()
         register_builtin_tools(registry, workspace_root=str(tmp_path))
@@ -278,22 +285,24 @@ class TestToolCallFlow:
 
     def test_self_healing_on_tool_failure(self, tmp_path):
         """工具失败时自愈逻辑触发，将错误信息加入对话。"""
-        llm = create_mock_llm([
-            # 第一轮：尝试读取不存在的文件
-            {
-                "content": "Let me read that file.",
-                "tool_calls": [
-                    make_tool_call_dict("tc1", "read", {"path": "nonexistent.py"}),
-                ],
-                "stop_reason": "tool_use",
-            },
-            # 第二轮：LLM 看到错误后给出最终回复
-            {
-                "content": "The file doesn't exist. Would you like me to create it?",
-                "tool_calls": [],
-                "stop_reason": "end_turn",
-            },
-        ])
+        llm = create_mock_llm(
+            [
+                # 第一轮：尝试读取不存在的文件
+                {
+                    "content": "Let me read that file.",
+                    "tool_calls": [
+                        make_tool_call_dict("tc1", "read", {"path": "nonexistent.py"}),
+                    ],
+                    "stop_reason": "tool_use",
+                },
+                # 第二轮：LLM 看到错误后给出最终回复
+                {
+                    "content": "The file doesn't exist. Would you like me to create it?",
+                    "tool_calls": [],
+                    "stop_reason": "end_turn",
+                },
+            ]
+        )
 
         registry = ToolRegistry()
         register_builtin_tools(registry, workspace_root=str(tmp_path))
@@ -319,7 +328,10 @@ class TestToolCallFlow:
         events = result["events"]
         tool_errors = [e for e in events if e.type == EventType.TOOL_ERROR]
         assert len(tool_errors) == 1
-        assert "not found" in tool_errors[0].data["error"].lower() or "File not found" in tool_errors[0].data["error"]
+        assert (
+            "not found" in tool_errors[0].data["error"].lower()
+            or "File not found" in tool_errors[0].data["error"]
+        )
 
 
 class TestPermissionFlow:
@@ -327,23 +339,29 @@ class TestPermissionFlow:
 
     def test_permission_denied_blocks_tool(self, tmp_path):
         """权限被拒绝时工具不执行。"""
-        llm = create_mock_llm([
-            {
-                "content": "I'll write to the file.",
-                "tool_calls": [
-                    make_tool_call_dict("tc1", "write", {
-                        "path": "test.py",
-                        "content": "test",
-                    }),
-                ],
-                "stop_reason": "tool_use",
-            },
-            {
-                "content": "Permission was denied.",
-                "tool_calls": [],
-                "stop_reason": "end_turn",
-            },
-        ])
+        llm = create_mock_llm(
+            [
+                {
+                    "content": "I'll write to the file.",
+                    "tool_calls": [
+                        make_tool_call_dict(
+                            "tc1",
+                            "write",
+                            {
+                                "path": "test.py",
+                                "content": "test",
+                            },
+                        ),
+                    ],
+                    "stop_reason": "tool_use",
+                },
+                {
+                    "content": "Permission was denied.",
+                    "tool_calls": [],
+                    "stop_reason": "end_turn",
+                },
+            ]
+        )
 
         registry = ToolRegistry()
         register_builtin_tools(registry, workspace_root=str(tmp_path))
@@ -371,23 +389,29 @@ class TestPermissionFlow:
 
     def test_auto_confirm_approves_tool(self, tmp_path):
         """auto_confirm_handler 返回 True 时工具被批准执行。"""
-        llm = create_mock_llm([
-            {
-                "content": "I'll create the file.",
-                "tool_calls": [
-                    make_tool_call_dict("tc1", "write", {
-                        "path": "approved.py",
-                        "content": "print('approved')",
-                    }),
-                ],
-                "stop_reason": "tool_use",
-            },
-            {
-                "content": "File created successfully.",
-                "tool_calls": [],
-                "stop_reason": "end_turn",
-            },
-        ])
+        llm = create_mock_llm(
+            [
+                {
+                    "content": "I'll create the file.",
+                    "tool_calls": [
+                        make_tool_call_dict(
+                            "tc1",
+                            "write",
+                            {
+                                "path": "approved.py",
+                                "content": "print('approved')",
+                            },
+                        ),
+                    ],
+                    "stop_reason": "tool_use",
+                },
+                {
+                    "content": "File created successfully.",
+                    "tool_calls": [],
+                    "stop_reason": "end_turn",
+                },
+            ]
+        )
 
         registry = ToolRegistry()
         register_builtin_tools(registry, workspace_root=str(tmp_path))
@@ -416,23 +440,29 @@ class TestPermissionFlow:
 
     def test_auto_confirm_denies_tool(self, tmp_path):
         """auto_confirm_handler 返回 False 时工具被拒绝。"""
-        llm = create_mock_llm([
-            {
-                "content": "I'll try to write.",
-                "tool_calls": [
-                    make_tool_call_dict("tc1", "write", {
-                        "path": "denied.py",
-                        "content": "test",
-                    }),
-                ],
-                "stop_reason": "tool_use",
-            },
-            {
-                "content": "Permission denied by user.",
-                "tool_calls": [],
-                "stop_reason": "end_turn",
-            },
-        ])
+        llm = create_mock_llm(
+            [
+                {
+                    "content": "I'll try to write.",
+                    "tool_calls": [
+                        make_tool_call_dict(
+                            "tc1",
+                            "write",
+                            {
+                                "path": "denied.py",
+                                "content": "test",
+                            },
+                        ),
+                    ],
+                    "stop_reason": "tool_use",
+                },
+                {
+                    "content": "Permission denied by user.",
+                    "tool_calls": [],
+                    "stop_reason": "end_turn",
+                },
+            ]
+        )
 
         registry = ToolRegistry()
         register_builtin_tools(registry, workspace_root=str(tmp_path))
@@ -468,19 +498,23 @@ class TestContextCompactionInLoop:
 
         responses = []
         # 第一轮：工具调用
-        responses.append({
-            "content": long_content,
-            "tool_calls": [
-                make_tool_call_dict("tc1", "read", {"path": "."}),
-            ],
-            "stop_reason": "tool_use",
-        })
+        responses.append(
+            {
+                "content": long_content,
+                "tool_calls": [
+                    make_tool_call_dict("tc1", "read", {"path": "."}),
+                ],
+                "stop_reason": "tool_use",
+            }
+        )
         # 第二轮：最终回复
-        responses.append({
-            "content": "Done.",
-            "tool_calls": [],
-            "stop_reason": "end_turn",
-        })
+        responses.append(
+            {
+                "content": "Done.",
+                "tool_calls": [],
+                "stop_reason": "end_turn",
+            }
+        )
 
         llm = create_mock_llm(responses)
 
@@ -519,45 +553,55 @@ class TestBuiltinToolsIntegration:
 
     def test_read_write_edit_flow(self, tmp_path):
         """完整的文件操作流程：写入 → 读取 → 编辑。"""
-        llm = create_mock_llm([
-            # 1. 写入文件
-            {
-                "content": "Creating the file.",
-                "tool_calls": [
-                    make_tool_call_dict("tc1", "write", {
-                        "path": "target.py",
-                        "content": "def hello():\n    pass\n",
-                    }),
-                ],
-                "stop_reason": "tool_use",
-            },
-            # 2. 读取文件
-            {
-                "content": "Reading the file.",
-                "tool_calls": [
-                    make_tool_call_dict("tc2", "read", {"path": "target.py"}),
-                ],
-                "stop_reason": "tool_use",
-            },
-            # 3. 编辑文件
-            {
-                "content": "Editing the file.",
-                "tool_calls": [
-                    make_tool_call_dict("tc3", "edit", {
-                        "path": "target.py",
-                        "old_string": "    pass",
-                        "new_string": "    return 'hello'",
-                    }),
-                ],
-                "stop_reason": "tool_use",
-            },
-            # 4. 最终回复
-            {
-                "content": "File created, read, and edited successfully.",
-                "tool_calls": [],
-                "stop_reason": "end_turn",
-            },
-        ])
+        llm = create_mock_llm(
+            [
+                # 1. 写入文件
+                {
+                    "content": "Creating the file.",
+                    "tool_calls": [
+                        make_tool_call_dict(
+                            "tc1",
+                            "write",
+                            {
+                                "path": "target.py",
+                                "content": "def hello():\n    pass\n",
+                            },
+                        ),
+                    ],
+                    "stop_reason": "tool_use",
+                },
+                # 2. 读取文件
+                {
+                    "content": "Reading the file.",
+                    "tool_calls": [
+                        make_tool_call_dict("tc2", "read", {"path": "target.py"}),
+                    ],
+                    "stop_reason": "tool_use",
+                },
+                # 3. 编辑文件
+                {
+                    "content": "Editing the file.",
+                    "tool_calls": [
+                        make_tool_call_dict(
+                            "tc3",
+                            "edit",
+                            {
+                                "path": "target.py",
+                                "old_string": "    pass",
+                                "new_string": "    return 'hello'",
+                            },
+                        ),
+                    ],
+                    "stop_reason": "tool_use",
+                },
+                # 4. 最终回复
+                {
+                    "content": "File created, read, and edited successfully.",
+                    "tool_calls": [],
+                    "stop_reason": "end_turn",
+                },
+            ]
+        )
 
         registry = ToolRegistry()
         register_builtin_tools(registry, workspace_root=str(tmp_path))
@@ -585,22 +629,28 @@ class TestBuiltinToolsIntegration:
 
     def test_bash_tool_execution(self, tmp_path):
         """Bash 工具执行命令。"""
-        llm = create_mock_llm([
-            {
-                "content": "Running a command.",
-                "tool_calls": [
-                    make_tool_call_dict("tc1", "bash", {
-                        "command": "echo 'hello from bash'",
-                    }),
-                ],
-                "stop_reason": "tool_use",
-            },
-            {
-                "content": "Command executed successfully.",
-                "tool_calls": [],
-                "stop_reason": "end_turn",
-            },
-        ])
+        llm = create_mock_llm(
+            [
+                {
+                    "content": "Running a command.",
+                    "tool_calls": [
+                        make_tool_call_dict(
+                            "tc1",
+                            "bash",
+                            {
+                                "command": "echo 'hello from bash'",
+                            },
+                        ),
+                    ],
+                    "stop_reason": "tool_use",
+                },
+                {
+                    "content": "Command executed successfully.",
+                    "tool_calls": [],
+                    "stop_reason": "end_turn",
+                },
+            ]
+        )
 
         registry = ToolRegistry()
         register_builtin_tools(registry, workspace_root=str(tmp_path))
@@ -634,33 +684,39 @@ class TestBuiltinToolsIntegration:
         sub.mkdir()
         (sub / "helper.py").write_text("def bar():\n    return 42\n")
 
-        llm = create_mock_llm([
-            # Glob 查找所有 .py 文件
-            {
-                "content": "Finding Python files.",
-                "tool_calls": [
-                    make_tool_call_dict("tc1", "glob", {"pattern": "*.py"}),
-                ],
-                "stop_reason": "tool_use",
-            },
-            # Grep 搜索函数定义
-            {
-                "content": "Searching for function definitions.",
-                "tool_calls": [
-                    make_tool_call_dict("tc2", "grep", {
-                        "pattern": "def \\w+",
-                        "include": "*.py",
-                    }),
-                ],
-                "stop_reason": "tool_use",
-            },
-            # 最终回复
-            {
-                "content": "Found Python files and function definitions.",
-                "tool_calls": [],
-                "stop_reason": "end_turn",
-            },
-        ])
+        llm = create_mock_llm(
+            [
+                # Glob 查找所有 .py 文件
+                {
+                    "content": "Finding Python files.",
+                    "tool_calls": [
+                        make_tool_call_dict("tc1", "glob", {"pattern": "*.py"}),
+                    ],
+                    "stop_reason": "tool_use",
+                },
+                # Grep 搜索函数定义
+                {
+                    "content": "Searching for function definitions.",
+                    "tool_calls": [
+                        make_tool_call_dict(
+                            "tc2",
+                            "grep",
+                            {
+                                "pattern": "def \\w+",
+                                "include": "*.py",
+                            },
+                        ),
+                    ],
+                    "stop_reason": "tool_use",
+                },
+                # 最终回复
+                {
+                    "content": "Found Python files and function definitions.",
+                    "tool_calls": [],
+                    "stop_reason": "end_turn",
+                },
+            ]
+        )
 
         registry = ToolRegistry()
         register_builtin_tools(registry, workspace_root=str(tmp_path))
@@ -684,7 +740,10 @@ class TestBuiltinToolsIntegration:
         # Glob 结果包含 .py 文件
         assert "module.py" in tool_results[0].data["content"]
         # Grep 结果包含函数定义
-        assert "def foo" in tool_results[1].data["content"] or "def bar" in tool_results[1].data["content"]
+        assert (
+            "def foo" in tool_results[1].data["content"]
+            or "def bar" in tool_results[1].data["content"]
+        )
 
 
 class TestSubagentDelegation:
@@ -693,19 +752,27 @@ class TestSubagentDelegation:
     def test_subagent_delegation_flow(self, tmp_path):
         """Agent 委托任务给子代理。"""
         # 子代理的 LLM handler
-        subagent_llm = create_mock_llm([
-            {"content": "Subagent review complete. No issues found.", "tool_calls": [], "stop_reason": "end_turn"},
-        ])
+        subagent_llm = create_mock_llm(
+            [
+                {
+                    "content": "Subagent review complete. No issues found.",
+                    "tool_calls": [],
+                    "stop_reason": "end_turn",
+                },
+            ]
+        )
 
         # 主代理的 LLM handler
-        main_llm = create_mock_llm([
-            # 主代理决定委托给子代理
-            {
-                "content": "I'll delegate this to the code reviewer.",
-                "tool_calls": [],  # 实际委托通过 SubagentManager.delegate()
-                "stop_reason": "end_turn",
-            },
-        ])
+        main_llm = create_mock_llm(
+            [
+                # 主代理决定委托给子代理
+                {
+                    "content": "I'll delegate this to the code reviewer.",
+                    "tool_calls": [],  # 实际委托通过 SubagentManager.delegate()
+                    "stop_reason": "end_turn",
+                },
+            ]
+        )
 
         registry = ToolRegistry()
         register_builtin_tools(registry, workspace_root=str(tmp_path))
@@ -720,13 +787,15 @@ class TestSubagentDelegation:
 
         # 手动执行委托
         sub_manager = SubagentManager()
-        sub_manager.register(SubagentDefinition(
-            name="code-reviewer",
-            description="Reviews code for bugs",
-            system_prompt="You are a code reviewer.",
-            tools=["read", "grep", "glob"],
-            max_turns=5,
-        ))
+        sub_manager.register(
+            SubagentDefinition(
+                name="code-reviewer",
+                description="Reviews code for bugs",
+                system_prompt="You are a code reviewer.",
+                tools=["read", "grep", "glob"],
+                max_turns=5,
+            )
+        )
 
         # 覆盖子代理的 LLM handler
         runtime.config.llm_call_handler = subagent_llm
@@ -755,9 +824,11 @@ class TestStatePersistence:
 
     def test_save_and_load_state(self, tmp_path):
         """保存和恢复对话状态。"""
-        llm = create_mock_llm([
-            {"content": "Hello!", "tool_calls": [], "stop_reason": "end_turn"},
-        ])
+        llm = create_mock_llm(
+            [
+                {"content": "Hello!", "tool_calls": [], "stop_reason": "end_turn"},
+            ]
+        )
 
         registry = ToolRegistry()
         register_builtin_tools(registry, workspace_root=str(tmp_path))
@@ -822,6 +893,7 @@ class TestMaxTurnsLimit:
 
     def test_max_turns_reached(self, tmp_path):
         """LLM 持续调用工具直到达到最大轮次。"""
+
         # LLM 每轮都调用工具，永不终止
         def looping_llm(messages, tools, **kwargs):
             return {
@@ -853,6 +925,7 @@ class TestMaxTurnsLimit:
 
     def test_llm_error_stops_loop(self, tmp_path):
         """LLM 调用异常时循环终止。"""
+
         def error_llm(messages, tools, **kwargs):
             raise RuntimeError("LLM service unavailable")
 

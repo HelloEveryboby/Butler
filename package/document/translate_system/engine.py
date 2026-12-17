@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import re
 from pathlib import Path
-from typing import List, Optional
 
 import requests
 from bs4 import BeautifulSoup
@@ -51,16 +49,14 @@ _TARGET_SCRIPT_RE = {
 }
 
 # 抠掉原文后残留里的“纯噪音”字符（标点 / 括号 / 空白），用于判断剩余部分是否只是个标签
-_LABEL_NOISE_RE = re.compile(
-    r"[\s\[\]（）()<>《》：:，,。.!！?？、/\\\-—_\"'“”‘’…+*#&@]+"
-)
+_LABEL_NOISE_RE = re.compile(r"[\s\[\]（）()<>《》：:，,。.!！?？、/\\\-—_\"'“”‘’…+*#&@]+")
 
 
-def _norm_lang(code: Optional[str]) -> str:
+def _norm_lang(code: str | None) -> str:
     return (code or "").replace("_", "-").strip().lower()
 
 
-def _target_script_re(target_lang: str) -> Optional[re.Pattern]:
+def _target_script_re(target_lang: str) -> re.Pattern | None:
     key = _norm_lang(target_lang).split("-", 1)[0]
     return _TARGET_SCRIPT_RE.get(key)
 
@@ -93,16 +89,13 @@ def is_trustworthy(original: str, translated: str, from_lang: str, to_lang: str)
     # 3. 目标语言有已知字符集，译文里却一个对应字符都没有 → 不可信。
     #    （例：翻成中文却全是拉丁字母）
     pat = _target_script_re(to_lang)
-    if pat is not None and len(src) >= 4 and not pat.search(dst):
-        return False
-
-    return True
+    return not (pat is not None and len(src) >= 4 and not pat.search(dst))
 
 
 class TranslationSystem:
     """统一翻译系统。"""
 
-    def __init__(self, config: Optional[TranslateSystemConfig] = None):
+    def __init__(self, config: TranslateSystemConfig | None = None):
         self.config = config or TranslateSystemConfig()
         data_dir = Path(self.config.data_dir)
         data_dir.mkdir(parents=True, exist_ok=True)
@@ -119,11 +112,11 @@ class TranslationSystem:
 
         # AI 上下文缓存（文档摘要 + 术语表，24h 有效）
         self.context_cache = ContextCache(str(data_dir / "context_cache.json"))
-        self._doc_context: Optional[dict] = None
+        self._doc_context: dict | None = None
 
         # 最近一次调用中的可信度告警（供 CLI / 导出层向用户明示，
         # 避免“导出成功”却拿到假译文）
-        self.last_warnings: List[str] = []
+        self.last_warnings: list[str] = []
 
         # AI 专家 / 行业身份预设
         self.preset_store = PresetStore(str(data_dir / "presets"))
@@ -176,7 +169,7 @@ class TranslationSystem:
 
     # ---------- 核心翻译 ----------
 
-    def _current_preset(self) -> Optional[Preset]:
+    def _current_preset(self) -> Preset | None:
         return self.preset_store.get(self._preset_id) or self.preset_store.get("general")
 
     def _glossary_signature(self) -> str:
@@ -198,7 +191,7 @@ class TranslationSystem:
     def list_presets(self):
         return self.preset_store.load()
 
-    def begin_document(self, full_text: str, to: Optional[str] = None) -> dict:
+    def begin_document(self, full_text: str, to: str | None = None) -> dict:
         """开始一篇文档的翻译：一次 LLM 调用构建上下文（摘要 + 术语表）。
 
         结果缓存 24h；术语写入 Glossary，后续 translate(use_context=True) 自动注入。
@@ -206,7 +199,8 @@ class TranslationSystem:
         target = to or self.config.target_lang
         try:
             ctx = build_context(
-                full_text, target,
+                full_text,
+                target,
                 llm_fn=self._llm_chat,
                 cache=self.context_cache,
             )
@@ -224,8 +218,9 @@ class TranslationSystem:
         """供上下文构建使用的 LLM 对话调用。"""
         return self._provider.chat(system_prompt, user_prompt)
 
-    def _prepare_prompt_extras(self, target: str, source_text: str = "",
-                               use_context: bool = False) -> None:
+    def _prepare_prompt_extras(
+        self, target: str, source_text: str = "", use_context: bool = False
+    ) -> None:
         """组合「预设 + 文档上下文 + 术语约束」并注入 provider。
 
         成本控制：每篇文档只在 begin_document 多一次 LLM 调用；
@@ -237,7 +232,8 @@ class TranslationSystem:
             if ctx is None and source_text.strip():
                 try:
                     ctx = build_context(
-                        source_text, target,
+                        source_text,
+                        target,
                         llm_fn=self._llm_chat,
                         cache=self.context_cache,
                     )
@@ -262,7 +258,7 @@ class TranslationSystem:
     def translate(
         self,
         text: str,
-        to: Optional[str] = None,
+        to: str | None = None,
         from_lang: str = "auto",
         use_cache: bool = True,
         record_history: bool = True,
@@ -308,9 +304,14 @@ class TranslationSystem:
             logger.warning(
                 "译文未通过可信度校验，已跳过缓存与翻译记忆入库："
                 "源语言=%s 目标语言=%s 原文=%r 译文=%r",
-                from_lang, target, text[:80], translated[:80],
+                from_lang,
+                target,
+                text[:80],
+                translated[:80],
             )
-            self.last_warnings.append("有译文未通过可信度校验（疑似未真正翻译），已跳过缓存/翻译记忆入库")
+            self.last_warnings.append(
+                "有译文未通过可信度校验（疑似未真正翻译），已跳过缓存/翻译记忆入库"
+            )
             return translated
 
         if self.config.cache_enabled:
@@ -327,10 +328,10 @@ class TranslationSystem:
 
     def translate_batch(
         self,
-        texts: List[str],
-        to: Optional[str] = None,
+        texts: list[str],
+        to: str | None = None,
         from_lang: str = "auto",
-    ) -> List[str]:
+    ) -> list[str]:
         """批量翻译。"""
         if not texts:
             return []
@@ -338,9 +339,9 @@ class TranslationSystem:
         provider_name = self._provider.name
         glossary_sig = self._glossary_signature()
 
-        results: List[str] = [""] * len(texts)
-        miss_indices: List[int] = []
-        miss_texts: List[str] = []
+        results: list[str] = [""] * len(texts)
+        miss_indices: list[int] = []
+        miss_texts: list[str] = []
 
         for idx, text in enumerate(texts):
             if not text.strip():
@@ -362,7 +363,7 @@ class TranslationSystem:
             except Exception as e:  # noqa: BLE001
                 raise RuntimeError(f"Batch translation failed: {e}") from e
 
-            for i, (idx, original) in enumerate(zip(miss_indices, miss_texts)):
+            for i, (idx, original) in enumerate(zip(miss_indices, miss_texts, strict=False)):
                 value = translated[i] if i < len(translated) else original
                 # 事后兑底：术语强制替换
                 value = self.glossary.apply(value)
@@ -371,7 +372,8 @@ class TranslationSystem:
                 if not is_trustworthy(original, value, det_from, target):
                     logger.warning(
                         "批量译文未通过可信度校验，已跳过缓存与翻译记忆入库：%r -> %r",
-                        original[:80], value[:80],
+                        original[:80],
+                        value[:80],
                     )
                     self.last_warnings.append(
                         "有译文未通过可信度校验（疑似未真正翻译），已跳过缓存/翻译记忆入库"
@@ -388,9 +390,9 @@ class TranslationSystem:
     def translate_bilingual(
         self,
         text: str,
-        to: Optional[str] = None,
-        context: Optional[str] = None,
-    ) -> List[dict]:
+        to: str | None = None,
+        context: str | None = None,
+    ) -> list[dict]:
         """双语翻译，返回 [{source, target}, ...]。"""
         target = to or self.config.target_lang
         # 按段落切分，保留每段原始内容（不 strip），仅过滤空段
@@ -401,7 +403,7 @@ class TranslationSystem:
 
         translations = self.translate_batch(segments, to=target)
         result = []
-        for src, tgt in zip(segments, translations):
+        for src, tgt in zip(segments, translations, strict=False):
             entry = {"source": src, "target": tgt}
             if context:
                 entry["context"] = context
@@ -410,14 +412,15 @@ class TranslationSystem:
 
     # ---------- 文件 / 网页 ----------
 
-    def translate_file(self, input_file: str, output_file: Optional[str] = None,
-                       to: Optional[str] = None) -> str:
+    def translate_file(
+        self, input_file: str, output_file: str | None = None, to: str | None = None
+    ) -> str:
         """翻译整个文件，返回输出路径。"""
-        with open(input_file, "r", encoding="utf-8") as f:
+        with open(input_file, encoding="utf-8") as f:
             text = f.read()
 
         paragraphs = re.split(r"(\n\s*\n)", text)
-        chunks: List[str] = []
+        chunks: list[str] = []
         for part in paragraphs:
             if part.strip():
                 chunks.append(part)
@@ -440,7 +443,7 @@ class TranslationSystem:
             f.write(out_text)
         return output_file
 
-    def translate_website(self, url: str, to: Optional[str] = None) -> dict:
+    def translate_website(self, url: str, to: str | None = None) -> dict:
         """抓取网页并双语翻译。"""
         target = to or self.config.target_lang
         try:
@@ -483,7 +486,7 @@ class TranslationSystem:
     def remove_term(self, source: str) -> bool:
         return self.glossary.remove(source)
 
-    def get_history(self, limit: Optional[int] = None):
+    def get_history(self, limit: int | None = None):
         return self.history.all(limit)
 
     def clear_cache(self) -> None:

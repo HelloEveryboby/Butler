@@ -1,7 +1,7 @@
 import os
-import sys
-import time
+
 from playwright.sync_api import sync_playwright
+
 
 def run_cuj(page):
     # Navigate to the standalone downloader UI
@@ -31,7 +31,7 @@ def run_cuj(page):
     # Click Save Settings
     print("Clicking '保存设置' (Save Settings)...")
     page.get_by_role("button", name="保存设置").click()
-    page.wait_for_timeout(1500) # Wait for toast message to pop up and hold
+    page.wait_for_timeout(1500)  # Wait for toast message to pop up and hold
 
     # Take screenshot at the final state
     screenshot_path = "/home/jules/verification/screenshots/verification.png"
@@ -39,15 +39,14 @@ def run_cuj(page):
     print(f"Screenshot successfully saved to {screenshot_path}")
     page.wait_for_timeout(1000)
 
+
 if __name__ == "__main__":
     os.makedirs("/home/jules/verification/videos", exist_ok=True)
     os.makedirs("/home/jules/verification/screenshots", exist_ok=True)
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        context = browser.new_context(
-            record_video_dir="/home/jules/verification/videos"
-        )
+        context = browser.new_context(record_video_dir="/home/jules/verification/videos")
         page = context.new_page()
         try:
             run_cuj(page)

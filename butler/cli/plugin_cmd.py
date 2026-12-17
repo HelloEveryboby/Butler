@@ -1,14 +1,11 @@
-# -*- coding: utf-8 -*-
 """butler plugin - 插件包管理 (dsh / Claude Code 声明式资产导入)"""
 
 import argparse
 import json
 import logging
 import sys
-from pathlib import Path
 
 from butler.core.plugin_bundle import (
-    detect_bundle,
     get_plugin,
     install_plugin,
     list_plugins,
@@ -125,7 +122,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
     p_add = sub.add_parser("add", add_help=False, aliases=["install"])
-    p_add.add_argument("source", nargs="?", default=None, help="本地目录 / zip / git URL / npm 包名")
+    p_add.add_argument(
+        "source", nargs="?", default=None, help="本地目录 / zip / git URL / npm 包名"
+    )
     p_add.add_argument("-n", "--name", default=None, help="安装目录名 (默认取插件包名)")
     p_add.add_argument("-f", "--force", action="store_true", help="覆盖已存在的插件")
     p_add.add_argument("-h", "--help", action="store_true")

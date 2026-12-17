@@ -2,16 +2,9 @@
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from slowapi import Limiter
-from slowapi.middleware import SlowAPIMiddleware
-from slowapi.util import get_remote_address
-
-from app.alerts import alert_manager
 from app.config import get_settings
 from app.database import init_db
-from app.deps import get_store, get_task_queue
+from app.deps import get_task_queue
 from app.exceptions import register_exception_handlers
 from app.middleware.request_logger import RequestLoggerMiddleware
 
@@ -31,6 +24,11 @@ from app.routers.v1 import (
     traffic,
     ws,
 )
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from slowapi import Limiter
+from slowapi.middleware import SlowAPIMiddleware
+from slowapi.util import get_remote_address
 
 settings = get_settings()
 limiter = Limiter(key_func=get_remote_address)
@@ -42,6 +40,7 @@ async def _register_task_handlers():
 
     async def handle_capture(params: dict) -> dict:
         from app.services.capture_service import CaptureService
+
         svc = CaptureService()
         return await svc.capture(
             interface=params.get("interface", "eth0"),

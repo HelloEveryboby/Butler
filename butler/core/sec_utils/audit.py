@@ -1,13 +1,12 @@
-import os
-import re
 import datetime
 import logging
+
 import yaml
-from pathlib import Path
-from butler.core.constants import SYSTEM_CONFIG_YAML, DOCS_DIR, DATA_DIR
-from butler.core.secret_vault import secret_vault
+
+from butler.core.constants import DOCS_DIR, SYSTEM_CONFIG_YAML
 
 logger = logging.getLogger("SecurityAudit")
+
 
 def run_security_audit() -> str:
     """
@@ -17,33 +16,33 @@ def run_security_audit() -> str:
     """
     logger.info("Starting Butler Security Self-Audit...")
     now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    audit_date = "2026年7月12日" # Matching audit assessment timeline
+    audit_date = "2026年7月12日"  # Matching audit assessment timeline
 
     # 1. Configuration Audit
-    config_safeness = "安全"
     config_findings = []
 
     if SYSTEM_CONFIG_YAML.exists():
         try:
-            with open(SYSTEM_CONFIG_YAML, 'r', encoding='utf-8') as f:
+            with open(SYSTEM_CONFIG_YAML, encoding="utf-8") as f:
                 config_data = yaml.safe_load(f) or {}
 
             # Check default token placeholders
             runner_token = config_data.get("runner_server", {}).get("token", "")
             if "YOUR_" in runner_token or "PLACEHOLDER" in runner_token or len(runner_token) < 10:
-                config_findings.append("- ⚠️ **提示**: 配置文件中的旧版 `runner_server.token` 仍为默认或占位符。系统已自动升级为使用 `SecretVault` 动态生成的高熵 Token 进行校验。")
-                config_safeness = "已通过自适应升级加固"
+                config_findings.append(
+                    "- ⚠️ **提示**: 配置文件中的旧版 `runner_server.token` 仍为默认或占位符。系统已自动升级为使用 `SecretVault` 动态生成的高熵 Token 进行校验。"
+                )
         except Exception as e:
             config_findings.append(f"- ⚠️ 无法解析系统主配置文件: {e}")
-            config_safeness = "未知/需检查"
     else:
         config_findings.append("- ⚠️ 主配置文件 `config/config.yaml` 缺失。")
-        config_safeness = "未初始化"
 
     # 2. Network Port Protocols & Auth Audit
     # REST API (5001) Status
     api_ssl_status = "🟢 已启用 (HTTPS / TLS-RSA-4096 自签名证书)"
-    api_auth_status = "🟢 已启用 (Bearer Token 认证，密钥持久化存储于 SecretVault AEAD AES-256-GCM 库)"
+    api_auth_status = (
+        "🟢 已启用 (Bearer Token 认证，密钥持久化存储于 SecretVault AEAD AES-256-GCM 库)"
+    )
 
     # WebSocket Server (8000) Status
     ws_ssl_status = "🟢 已启用 (WSS / Secure WebSocket)"
@@ -52,11 +51,15 @@ def run_security_audit() -> str:
 
     # 3. Execution Layer Sandbox Audit
     interpreter_status = "🟢 已加固 (Interpreter 已启用 AST 静态代码解析拦截，黑名单高危命令拦截)"
-    skills_status = "🟢 已加固 (SkillManager 加载期新增 AST 静态分析，非 Core 技能禁止直接执行系统高危调用)"
+    skills_status = (
+        "🟢 已加固 (SkillManager 加载期新增 AST 静态分析，非 Core 技能禁止直接执行系统高危调用)"
+    )
 
     # 4. LLM Defensive Boundaries
     llm_input_status = "🟢 已建立 (NLUService 包含针对 Prompt 注入的正则分类库与前置过滤拦截器)"
-    llm_output_status = "🟢 已建立 (严格强制 JSON Schema 结构校验，并在解析前对嵌套脚本渗漏进行深度内容审计)"
+    llm_output_status = (
+        "🟢 已建立 (严格强制 JSON Schema 结构校验，并在解析前对嵌套脚本渗漏进行深度内容审计)"
+    )
 
     # 5. Domain Maturation Scores
     domains = {

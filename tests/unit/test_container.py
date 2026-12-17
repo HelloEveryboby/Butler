@@ -35,19 +35,19 @@ class TestAppContainer:
 
     def test_resolve_non_singleton(self):
         """非单例服务每次返回新实例。"""
-        container = AppContainer({
-            "svc": ServiceSpec(lambda c: SimpleService(), singleton=False)
-        })
+        container = AppContainer({"svc": ServiceSpec(lambda c: SimpleService(), singleton=False)})
         a = container.resolve("svc")
         b = container.resolve("svc")
         assert a is not b
 
     def test_dependency_injection(self):
         """服务可以通过容器访问其他服务。"""
-        container = AppContainer({
-            "simple": ServiceSpec(lambda c: SimpleService("base")),
-            "dependent": ServiceSpec(lambda c: DependentService(c.resolve("simple"))),
-        })
+        container = AppContainer(
+            {
+                "simple": ServiceSpec(lambda c: SimpleService("base")),
+                "dependent": ServiceSpec(lambda c: DependentService(c.resolve("simple"))),
+            }
+        )
         dep = container.resolve("dependent")
         assert dep.dep.name == "base"
 
@@ -59,10 +59,12 @@ class TestAppContainer:
             created.append("svc")
             return SimpleService()
 
-        container = AppContainer({
-            "svc": ServiceSpec(factory, lazy=False),
-            "lazy_svc": ServiceSpec(lambda c: SimpleService(), lazy=True),
-        })
+        container = AppContainer(
+            {
+                "svc": ServiceSpec(factory, lazy=False),
+                "lazy_svc": ServiceSpec(lambda c: SimpleService(), lazy=True),
+            }
+        )
         container.resolve_all()
         assert "svc" in created
         assert len(container._instances) >= 1
@@ -75,27 +77,25 @@ class TestAppContainer:
 
     def test_circular_dependency_detected(self):
         """循环依赖被检测并抛出 RuntimeError。"""
-        container = AppContainer({
-            "a": ServiceSpec(lambda c: c.resolve("b")),
-            "b": ServiceSpec(lambda c: c.resolve("a")),
-        })
+        container = AppContainer(
+            {
+                "a": ServiceSpec(lambda c: c.resolve("b")),
+                "b": ServiceSpec(lambda c: c.resolve("a")),
+            }
+        )
         with pytest.raises(RuntimeError, match="循环依赖"):
             container.resolve("a")
 
     def test_override_for_testing(self):
         """override 方法用预构建实例替换服务。"""
-        container = AppContainer({
-            "svc": ServiceSpec(lambda c: SimpleService("original"))
-        })
+        container = AppContainer({"svc": ServiceSpec(lambda c: SimpleService("original"))})
         mock = SimpleService("mock")
         container.override("svc", mock)
         assert container.resolve("svc") is mock
 
     def test_reset_clears_instances(self):
         """reset 清除缓存的单例。"""
-        container = AppContainer({
-            "svc": ServiceSpec(lambda c: SimpleService())
-        })
+        container = AppContainer({"svc": ServiceSpec(lambda c: SimpleService())})
         a = container.resolve("svc")
         container.reset()
         b = container.resolve("svc")
@@ -115,8 +115,10 @@ class TestAppContainer:
 
     def test_registered_names(self):
         """registered_names 返回所有已注册服务名。"""
-        container = AppContainer({
-            "a": ServiceSpec(lambda c: 1),
-            "b": ServiceSpec(lambda c: 2),
-        })
+        container = AppContainer(
+            {
+                "a": ServiceSpec(lambda c: 1),
+                "b": ServiceSpec(lambda c: 2),
+            }
+        )
         assert set(container.registered_names) == {"a", "b"}

@@ -1,8 +1,5 @@
 """API 健康检查探针测试。"""
 
-from unittest.mock import MagicMock, patch
-
-import pytest
 from fastapi.testclient import TestClient
 
 from butler.core.api import app

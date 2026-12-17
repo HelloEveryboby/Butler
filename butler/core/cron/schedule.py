@@ -88,9 +88,7 @@ def _expand_field(
         if "/" in part:
             part, _, step_text = part.partition("/")
             if not step_text.isdigit() or int(step_text) <= 0:
-                raise ScheduleError(
-                    "cron_bad_step", f"Cron 的{name}字段步长非法：{raw!r}"
-                )
+                raise ScheduleError("cron_bad_step", f"Cron 的{name}字段步长非法：{raw!r}")
             step = int(step_text)
 
         if part == "*":
@@ -98,9 +96,7 @@ def _expand_field(
         elif "-" in part:
             lo_text, _, hi_text = part.partition("-")
             if not lo_text.isdigit() or not hi_text.isdigit():
-                raise ScheduleError(
-                    "cron_bad_range", f"Cron 的{name}字段区间非法：{raw!r}"
-                )
+                raise ScheduleError("cron_bad_range", f"Cron 的{name}字段区间非法：{raw!r}")
             start, end = int(lo_text), int(hi_text)
         elif part.isdigit():
             start = end = int(part)
@@ -157,9 +153,7 @@ class CronExpr:
         hours = _expand_field(fields[1], name="时", low=0, high=23)
         days = _expand_field(fields[2], name="日", low=1, high=31)
         months = _expand_field(fields[3], name="月", low=1, high=12)
-        raw_weekdays = _expand_field(
-            fields[4], name="星期", low=0, high=7, allow_7_as_sunday=True
-        )
+        raw_weekdays = _expand_field(fields[4], name="星期", low=0, high=7, allow_7_as_sunday=True)
         weekdays = {0 if d == 7 else d for d in raw_weekdays}
         return cls(
             expr=" ".join(fields),
@@ -209,9 +203,7 @@ def _coerce_timezone(name: str | None) -> ZoneInfo:
     try:
         return ZoneInfo(tz_name)
     except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise ScheduleError(
-            "bad_timezone", f"未知时区：{tz_name}（应形如 Asia/Shanghai）"
-        ) from exc
+        raise ScheduleError("bad_timezone", f"未知时区：{tz_name}（应形如 Asia/Shanghai）") from exc
 
 
 def ensure_aware(value: datetime, tz: ZoneInfo) -> datetime:
@@ -270,6 +262,8 @@ class Schedule:
         if kind in INTERVAL_BASED:
             key = "minutes" if kind == EVERY_MINUTES else "hours"
             raw = payload.get(key, payload.get("interval"))
+            if raw is None:
+                raise ScheduleError("bad_interval", f"每 N {key} 需要正整数 N")
             try:
                 interval = int(raw)
             except (TypeError, ValueError) as exc:
@@ -295,7 +289,7 @@ class Schedule:
             if isinstance(raw_days, (int, str)):
                 raw_days = [raw_days]
             try:
-                weekdays = tuple(sorted({int(d) for d in raw_days}))  # type: ignore[union-attr]
+                weekdays = tuple(sorted({int(d) for d in raw_days}))
             except (TypeError, ValueError) as exc:
                 raise ScheduleError("bad_weekdays", "weekdays 只接受 0-6 的整数") from exc
             if not weekdays or any(d < 0 or d > 6 for d in weekdays):
@@ -393,9 +387,7 @@ class Schedule:
                 continue
             for hour in sorted(self.cron.hours):
                 for minute in sorted(self.cron.minutes):
-                    candidate = datetime.combine(
-                        day, time(hour, minute), tzinfo=tz
-                    )
+                    candidate = datetime.combine(day, time(hour, minute), tzinfo=tz)
                     if candidate > anchor or (inclusive and candidate == anchor):
                         return candidate
         return None
@@ -419,7 +411,11 @@ class Schedule:
     def describe(self) -> str:
         tz = self.timezone
         if self.kind == ONCE:
-            stamp = self.once_at.astimezone(self.tz).strftime("%Y-%m-%d %H:%M") if self.once_at else "未设置"
+            stamp = (
+                self.once_at.astimezone(self.tz).strftime("%Y-%m-%d %H:%M")
+                if self.once_at
+                else "未设置"
+            )
             return f"一次：{stamp}（{tz}）"
         if self.kind == EVERY_MINUTES:
             return f"每 {self.interval} 分钟"
@@ -477,9 +473,7 @@ def from_flat_args(args: dict[str, Any]) -> Schedule:
     return Schedule.from_dict(payload_from_args(args))
 
 
-def next_run_from(
-    schedule: Schedule, now: datetime | None = None
-) -> datetime | None:
+def next_run_from(schedule: Schedule, now: datetime | None = None) -> datetime | None:
     now = now or datetime.now(timezone.utc)
     return schedule.next_after(now, inclusive=True)
 

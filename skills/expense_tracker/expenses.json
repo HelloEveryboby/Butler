@@ -1,0 +1,13 @@
+{
+  "records": [
+    {
+      "id": "3621c041",
+      "amount": 25.0,
+      "category": "餐饮",
+      "description": "",
+      "date": "2026-12-17",
+      "type": "expense",
+      "created_at": 1797495830
+    }
+  ]
+}

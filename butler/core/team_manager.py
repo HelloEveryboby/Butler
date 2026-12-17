@@ -1,21 +1,23 @@
 import json
+import os
 import threading
 import time
-import os
-from pathlib import Path
-from typing import Dict, Any, List, Optional
-from butler.core.constants import TEAM_DIR, DATA_DIR
+from typing import Any
+
+from butler.core.constants import TEAM_DIR
 from butler.core.message_bus import message_bus
 from butler.core.task_manager import task_manager
 from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger("TeamManager")
 
+
 class TeamManager:
     """
     Butler 团队管理器 (Teammate Manager)
     负责孵化、配置和监控自主协作智能体。
     """
+
     _instance = None
 
     def __init__(self, butler_app=None):
@@ -27,7 +29,7 @@ class TeamManager:
         self.threads = {}
         self.lock = threading.Lock()
         self.poll_interval = 5
-        self.idle_timeout = 300 # 5 minutes before shutdown if idle
+        self.idle_timeout = 300  # 5 minutes before shutdown if idle
 
     @classmethod
     def get_instance(cls, butler_app=None):
@@ -35,7 +37,7 @@ class TeamManager:
             cls._instance = TeamManager(butler_app)
         return cls._instance
 
-    def _load_config(self) -> List[Dict[str, Any]]:
+    def _load_config(self) -> list[dict[str, Any]]:
         if self.config_path.exists():
             try:
                 data = json.loads(self.config_path.read_text(encoding="utf-8"))
@@ -47,7 +49,9 @@ class TeamManager:
     def _save_config(self):
         with self.lock:
             data = {"members": self.members}
-            self.config_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+            self.config_path.write_text(
+                json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
 
     def _update_member_status(self, name: str, status: str, role: str = None):
         with self.lock:
@@ -55,7 +59,8 @@ class TeamManager:
             for m in self.members:
                 if m["name"] == name:
                     m["status"] = status
-                    if role: m["role"] = role
+                    if role:
+                        m["role"] = role
                     found = True
                     break
             if not found:
@@ -76,7 +81,7 @@ class TeamManager:
             target=self._teammate_loop,
             args=(name, role, prompt),
             name=f"Teammate-{name}",
-            daemon=True
+            daemon=True,
         )
         self.threads[name] = thread
         thread.start()
@@ -85,17 +90,14 @@ class TeamManager:
 
     def _teammate_loop(self, name: str, role: str, initial_prompt: str):
         """Teammate autonomous execution loop."""
-        from butler.core.nlu_service import NLUService
-        from package.core_utils.config_loader import config_loader
 
         # Initialize isolated NLU for teammate if needed, or use app's
-        nlu = self.butler_app.nlu_service if self.butler_app else None
 
         self._update_member_status(name, "working")
         messages = [{"role": "user", "content": initial_prompt}]
 
         # Identity injection
-        system_prompt = (
+        (
             f"You are '{name}', a specialized autonomous teammate in the Butler system. "
             f"Your role is: {role}. You operate at {os.getcwd()}. "
             f"Use tools to fulfill your role. Communicate with others via message_bus. "
@@ -112,7 +114,9 @@ class TeamManager:
                     logger.info(f"Teammate '{name}' received shutdown request.")
                     self._update_member_status(name, "shutdown")
                     return
-                messages.append({"role": "user", "content": f"New message from {msg['from']}: {msg['content']}"})
+                messages.append(
+                    {"role": "user", "content": f"New message from {msg['from']}: {msg['content']}"}
+                )
                 last_activity = time.time()
 
             # 2. LLM Cycle (Placeholder - will be integrated with tool calling in next steps)
@@ -120,12 +124,21 @@ class TeamManager:
             # Real integration happens when we define the Agent Loop.
 
             # 3. Task Claiming (if idle)
-            unclaimed = [t for t in task_manager.list_business_tasks() if t["status"] == "pending" and not t["owner"]]
+            unclaimed = [
+                t
+                for t in task_manager.list_business_tasks()
+                if t["status"] == "pending" and not t["owner"]
+            ]
             if unclaimed:
                 task = unclaimed[0]
                 res = task_manager.claim_business_task(task["id"], name)
                 if "Claimed" in res:
-                    messages.append({"role": "user", "content": f"You have automatically claimed Task #{task['id']}: {task['subject']}. Start working on it."})
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": f"You have automatically claimed Task #{task['id']}: {task['subject']}. Start working on it.",
+                        }
+                    )
                     self._update_member_status(name, "working")
                     last_activity = time.time()
 
@@ -144,6 +157,7 @@ class TeamManager:
         for m in self.members:
             lines.append(f"- {m['name']} ({m['role']}): {m['status']}")
         return "\n".join(lines)
+
 
 # Global instance
 team_manager = TeamManager.get_instance()

@@ -20,7 +20,9 @@ from scripts.run_eval import find_project_root, run_eval
 from scripts.utils import parse_skill_md
 
 
-def split_eval_set(eval_set: list[dict], holdout: float, seed: int = 42) -> tuple[list[dict], list[dict]]:
+def split_eval_set(
+    eval_set: list[dict], holdout: float, seed: int = 42
+) -> tuple[list[dict], list[dict]]:
     """将评估集划分为训练集和测试集，按 should_trigger 进行分层抽样。"""
     random.seed(seed)
 
@@ -67,7 +69,10 @@ def run_loop(
     if holdout > 0:
         train_set, test_set = split_eval_set(eval_set, holdout)
         if verbose:
-            print(f"切分结果: {len(train_set)} 个训练查询, {len(test_set)} 个测试查询 (留出比例={holdout})", file=sys.stderr)
+            print(
+                f"切分结果: {len(train_set)} 个训练查询, {len(test_set)} 个测试查询 (留出比例={holdout})",
+                file=sys.stderr,
+            )
     else:
         train_set = eval_set
         test_set = []
@@ -77,10 +82,10 @@ def run_loop(
 
     for iteration in range(1, max_iterations + 1):
         if verbose:
-            print(f"\n{'='*60}", file=sys.stderr)
+            print(f"\n{'=' * 60}", file=sys.stderr)
             print(f"迭代 {iteration}/{max_iterations}", file=sys.stderr)
             print(f"描述: {current_description}", file=sys.stderr)
-            print(f"{'='*60}", file=sys.stderr)
+            print(f"{'=' * 60}", file=sys.stderr)
 
         # 为了提高并行效率，将训练集和测试集放在一个批次中进行评估
         all_queries = train_set + test_set
@@ -101,39 +106,51 @@ def run_loop(
         # 通过匹配查询内容将结果重新拆分为训练集和测试集
         train_queries_set = {q["query"] for q in train_set}
         train_result_list = [r for r in all_results["results"] if r["query"] in train_queries_set]
-        test_result_list = [r for r in all_results["results"] if r["query"] not in train_queries_set]
+        test_result_list = [
+            r for r in all_results["results"] if r["query"] not in train_queries_set
+        ]
 
         train_passed = sum(1 for r in train_result_list if r["pass"])
         train_total = len(train_result_list)
-        train_summary = {"passed": train_passed, "failed": train_total - train_passed, "total": train_total}
+        train_summary = {
+            "passed": train_passed,
+            "failed": train_total - train_passed,
+            "total": train_total,
+        }
         train_results = {"results": train_result_list, "summary": train_summary}
 
         if test_set:
             test_passed = sum(1 for r in test_result_list if r["pass"])
             test_total = len(test_result_list)
-            test_summary = {"passed": test_passed, "failed": test_total - test_passed, "total": test_total}
+            test_summary = {
+                "passed": test_passed,
+                "failed": test_total - test_passed,
+                "total": test_total,
+            }
             test_results = {"results": test_result_list, "summary": test_summary}
         else:
             test_results = None
             test_summary = None
 
-        history.append({
-            "iteration": iteration,
-            "description": current_description,
-            "train_passed": train_summary["passed"],
-            "train_failed": train_summary["failed"],
-            "train_total": train_summary["total"],
-            "train_results": train_results["results"],
-            "test_passed": test_summary["passed"] if test_summary else None,
-            "test_failed": test_summary["failed"] if test_summary else None,
-            "test_total": test_summary["total"] if test_summary else None,
-            "test_results": test_results["results"] if test_results else None,
-            # 为了与报告生成器向后兼容
-            "passed": train_summary["passed"],
-            "failed": train_summary["failed"],
-            "total": train_summary["total"],
-            "results": train_results["results"],
-        })
+        history.append(
+            {
+                "iteration": iteration,
+                "description": current_description,
+                "train_passed": train_summary["passed"],
+                "train_failed": train_summary["failed"],
+                "train_total": train_summary["total"],
+                "train_results": train_results["results"],
+                "test_passed": test_summary["passed"] if test_summary else None,
+                "test_failed": test_summary["failed"] if test_summary else None,
+                "test_total": test_summary["total"] if test_summary else None,
+                "test_results": test_results["results"] if test_results else None,
+                # 为了与报告生成器向后兼容
+                "passed": train_summary["passed"],
+                "failed": train_summary["failed"],
+                "total": train_summary["total"],
+                "results": train_results["results"],
+            }
+        )
 
         # 如果提供了路径，则编写实时报告
         if live_report_path:
@@ -147,9 +164,12 @@ def run_loop(
                 "test_size": len(test_set),
                 "history": history,
             }
-            live_report_path.write_text(generate_html(partial_output, auto_refresh=True, skill_name=name), encoding="utf-8")
+            live_report_path.write_text(
+                generate_html(partial_output, auto_refresh=True, skill_name=name), encoding="utf-8"
+            )
 
         if verbose:
+
             def print_eval_stats(label, results, elapsed):
                 pos = [r for r in results if r["should_trigger"]]
                 neg = [r for r in results if not r["should_trigger"]]
@@ -163,11 +183,17 @@ def run_loop(
                 precision = tp / (tp + fp) if (tp + fp) > 0 else 1.0
                 recall = tp / (tp + fn) if (tp + fn) > 0 else 1.0
                 accuracy = (tp + tn) / total if total > 0 else 0.0
-                print(f"{label}: {tp+tn}/{total} 正确, 精确率={precision:.0%} 召回率={recall:.0%} 准确率={accuracy:.0%} ({elapsed:.1f}s)", file=sys.stderr)
+                print(
+                    f"{label}: {tp + tn}/{total} 正确, 精确率={precision:.0%} 召回率={recall:.0%} 准确率={accuracy:.0%} ({elapsed:.1f}s)",
+                    file=sys.stderr,
+                )
                 for r in results:
                     status = "通过" if r["pass"] else "失败"
                     rate_str = f"{r['triggers']}/{r['runs']}"
-                    print(f"  [{status}] 触发率={rate_str} 预期={r['should_trigger']}: {r['query'][:60]}", file=sys.stderr)
+                    print(
+                        f"  [{status}] 触发率={rate_str} 预期={r['should_trigger']}: {r['query'][:60]}",
+                        file=sys.stderr,
+                    )
 
             print_eval_stats("训练集", train_results["results"], eval_elapsed)
             if test_summary:
@@ -192,8 +218,7 @@ def run_loop(
         t0 = time.time()
         # 从历史记录中剔除测试分数，以便改进模型无法看到它们
         blinded_history = [
-            {k: v for k, v in h.items() if not k.startswith("test_")}
-            for h in history
+            {k: v for k, v in h.items() if not k.startswith("test_")} for h in history
         ]
         new_description = improve_description(
             skill_name=name,
@@ -250,11 +275,21 @@ def main():
     parser.add_argument("--max-iterations", type=int, default=5, help="最大改进迭代次数")
     parser.add_argument("--runs-per-query", type=int, default=3, help="每个查询运行的次数")
     parser.add_argument("--trigger-threshold", type=float, default=0.5, help="触发率阈值")
-    parser.add_argument("--holdout", type=float, default=0.4, help="留出作为测试集的比例 (0 表示禁用)")
+    parser.add_argument(
+        "--holdout", type=float, default=0.4, help="留出作为测试集的比例 (0 表示禁用)"
+    )
     parser.add_argument("--model", required=True, help="用于改进的模型")
     parser.add_argument("--verbose", action="store_true", help="打印进度到 stderr")
-    parser.add_argument("--report", default="auto", help="在此路径生成 HTML 报告 (默认: 'auto' 使用临时文件, 'none' 禁用)")
-    parser.add_argument("--results-dir", default=None, help="将所有输出（results.json, report.html, log.txt）保存到此处的带时间戳的子目录中")
+    parser.add_argument(
+        "--report",
+        default="auto",
+        help="在此路径生成 HTML 报告 (默认: 'auto' 使用临时文件, 'none' 禁用)",
+    )
+    parser.add_argument(
+        "--results-dir",
+        default=None,
+        help="将所有输出（results.json, report.html, log.txt）保存到此处的带时间戳的子目录中",
+    )
     args = parser.parse_args()
 
     eval_set = json.loads(Path(args.eval_set).read_text(encoding="utf-8"))
@@ -270,11 +305,17 @@ def main():
     if args.report != "none":
         if args.report == "auto":
             timestamp = time.strftime("%Y%m%d_%H%M%S")
-            live_report_path = Path(tempfile.gettempdir()) / f"skill_description_report_{skill_path.name}_{timestamp}.html"
+            live_report_path = (
+                Path(tempfile.gettempdir())
+                / f"skill_description_report_{skill_path.name}_{timestamp}.html"
+            )
         else:
             live_report_path = Path(args.report)
         # 立即开启报告以便用户观察
-        live_report_path.write_text("<html><body><h1>正在启动优化循环...</h1><meta http-equiv='refresh' content='5'></body></html>", encoding="utf-8")
+        live_report_path.write_text(
+            "<html><body><h1>正在启动优化循环...</h1><meta http-equiv='refresh' content='5'></body></html>",
+            encoding="utf-8",
+        )
         webbrowser.open(str(live_report_path))
     else:
         live_report_path = None
@@ -313,11 +354,15 @@ def main():
 
     # 编写最终的 HTML 报告（不带自动刷新）
     if live_report_path:
-        live_report_path.write_text(generate_html(output, auto_refresh=False, skill_name=name), encoding="utf-8")
+        live_report_path.write_text(
+            generate_html(output, auto_refresh=False, skill_name=name), encoding="utf-8"
+        )
         print(f"\n报告: {live_report_path}", file=sys.stderr)
 
     if results_dir and live_report_path:
-        (results_dir / "report.html").write_text(generate_html(output, auto_refresh=False, skill_name=name), encoding="utf-8")
+        (results_dir / "report.html").write_text(
+            generate_html(output, auto_refresh=False, skill_name=name), encoding="utf-8"
+        )
 
     if results_dir:
         print(f"结果已保存至: {results_dir}", file=sys.stderr)

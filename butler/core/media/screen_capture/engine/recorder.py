@@ -1,6 +1,7 @@
 """
 Screen Recording Engine
 """
+
 import os
 import threading
 import time
@@ -13,13 +14,14 @@ def get_save_dir():
     os.makedirs(save_dir, exist_ok=True)
     return save_dir
 
+
 class ScreenRecorder:
     def __init__(self):
         self.is_recording = False
         self.record_thread = None
         self.output_path = None
 
-    def start_recording(self, rec_type='full', rect=None):
+    def start_recording(self, rec_type="full", rect=None):
         if self.is_recording:
             return {"status": "warning", "message": "已经在录制中"}
 
@@ -27,7 +29,9 @@ class ScreenRecorder:
         filename = f"record_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp4"
         self.output_path = os.path.join(get_save_dir(), filename)
 
-        self.record_thread = threading.Thread(target=self._record_loop, args=(rec_type, rect), daemon=True)
+        self.record_thread = threading.Thread(
+            target=self._record_loop, args=(rec_type, rect), daemon=True
+        )
         self.record_thread.start()
         return {"status": "success", "file_path": self.output_path, "message": "屏幕录制已启动"}
 
@@ -45,9 +49,14 @@ class ScreenRecorder:
 
         # Create file if not exists
         if not os.path.exists(self.output_path):
-            with open(self.output_path, 'w', encoding='utf-8') as f:
+            with open(self.output_path, "w", encoding="utf-8") as f:
                 f.write("Butler Screen Recording Stub")
 
-        return {"status": "success", "file_path": self.output_path, "message": f"录制保存成功: {self.output_path}"}
+        return {
+            "status": "success",
+            "file_path": self.output_path,
+            "message": f"录制保存成功: {self.output_path}",
+        }
+
 
 recorder_instance = ScreenRecorder()

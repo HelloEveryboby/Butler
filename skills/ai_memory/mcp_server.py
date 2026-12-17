@@ -1,18 +1,19 @@
-# -*- coding: utf-8 -*-
 """
 Butler AI Memory MCP (Model Context Protocol) Server
 符合 MCP 规范 (JSON-RPC 2.0)，为 Claude Code、Cursor 等客户端提供标准化的 AI 记忆读写接口。
 """
 
-import sys
 import json
 import logging
-from typing import Dict, Any, Optional
+import sys
+from typing import Any
 
-from skills.ai_memory.memory_service import MemoryService
 from skills.ai_memory.data_model import MemoryDocument
+from skills.ai_memory.memory_service import MemoryService
 
-logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, stream=sys.stderr, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 logger = logging.getLogger("mcp_memory_server")
 
 
@@ -20,7 +21,8 @@ class MCPMemoryServer:
     """
     MCP (Model Context Protocol) JSON-RPC 2.0 服务器
     """
-    def __init__(self, project_root: Optional[str] = None):
+
+    def __init__(self, project_root: str | None = None):
         self.service = MemoryService(project_root=project_root)
 
     def get_tool_definitions(self) -> list:
@@ -32,10 +34,14 @@ class MCPMemoryServer:
                     "type": "object",
                     "properties": {
                         "query": {"type": "string", "description": "搜索关键词或语义问题"},
-                        "limit": {"type": "integer", "description": "返回结果最大条目数 (默认 5)", "default": 5}
+                        "limit": {
+                            "type": "integer",
+                            "description": "返回结果最大条目数 (默认 5)",
+                            "default": 5,
+                        },
                     },
-                    "required": ["query"]
-                }
+                    "required": ["query"],
+                },
             },
             {
                 "name": "save_memory",
@@ -46,13 +52,25 @@ class MCPMemoryServer:
                         "title": {"type": "string", "description": "记忆标题"},
                         "content": {"type": "string", "description": "Markdown 详细正文"},
                         "session_summary": {"type": "string", "description": "会话核心摘要"},
-                        "decisions": {"type": "array", "items": {"type": "string"}, "description": "决议事项列表"},
-                        "open_questions": {"type": "array", "items": {"type": "string"}, "description": "待决/遗留问题列表"},
+                        "decisions": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "决议事项列表",
+                        },
+                        "open_questions": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "待决/遗留问题列表",
+                        },
                         "project": {"type": "string", "description": "项目标识 (默认为当前项目)"},
-                        "tags": {"type": "array", "items": {"type": "string"}, "description": "标签列表"}
+                        "tags": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "标签列表",
+                        },
                     },
-                    "required": ["title", "content"]
-                }
+                    "required": ["title", "content"],
+                },
             },
             {
                 "name": "create_handoff",
@@ -61,13 +79,24 @@ class MCPMemoryServer:
                     "type": "object",
                     "properties": {
                         "project_name": {"type": "string", "description": "项目名称"},
-                        "session_summary": {"type": "string", "description": "本次会话主要工作与进展摘要"},
-                        "decisions": {"type": "array", "items": {"type": "string"}, "description": "本次会话达成的技术架构与设计决议"},
-                        "open_questions": {"type": "array", "items": {"type": "string"}, "description": "下一个 AI 接棒需要关注的未决问题/待办"},
-                        "title": {"type": "string", "description": "交接文档标题 (可选)"}
+                        "session_summary": {
+                            "type": "string",
+                            "description": "本次会话主要工作与进展摘要",
+                        },
+                        "decisions": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "本次会话达成的技术架构与设计决议",
+                        },
+                        "open_questions": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "下一个 AI 接棒需要关注的未决问题/待办",
+                        },
+                        "title": {"type": "string", "description": "交接文档标题 (可选)"},
                     },
-                    "required": ["project_name", "session_summary"]
-                }
+                    "required": ["project_name", "session_summary"],
+                },
             },
             {
                 "name": "get_latest_handoff",
@@ -76,8 +105,8 @@ class MCPMemoryServer:
                     "type": "object",
                     "properties": {
                         "project_name": {"type": "string", "description": "项目名称 (可选)"}
-                    }
-                }
+                    },
+                },
             },
             {
                 "name": "index_file",
@@ -87,12 +116,12 @@ class MCPMemoryServer:
                     "properties": {
                         "file_path": {"type": "string", "description": "Markdown 文件路径"}
                     },
-                    "required": ["file_path"]
-                }
-            }
+                    "required": ["file_path"],
+                },
+            },
         ]
 
-    def execute_tool(self, tool_name: str, arguments: Dict[str, Any]) -> str:
+    def execute_tool(self, tool_name: str, arguments: dict[str, Any]) -> str:
         """执行具体的 MCP Tool 并返回文本结果"""
         if tool_name == "search_memory":
             query = arguments.get("query", "")
@@ -108,10 +137,13 @@ class MCPMemoryServer:
                 decisions=arguments.get("decisions", []),
                 open_questions=arguments.get("open_questions", []),
                 project=arguments.get("project", "default"),
-                tags=arguments.get("tags", ["ai-memory"])
+                tags=arguments.get("tags", ["ai-memory"]),
             )
             saved_path = self.service.save_memory(doc)
-            return json.dumps({"status": "success", "file_path": saved_path, "doc_id": doc.doc_id}, ensure_ascii=False)
+            return json.dumps(
+                {"status": "success", "file_path": saved_path, "doc_id": doc.doc_id},
+                ensure_ascii=False,
+            )
 
         elif tool_name == "create_handoff":
             p_name = arguments.get("project_name", "default")
@@ -120,26 +152,35 @@ class MCPMemoryServer:
             questions = arguments.get("open_questions", [])
             title = arguments.get("title", "Session Handoff")
             doc = self.service.create_handoff(p_name, summary, decisions, questions, title=title)
-            return json.dumps({"status": "success", "file_path": doc.file_path, "handoff_id": doc.doc_id}, ensure_ascii=False)
+            return json.dumps(
+                {"status": "success", "file_path": doc.file_path, "handoff_id": doc.doc_id},
+                ensure_ascii=False,
+            )
 
         elif tool_name == "get_latest_handoff":
             p_name = arguments.get("project_name")
             res = self.service.get_latest_handoff(project_name=p_name)
             if not res:
-                return json.dumps({"status": "not_found", "message": "未找到任何交接记录"}, ensure_ascii=False)
+                return json.dumps(
+                    {"status": "not_found", "message": "未找到任何交接记录"}, ensure_ascii=False
+                )
             return json.dumps({"status": "success", "handoff": res}, ensure_ascii=False)
 
         elif tool_name == "index_file":
             fp = arguments.get("file_path", "")
             doc = self.service.index_file(fp)
             if not doc:
-                return json.dumps({"status": "error", "message": f"文件不存在: {fp}"}, ensure_ascii=False)
-            return json.dumps({"status": "success", "doc_id": doc.doc_id, "title": doc.title}, ensure_ascii=False)
+                return json.dumps(
+                    {"status": "error", "message": f"文件不存在: {fp}"}, ensure_ascii=False
+                )
+            return json.dumps(
+                {"status": "success", "doc_id": doc.doc_id, "title": doc.title}, ensure_ascii=False
+            )
 
         else:
             raise ValueError(f"未知工具: {tool_name}")
 
-    def handle_rpc_message(self, request: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    def handle_rpc_message(self, request: dict[str, Any]) -> dict[str, Any] | None:
         """处理符合 JSON-RPC 2.0 规范的请求"""
         req_id = request.get("id")
         method = request.get("method")
@@ -152,8 +193,8 @@ class MCPMemoryServer:
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "butler-ai-memory", "version": "1.0.0"}
-                }
+                    "serverInfo": {"name": "butler-ai-memory", "version": "1.0.0"},
+                },
             }
 
         elif method == "notifications/initialized":
@@ -163,7 +204,7 @@ class MCPMemoryServer:
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
-                "result": {"tools": self.get_tool_definitions()}
+                "result": {"tools": self.get_tool_definitions()},
             }
 
         elif method == "tools/call":
@@ -174,16 +215,14 @@ class MCPMemoryServer:
                 return {
                     "jsonrpc": "2.0",
                     "id": req_id,
-                    "result": {
-                        "content": [{"type": "text", "text": text_result}]
-                    }
+                    "result": {"content": [{"type": "text", "text": text_result}]},
                 }
             except Exception as e:
                 logger.error(f"执行工具 '{tool_name}' 抛出异常: {e}")
                 return {
                     "jsonrpc": "2.0",
                     "id": req_id,
-                    "error": {"code": -32603, "message": str(e)}
+                    "error": {"code": -32603, "message": str(e)},
                 }
 
         elif method == "ping":
@@ -194,7 +233,7 @@ class MCPMemoryServer:
                 return {
                     "jsonrpc": "2.0",
                     "id": req_id,
-                    "error": {"code": -32601, "message": f"Method not found: {method}"}
+                    "error": {"code": -32601, "message": f"Method not found: {method}"},
                 }
             return None
 
@@ -213,7 +252,7 @@ class MCPMemoryServer:
                 # 处理可能的前缀 headers (例如 Content-Length)
                 if line_str.startswith("Content-Length:"):
                     length = int(line_str.split(":")[1].strip())
-                    sys.stdin.readline() # blank line
+                    sys.stdin.readline()  # blank line
                     body = sys.stdin.read(length)
                     request = json.loads(body)
                 else:

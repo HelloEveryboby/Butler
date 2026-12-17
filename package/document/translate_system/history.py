@@ -6,7 +6,6 @@ import json
 import threading
 import time
 from pathlib import Path
-from typing import Dict, List, Optional
 
 
 class HistoryEntry:
@@ -18,7 +17,7 @@ class HistoryEntry:
         to_lang: str = "zh-CN",
         provider: str = "",
         favorite: bool = False,
-        ts: Optional[float] = None,
+        ts: float | None = None,
     ):
         self.original = original
         self.translated = translated
@@ -32,7 +31,7 @@ class HistoryEntry:
         return self.__dict__
 
     @classmethod
-    def from_dict(cls, data: dict) -> "HistoryEntry":
+    def from_dict(cls, data: dict) -> HistoryEntry:
         return cls(**{k: data[k] for k in data if k in cls.__init__.__code__.co_varnames})
 
 
@@ -42,7 +41,7 @@ class TranslationHistory:
     def __init__(self, history_file: str, max_entries: int = 1000):
         self.history_file = Path(history_file)
         self.max_entries = max_entries
-        self._entries: List[HistoryEntry] = []
+        self._entries: list[HistoryEntry] = []
         self._lock = threading.Lock()
         self._load()
 
@@ -64,22 +63,28 @@ class TranslationHistory:
         except OSError:
             pass
 
-    def record(self, original: str, translated: str, from_lang: str = "auto",
-               to_lang: str = "zh-CN", provider: str = "") -> HistoryEntry:
+    def record(
+        self,
+        original: str,
+        translated: str,
+        from_lang: str = "auto",
+        to_lang: str = "zh-CN",
+        provider: str = "",
+    ) -> HistoryEntry:
         entry = HistoryEntry(original, translated, from_lang, to_lang, provider)
         with self._lock:
             self._entries.append(entry)
             if len(self._entries) > self.max_entries:
-                self._entries = self._entries[-self.max_entries:]
+                self._entries = self._entries[-self.max_entries :]
             self._save()
         return entry
 
-    def all(self, limit: Optional[int] = None) -> List[HistoryEntry]:
+    def all(self, limit: int | None = None) -> list[HistoryEntry]:
         with self._lock:
             entries = list(reversed(self._entries))
         return entries[:limit] if limit else entries
 
-    def favorites(self) -> List[HistoryEntry]:
+    def favorites(self) -> list[HistoryEntry]:
         return [e for e in self.all() if e.favorite]
 
     def toggle_favorite(self, index: int) -> bool:

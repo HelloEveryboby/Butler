@@ -3,18 +3,21 @@
 支持将第三方库安装到 lib_external，以及设置便携式 Python (runtime)。
 此工具可实现项目的“完全绿色便携化”。
 """
+
 import os
-import sys
-import subprocess
-import urllib.request
-import zipfile
-import tarfile
 import platform
 import shutil
-from package.core_utils.log_manager import LogManager
+import subprocess
+import sys
+import tarfile
+import urllib.request
+import zipfile
+
 from package.core_utils.config_loader import config_loader
+from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger(__name__)
+
 
 def setup_runtime(target_dir):
     """下载并设置便携式 Python 运行环境"""
@@ -32,7 +35,9 @@ def setup_runtime(target_dir):
         urls = {
             "Windows": "https://www.python.org/ftp/python/3.12.3/python-3.12.3-embed-amd64.zip",
             "Linux": "https://github.com/indygreg/python-build-standalone/releases/download/20240415/cpython-3.12.3+20240415-x86_64-unknown-linux-gnu-install_only.tar.gz",
-            "Darwin": "https://github.com/indygreg/python-build-standalone/releases/download/20240415/cpython-3.12.3+20240415-aarch64-apple-darwin-install_only.tar.gz" if "arm" in arch else "https://github.com/indygreg/python-build-standalone/releases/download/20240415/cpython-3.12.3+20240415-x86_64-apple-darwin-install_only.tar.gz"
+            "Darwin": "https://github.com/indygreg/python-build-standalone/releases/download/20240415/cpython-3.12.3+20240415-aarch64-apple-darwin-install_only.tar.gz"
+            if "arm" in arch
+            else "https://github.com/indygreg/python-build-standalone/releases/download/20240415/cpython-3.12.3+20240415-x86_64-apple-darwin-install_only.tar.gz",
         }
 
     url = urls.get(system)
@@ -47,7 +52,7 @@ def setup_runtime(target_dir):
 
         logger.info("正在解压运行环境...")
         if url.endswith(".zip"):
-            with zipfile.ZipFile(archive_path, 'r') as zip_ref:
+            with zipfile.ZipFile(archive_path, "r") as zip_ref:
                 zip_ref.extractall(target_dir)
             # Windows Embeddable 特殊处理: 启用 site-packages
             pth_file = None
@@ -62,7 +67,7 @@ def setup_runtime(target_dir):
                     f.write("..\n")
                     f.write("../lib_external\n")
         else:
-            with tarfile.open(archive_path, 'r:gz') as tar_ref:
+            with tarfile.open(archive_path, "r:gz") as tar_ref:
                 tar_ref.extractall(target_dir)
             # 移动内容到根部 (针对 python-build-standalone 的结构)
             inner_dir = os.path.join(target_dir, "python")
@@ -78,13 +83,17 @@ def setup_runtime(target_dir):
         logger.error(f"设置运行环境时出错: {e}")
         return f"错误: {e}"
 
+
 def check_for_updates(server_url: str = None):
     """
     检查服务器上的版本清单并与本地对比。
     目前实现为模板逻辑，返回是否需要更新。
     """
     if server_url is None:
-        server_url = config_loader.get("update_source.api_latest_release", "https://api.github.com/repos/HelloEveryboby/Butler/releases/latest")
+        server_url = config_loader.get(
+            "update_source.api_latest_release",
+            "https://api.github.com/repos/HelloEveryboby/Butler/releases/latest",
+        )
 
     logger.info(f"正在检查更新: {server_url}...")
     # 模拟逻辑：假设本地版本存放在 .version 文件中
@@ -92,10 +101,11 @@ def check_for_updates(server_url: str = None):
         # res = requests.get(server_url, timeout=5)
         # server_manifest = res.json()
         # compare with local...
-        return False # 默认暂无更新
+        return False  # 默认暂无更新
     except Exception as e:
         logger.error(f"检查更新失败: {e}")
         return False
+
 
 def verify_integrity():
     """
@@ -106,7 +116,7 @@ def verify_integrity():
         "requirements.txt",
         "butler/butler_app.py",
         "package/security/encrypt.py",
-        "config/system_config.json"
+        "config/system_config.json",
     ]
 
     project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -124,6 +134,7 @@ def verify_integrity():
     logger.info("系统文件完整性校验通过。")
     return True, []
 
+
 def run(*args, **kwargs):
     """
     执行依赖管理操作。
@@ -134,7 +145,7 @@ def run(*args, **kwargs):
     if not os.path.exists(target_dir):
         os.makedirs(target_dir, exist_ok=True)
 
-    command = kwargs.get('command')
+    command = kwargs.get("command")
     if not command and args:
         command = args[0]
 
@@ -146,10 +157,20 @@ def run(*args, **kwargs):
         if not os.path.exists(req_file):
             return "错误: 未找到 requirements.txt。"
 
-        cmd = [sys.executable, "-m", "pip", "install", "-t", target_dir, "-r", req_file, "--upgrade"]
+        cmd = [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "-t",
+            target_dir,
+            "-r",
+            req_file,
+            "--upgrade",
+        ]
         logger.info(f"正在安装所有依赖到 {target_dir}...")
     elif command == "install":
-        pkg_name = kwargs.get('package')
+        pkg_name = kwargs.get("package")
         if not pkg_name and len(args) > 1:
             pkg_name = args[1]
 
@@ -170,8 +191,10 @@ def run(*args, **kwargs):
     except Exception as e:
         return f"异常: {str(e)}"
 
+
 if __name__ == "__main__":
     import sys as sys_module
+
     if len(sys_module.argv) > 1:
         cmd = sys_module.argv[1]
         if cmd == "install_all":
@@ -181,6 +204,8 @@ if __name__ == "__main__":
         elif cmd == "setup_runtime":
             print(run(command="setup_runtime"))
         else:
-            print("用法: python -m package.dependency_manager setup_runtime|install_all|install <pkg>")
+            print(
+                "用法: python -m package.dependency_manager setup_runtime|install_all|install <pkg>"
+            )
     else:
         print("可用命令: setup_runtime, install_all, install <package>")

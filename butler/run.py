@@ -1,8 +1,9 @@
 """超时异步运行shell命令的实用程序."""
 
 import asyncio
-import shlex
+import contextlib
 import logging
+import shlex
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +30,7 @@ async def run(
     # Security Hardening: Prefer create_subprocess_exec for simple commands to avoid shell injection
     try:
         command_parts = shlex.split(cmd)
-        shell_chars = {'|', '&', ';', '<', '>', '$', '*', '?', '(', ')', '[', ']', '!', '#', '~'}
+        shell_chars = {"|", "&", ";", "<", ">", "$", "*", "?", "(", ")", "[", "]", "!", "#", "~"}
         has_shell_meta = any(char in cmd for char in shell_chars)
 
         if command_parts and not has_shell_meta:
@@ -56,10 +57,6 @@ async def run(
             maybe_truncate(stderr.decode(), truncate_after=truncate_after),
         )
     except asyncio.TimeoutError as exc:
-        try:
+        with contextlib.suppress(ProcessLookupError):
             process.kill()
-        except ProcessLookupError:
-            pass
-        raise TimeoutError(
-            f"Command '{cmd}' timed out after {timeout} seconds"
-        ) from exc
+        raise TimeoutError(f"Command '{cmd}' timed out after {timeout} seconds") from exc

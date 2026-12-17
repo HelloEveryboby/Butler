@@ -43,9 +43,7 @@ def test_budget_archives_whole_entries(memory):
     assert len([ln for ln in lines if ln.strip()]) <= MEMORY_MAX_LINES
     assert memory.stats()["archived_files"] == 1
     # 归档不能切断条目：每条归档行都应是完整的列表项
-    archived = "".join(
-        p.read_text(encoding="utf-8") for p in memory.archive_dir.glob("*.md")
-    )
+    archived = "".join(p.read_text(encoding="utf-8") for p in memory.archive_dir.glob("*.md"))
     assert archived.count("- [") >= 20
 
 
@@ -124,7 +122,9 @@ def test_memory_tools_registered_and_executable(memory, monkeypatch, tmp_path):
     names = registry.list_names()
     assert {"memory_search", "memory_get", "memory_write"} <= set(names)
 
-    written = registry.execute("memory_write", {"content": "部署脚本在 scripts/deploy.sh", "kind": "fact"})
+    written = registry.execute(
+        "memory_write", {"content": "部署脚本在 scripts/deploy.sh", "kind": "fact"}
+    )
     assert written.success
 
     found = registry.execute("memory_search", {"query": "部署脚本"})

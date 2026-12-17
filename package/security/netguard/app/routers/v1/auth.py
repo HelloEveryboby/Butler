@@ -25,7 +25,7 @@ async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
     try:
         return await service.register(req.username, req.email, req.password)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -34,7 +34,7 @@ async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
     try:
         return await service.login(req.username, req.password)
     except ValueError as e:
-        raise HTTPException(status_code=401, detail=str(e))
+        raise HTTPException(status_code=401, detail=str(e)) from e
 
 
 @router.get("/me", response_model=UserResponse)
@@ -59,7 +59,7 @@ async def upgrade_tier(
     try:
         return await service.upgrade_tier(current_user)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 @router.post("/regenerate-api-key", response_model=ApiKeyResponse)

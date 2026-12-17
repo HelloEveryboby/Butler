@@ -75,9 +75,7 @@ def _video_play(payload: dict[str, Any]) -> dict[str, Any]:
                 return {"error": f"无法识别媒体文件: {path}"}
             video_id = db.insert_video(meta.to_dict())
 
-    result = controller.play_video(
-        str(video_id), resume=bool(payload.get("resume", True))
-    )
+    result = controller.play_video(str(video_id), resume=bool(payload.get("resume", True)))
     start = payload.get("start")
     if start:
         controller.seek(float(start))

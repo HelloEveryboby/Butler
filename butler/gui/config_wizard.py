@@ -1,8 +1,10 @@
-import tkinter as tk
-from tkinter import ttk, messagebox
 import os
+import tkinter as tk
 from pathlib import Path
+from tkinter import messagebox, ttk
+
 from dotenv import load_dotenv, set_key
+
 
 class ConfigWizard:
     def __init__(self, root=None):
@@ -17,7 +19,7 @@ class ConfigWizard:
 
         self.root.title("Butler - 初始配置向导")
         self.root.geometry("500x450")
-        self.root.configure(bg='#1c1c1c')
+        self.root.configure(bg="#1c1c1c")
 
         self.env_path = Path(".env")
         load_dotenv(self.env_path)
@@ -34,44 +36,72 @@ class ConfigWizard:
 
     def _setup_ui(self):
         style = ttk.Style()
-        style.theme_use('default')
-        style.configure("TLabel", background='#1c1c1c', foreground='#ffffff', font=("Arial", 10))
-        style.configure("TEntry", fieldbackground='#000000', foreground='#00ff00')
+        style.theme_use("default")
+        style.configure("TLabel", background="#1c1c1c", foreground="#ffffff", font=("Arial", 10))
+        style.configure("TEntry", fieldbackground="#000000", foreground="#00ff00")
 
-        header = tk.Label(self.root, text="欢迎使用 Butler！", font=("Arial", 16, "bold"), bg='#1c1c1c', fg='#00ff00')
+        header = tk.Label(
+            self.root,
+            text="欢迎使用 Butler！",
+            font=("Arial", 16, "bold"),
+            bg="#1c1c1c",
+            fg="#00ff00",
+        )
         header.pack(pady=20)
 
-        info = tk.Label(self.root, text="请配置以下 API 密钥以开启全部功能。\n您可以现在输入，也可以稍后在 .env 文件中修改。",
-                        bg='#1c1c1c', fg='#cccccc', font=("Arial", 9))
+        info = tk.Label(
+            self.root,
+            text="请配置以下 API 密钥以开启全部功能。\n您可以现在输入，也可以稍后在 .env 文件中修改。",
+            bg="#1c1c1c",
+            fg="#cccccc",
+            font=("Arial", 9),
+        )
         info.pack(pady=(0, 20))
 
-        form_frame = tk.Frame(self.root, bg='#1c1c1c')
+        form_frame = tk.Frame(self.root, bg="#1c1c1c")
         form_frame.pack(padx=30, fill=tk.X)
 
         for env_key, label_text in self.fields:
-            row = tk.Frame(form_frame, bg='#1c1c1c')
+            row = tk.Frame(form_frame, bg="#1c1c1c")
             row.pack(fill=tk.X, pady=5)
 
-            lbl = tk.Label(row, text=label_text, bg='#1c1c1c', fg='#ffffff', width=25, anchor='w')
+            lbl = tk.Label(row, text=label_text, bg="#1c1c1c", fg="#ffffff", width=25, anchor="w")
             lbl.pack(side=tk.LEFT)
 
             val = os.getenv(env_key, "")
-            if "YOUR_" in val: val = "" # Clear placeholder
+            if "YOUR_" in val:
+                val = ""  # Clear placeholder
 
-            ent = tk.Entry(row, bg='#000000', fg='#00ff00', insertbackground='#00ff00', borderwidth=0)
+            ent = tk.Entry(
+                row, bg="#000000", fg="#00ff00", insertbackground="#00ff00", borderwidth=0
+            )
             ent.insert(0, val)
             ent.pack(side=tk.LEFT, fill=tk.X, expand=True)
             self.entries[env_key] = ent
 
-        btn_frame = tk.Frame(self.root, bg='#1c1c1c')
+        btn_frame = tk.Frame(self.root, bg="#1c1c1c")
         btn_frame.pack(pady=30)
 
-        save_btn = tk.Button(btn_frame, text="保存并启动", command=self.save_and_close,
-                             bg='#333333', fg='#ffffff', padx=20, borderwidth=0)
+        save_btn = tk.Button(
+            btn_frame,
+            text="保存并启动",
+            command=self.save_and_close,
+            bg="#333333",
+            fg="#ffffff",
+            padx=20,
+            borderwidth=0,
+        )
         save_btn.pack(side=tk.LEFT, padx=10)
 
-        skip_btn = tk.Button(btn_frame, text="稍后配置", command=self.close,
-                              bg='#1c1c1c', fg='#aaaaaa', padx=20, borderwidth=0)
+        skip_btn = tk.Button(
+            btn_frame,
+            text="稍后配置",
+            command=self.close,
+            bg="#1c1c1c",
+            fg="#aaaaaa",
+            padx=20,
+            borderwidth=0,
+        )
         skip_btn.pack(side=tk.LEFT, padx=10)
 
     def save_and_close(self):
@@ -97,6 +127,7 @@ class ConfigWizard:
         if self.own_root:
             self.root.mainloop()
 
+
 def show_config_wizard_if_needed(root=None):
     # Check if critical keys are missing or placeholder
     critical_key = "DEEPSEEK_API_KEY"
@@ -107,6 +138,7 @@ def show_config_wizard_if_needed(root=None):
             wizard.run()
         return True
     return False
+
 
 if __name__ == "__main__":
     show_config_wizard_if_needed()

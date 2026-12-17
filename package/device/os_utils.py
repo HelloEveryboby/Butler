@@ -1,6 +1,8 @@
-import mss
 import base64
 from io import BytesIO
+
+import mss
+
 
 def capture_screen(monitor_number=1) -> str:
     """
@@ -25,5 +27,5 @@ def capture_screen(monitor_number=1) -> str:
         img_buffer.seek(0)
 
         # Encode to base64
-        b64_string = base64.b64encode(img_buffer.read()).decode('utf-8')
+        b64_string = base64.b64encode(img_buffer.read()).decode("utf-8")
         return b64_string

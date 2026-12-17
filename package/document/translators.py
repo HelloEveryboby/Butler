@@ -6,16 +6,14 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from package.document.translate_system import (
     TranslationSystem,
     get_default_system,
-    translate_bilingual as _translate_bilingual,
-    translate_file as _translate_file,
-    translate_text as _translate_text,
-    translate_website as _translate_website,
 )
+from package.document.translate_system import translate_bilingual as _translate_bilingual
+from package.document.translate_system import translate_file as _translate_file
+from package.document.translate_system import translate_text as _translate_text
+from package.document.translate_system import translate_website as _translate_website
 from package.document.translate_system.languages import detect_language
 
 __all__ = [
@@ -30,26 +28,24 @@ __all__ = [
 ]
 
 
-def translate_text(text: str, to: Optional[str] = None) -> str:
+def translate_text(text: str, to: str | None = None) -> str:
     return _translate_text(text, to=to)
 
 
-def translate_bilingual(text: str, context: Optional[str] = None,
-                        to: Optional[str] = None):
+def translate_bilingual(text: str, context: str | None = None, to: str | None = None):
     return _translate_bilingual(text, context=context, to=to)
 
 
-def translate_file(input_file: str, output_file: Optional[str] = None,
-                   to: Optional[str] = None) -> str:
+def translate_file(input_file: str, output_file: str | None = None, to: str | None = None) -> str:
     return _translate_file(input_file, output_file, to=to)
 
 
-def translate_website(url: str, to: Optional[str] = None) -> dict:
+def translate_website(url: str, to: str | None = None) -> dict:
     return _translate_website(url, to=to)
 
 
 # 旧名兼容
-def translate_website_bilingual(url: str, to: Optional[str] = None) -> dict:
+def translate_website_bilingual(url: str, to: str | None = None) -> dict:
     return _translate_website(url, to=to)
 
 
@@ -62,7 +58,9 @@ def translators() -> None:
         flag = "✓" if p.id in system.config.fallback_chain else " "
         print(f"  [{flag}] {p.name} ({p.type})")
     print(f"目标语言: {system.config.target_lang}")
-    print(f"缓存条目: {system.cache.size} | 术语: {system.glossary.size} | 历史: {system.history.size}")
+    print(
+        f"缓存条目: {system.cache.size} | 术语: {system.glossary.size} | 历史: {system.history.size}"
+    )
     print()
 
     choice = input("请选择翻译类型: 1. 文本  2. 文件  3. 网页  4. 查看术语表  5. 查看历史\n")
@@ -77,6 +75,7 @@ def translators() -> None:
     elif choice == "3":
         url = input("请输入网页 URL:\n")
         import json
+
         print(json.dumps(translate_website(url), ensure_ascii=False, indent=2))
     elif choice == "4":
         for src, tgt in system.glossary.all().items():

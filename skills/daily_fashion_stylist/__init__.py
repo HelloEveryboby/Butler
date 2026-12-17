@@ -1,13 +1,14 @@
-import os
-import sys
 import json
-import subprocess
 import logging
-from pathlib import Path
+import os
+import subprocess
+import sys
 from datetime import datetime
+from pathlib import Path
 
 # 获取日志记录器
 logger = logging.getLogger("DailyFashionSkill")
+
 
 def handle_request(action, **kwargs):
     """
@@ -24,8 +25,9 @@ def handle_request(action, **kwargs):
     city = entities.get("city")
     if not city and butler_app:
         # 尝试从 habit_manager 获取
-        city = butler_app.habit_manager._profile["preferences"].get("city") or \
-               butler_app.habit_manager._profile["preferences"].get("location")
+        city = butler_app.habit_manager._profile["preferences"].get(
+            "city"
+        ) or butler_app.habit_manager._profile["preferences"].get("location")
 
     if not city:
         city = "北京"  # 默认城市
@@ -34,7 +36,12 @@ def handle_request(action, **kwargs):
     weather_script = skill_dir / "scripts" / "get_weather.py"
     weather_data = {}
     try:
-        res = subprocess.run([sys.executable, str(weather_script), city], capture_output=True, text=True, encoding='utf-8')
+        res = subprocess.run(
+            [sys.executable, str(weather_script), city],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
         weather_data = json.loads(res.stdout)
     except Exception as e:
         logger.error(f"获取天气数据失败: {e}")
@@ -42,9 +49,9 @@ def handle_request(action, **kwargs):
 
     # 3. 加载参考数据
     try:
-        with open(skill_dir / "references" / "weather_dressing_rules.json", 'r', encoding='utf-8') as f:
+        with open(skill_dir / "references" / "weather_dressing_rules.json", encoding="utf-8") as f:
             dressing_rules = json.load(f)
-        with open(skill_dir / "references" / "style_guide.json", 'r', encoding='utf-8') as f:
+        with open(skill_dir / "references" / "style_guide.json", encoding="utf-8") as f:
             style_guide = json.load(f)
     except Exception as e:
         logger.error(f"加载参考数据失败: {e}")
@@ -57,10 +64,12 @@ def handle_request(action, **kwargs):
     tasks_path = project_root / "TASKS.md"
     if tasks_path.exists():
         try:
-            with open(tasks_path, 'r', encoding='utf-8') as f:
+            with open(tasks_path, encoding="utf-8") as f:
                 content = f.read()
                 # 简单寻找包含今日日期的行
-                relevant_lines = [line for line in content.split('\n') if today_str in line or "今天" in line]
+                relevant_lines = [
+                    line for line in content.split("\n") if today_str in line or "今天" in line
+                ]
                 if relevant_lines:
                     tasks_content = "\n".join(relevant_lines)
         except Exception as e:
@@ -85,7 +94,7 @@ def handle_request(action, **kwargs):
     if weather_data.get("status") == "success":
         user_prompt += f"当前天气：{json.dumps(weather_data, ensure_ascii=False)}\n"
     else:
-        user_prompt += f"天气信息获取失败，请根据通用情况建议。\n"
+        user_prompt += "天气信息获取失败，请根据通用情况建议。\n"
 
     if tasks_content:
         user_prompt += f"今日行程/任务：\n{tasks_content}\n"
@@ -98,7 +107,7 @@ def handle_request(action, **kwargs):
     user_prompt += "请给出今日穿搭建议。"
 
     # 7. 调用 LLM 生成回复
-    if butler_app and hasattr(butler_app, 'nlu_service'):
+    if butler_app and hasattr(butler_app, "nlu_service"):
         try:
             advice = butler_app.nlu_service.ask_llm(user_prompt, system_prompt=system_instruction)
             return advice

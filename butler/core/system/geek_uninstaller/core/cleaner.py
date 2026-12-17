@@ -18,7 +18,7 @@ from .utils import dir_size, expand_user, format_bytes, safe_remove
 class JunkItem:
     """一个待清理的垃圾项。"""
 
-    category: str       # temp / cache / package-cache / trash / logs
+    category: str  # temp / cache / package-cache / trash / logs
     path: str
     size: int = 0
     description: str = ""
@@ -61,9 +61,14 @@ class JunkCleaner:
 
     def _scan_temp(self) -> list[JunkItem]:
         items: list[JunkItem] = []
-        temp_dirs = ["/tmp", "/var/tmp"] if sys.platform != "win32" else [
-            expand_user("%TEMP%"), expand_user("%WINDIR%\\Temp"),
-        ]
+        temp_dirs = (
+            ["/tmp", "/var/tmp"]
+            if sys.platform != "win32"
+            else [
+                expand_user("%TEMP%"),
+                expand_user("%WINDIR%\\Temp"),
+            ]
+        )
         if sys.platform != "win32":
             temp_dirs.append(expand_user("~/.local/share/tmp"))
         for d in temp_dirs:
@@ -72,10 +77,14 @@ class JunkCleaner:
                 continue
             size = dir_size(p)
             if size > 0 or p.exists():
-                items.append(JunkItem(
-                    category="temp", path=str(p), size=size,
-                    description="系统临时目录",
-                ))
+                items.append(
+                    JunkItem(
+                        category="temp",
+                        path=str(p),
+                        size=size,
+                        description="系统临时目录",
+                    )
+                )
         return items
 
     def _scan_user_cache(self) -> list[JunkItem]:
@@ -90,10 +99,14 @@ class JunkCleaner:
             p = Path(d)
             if not p.is_dir():
                 continue
-            items.append(JunkItem(
-                category="cache", path=str(p), size=dir_size(p),
-                description="用户缓存目录",
-            ))
+            items.append(
+                JunkItem(
+                    category="cache",
+                    path=str(p),
+                    size=dir_size(p),
+                    description="用户缓存目录",
+                )
+            )
         return items
 
     def _scan_package_caches(self) -> list[JunkItem]:
@@ -122,16 +135,24 @@ class JunkCleaner:
                 ("cargo 缓存", expand_user(r"%USERPROFILE%\.cargo\registry")),
             ],
         }
-        key = "darwin" if sys.platform == "darwin" else ("win32" if sys.platform == "win32" else "linux")
+        key = (
+            "darwin"
+            if sys.platform == "darwin"
+            else ("win32" if sys.platform == "win32" else "linux")
+        )
         for desc, path in candidates[key]:
             p = Path(path)
             if not p.exists():
                 continue
             size = dir_size(p) if p.is_dir() else (p.stat().st_size if p.is_file() else 0)
-            items.append(JunkItem(
-                category="package-cache", path=str(p), size=size,
-                description=desc,
-            ))
+            items.append(
+                JunkItem(
+                    category="package-cache",
+                    path=str(p),
+                    size=size,
+                    description=desc,
+                )
+            )
         return items
 
     def _scan_trash(self) -> list[JunkItem]:
@@ -147,10 +168,14 @@ class JunkCleaner:
         if not p.is_dir():
             return items
         size = dir_size(p)
-        items.append(JunkItem(
-            category="trash", path=str(p), size=size,
-            description="回收站/废纸篓",
-        ))
+        items.append(
+            JunkItem(
+                category="trash",
+                path=str(p),
+                size=size,
+                description="回收站/废纸篓",
+            )
+        )
         return items
 
     def _scan_logs(self) -> list[JunkItem]:
@@ -165,10 +190,14 @@ class JunkCleaner:
             # 只统计可读的旧日志文件,不删目录本身
             old_files = self._collect_old_logs(p, days=7)
             total = sum(f["size"] for f in old_files)
-            items.append(JunkItem(
-                category="logs", path=str(p), size=total,
-                description=f"旧日志文件({len(old_files)} 个,>7天)",
-            ))
+            items.append(
+                JunkItem(
+                    category="logs",
+                    path=str(p),
+                    size=total,
+                    description=f"旧日志文件({len(old_files)} 个,>7天)",
+                )
+            )
         return items
 
     def _collect_old_logs(self, log_dir: Path, days: int = 7) -> list[dict]:
@@ -235,8 +264,10 @@ class JunkCleaner:
             report.skipped += 1
             return
         for entry in entries:
-            size = dir_size(entry) if entry.is_dir() else (
-                entry.stat().st_size if entry.is_file() else 0
+            size = (
+                dir_size(entry)
+                if entry.is_dir()
+                else (entry.stat().st_size if entry.is_file() else 0)
             )
             if safe_remove(entry, dry_run=dry_run):
                 report.cleaned += 1

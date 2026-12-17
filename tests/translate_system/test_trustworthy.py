@@ -57,5 +57,6 @@ def test_translation_may_contain_original_for_long_nouns():
     assert is_trustworthy(
         "Use Transformer with PyTorch",
         "使用 Transformer 搭配 PyTorch",
-        "en", "zh-CN",
+        "en",
+        "zh-CN",
     )

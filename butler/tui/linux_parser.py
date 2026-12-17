@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Linux 风格命令行解析器.
 
 支持:
@@ -15,16 +14,16 @@ from __future__ import annotations
 
 import shlex
 from dataclasses import dataclass, field
-from typing import Optional
 
 
 @dataclass
 class FlagDef:
     """单个选项的定义."""
-    short: str           # 如 "-i"
-    long: str            # 如 "--input"
-    dest: str            # 参数名, 如 "input"
-    help: str            # 说明
+
+    short: str  # 如 "-i"
+    long: str  # 如 "--input"
+    dest: str  # 参数名, 如 "input"
+    help: str  # 说明
     required: bool = False
     is_bool: bool = False  # 布尔开关 (如 --dry-run, 不需要值)
 
@@ -32,17 +31,19 @@ class FlagDef:
 @dataclass
 class ParsedCommand:
     """解析后的单条命令."""
-    name: str                              # 命令名 (不含 /)
+
+    name: str  # 命令名 (不含 /)
     flags: dict = field(default_factory=dict)  # 选项值 {dest: value}
     positionals: list = field(default_factory=list)  # 位置参数
-    raw: str = ""                          # 原始文本
+    raw: str = ""  # 原始文本
 
 
 @dataclass
 class Pipeline:
     """完整的管道命令行."""
-    stages: list[ParsedCommand]            # 各阶段命令
-    redirect_to: Optional[str] = None      # 重定向目标文件
+
+    stages: list[ParsedCommand]  # 各阶段命令
+    redirect_to: str | None = None  # 重定向目标文件
 
 
 def tokenize(line: str) -> list[str]:
@@ -123,10 +124,7 @@ def _parse_stage(tokens: list[str]) -> ParsedCommand:
         # --flag value  或  -f value
         if tok.startswith("-") and len(tok) > 1 and tok != "-":
             # 判断是否是布尔开关 (下一个 token 以 - 开头或不存在)
-            if tok.startswith("--"):
-                dest = tok.lstrip("-")
-            else:
-                dest = tok.lstrip("-")
+            dest = tok.lstrip("-") if tok.startswith("--") else tok.lstrip("-")
 
             # 检查下一个 token 是否是值
             if i + 1 < len(tokens) and not tokens[i + 1].startswith("-"):
@@ -166,7 +164,7 @@ def merge_flags_with_defs(parsed: ParsedCommand, flag_defs: list[FlagDef]) -> di
 
     # 建立 短/长 → dest 的映射
     short_map = {}  # {"i": "input", "o": "output"}
-    long_map = {}   # {"input": "input", "output": "output"}
+    long_map = {}  # {"input": "input", "output": "output"}
     for fd in flag_defs:
         if fd.short:
             short_map[fd.short.lstrip("-")] = fd.dest
@@ -200,14 +198,15 @@ def merge_flags_with_defs(parsed: ParsedCommand, flag_defs: list[FlagDef]) -> di
     return result
 
 
-def format_help(name: str, description: str, detail: str,
-                flag_defs: list[FlagDef], example: str = "") -> str:
+def format_help(
+    name: str, description: str, detail: str, flag_defs: list[FlagDef], example: str = ""
+) -> str:
     """生成 --help 输出文本."""
     lines = [
         f"用法: {name} [选项] [参数]",
-        f"",
+        "",
         f"  {description}",
-        f"",
+        "",
     ]
 
     if flag_defs:
@@ -222,16 +221,16 @@ def format_help(name: str, description: str, detail: str,
         lines.append("")
 
     if detail:
-        lines.append(f"说明:")
+        lines.append("说明:")
         for ln in detail.split("\n"):
             lines.append(f"  {ln}")
         lines.append("")
 
     if example:
-        lines.append(f"示例:")
+        lines.append("示例:")
         lines.append(f"  {example}")
         lines.append("")
 
-    lines.append(f"  -h, --help     显示此帮助信息")
+    lines.append("  -h, --help     显示此帮助信息")
 
     return "\n".join(lines)

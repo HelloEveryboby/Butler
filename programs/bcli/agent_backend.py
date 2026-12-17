@@ -1,10 +1,9 @@
-import sys
 import json
 import os
 import re
-import time
-import subprocess
 import shutil
+import sys
+import time
 from pathlib import Path
 
 # 环境配置
@@ -15,45 +14,51 @@ os.chdir(project_root)
 
 # 重定向标准输出/错误，确保 JSON Bridge 干净
 real_stdout = sys.__stdout__
-sys.stdout = open(os.devnull, 'w')
-sys.stderr = open(os.devnull, 'w')
+# 这两个流要活到进程结束，属于有意的长生命周期句柄（不是忘记关闭）
+sys.stdout = open(os.devnull, "w")  # noqa: SIM115
+sys.stderr = open(os.devnull, "w")  # noqa: SIM115
 
 # 禁用所有模块的日志输出
 import logging
+
 logging.root.handlers = []
 logging.root.setLevel(logging.CRITICAL)
+
 
 # 消息发送助手
 def send_msg(type, content, extra=None):
     msg = {"type": type, "content": content}
-    if extra: msg["extra"] = extra
+    if extra:
+        msg["extra"] = extra
     # 使用 json.dumps 处理所有转义
     real_stdout.write(json.dumps(msg) + "\n")
     real_stdout.flush()
 
-def bcli_ui_print(message, tag='ai_response', extra=None):
-    if tag == 'user_input':
+
+def bcli_ui_print(message, tag="ai_response", extra=None):
+    if tag == "user_input":
         send_msg("text", f"识别到: {message}")
-    elif tag == 'error':
+    elif tag == "error":
         send_msg("error", message)
-    elif tag == 'system_message':
+    elif tag == "system_message":
         send_msg("thought", message)
-    elif tag == 'voice_status':
+    elif tag == "voice_status":
         send_msg("voice_status", "true" if message else "false")
-    elif tag == 'memo_card':
+    elif tag == "memo_card":
         # 转发备忘录卡片到 C 端渲染
         send_msg("memo_card", message, extra=str(extra) if extra else "")
     else:
         # 默认回退到文本消息
-        if tag == 'ai_response' and not message.startswith("识别到:"):
+        if tag == "ai_response" and not message.startswith("识别到:"):
             send_msg("text", message)
 
+
 # --- Butler 项目核心工具集成 ---
-from package.file_system.file_manager import FileManager
-from package.network.crawler import run as crawl_run
 from butler.interpreter import interpreter
+from package.file_system.file_manager import FileManager
 
 file_mgr = FileManager()
+
 
 # 1. 文件操作 (File Operations)
 def read_file(path):
@@ -61,20 +66,24 @@ def read_file(path):
     success, res = file_mgr.read_file(path)
     return res if success else f"读取失败: {res}"
 
+
 def write_file(path, content):
     send_msg("file", "正在写入", extra=path)
     success, res = file_mgr.write_to_file(path, content)
     return res
+
 
 def list_dir(path="."):
     send_msg("file", "正在列出目录", extra=path)
     success, res = file_mgr.list_directory(path)
     return "\n".join(res) if success else res
 
+
 def delete_file(path):
     send_msg("file", "正在删除", extra=path)
     success, res = file_mgr.delete_file(path)
     return res
+
 
 def move_file(src, dst):
     send_msg("file", "正在移动/重命名", extra=f"{src} -> {dst}")
@@ -84,11 +93,13 @@ def move_file(src, dst):
     except Exception as e:
         return f"操作失败: {str(e)}"
 
+
 # 2. 搜索 (Search)
 def search_files(pattern, root="."):
     send_msg("tool", "文件搜索", extra=f"名称模式: {pattern}")
     try:
         from butler.core.hybrid_link import HybridLinkClient
+
         sysutil_path = project_root / "programs/hybrid_sysutil/sysutil"
         if sysutil_path.exists():
             sysutil = HybridLinkClient(executable_path=str(sysutil_path))
@@ -97,10 +108,12 @@ def search_files(pattern, root="."):
                 sysutil.stop()
                 if isinstance(res, dict) and "files" in res:
                     return "\n".join(res["files"])
-    except: pass
+    except Exception:
+        pass
     # 备选方案: 使用 find
     success, output = interpreter.run("shell", f"find {root} -name '*{pattern}*'")
     return output
+
 
 def search_content(pattern, path=".", regex=True):
     send_msg("tool", "内容搜索", extra=f"关键词: {pattern}")
@@ -109,22 +122,28 @@ def search_content(pattern, path=".", regex=True):
     success, output = interpreter.run("shell", cmd)
     return output if success else "未找到匹配内容或执行出错。"
 
+
 # 3. 执行 (Execution)
 def execute_shell(cmd):
     send_msg("tool", "Shell 执行", extra=cmd)
     success, output = interpreter.run("shell", cmd)
     return output
 
+
 # 4. 网络 (Network)
 def web_search(query):
     send_msg("tool", "网页搜索", extra=query)
     from package.network.crawler import run_scrapy_crawler
+
     return run_scrapy_crawler(query)
+
 
 def translate(text, target="zh"):
     send_msg("tool", "智能翻译", extra=text[:20] + "...")
     from package.document.translators import translate_text
+
     return translate_text(text)
+
 
 # 核心 Agent 逻辑
 def run_agentic_loop(query, butler):
@@ -163,7 +182,7 @@ def run_agentic_loop(query, butler):
         "web_search": web_search,
         "translate": translate,
         "execute_shell": execute_shell,
-        "butler": butler
+        "butler": butler,
     }
 
     # 设置 UI 打印回调
@@ -172,7 +191,9 @@ def run_agentic_loop(query, butler):
     # Handle Special Commands
     if query == "/voice":
         butler.voice_service.ui_print = bcli_ui_print
-        butler.voice_service.on_status_change = lambda status: send_msg("voice_status", "true" if status else "false")
+        butler.voice_service.on_status_change = lambda status: send_msg(
+            "voice_status", "true" if status else "false"
+        )
         butler.voice_service.start_listening()
         # Wait for recognition to finish (async in backend but we need to keep loop alive)
         while butler.voice_service.is_listening:
@@ -193,7 +214,8 @@ def run_agentic_loop(query, butler):
 
         code_match = re.search(r"```python\n(.*?)```", response, re.DOTALL)
         thought = response.split("```python")[0].strip()
-        if not thought: thought = "正在处理您的请求..."
+        if not thought:
+            thought = "正在处理您的请求..."
 
         if code_match:
             code = code_match.group(1)
@@ -202,6 +224,7 @@ def run_agentic_loop(query, butler):
 
             import io
             from contextlib import redirect_stdout
+
             f = io.StringIO()
             success = True
             try:
@@ -213,8 +236,11 @@ def run_agentic_loop(query, butler):
                 output = str(e)
 
             if success:
-                if output: send_msg("shell", output)
-                current_prompt = f"操作结果:\n{output if output else '执行成功'}\n\n请继续或完成任务。"
+                if output:
+                    send_msg("shell", output)
+                current_prompt = (
+                    f"操作结果:\n{output if output else '执行成功'}\n\n请继续或完成任务。"
+                )
                 history.append({"role": "assistant", "content": response})
                 history.append({"role": "user", "content": f"结果: {output}"})
             else:
@@ -224,12 +250,15 @@ def run_agentic_loop(query, butler):
             send_msg("text", response)
             break
 
+
 if __name__ == "__main__":
-    if len(sys.argv) < 3: sys.exit(1)
+    if len(sys.argv) < 3:
+        sys.exit(1)
     query = sys.argv[2]
 
     try:
         from butler.butler_app import Butler
+
         butler = Butler(headless=True)
         run_agentic_loop(query, butler)
     except Exception as e:

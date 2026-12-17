@@ -1,5 +1,6 @@
-import sys
 import json
+import sys
+
 
 def process_command(cmd):
     """
@@ -17,6 +18,7 @@ def process_command(cmd):
             return {"status": "unknown", "result": f"大脑已收到指令: {cmd}"}
     except Exception as e:
         return {"status": "error", "result": str(e)}
+
 
 if __name__ == "__main__":
     # 读取来自 C 端的指令

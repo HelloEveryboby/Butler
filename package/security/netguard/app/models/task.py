@@ -1,9 +1,14 @@
 """后台任务模型"""
 
-from sqlalchemy import Integer, ForeignKey, JSON, String
+from typing import TYPE_CHECKING
+
+from sqlalchemy import JSON, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:  # 仅用于 relationship 的前向引用
+    from app.models.user import User
 
 
 class BackgroundTask(TimestampMixin, Base):

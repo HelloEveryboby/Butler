@@ -1,27 +1,31 @@
-# -*- coding: utf-8 -*-
-import time
-import threading
 import logging
-from typing import Callable, List, Dict, Any, Optional
+import threading
+import time
+from collections.abc import Callable
+from typing import Any
 
 logger = logging.getLogger(__name__)
+
 
 class BackgroundScheduler:
     """
     后台轻量级自动化任务和定时事件调度管理器。
     """
+
     def __init__(self):
-        self._jobs: List[Dict[str, Any]] = []
+        self._jobs: list[dict[str, Any]] = []
         self._running = False
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
 
     def add_job(self, name: str, interval_seconds: int, callback: Callable[[], None]):
-        self._jobs.append({
-            "name": name,
-            "interval": interval_seconds,
-            "callback": callback,
-            "last_run": time.time()
-        })
+        self._jobs.append(
+            {
+                "name": name,
+                "interval": interval_seconds,
+                "callback": callback,
+                "last_run": time.time(),
+            }
+        )
         logger.info(f"成功添加后台调度任务 '{name}'，调度间隔 {interval_seconds} 秒。")
 
     def start(self):

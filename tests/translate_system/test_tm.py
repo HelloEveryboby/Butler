@@ -15,25 +15,26 @@ def memory(tmp_path):
 
 # ---------- 阈值分档 ----------
 
+
 def test_classify_similarity_bands():
     classify = TranslationMemory.classify_similarity
     assert classify(0.99) == "semantic"
-    assert classify(0.92) == "semantic"   # 阈值含端点
+    assert classify(0.92) == "semantic"  # 阈值含端点
     assert classify(0.91) == "similar"
-    assert classify(0.80) == "similar"    # 阈值含端点
+    assert classify(0.80) == "similar"  # 阈值含端点
     assert classify(0.79) == "none"
     assert classify(0.0) == "none"
 
 
 def test_thresholds_configurable(tmp_path):
-    m = TranslationMemory(str(tmp_path / "tm.db"),
-                          reuse_threshold=0.5, fewshot_threshold=0.3)
+    m = TranslationMemory(str(tmp_path / "tm.db"), reuse_threshold=0.5, fewshot_threshold=0.3)
     assert m.reuse_threshold == 0.5
     assert m.fewshot_threshold == 0.3
     assert m.classify_similarity(0.4, 0.5, 0.3) == "similar"
 
 
 # ---------- 精确命中 ----------
+
 
 def test_exact_hit(memory):
     memory.record("Hello world", "你好世界", "en", "zh-CN", "mock")
@@ -52,10 +53,15 @@ def test_exact_hit_language_scoped(memory):
 
 # ---------- 语义命中（直接复用） ----------
 
+
 def test_semantic_hit_reuses_translation(memory):
     memory.record(
         "The quick brown fox jumps over the lazy dog",
-        "敏捷的棕色狐狸跳过懒狗", "en", "zh-CN", "mock")
+        "敏捷的棕色狐狸跳过懒狗",
+        "en",
+        "zh-CN",
+        "mock",
+    )
     # 只差一个标点 → 相似度 ≥ 0.92 → 语义命中，直接复用
     result = memory.lookup("The quick brown fox jumps over the lazy dog!", "zh-CN")
     assert result.match_type == "semantic"
@@ -91,7 +97,8 @@ def test_no_hit(tmp_path):
 def test_unrelated_text_no_false_reuse(memory):
     memory.record("Hello world, this is a test.", "你好世界，这是测试。", "en", "zh-CN", "mock")
     result = memory.lookup(
-        "Completely different topic about quantum physics and thermodynamics", "zh-CN")
+        "Completely different topic about quantum physics and thermodynamics", "zh-CN"
+    )
     assert result.match_type == "none"
 
 
@@ -108,6 +115,7 @@ def test_fewshot_capped(tmp_path):
 
 
 # ---------- 降级路径 ----------
+
 
 def test_sqlite_fallback_always_works(tmp_path):
     """向量库不可用时，降级到 SQLite（FTS5 + 编辑距离），不能崩。"""
@@ -135,8 +143,13 @@ def test_auto_backend_degrades_to_sqlite(tmp_path, monkeypatch):
 
 def test_semantic_search_works_on_sqlite_backend(memory):
     """SQLite 后端也能做语义检索（向量 + 编辑距离相似度）。"""
-    memory.record("The quick brown fox jumps over the lazy dog",
-                  "敏捷的棕色狐狸跳过懒狗", "en", "zh-CN", "mock")
+    memory.record(
+        "The quick brown fox jumps over the lazy dog",
+        "敏捷的棕色狐狸跳过懒狗",
+        "en",
+        "zh-CN",
+        "mock",
+    )
     hits = memory._search("The quick brown fox jumps over the lazy dog?", "zh-CN", k=3)
     assert hits
     entry, sim = hits[0]

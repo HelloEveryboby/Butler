@@ -110,9 +110,7 @@ async def test_get_me_unauthorized(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_upgrade(client: AsyncClient, test_user):
-    resp = await client.post(
-        "/api/v1/auth/upgrade", headers=auth_headers(test_user)
-    )
+    resp = await client.post("/api/v1/auth/upgrade", headers=auth_headers(test_user))
     assert resp.status_code == 200
     assert resp.json()["tier"] == "pro"
 
@@ -120,8 +118,6 @@ async def test_upgrade(client: AsyncClient, test_user):
 @pytest.mark.asyncio
 async def test_regenerate_api_key(client: AsyncClient, test_user):
     old_key = test_user.api_key
-    resp = await client.post(
-        "/api/v1/auth/regenerate-api-key", headers=auth_headers(test_user)
-    )
+    resp = await client.post("/api/v1/auth/regenerate-api-key", headers=auth_headers(test_user))
     assert resp.status_code == 200
     assert resp.json()["api_key"] != old_key

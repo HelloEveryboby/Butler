@@ -134,15 +134,17 @@ class SystemMonitor:
                 usage = psutil.disk_usage(part.mountpoint)
             except (OSError, PermissionError):
                 continue
-            result.append(DiskInfo(
-                device=part.device,
-                mountpoint=part.mountpoint,
-                fstype=part.fstype,
-                total=usage.total,
-                used=usage.used,
-                free=usage.free,
-                percent=usage.percent,
-            ))
+            result.append(
+                DiskInfo(
+                    device=part.device,
+                    mountpoint=part.mountpoint,
+                    fstype=part.fstype,
+                    total=usage.total,
+                    used=usage.used,
+                    free=usage.free,
+                    percent=usage.percent,
+                )
+            )
         return result
 
     def disk_io(self) -> dict:
@@ -172,21 +174,33 @@ class SystemMonitor:
     def top_processes(self, limit: int = 15, sort_by: str = "cpu") -> list[ProcessInfo]:
         """返回占用最高的进程,sort_by: cpu / memory。"""
         procs: list[ProcessInfo] = []
-        for p in psutil.process_iter(["pid", "name", "username", "cpu_percent",
-                                      "memory_percent", "memory_info", "status", "cmdline"]):
+        for p in psutil.process_iter(
+            [
+                "pid",
+                "name",
+                "username",
+                "cpu_percent",
+                "memory_percent",
+                "memory_info",
+                "status",
+                "cmdline",
+            ]
+        ):
             try:
                 info = p.info
                 mem = info.get("memory_info")
-                procs.append(ProcessInfo(
-                    pid=info["pid"],
-                    name=info.get("name", "") or "",
-                    username=info.get("username", "") or "",
-                    cpu_percent=info.get("cpu_percent", 0.0) or 0.0,
-                    memory_percent=info.get("memory_percent", 0.0) or 0.0,
-                    memory_bytes=mem.rss if mem else 0,
-                    status=info.get("status", "") or "",
-                    command=" ".join(info.get("cmdline") or [])[:120],
-                ))
+                procs.append(
+                    ProcessInfo(
+                        pid=info["pid"],
+                        name=info.get("name", "") or "",
+                        username=info.get("username", "") or "",
+                        cpu_percent=info.get("cpu_percent", 0.0) or 0.0,
+                        memory_percent=info.get("memory_percent", 0.0) or 0.0,
+                        memory_bytes=mem.rss if mem else 0,
+                        status=info.get("status", "") or "",
+                        command=" ".join(info.get("cmdline") or [])[:120],
+                    )
+                )
             except (psutil.NoSuchProcess, psutil.AccessDenied):
                 continue
         key = "cpu_percent" if sort_by == "cpu" else "memory_percent"

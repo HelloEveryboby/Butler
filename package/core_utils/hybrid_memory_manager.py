@@ -1,4 +1,3 @@
-import os
 from butler.core.memory.memory_engine import hybrid_memory_manager
 
 # This is a bridge for legacy code

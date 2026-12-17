@@ -12,15 +12,13 @@ Git 工具模块 — 内置 Git 功能支持。
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 import re
 import subprocess
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import quote
 
 logger = logging.getLogger(__name__)
@@ -45,7 +43,7 @@ class GitDiffFile:
     file_path: str
     status: str  # M, A, D, R, C, U
     hunks: list[GitDiffHunk] = field(default_factory=list)
-    old_path: Optional[str] = None
+    old_path: str | None = None
     is_binary: bool = False
 
     @property
@@ -151,7 +149,7 @@ class GitTools:
     def _run_git(
         self,
         args: list[str],
-        cwd: Optional[str] = None,
+        cwd: str | None = None,
         check: bool = True,
         timeout: int = 30,
     ) -> subprocess.CompletedProcess:
@@ -172,10 +170,10 @@ class GitTools:
                     f"Git 命令失败 (exit {result.returncode}): {result.stderr.strip()}"
                 )
             return result
-        except FileNotFoundError:
-            raise RuntimeError("Git 未安装或不在 PATH 中")
-        except subprocess.TimeoutExpired:
-            raise RuntimeError(f"Git 命令超时: {' '.join(cmd)}")
+        except FileNotFoundError as exc:
+            raise RuntimeError("Git 未安装或不在 PATH 中") from exc
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(f"Git 命令超时: {' '.join(cmd)}") from exc
 
     def is_git_repo(self, path: str = "") -> bool:
         """检查路径是否在 Git 仓库中。"""
@@ -262,7 +260,7 @@ class GitTools:
         self,
         path: str = "",
         staged: bool = False,
-        file_filter: Optional[str] = None,
+        file_filter: str | None = None,
     ) -> GitDiffResult:
         """
         获取 Git Diff。
@@ -305,16 +303,14 @@ class GitTools:
     def _parse_diff(self, diff_text: str) -> list[GitDiffFile]:
         """解析 Git diff 输出。"""
         files: list[GitDiffFile] = []
-        current_file: Optional[GitDiffFile] = None
-        current_hunk: Optional[GitDiffHunk] = None
+        current_file: GitDiffFile | None = None
+        current_hunk: GitDiffHunk | None = None
 
         file_pattern = re.compile(r"^diff --git a/(.*?) b/(.*)$")
         binary_pattern = re.compile(r"^Binary files .* differ")
-        hunk_pattern = re.compile(
-            r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@"
-        )
-        old_pattern = re.compile(r"^--- (?:a/|/dev/null)(.*)$")
-        new_pattern = re.compile(r"^\+\+\+ (?:b/|/dev/null)(.*)$")
+        hunk_pattern = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+        re.compile(r"^--- (?:a/|/dev/null)(.*)$")
+        re.compile(r"^\+\+\+ (?:b/|/dev/null)(.*)$")
 
         for line in diff_text.split("\n"):
             fm = file_pattern.match(line)
@@ -352,9 +348,8 @@ class GitTools:
                 current_file.hunks.append(current_hunk)
                 continue
 
-            if current_hunk is not None:
-                if line.startswith("+") or line.startswith("-"):
-                    current_hunk.changes.append(line)
+            if current_hunk is not None and line.startswith(("+", "-")):
+                current_hunk.changes.append(line)
 
         if current_file:
             files.append(current_file)
@@ -408,7 +403,7 @@ class GitTools:
         self,
         message: str,
         path: str = "",
-        files: Optional[list[str]] = None,
+        files: list[str] | None = None,
         amend: bool = False,
     ) -> dict[str, Any]:
         """
@@ -483,9 +478,7 @@ class GitTools:
     def _get_last_commit_hash(self, path: str = "") -> str:
         """获取最近一次提交的哈希。"""
         try:
-            result = self._run_git(
-                ["rev-parse", "--short", "HEAD"], cwd=path or self._repo_path
-            )
+            result = self._run_git(["rev-parse", "--short", "HEAD"], cwd=path or self._repo_path)
             return result.stdout.strip()
         except RuntimeError:
             return ""
@@ -516,8 +509,21 @@ class GitTools:
 
         try:
             result = subprocess.run(
-                ["gh", "pr", "create", "--title", title, "--body", body,
-                 "--base", base_branch, "--head", head, "--json", "url"],
+                [
+                    "gh",
+                    "pr",
+                    "create",
+                    "--title",
+                    title,
+                    "--body",
+                    body,
+                    "--base",
+                    base_branch,
+                    "--head",
+                    head,
+                    "--json",
+                    "url",
+                ],
                 cwd=target,
                 capture_output=True,
                 text=True,
@@ -537,28 +543,20 @@ class GitTools:
     def _get_current_branch(self, path: str = "") -> str:
         """获取当前分支名。"""
         try:
-            result = self._run_git(
-                ["rev-parse", "--abbrev-ref", "HEAD"], cwd=path
-            )
+            result = self._run_git(["rev-parse", "--abbrev-ref", "HEAD"], cwd=path)
             return result.stdout.strip()
         except RuntimeError:
             return ""
 
-    def _construct_pr_url(
-        self, repo_path: str, base: str, head: str, title: str
-    ) -> str:
+    def _construct_pr_url(self, repo_path: str, base: str, head: str, title: str) -> str:
         """构造 PR 创建 URL。"""
         try:
-            result = self._run_git(
-                ["remote", "get-url", "origin"], cwd=repo_path, check=False
-            )
+            result = self._run_git(["remote", "get-url", "origin"], cwd=repo_path, check=False)
             remote_url = result.stdout.strip() if result.returncode == 0 else ""
         except RuntimeError:
             remote_url = ""
 
-        github_match = re.match(
-            r"https://github\.com/([^/]+)/([^/.]+?)(?:\.git)?$", remote_url
-        )
+        github_match = re.match(r"https://github\.com/([^/]+)/([^/.]+?)(?:\.git)?$", remote_url)
         if github_match:
             owner, repo = github_match.groups()
             encoded_title = quote(title, safe="")
@@ -579,9 +577,7 @@ class GitTools:
         worktrees: list[WorktreeInfo] = []
 
         try:
-            result = self._run_git(
-                ["worktree", "list", "--porcelain"], cwd=target, check=False
-            )
+            result = self._run_git(["worktree", "list", "--porcelain"], cwd=target, check=False)
             if result.returncode != 0:
                 return worktrees
 
@@ -589,13 +585,15 @@ class GitTools:
             for line in result.stdout.strip().split("\n"):
                 if line.startswith("worktree "):
                     if current:
-                        worktrees.append(WorktreeInfo(
-                            path=current.get("worktree", ""),
-                            branch=current.get("branch", ""),
-                            is_detached=current.get("detached", "") == "true",
-                            is_locked=current.get("locked", "") == "true",
-                            prune_reason=current.get("prune", ""),
-                        ))
+                        worktrees.append(
+                            WorktreeInfo(
+                                path=current.get("worktree", ""),
+                                branch=current.get("branch", ""),
+                                is_detached=current.get("detached", "") == "true",
+                                is_locked=current.get("locked", "") == "true",
+                                prune_reason=current.get("prune", ""),
+                            )
+                        )
                     current = {"worktree": line[9:]}
                 elif line.startswith("branch "):
                     current["branch"] = line[7:]
@@ -607,13 +605,15 @@ class GitTools:
                     current["prune"] = line[6:]
 
             if current:
-                worktrees.append(WorktreeInfo(
-                    path=current.get("worktree", ""),
-                    branch=current.get("branch", ""),
-                    is_detached=current.get("detached", "") == "true",
-                    is_locked=current.get("locked", "") == "true",
-                    prune_reason=current.get("prune", ""),
-                ))
+                worktrees.append(
+                    WorktreeInfo(
+                        path=current.get("worktree", ""),
+                        branch=current.get("branch", ""),
+                        is_detached=current.get("detached", "") == "true",
+                        is_locked=current.get("locked", "") == "true",
+                        prune_reason=current.get("prune", ""),
+                    )
+                )
 
         except RuntimeError:
             pass
@@ -644,6 +644,7 @@ class GitTools:
         if wt_dir.exists():
             if force:
                 import shutil
+
                 shutil.rmtree(wt_dir, ignore_errors=True)
             else:
                 return {"success": False, "error": f"目录已存在: {worktree_path}"}
@@ -742,20 +743,22 @@ class GitTools:
         target = path or self._repo_path
         try:
             result = self._run_git(
-                ["log", f"--oneline", "-n", str(max_count), "--format=%H|%h|%an|%s|%ai"],
+                ["log", "--oneline", "-n", str(max_count), "--format=%H|%h|%an|%s|%ai"],
                 cwd=target,
             )
             commits = []
             for line in result.stdout.strip().split("\n"):
                 parts = line.split("|", 4)
                 if len(parts) == 5:
-                    commits.append({
-                        "hash": parts[0],
-                        "short_hash": parts[1],
-                        "author": parts[2],
-                        "message": parts[3],
-                        "date": parts[4],
-                    })
+                    commits.append(
+                        {
+                            "hash": parts[0],
+                            "short_hash": parts[1],
+                            "author": parts[2],
+                            "message": parts[3],
+                            "date": parts[4],
+                        }
+                    )
             return commits
         except RuntimeError:
             return []

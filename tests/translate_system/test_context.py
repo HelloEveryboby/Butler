@@ -16,13 +16,16 @@ from package.document.translate_system.context import (
 
 
 def test_parse_context_json_strict():
-    raw = json.dumps({
-        "summary": "这是一篇关于 Transformer 的文章。",
-        "terms": [
-            {"source": "Transformer", "target": "变换器"},
-            {"source": "attention", "target": "注意力"},
-        ],
-    }, ensure_ascii=False)
+    raw = json.dumps(
+        {
+            "summary": "这是一篇关于 Transformer 的文章。",
+            "terms": [
+                {"source": "Transformer", "target": "变换器"},
+                {"source": "attention", "target": "注意力"},
+            ],
+        },
+        ensure_ascii=False,
+    )
     ctx = parse_context_json(raw)
     assert ctx["summary"].startswith("这是")
     assert len(ctx["terms"]) == 2
@@ -60,10 +63,13 @@ def test_build_context_calls_llm_once_and_caches(tmp_path):
 
     def fake_llm(system_prompt, user_prompt):
         calls.append(user_prompt)
-        return json.dumps({
-            "summary": "摘要内容",
-            "terms": [{"source": "foo", "target": "福"}],
-        }, ensure_ascii=False)
+        return json.dumps(
+            {
+                "summary": "摘要内容",
+                "terms": [{"source": "foo", "target": "福"}],
+            },
+            ensure_ascii=False,
+        )
 
     cache = ContextCache(str(tmp_path / "ctx.json"))
     doc = "Some long document text. " * 10
@@ -79,8 +85,9 @@ def test_build_context_calls_llm_once_and_caches(tmp_path):
 
 def test_build_context_no_llm_and_no_cache_raises(tmp_path):
     with pytest.raises(ContextBuildError):
-        build_context("some text", "zh-CN", llm_fn=None,
-                      cache=ContextCache(str(tmp_path / "ctx.json")))
+        build_context(
+            "some text", "zh-CN", llm_fn=None, cache=ContextCache(str(tmp_path / "ctx.json"))
+        )
 
 
 def test_build_context_max_chars_truncates(tmp_path):

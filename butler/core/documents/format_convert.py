@@ -25,8 +25,15 @@ def handle_request(action, **kwargs):
 
     # 1. Extract params from entities or direct kwargs
     input_val = entities.get("input") or kwargs.get("input")
-    from_fmt = entities.get("from") or kwargs.get("from") or entities.get("from_fmt") or kwargs.get("from_fmt")
-    to_fmt = entities.get("to") or kwargs.get("to") or entities.get("to_fmt") or kwargs.get("to_fmt")
+    from_fmt = (
+        entities.get("from")
+        or kwargs.get("from")
+        or entities.get("from_fmt")
+        or kwargs.get("from_fmt")
+    )
+    to_fmt = (
+        entities.get("to") or kwargs.get("to") or entities.get("to_fmt") or kwargs.get("to_fmt")
+    )
     save_to = entities.get("save_to") or kwargs.get("save_to")
     options = entities.get("options") or kwargs.get("options") or {}
 
@@ -52,16 +59,25 @@ def handle_request(action, **kwargs):
     opts = {
         "theme": options.get("theme", "apple-light"),
         "with_water": options.get("with_water", False),
-        "config": options.get("config", {})
+        "config": options.get("config", {}),
     }
 
     # 2. Check if a Go Runner is connected (Distributed Priority)
     runners = runner_server.list_runners()
     if runners:
-        runner_id = runners[0] # Pick the first available runner
+        runner_id = runners[0]  # Pick the first available runner
         supported_go_paths = [
-            "MD->HTML", "JSON->CSV", "YAML->CSV", "CSV->XLSX", "JSON->XLSX",
-            "MD->PDF", "HTML->PDF", "JSON->MD", "CSV->MD", "PNG->WEBP", "JPG->WEBP"
+            "MD->HTML",
+            "JSON->CSV",
+            "YAML->CSV",
+            "CSV->XLSX",
+            "JSON->XLSX",
+            "MD->PDF",
+            "HTML->PDF",
+            "JSON->MD",
+            "CSV->MD",
+            "PNG->WEBP",
+            "JPG->WEBP",
         ]
         test_key = f"{from_fmt}->{to_fmt}"
         if test_key in supported_go_paths:
@@ -73,11 +89,13 @@ def handle_request(action, **kwargs):
                 "from": from_fmt,
                 "to": to_fmt,
                 "save_to": save_to or "",
-                "options": opts
+                "options": opts,
             }
 
             # Use send_command_sync to wait blockingly for the result
-            res = runner_server.send_command_sync(runner_id, "format_convert", json.dumps(task_payload))
+            res = runner_server.send_command_sync(
+                runner_id, "format_convert", json.dumps(task_payload)
+            )
             if res.get("status") == "ok":
                 ret_data = res.get("data")
                 if save_to:
@@ -86,7 +104,9 @@ def handle_request(action, **kwargs):
                     return ret_data
             else:
                 err_msg = res.get("error", "Unknown WebSocket conversion error")
-                logger.warning(f"Go Runner conversion failed: {err_msg}. Falling back to local python execution.")
+                logger.warning(
+                    f"Go Runner conversion failed: {err_msg}. Falling back to local python execution."
+                )
 
     # 3. Local Fallback Execution (Pure Python / Zero-Dependency Design)
     logger.info("Executing format conversion locally (Python Fallback)")
@@ -99,30 +119,33 @@ def handle_request(action, **kwargs):
         # Check if the input is a file path on disk
         if isinstance(input_val, str) and os.path.exists(input_val):
             src_is_file = True
-            with open(input_val, 'rb') as f:
+            with open(input_val, "rb") as f:
                 src_bytes = f.read()
             try:
-                src_content = src_bytes.decode('utf-8')
+                src_content = src_bytes.decode("utf-8")
             except UnicodeDecodeError:
-                src_content = "" # Binary file
-        elif isinstance(input_val, str) and (input_val.startswith("http://") or input_val.startswith("https://")):
+                src_content = ""  # Binary file
+        elif isinstance(input_val, str) and (
+            input_val.startswith("http://") or input_val.startswith("https://")
+        ):
             import requests
+
             resp = requests.get(input_val, timeout=10)
             resp.raise_for_status()
             src_bytes = resp.content
             try:
-                src_content = src_bytes.decode('utf-8')
+                src_content = src_bytes.decode("utf-8")
             except UnicodeDecodeError:
                 src_content = ""
         else:
             # Direct text input
             if isinstance(input_val, str):
                 src_content = input_val
-                src_bytes = input_val.encode('utf-8')
+                src_bytes = input_val.encode("utf-8")
             elif isinstance(input_val, bytes):
                 src_bytes = input_val
                 try:
-                    src_content = input_val.decode('utf-8')
+                    src_content = input_val.decode("utf-8")
                 except UnicodeDecodeError:
                     src_content = ""
 
@@ -132,19 +155,35 @@ def handle_request(action, **kwargs):
             if from_fmt == "HTML":
                 src_content = html_to_markdown(src_content)
             elif from_fmt == "DOCX":
-                source_input = input_val if (src_is_file and isinstance(input_val, str)) else src_bytes
+                source_input = (
+                    input_val if (src_is_file and isinstance(input_val, str)) else src_bytes
+                )
                 src_content = docx_to_markdown(source_input)
             elif from_fmt == "PDF":
-                source_input = input_val if (src_is_file and isinstance(input_val, str)) else src_bytes
+                source_input = (
+                    input_val if (src_is_file and isinstance(input_val, str)) else src_bytes
+                )
                 src_content = pdf_to_markdown(source_input)
-            elif from_fmt in ["JSON", "YAML"] and to_fmt == "CSV" or from_fmt in ["JSON", "CSV"] and to_fmt == "MD":
+            elif (
+                from_fmt in ["JSON", "YAML"]
+                and to_fmt == "CSV"
+                or from_fmt in ["JSON", "CSV"]
+                and to_fmt == "MD"
+            ):
                 # Supported directly below
                 pass
             else:
-                logger.info(f"Format {from_fmt} converted to intermediate Markdown before exporting.")
+                logger.info(
+                    f"Format {from_fmt} converted to intermediate Markdown before exporting."
+                )
 
             # Route to MD if target requires standard export, otherwise maintain for specialized handlers
-            if from_fmt in ["PNG", "JPG"] and to_fmt in ["WEBP", "BASE64"] or from_fmt in ["JSON", "YAML", "CSV"] and to_fmt in ["CSV", "MD", "XLSX"]:
+            if (
+                from_fmt in ["PNG", "JPG"]
+                and to_fmt in ["WEBP", "BASE64"]
+                or from_fmt in ["JSON", "YAML", "CSV"]
+                and to_fmt in ["CSV", "MD", "XLSX"]
+            ):
                 pass
             else:
                 from_fmt = "MD"
@@ -159,11 +198,12 @@ def handle_request(action, **kwargs):
                 return f"Success: Saved to {save_to}"
             else:
                 import tempfile
+
                 with tempfile.NamedTemporaryFile(suffix=".docx", delete=False) as tmp:
                     tmp_path = tmp.name
                 try:
                     markdown_to_docx(src_content, tmp_path, opts)
-                    with open(tmp_path, 'rb') as f:
+                    with open(tmp_path, "rb") as f:
                         result = f.read()
                 finally:
                     if os.path.exists(tmp_path):
@@ -175,11 +215,12 @@ def handle_request(action, **kwargs):
                 return f"Success: Saved to {save_to}"
             else:
                 import tempfile
+
                 with tempfile.NamedTemporaryFile(suffix=".epub", delete=False) as tmp:
                     tmp_path = tmp.name
                 try:
                     markdown_to_epub(src_content, tmp_path, opts)
-                    with open(tmp_path, 'rb') as f:
+                    with open(tmp_path, "rb") as f:
                         result = f.read()
                 finally:
                     if os.path.exists(tmp_path):
@@ -191,11 +232,12 @@ def handle_request(action, **kwargs):
                 return f"Success: Saved to {save_to}"
             else:
                 import tempfile
+
                 with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
                     tmp_path = tmp.name
                 try:
                     markdown_to_image(src_content, tmp_path, opts)
-                    with open(tmp_path, 'rb') as f:
+                    with open(tmp_path, "rb") as f:
                         result = f.read()
                 finally:
                     if os.path.exists(tmp_path):
@@ -215,11 +257,11 @@ def handle_request(action, **kwargs):
         elif to_fmt == "PDF":
             result = _local_fallback_pdf(src_content, from_fmt, opts)
             if not isinstance(result, bytes) and save_to:
-                with open(save_to, 'w', encoding='utf-8') as f:
+                with open(save_to, "w", encoding="utf-8") as f:
                     f.write(result)
                 return f"Success: Saved to {save_to}"
             elif isinstance(result, bytes) and save_to:
-                with open(save_to, 'wb') as f:
+                with open(save_to, "wb") as f:
                     f.write(result)
                 return f"Success: Saved to {save_to}"
         else:
@@ -231,15 +273,15 @@ def handle_request(action, **kwargs):
             if parent_dir and not os.path.exists(parent_dir):
                 os.makedirs(parent_dir, exist_ok=True)
             if isinstance(result, bytes):
-                with open(save_to, 'wb') as f:
+                with open(save_to, "wb") as f:
                     f.write(result)
             else:
-                with open(save_to, 'w', encoding='utf-8') as f:
+                with open(save_to, "w", encoding="utf-8") as f:
                     f.write(result)
             return f"Success: Saved to {save_to}"
         else:
             if isinstance(result, bytes):
-                return base64.b64encode(result).decode('utf-8')
+                return base64.b64encode(result).decode("utf-8")
             return result
 
     except Exception as e:
@@ -250,10 +292,11 @@ def handle_request(action, **kwargs):
 def local_md_to_html(md_text, opts):
     """Simple pure Python Markdown to HTML parser for zero-dependency local fallback."""
     import re
+
     theme = opts.get("theme", "apple-light")
     with_water = opts.get("with_water", False)
 
-    lines = md_text.split('\n')
+    lines = md_text.split("\n")
     html_lines = []
     in_list = False
     in_code_block = False
@@ -277,7 +320,7 @@ def local_md_to_html(md_text, opts):
             continue
 
         # Headings
-        heading_match = re.match(r'^(#{1,6})\s+(.*)$', stripped)
+        heading_match = re.match(r"^(#{1,6})\s+(.*)$", stripped)
         if heading_match:
             if in_list:
                 html_lines.append("</ul>")
@@ -288,7 +331,7 @@ def local_md_to_html(md_text, opts):
             continue
 
         # Lists
-        list_match = re.match(r'^[\-\*]\s+(.*)$', stripped)
+        list_match = re.match(r"^[\-\*]\s+(.*)$", stripped)
         if list_match:
             if not in_list:
                 html_lines.append("<ul>")
@@ -306,7 +349,7 @@ def local_md_to_html(md_text, opts):
                 in_list = False
             cells = [c.strip() for c in stripped.split("|")[1:-1]]
             if len(cells) > 0:
-                if all(re.match(r'^:?-+:?$', c) for c in cells):
+                if all(re.match(r"^:?-+:?$", c) for c in cells):
                     continue
                 row_str = "".join(f"<td>{c}</td>" for c in cells)
                 html_lines.append(f"<tr>{row_str}</tr>")
@@ -318,10 +361,10 @@ def local_md_to_html(md_text, opts):
                 html_lines.append("</ul>")
                 in_list = False
             line_html = stripped
-            line_html = re.sub(r'\*\*(.*?)\*\*', r'<strong>\1</strong>', line_html)
-            line_html = re.sub(r'\*(.*?)\*', r'<em>\1</em>', line_html)
-            line_html = re.sub(r'`(.*?)`', r'<code>\1</code>', line_html)
-            line_html = re.sub(r'\[(.*?)\]\((.*?)\)', r'<a href="\2">\1</a>', line_html)
+            line_html = re.sub(r"\*\*(.*?)\*\*", r"<strong>\1</strong>", line_html)
+            line_html = re.sub(r"\*(.*?)\*", r"<em>\1</em>", line_html)
+            line_html = re.sub(r"`(.*?)`", r"<code>\1</code>", line_html)
+            line_html = re.sub(r"\[(.*?)\]\((.*?)\)", r'<a href="\2">\1</a>', line_html)
             html_lines.append(f"<p>{line_html}</p>")
         else:
             if in_list:
@@ -374,6 +417,7 @@ def local_data_to_csv(data_text, from_fmt, opts):
         raw_data = json.loads(data_text)
     elif from_fmt == "YAML":
         import yaml
+
         raw_data = yaml.safe_load(data_text)
     else:
         raise ValueError(f"Unsupported format for local conversion: {from_fmt}")
@@ -457,24 +501,24 @@ def _local_fallback_pdf(src_content, from_fmt, opts):
 
         # Build clean custom styles
         title_style = ParagraphStyle(
-            'ApplePDFTitle',
-            parent=styles['Heading1'],
+            "ApplePDFTitle",
+            parent=styles["Heading1"],
             fontSize=22,
             leading=26,
-            textColor='#1D1D1F',
-            spaceAfter=15
+            textColor="#1D1D1F",
+            spaceAfter=15,
         )
         body_style = ParagraphStyle(
-            'ApplePDFBody',
-            parent=styles['Normal'],
+            "ApplePDFBody",
+            parent=styles["Normal"],
             fontSize=11,
             leading=15,
-            textColor='#333333',
-            spaceAfter=8
+            textColor="#333333",
+            spaceAfter=8,
         )
 
         story = []
-        for line in src_content.split('\n'):
+        for line in src_content.split("\n"):
             line = line.strip()
             if not line:
                 continue
@@ -482,7 +526,7 @@ def _local_fallback_pdf(src_content, from_fmt, opts):
                 story.append(Paragraph(line[2:], title_style))
                 story.append(Spacer(1, 10))
             elif line.startswith("## "):
-                story.append(Paragraph(line[3:], styles['Heading2']))
+                story.append(Paragraph(line[3:], styles["Heading2"]))
                 story.append(Spacer(1, 8))
             else:
                 story.append(Paragraph(line, body_style))
@@ -492,8 +536,12 @@ def _local_fallback_pdf(src_content, from_fmt, opts):
         return pdf_buffer.getvalue()
 
     except Exception as e:
-        logger.warning(f"ReportLab PDF generation fallback skipped or failed: {e}. Raising standard exception.")
-        raise ValueError("Local fallback for PDF is not supported. Please connect a Go Runner.") from e
+        logger.warning(
+            f"ReportLab PDF generation fallback skipped or failed: {e}. Raising standard exception."
+        )
+        raise ValueError(
+            "Local fallback for PDF is not supported. Please connect a Go Runner."
+        ) from e
 
 
 def _local_fallback_md(src_content, from_fmt, opts):
@@ -559,21 +607,22 @@ def _local_fallback_image(src_content, from_fmt, to_fmt, opts):
     binary_data = b""
     if src_content.startswith("http://") or src_content.startswith("https://"):
         import requests
+
         resp = requests.get(src_content, timeout=10)
         resp.raise_for_status()
         binary_data = resp.content
     elif os.path.exists(src_content):
-        with open(src_content, 'rb') as f:
+        with open(src_content, "rb") as f:
             binary_data = f.read()
     else:
         # Assume it's a base64 encoded string or raw string
         try:
             binary_data = base64.b64decode(src_content)
         except Exception:
-            binary_data = src_content.encode('utf-8')
+            binary_data = src_content.encode("utf-8")
 
     if to_fmt == "BASE64":
-        encoded = base64.b64encode(binary_data).decode('utf-8')
+        encoded = base64.b64encode(binary_data).decode("utf-8")
         if opts.get("config", {}).get("WithDataUri", False):
             fmt = from_fmt.lower()
             if fmt == "jpeg":
@@ -584,13 +633,16 @@ def _local_fallback_image(src_content, from_fmt, to_fmt, opts):
     elif to_fmt == "WEBP":
         try:
             from PIL import Image
+
             img = Image.open(io.BytesIO(binary_data))
             out_buf = io.BytesIO()
             quality = opts.get("config", {}).get("quality", 80)
             img.save(out_buf, format="WEBP", quality=quality)
             return out_buf.getvalue()
         except ImportError:
-            raise ImportError("Pillow library is required for local WebP image conversion. Please install pillow or connect a Go Runner.") from None
+            raise ImportError(
+                "Pillow library is required for local WebP image conversion. Please install pillow or connect a Go Runner."
+            ) from None
         except Exception as e:
             raise ValueError(f"Image WebP conversion failed: {e}") from e
     else:

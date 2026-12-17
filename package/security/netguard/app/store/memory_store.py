@@ -1,7 +1,6 @@
 """内存状态存储 — 开发/测试用，重启丢失"""
 
 import time
-import uuid
 from collections import defaultdict
 from datetime import datetime, timezone
 
@@ -69,10 +68,7 @@ class MemoryStore(StateStore):
         return list(result)
 
     async def is_blacklisted(self, ip: str) -> bool:
-        for s in self._blacklist.values():
-            if ip in s:
-                return True
-        return False
+        return any(ip in s for s in self._blacklist.values())
 
     # ── 任务队列 ──
 

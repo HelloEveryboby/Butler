@@ -1,8 +1,8 @@
 # butler/intent_dispatcher.py
 
+import concurrent.futures
 import logging
 import time
-import concurrent.futures
 from collections import defaultdict, deque
 from functools import wraps
 
@@ -11,11 +11,11 @@ from . import algorithms
 logger = logging.getLogger(__name__)
 
 # ── 弹性层常量 ──────────────────────────────────────────────
-_DEFAULT_TIMEOUT = 5            # 单次意图执行超时（秒）
-_CB_FAILURE_THRESHOLD = 5       # 连续失败多少次后触发熔断
-_CB_RECOVERY_SECONDS = 30       # 熔断后多少秒尝试半开恢复
-_RATE_LIMIT_WINDOW = 60         # 速率限制窗口（秒）
-_RATE_LIMIT_MAX_CALLS = 60     # 每窗口最大调用次数
+_DEFAULT_TIMEOUT = 5  # 单次意图执行超时（秒）
+_CB_FAILURE_THRESHOLD = 5  # 连续失败多少次后触发熔断
+_CB_RECOVERY_SECONDS = 30  # 熔断后多少秒尝试半开恢复
+_RATE_LIMIT_WINDOW = 60  # 速率限制窗口（秒）
+_RATE_LIMIT_MAX_CALLS = 60  # 每窗口最大调用次数
 
 
 class IntentRegistry:
@@ -29,7 +29,9 @@ class IntentRegistry:
         self._circuit_breakers: dict[str, bool] = {}
         self._failure_counts: dict[str, int] = defaultdict(int)
         self._breaker_opened_at: dict[str, float] = {}
-        self._metrics: dict[str, dict] = defaultdict(lambda: {"success": 0, "failure": 0, "timeout": 0, "total_ms": 0})
+        self._metrics: dict[str, dict] = defaultdict(
+            lambda: {"success": 0, "failure": 0, "timeout": 0, "total_ms": 0}
+        )
         self._rate_limit_window: dict[str, deque] = defaultdict(deque)
 
     def register(self, intent_name: str, requires_entities: bool = True, source: str = "local"):
@@ -41,8 +43,11 @@ class IntentRegistry:
             requires_entities: 是否需要实体参数。
             source: "local" 或 "llm"。"llm" 表示由 LLM 返回 intent 名后分发。
         """
+
         def decorator(func):
-            logger.info(f"Registering intent '{intent_name}' (source={source}) to function {func.__name__}")
+            logger.info(
+                f"Registering intent '{intent_name}' (source={source}) to function {func.__name__}"
+            )
             entry = {
                 "function": func,
                 "docstring": func.__doc__,
@@ -58,7 +63,9 @@ class IntentRegistry:
             @wraps(func)
             def wrapper(*args, **kwargs):
                 return func(*args, **kwargs)
+
             return wrapper
+
         return decorator
 
     def dispatch(self, intent_name: str, **kwargs):
@@ -101,7 +108,9 @@ class IntentRegistry:
         while window and now - window[0] > _RATE_LIMIT_WINDOW:
             window.popleft()
         if len(window) >= _RATE_LIMIT_MAX_CALLS:
-            logger.warning(f"Intent '{intent_name}' 触发速率限制（{_RATE_LIMIT_MAX_CALLS}/{_RATE_LIMIT_WINDOW}s）")
+            logger.warning(
+                f"Intent '{intent_name}' 触发速率限制（{_RATE_LIMIT_MAX_CALLS}/{_RATE_LIMIT_WINDOW}s）"
+            )
             return True, {"error": "请求过于频繁，请稍后再试"}
         window.append(now)
 

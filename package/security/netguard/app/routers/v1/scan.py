@@ -35,7 +35,7 @@ async def run_port_scan(
     try:
         return await service.port_scan(req.target, req.port_range, current_user.id)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 @router.post("/vuln-probe", response_model=VulnProbeResponse)
@@ -48,7 +48,7 @@ async def run_vuln_probe(
     try:
         return await service.vulnerability_probe(req.target, current_user.id)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 @router.get("/history", response_model=ScanHistoryResponse)

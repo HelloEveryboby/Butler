@@ -30,14 +30,15 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
 # provider -> (default_endpoint, default_model, key_env_var)
 # key_env_var 为 None 表示本地/无需鉴权（如 Ollama）。
-_PROVIDER_TABLE: dict[str, tuple[str, str, Optional[str]]] = {
+_PROVIDER_TABLE: dict[str, tuple[str, str, str | None]] = {
     "deepseek": (
         "https://api.deepseek.com/v1",
         "deepseek-chat",
@@ -99,7 +100,7 @@ class LLMConfig:
 
 
 def resolve_llm_config(
-    config_get: Optional[Callable[[str, Any], Any]] = None,
+    config_get: Callable[[str, Any], Any] | None = None,
 ) -> LLMConfig:
     """解析当前生效的 LLM 提供商配置。
 
@@ -115,9 +116,7 @@ def resolve_llm_config(
     """
     provider = (os.getenv("AI_PROVIDER") or "deepseek").strip().lower()
 
-    endpoint, default_model, key_env = _PROVIDER_TABLE.get(
-        provider, _PROVIDER_TABLE["deepseek"]
-    )
+    endpoint, default_model, key_env = _PROVIDER_TABLE.get(provider, _PROVIDER_TABLE["deepseek"])
 
     # API_BASE_URL 可覆盖任意提供商的默认地址，也是 custom/本地服务的入口。
     endpoint = (os.getenv("API_BASE_URL") or "").strip() or endpoint
@@ -136,9 +135,7 @@ def resolve_llm_config(
             if not api_key:
                 api_key = str(config_get("api.deepseek.key", "") or "").strip()
             if not (os.getenv("API_BASE_URL") or "").strip():
-                legacy_endpoint = str(
-                    config_get("api.deepseek.endpoint", "") or ""
-                ).strip()
+                legacy_endpoint = str(config_get("api.deepseek.endpoint", "") or "").strip()
                 if legacy_endpoint:
                     endpoint = legacy_endpoint
         except Exception as exc:  # pragma: no cover - defensive
@@ -158,12 +155,12 @@ def resolve_llm_config(
 def chat_completions(
     cfg: LLMConfig,
     messages: list[dict],
-    tools: Optional[list[dict]] = None,
+    tools: list[dict] | None = None,
     *,
     max_tokens: int = 4096,
     temperature: float = 0.7,
     timeout: int = 60,
-    extra_payload: Optional[dict] = None,
+    extra_payload: dict | None = None,
 ) -> tuple[str, list[dict], str, int]:
     """调用 OpenAI 兼容的 ``/chat/completions`` 端点。
 
@@ -189,9 +186,7 @@ def chat_completions(
     if cfg.api_key:
         headers["Authorization"] = f"Bearer {cfg.api_key}"
 
-    resp = requests.post(
-        cfg.chat_completions_url, json=payload, headers=headers, timeout=timeout
-    )
+    resp = requests.post(cfg.chat_completions_url, json=payload, headers=headers, timeout=timeout)
     resp.raise_for_status()
     data = resp.json()
 

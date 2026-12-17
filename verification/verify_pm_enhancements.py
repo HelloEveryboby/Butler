@@ -1,6 +1,8 @@
 import os
 import time
+
 from playwright.sync_api import sync_playwright
+
 
 def run_verification():
     screenshot_dir = "assets/ui_screenshots"
@@ -12,7 +14,7 @@ def run_verification():
 
         # Launch Chromium
         browser = p.chromium.launch(headless=True)
-        context = browser.new_context(viewport={'width': 1280, 'height': 800})
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
         page = context.new_page()
 
         print(f"Opening local Butler index.html at: {file_path}")
@@ -120,6 +122,7 @@ def run_verification():
         print("Captured pm_dag_running_glow.png")
 
         browser.close()
+
 
 if __name__ == "__main__":
     run_verification()

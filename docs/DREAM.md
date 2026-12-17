@@ -82,10 +82,12 @@ from butler.core.dream.butler_adapter import build_orchestrator, SkillAttemptAda
 
 # discovery agent 插件口：生成候选 + 执行 + 评分 + 观察信号
 adapter = SkillAttemptAdapter(
-    generate=gen, execute=run, score_of=score,
+    generate=gen,
+    execute=run,
+    score_of=score,
     evaluation_of=lambda r: {"fail_class": r.get("fail_class", "ok")},
 )
-orch = build_orchestrator(adapter.attempt)   # 自动加载 forest.json + policy.json
+orch = build_orchestrator(adapter.attempt)  # 自动加载 forest.json + policy.json
 
 summary = orch.run(rounds=5, root_workspace={"task": "..."})
 ```

@@ -290,6 +290,7 @@ class ButlerAgentBridge:
                 if total_tokens > 0 and hasattr(butler, "nlu_service"):
                     try:
                         from package.core_utils.quota_manager import quota_manager
+
                         quota_manager.update_usage(total_tokens)
                     except Exception:
                         pass
@@ -317,6 +318,7 @@ class ButlerAgentBridge:
         """从配置读取用户设置的 temperature，默认 0.7。"""
         try:
             from butler.core.config_manager import config_manager
+
             return float(config_manager.get("api.temperature", 0.7) or 0.7)
         except Exception:
             return 0.7
@@ -354,6 +356,7 @@ class ButlerAgentBridge:
         """从配置读取用户设置的 max_tokens，默认 4096。"""
         try:
             from butler.core.config_manager import config_manager
+
             return int(config_manager.get("api.max_tokens", 4096) or 4096)
         except Exception:
             return 4096
@@ -424,10 +427,13 @@ class ButlerAgentBridge:
                         event.set()
 
                 event_bus.subscribe("permission_response", on_confirm_response)
-                event_bus.publish("permission_request", {
-                    "tool_name": tool_name,
-                    "arguments": arguments,
-                })
+                event_bus.publish(
+                    "permission_request",
+                    {
+                        "tool_name": tool_name,
+                        "arguments": arguments,
+                    },
+                )
 
                 # 等待用户响应（30 秒超时）
                 event.wait(timeout=30)
@@ -592,6 +598,7 @@ class ButlerAgentBridge:
         # 用户习惯
         try:
             from butler.core.habit_manager import habit_manager
+
             habit_summary = habit_manager.get_profile_summary()
             if habit_summary:
                 parts.append(f"User preferences:\n{habit_summary}")
@@ -674,9 +681,7 @@ class ButlerAgentBridge:
                 lm = self.butler.long_memory
                 # 使用 logs.add_daily_log 记录对话（不污染 fact_db）
                 if hasattr(lm, "logs"):
-                    lm.logs.add_daily_log(
-                        f"User: {user_input}\nAssistant: {response}"
-                    )
+                    lm.logs.add_daily_log(f"User: {user_input}\nAssistant: {response}")
                 # 如果有专用的对话历史接口，使用它
                 if hasattr(lm, "save_conversation"):
                     lm.save_conversation(user_input, response)

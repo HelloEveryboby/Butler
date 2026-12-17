@@ -1,15 +1,17 @@
-import socket
-import threading
 import json
 import logging
+import socket
+import threading
 
 logger = logging.getLogger("DisplayProtocol")
+
 
 class SocketDisplayServer:
     """
     轻量级显示协议服务器 (P3)
     允许 ESP32 等独立硬件通过 Wi-Fi 获取渲染指令。
     """
+
     def __init__(self, host="0.0.0.0", port=9000):
         self.host = host
         self.port = port
@@ -34,7 +36,7 @@ class SocketDisplayServer:
                 client, addr = server_sock.accept()
                 self.clients.append(client)
                 logger.info(f"Display client connected: {addr}")
-            except socket.timeout:
+            except TimeoutError:
                 continue
             except Exception as e:
                 logger.error(f"Display server error: {e}")
@@ -45,8 +47,9 @@ class SocketDisplayServer:
         msg = json.dumps(data) + "\n"
         for client in self.clients[:]:
             try:
-                client.sendall(msg.encode('utf-8'))
-            except:
+                client.sendall(msg.encode("utf-8"))
+            except Exception:
                 self.clients.remove(client)
+
 
 display_server = SocketDisplayServer()

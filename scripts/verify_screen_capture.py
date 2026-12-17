@@ -1,6 +1,8 @@
 import asyncio
 import os
+
 from playwright.async_api import async_playwright
+
 
 async def run_verification():
     screenshot_dir = "verification/screenshots"
@@ -22,7 +24,9 @@ async def run_verification():
         print("[+] Screen capture panel verified.")
 
         # 2. Trigger Area Selection Mode and simulate mouse drag
-        await page.evaluate("if (window.ScreenCapture) window.ScreenCapture.startAreaSelection('screenshot');")
+        await page.evaluate(
+            "if (window.ScreenCapture) window.ScreenCapture.startAreaSelection('screenshot');"
+        )
         await page.wait_for_timeout(300)
 
         # Simulate drag selection
@@ -37,7 +41,9 @@ async def run_verification():
 
         # 3. Trigger Recording UI Indicator & Region Border
         await page.evaluate("if (window.ScreenCapture) window.ScreenCapture.closeAll();")
-        await page.evaluate("if (window.ScreenCapture) { window.ScreenCapture.showRecordingAreaBorder({x:200, y:200, width:450, height:280}); window.ScreenCapture.startRecordingUI('区域录制 (450×280)'); }")
+        await page.evaluate(
+            "if (window.ScreenCapture) { window.ScreenCapture.showRecordingAreaBorder({x:200, y:200, width:450, height:280}); window.ScreenCapture.startRecordingUI('区域录制 (450×280)'); }"
+        )
         await page.wait_for_timeout(500)
         await page.screenshot(path=f"{screenshot_dir}/screen_capture_recording_indicator.png")
         print("[+] Screen capture recording indicator & active region border verified.")
@@ -45,6 +51,7 @@ async def run_verification():
         await page.screenshot(path=f"{screenshot_dir}/verification.png")
         await browser.close()
         print(f"[+] All visual verifications complete. Screenshots saved in {screenshot_dir}/")
+
 
 if __name__ == "__main__":
     asyncio.run(run_verification())

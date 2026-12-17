@@ -178,7 +178,11 @@ def test_dict_executor_result_is_understood(tmp_path):
     store = make_store(tmp_path)
     runner = SchedulerRunner(
         store,
-        executor=lambda task, run: {"status": STATUS_DONE, "output": "3 个问题", "session_id": "s1"},
+        executor=lambda task, run: {
+            "status": STATUS_DONE,
+            "output": "3 个问题",
+            "session_id": "s1",
+        },
     )
     task = store.create(name="t", prompt="p", schedule={"kind": "every_minutes", "minutes": 5})
     task.next_run = time.time() - 1
@@ -192,7 +196,9 @@ def test_dict_executor_result_is_understood(tmp_path):
 def test_manual_run_is_a_real_run(tmp_path):
     store = make_store(tmp_path)
     calls = []
-    runner = SchedulerRunner(store, executor=lambda task, run: calls.append(run.id) or ExecResult(output="ok"))
+    runner = SchedulerRunner(
+        store, executor=lambda task, run: calls.append(run.id) or ExecResult(output="ok")
+    )
     task = store.create(name="t", prompt="p", schedule=days_plan())
 
     run = runner.run_now(task.id)
@@ -292,7 +298,10 @@ def test_runner_emits_notification_only_when_policy_allows(tmp_path):
         on_notify=seen.append,
     )
     task = store.create(
-        name="t", prompt="p", schedule={"kind": "every_minutes", "minutes": 5}, notify_policy="important"
+        name="t",
+        prompt="p",
+        schedule={"kind": "every_minutes", "minutes": 5},
+        notify_policy="important",
     )
     task.next_run = time.time() - 1
     store.save(task)

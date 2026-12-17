@@ -6,6 +6,7 @@ logger = logging.getLogger("ImageExporter")
 
 try:
     from PIL import Image, ImageDraw, ImageFont
+
     PIL_AVAILABLE = True
 except ImportError:
     PIL_AVAILABLE = False
@@ -20,7 +21,9 @@ def markdown_to_image(md_text, output_path, opts=None):
     if not PIL_AVAILABLE:
         logger.warning("Pillow library is not installed. Drawing basic mock visual representation.")
         # Return a simple mock file or throw an error
-        raise ImportError("Pillow library is required for MD -> Image fallback. Please install pillow.")
+        raise ImportError(
+            "Pillow library is required for MD -> Image fallback. Please install pillow."
+        )
 
     opts = opts or {}
     theme = opts.get("theme", "apple-light")
@@ -34,15 +37,15 @@ def markdown_to_image(md_text, output_path, opts=None):
         bg_color = (0x1C, 0x1C, 0x1E)
         text_color = (0xEE, 0xEE, 0xEE)
         h1_color = (0xFF, 0xFF, 0xFF)
-        h2_color = (0x0A, 0x84, 0xFF) # Vibrant Apple blue for dark theme headers
-        quote_bar_color = (0x30, 0xD1, 0x58) # Apple green
+        h2_color = (0x0A, 0x84, 0xFF)  # Vibrant Apple blue for dark theme headers
+        quote_bar_color = (0x30, 0xD1, 0x58)  # Apple green
         quote_bg_color = (0x2C, 0x2C, 0x2E)
     else:
         bg_color = (0xFF, 0xFF, 0xFF)
         text_color = (0x1D, 0x1D, 0x1F)
         h1_color = (0x1D, 0x1D, 0x1F)
-        h2_color = (0x00, 0x7A, 0xFF) # Signature Apple blue header accent
-        quote_bar_color = (0x00, 0x7A, 0xFF) # Signature Apple blue quote bar
+        h2_color = (0x00, 0x7A, 0xFF)  # Signature Apple blue header accent
+        quote_bar_color = (0x00, 0x7A, 0xFF)  # Signature Apple blue quote bar
         quote_bg_color = (0xF4, 0xF4, 0xF4)
 
     # 1. Font detection and sizing
@@ -78,7 +81,7 @@ def markdown_to_image(md_text, output_path, opts=None):
     # 2. Text layout & wrap calculation
     draw_width = width - 2 * padding
     paragraphs = []
-    lines = md_text.split('\n')
+    lines = md_text.split("\n")
 
     # Parse and wrap blocks
     i = 0
@@ -92,7 +95,7 @@ def markdown_to_image(md_text, output_path, opts=None):
             continue
 
         # Headings
-        heading_match = re.match(r'^(#{1,6})\s+(.*)$', stripped)
+        heading_match = re.match(r"^(#{1,6})\s+(.*)$", stripped)
         if heading_match:
             level = len(heading_match.group(1))
             title_text = heading_match.group(2)
@@ -100,13 +103,15 @@ def markdown_to_image(md_text, output_path, opts=None):
             color_to_use = h1_color if level == 1 else h2_color
 
             wrapped_lines = _wrap_text(title_text, font_to_use, draw_width)
-            paragraphs.append({
-                "type": "heading",
-                "level": level,
-                "lines": wrapped_lines,
-                "font": font_to_use,
-                "color": color_to_use
-            })
+            paragraphs.append(
+                {
+                    "type": "heading",
+                    "level": level,
+                    "lines": wrapped_lines,
+                    "font": font_to_use,
+                    "color": color_to_use,
+                }
+            )
             i += 1
             continue
 
@@ -114,42 +119,38 @@ def markdown_to_image(md_text, output_path, opts=None):
         if stripped.startswith(">"):
             quote_text = []
             while i < len(lines) and lines[i].strip().startswith(">"):
-                quote_text.append(re.sub(r'^>\s*', '', lines[i].strip()))
+                quote_text.append(re.sub(r"^>\s*", "", lines[i].strip()))
                 i += 1
             full_quote = " ".join(quote_text)
-            wrapped_lines = _wrap_text(full_quote, f_quote, draw_width - 30) # indentation
-            paragraphs.append({
-                "type": "blockquote",
-                "lines": wrapped_lines,
-                "font": f_quote,
-                "color": text_color
-            })
+            wrapped_lines = _wrap_text(full_quote, f_quote, draw_width - 30)  # indentation
+            paragraphs.append(
+                {"type": "blockquote", "lines": wrapped_lines, "font": f_quote, "color": text_color}
+            )
             continue
 
         # List items
-        list_match = re.match(r'^([\-\*\+])\s+(.*)$', stripped)
+        list_match = re.match(r"^([\-\*\+])\s+(.*)$", stripped)
         if list_match:
             content = list_match.group(2)
             # Indent content slightly
             wrapped_lines = _wrap_text(content, f_body, draw_width - 25)
-            paragraphs.append({
-                "type": "list",
-                "bullet": "•",
-                "lines": wrapped_lines,
-                "font": f_body,
-                "color": text_color
-            })
+            paragraphs.append(
+                {
+                    "type": "list",
+                    "bullet": "•",
+                    "lines": wrapped_lines,
+                    "font": f_body,
+                    "color": text_color,
+                }
+            )
             i += 1
             continue
 
         # Normal Paragraph
         wrapped_lines = _wrap_text(stripped, f_body, draw_width)
-        paragraphs.append({
-            "type": "paragraph",
-            "lines": wrapped_lines,
-            "font": f_body,
-            "color": text_color
-        })
+        paragraphs.append(
+            {"type": "paragraph", "lines": wrapped_lines, "font": f_body, "color": text_color}
+        )
         i += 1
 
     # 3. Compute dynamic height
@@ -198,13 +199,11 @@ def markdown_to_image(md_text, output_path, opts=None):
 
             # Draw Quote Background Box
             draw.rectangle(
-                [(padding, curr_y), (width - padding, curr_y + block_h)],
-                fill=quote_bg_color
+                [(padding, curr_y), (width - padding, curr_y + block_h)], fill=quote_bg_color
             )
             # Draw Thick Left Quote Border Line
             draw.rectangle(
-                [(padding, curr_y), (padding + 4, curr_y + block_h)],
-                fill=quote_bar_color
+                [(padding, curr_y), (padding + 4, curr_y + block_h)], fill=quote_bar_color
             )
 
             quote_y = curr_y + 6

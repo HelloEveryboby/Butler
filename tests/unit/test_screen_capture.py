@@ -1,9 +1,12 @@
 """
 Unit tests for Screen Capture & Recording Skill
 """
-import unittest
+
 import os
+import unittest
+
 from butler.core.media.screen_capture import main
+
 
 class TestScreenCapture(unittest.TestCase):
     def test_full_screenshot(self):
@@ -29,6 +32,7 @@ class TestScreenCapture(unittest.TestCase):
         stop_res = main.execute("stop_recording")
         self.assertEqual(stop_res["status"], "success")
         self.assertTrue(os.path.exists(stop_res["file_path"]))
+
 
 if __name__ == "__main__":
     unittest.main()

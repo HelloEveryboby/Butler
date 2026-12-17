@@ -202,9 +202,7 @@ class SchedulerRunner:
             return ExecResult()
         return ExecResult(output=str(raw))
 
-    def _notify(
-        self, task: ScheduledTask, run: RunRecord, *, changed: bool | None
-    ) -> None:
+    def _notify(self, task: ScheduledTask, run: RunRecord, *, changed: bool | None) -> None:
         payload = notify_mod.build_notification(task, run, changed=changed)
         if payload is None:
             return
@@ -222,9 +220,7 @@ class SchedulerRunner:
     def _count_missed(plan: Schedule, last_scheduled: float, now: float) -> int:
         """估算离线期间错过几次：已排定的那次算"本次补跑"，其余计为错过。"""
         try:
-            occurrences = plan.occurrences_between(
-                _dt(last_scheduled - 1.0), _dt(now), cap=500
-            )
+            occurrences = plan.occurrences_between(_dt(last_scheduled - 1.0), _dt(now), cap=500)
         except Exception:  # pragma: no cover - 计划异常时不要卡住调度
             return 0
         return max(0, len(occurrences) - 1)

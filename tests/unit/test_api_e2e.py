@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """REST API 端到端加密端点测试。"""
 
 import pytest
@@ -35,9 +34,7 @@ def test_e2e_info(client):
 
 
 def test_e2e_exec_roundtrip(client):
-    envelope = encrypt_payload(
-        {"query": "status", "limit": 1}, SECRET, context="rest"
-    )
+    envelope = encrypt_payload({"query": "status", "limit": 1}, SECRET, context="rest")
     resp = client.post("/api/e2e/exec/cmd/lookup", json=envelope, headers=_auth())
     assert resp.status_code == 200
     result = decrypt_payload(resp.json(), SECRET, context="rest")
@@ -45,8 +42,7 @@ def test_e2e_exec_roundtrip(client):
 
 
 def test_e2e_rejects_plaintext(client):
-    resp = client.post("/api/e2e/exec/cmd/lookup", json={"query": "x"},
-                       headers=_auth())
+    resp = client.post("/api/e2e/exec/cmd/lookup", json={"query": "x"}, headers=_auth())
     assert resp.status_code == 400
 
 

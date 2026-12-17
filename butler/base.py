@@ -2,6 +2,7 @@ from abc import ABCMeta, abstractmethod
 from dataclasses import dataclass, fields, replace
 from typing import Any
 
+
 class BaseTool(metaclass=ABCMeta):
     """工具的基类。"""
 
@@ -10,15 +11,16 @@ class BaseTool(metaclass=ABCMeta):
         """使用给定参数执行工具。"""
         ...
 
+
 class BaseAnthropicTool(BaseTool, metaclass=ABCMeta):
     @abstractmethod
-    def to_params(self) -> Any:
-        ...
+    def to_params(self) -> Any: ...
+
 
 class BaseDeepSeekTool(BaseTool, metaclass=ABCMeta):
     @abstractmethod
-    def to_params(self) -> Any:
-        ...
+    def to_params(self) -> Any: ...
+
 
 @dataclass(kw_only=True, frozen=True)
 class ToolResult:
@@ -33,9 +35,7 @@ class ToolResult:
         return any(getattr(self, field.name) for field in fields(self))
 
     def __add__(self, other: "ToolResult"):
-        def combine_fields(
-            field: str | None, other_field: str | None, concatenate: bool = True
-        ):
+        def combine_fields(field: str | None, other_field: str | None, concatenate: bool = True):
             if field and other_field:
                 if concatenate:
                     return field + other_field

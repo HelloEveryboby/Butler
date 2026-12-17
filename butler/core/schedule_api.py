@@ -131,7 +131,7 @@ def _task_view(task: Any) -> dict[str, Any]:
 
 
 def _run_view(run: Any, tz_name: str, *, output_limit: int = 2000) -> dict[str, Any]:
-    summary = run.summary(output_limit=output_limit)
+    summary: dict[str, Any] = dict(run.summary(output_limit=output_limit))
     summary["started_local"] = _fmt(run.started_at, tz_name)
     summary["finished_local"] = _fmt(run.finished_at, tz_name)
     return summary
@@ -249,8 +249,10 @@ def handle_schedule_feature(action: str, payload: dict[str, Any] | None = None) 
 
     if action in ("get", "runs"):
         task_id = str(payload.get("task_id") or "").strip()
-        task = store.get(task_id) if task_id else store.find_by_name(
-            str(payload.get("name") or "").strip()
+        task = (
+            store.get(task_id)
+            if task_id
+            else store.find_by_name(str(payload.get("name") or "").strip())
         )
         if task is None:
             return {"success": False, "error": "任务不存在", "code": "not_found"}

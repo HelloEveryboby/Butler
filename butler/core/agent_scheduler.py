@@ -18,9 +18,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-logger = logging.getLogger(__name__)
-
 from butler.core.constants import MEMORY_DB
+
+logger = logging.getLogger(__name__)
 
 _DEFAULT_DB = MEMORY_DB
 

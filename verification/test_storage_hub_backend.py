@@ -1,16 +1,24 @@
-import pytest
 import time
-import asyncio
-from unittest.mock import MagicMock, AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
 from butler.core.system.storage_hub.adapters.base_adapter import BaseDriveAdapter
 from butler.core.system.storage_hub.hub_manager import HubManager
+
 
 # A mock adapter class to test real integration flow
 class MockDriveAdapter(BaseDriveAdapter):
     def __init__(self, drive_id):
         super().__init__(drive_id)
         self.files = [
-            {"name": "test_file.iso", "id": "file_uuid_123", "size": 1024 * 1024 * 5, "is_dir": False, "path": "/test_file.iso"}
+            {
+                "name": "test_file.iso",
+                "id": "file_uuid_123",
+                "size": 1024 * 1024 * 5,
+                "is_dir": False,
+                "path": "/test_file.iso",
+            }
         ]
 
     def login_auth(self) -> bool:
@@ -29,8 +37,9 @@ class MockDriveAdapter(BaseDriveAdapter):
         return {
             "url": f"https://mockupload.com/{self.drive_id}{remote_path}",
             "method": "PUT",
-            "headers": {"Authorization": "Bearer mock_token"}
+            "headers": {"Authorization": "Bearer mock_token"},
         }
+
 
 @pytest.mark.asyncio
 async def test_hub_manager_real_transfer_success():
@@ -58,7 +67,7 @@ async def test_hub_manager_real_transfer_success():
             file_id="file_uuid_123",
             file_size=1024 * 1024 * 5,
             source_path="/",
-            dst_path="/"
+            dst_path="/",
         )
 
         assert response["status"] == "ok"
@@ -86,8 +95,9 @@ async def test_hub_manager_real_transfer_success():
             dst_url="https://mockupload.com/dst_mock/test_file.iso",
             method="PUT",
             src_headers={},
-            dst_headers={"Authorization": "Bearer mock_token"}
+            dst_headers={"Authorization": "Bearer mock_token"},
         )
+
 
 @pytest.mark.asyncio
 async def test_hub_manager_real_transfer_failure():
@@ -111,7 +121,7 @@ async def test_hub_manager_real_transfer_failure():
             file_id="file_uuid_123",
             file_size=1024 * 1024 * 5,
             source_path="/",
-            dst_path="/"
+            dst_path="/",
         )
 
         assert response["status"] == "ok"
@@ -136,6 +146,7 @@ async def test_hub_manager_real_transfer_failure():
 @pytest.mark.asyncio
 async def test_baidu_adapter_flow():
     from butler.core.secret_vault import secret_vault
+
     # Initialize SecretVault for testing
     secret_vault.initialize("test_master_password_123")
 
@@ -143,6 +154,7 @@ async def test_baidu_adapter_flow():
 
     # Mock bypy's ByPy class
     mock_bypy_instance = MagicMock()
+
     # Mock the stdout list output
     def mock_list(remotepath, fmt=""):
         print("D\tMovies\t0")
@@ -151,10 +163,15 @@ async def test_baidu_adapter_flow():
     mock_bypy_instance.list.side_effect = mock_list
 
     from unittest.mock import mock_open as unittest_mock_open
-    with patch("bypy.ByPy", return_value=mock_bypy_instance), \
-         patch("os.path.exists", return_value=True), \
-         patch("builtins.open", unittest_mock_open(read_data='{"access_token": "mock_baidu_access_token_abc123"}')):
 
+    with (
+        patch("bypy.ByPy", return_value=mock_bypy_instance),
+        patch("os.path.exists", return_value=True),
+        patch(
+            "builtins.open",
+            unittest_mock_open(read_data='{"access_token": "mock_baidu_access_token_abc123"}'),
+        ),
+    ):
         adapter = BaiduAdapter("baidu_test")
 
         # 1. Test login_auth

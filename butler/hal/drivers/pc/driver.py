@@ -1,9 +1,8 @@
-import time
-import os
 from butler.hal.base import BaseAudio, BaseDisplay
 from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger("PCAudio")
+
 
 class PCAudio(BaseAudio):
     def speak(self, text: str):
@@ -15,6 +14,7 @@ class PCAudio(BaseAudio):
     def play_wav(self, file_path: str):
         try:
             import pygame
+
             if not pygame.mixer.get_init():
                 pygame.mixer.init()
             pygame.mixer.music.load(file_path)
@@ -25,6 +25,7 @@ class PCAudio(BaseAudio):
     def set_volume(self, level: int):
         logger.info(f"PC Audio: Setting volume to {level}")
         # In a real implementation, we would call OS-specific commands here.
+
 
 class PCDisplay(BaseDisplay):
     def show_text(self, text: str, clear: bool = False):

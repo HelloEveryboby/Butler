@@ -1,10 +1,10 @@
 """流量抓包路由"""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
-from app.deps import get_current_user, get_task_queue, require_tier
+from app.deps import get_task_queue, require_tier
 from app.models.user import User
-from app.schemas.tasks import CaptureRequest, CaptureResponse, TaskSubmitResponse
+from app.schemas.tasks import CaptureRequest, TaskSubmitResponse
 from app.services.capture_service import CaptureService
 from app.tasks.queue import TaskQueue
 

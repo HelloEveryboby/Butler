@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """规划器 / 反思器 与 AgentRuntime 集成测试（Plan-Execute-Reflect）。"""
 
 from __future__ import annotations
@@ -10,10 +9,10 @@ from butler.core.agent_runtime.permission import PermissionSystem
 from butler.core.agent_runtime.planner import Planner, Reflector, needs_planning
 from butler.core.agent_runtime.tool_registry import ToolRegistry
 
-
 # ---------------------------------------------------------------------------
 # 构造辅助
 # ---------------------------------------------------------------------------
+
 
 def _tool_call(tid: str = "t1", name: str = "echo", args: str = "{}") -> dict:
     return {"id": tid, "type": "function", "function": {"name": name, "arguments": args}}
@@ -43,6 +42,7 @@ def _make_runtime(main_llm, planner=None, reflector=None):
 # needs_planning
 # ---------------------------------------------------------------------------
 
+
 def test_needs_planning_simple_greeting_is_false():
     assert needs_planning("你好") is False
     assert needs_planning("谢谢") is False
@@ -55,6 +55,7 @@ def test_needs_planning_complex_task_is_true():
 # ---------------------------------------------------------------------------
 # 规划 + 反思闭环
 # ---------------------------------------------------------------------------
+
 
 def test_plan_injected_and_reflection_done():
     """复杂任务：先规划（注入计划），执行一轮工具后反思判定 done，LLM 给出最终回复。"""
@@ -123,6 +124,7 @@ def test_reflection_revise_injects_guidance():
 # ---------------------------------------------------------------------------
 # 向后兼容
 # ---------------------------------------------------------------------------
+
 
 def test_no_planner_reflector_is_pure_react():
     """不传 planner/reflector：行为不变，无计划/反思消息注入。"""

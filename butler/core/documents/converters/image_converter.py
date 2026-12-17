@@ -23,8 +23,7 @@ def convert_image(file_path: str) -> str:
         import pytesseract
     except ImportError as exc:
         raise FileNotFoundError(
-            "pytesseract 未安装（pip install pytesseract），图像 OCR 不可用；"
-            "其余文档转换不受影响。"
+            "pytesseract 未安装（pip install pytesseract），图像 OCR 不可用；其余文档转换不受影响。"
         ) from exc
 
     try:
@@ -36,7 +35,7 @@ def convert_image(file_path: str) -> str:
         # Create an in-memory buffer
         buffered = io.BytesIO()
         # Save image to buffer, preserving original format if possible
-        img_format = img.format or 'PNG'  # Default to PNG if format is not detected
+        img_format = img.format or "PNG"  # Default to PNG if format is not detected
         img.save(buffered, format=img_format)
         # Encode to base64
         b64_string = base64.b64encode(buffered.getvalue()).decode()
@@ -64,6 +63,6 @@ def convert_image(file_path: str) -> str:
         markdown_parts.append(ocr_text)
         markdown_parts.append("```")
 
-        return '\n'.join(markdown_parts)
+        return "\n".join(markdown_parts)
     except Exception as e:
         return f"Error converting image file: {e}"

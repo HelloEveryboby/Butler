@@ -13,11 +13,13 @@ from typing import Any
 
 logger = logging.getLogger("video_compress")
 
-VIDEO_EXTENSIONS = {'.mp4', '.mkv', '.avi', '.mov', '.wmv', '.flv', '.webm', '.m4v', '.ts', '.mts'}
+VIDEO_EXTENSIONS = {".mp4", ".mkv", ".avi", ".mov", ".wmv", ".flv", ".webm", ".m4v", ".ts", ".mts"}
+
 
 # ---------- 工具检测 ----------
 def find_ffmpeg() -> str | None:
     return shutil.which("ffmpeg")
+
 
 def find_ffprobe() -> str | None:
     return shutil.which("ffprobe")
@@ -79,9 +81,13 @@ def probe_video(path: str) -> VideoInfo:
 
     try:
         cmd = [
-            ffprobe, "-v", "quiet",
-            "-print_format", "json",
-            "-show_format", "-show_streams",
+            ffprobe,
+            "-v",
+            "quiet",
+            "-print_format",
+            "json",
+            "-show_format",
+            "-show_streams",
             path,
         ]
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
@@ -138,7 +144,8 @@ class CompressResult:
 
     @property
     def saved_percent(self) -> float:
-        if self.input_size == 0: return 0
+        if self.input_size == 0:
+            return 0
         return (self.saved_bytes / self.input_size) * 100
 
     def to_dict(self) -> dict[str, Any]:
@@ -163,6 +170,7 @@ class CompressResult:
 # ============================================================
 # 压缩函数
 # ============================================================
+
 
 def compress_video(
     input_path: str,
@@ -219,15 +227,33 @@ def compress_video(
     elif mode == "visual-lossless":
         crf_val = crf or 20
         preset_val = preset or "medium"
-        cmd = _build_encode_cmd(ffmpeg, input_path, output_path, crf_val, preset_val,
-                                max_width, max_height, audio_bitrate, copy_audio)
+        cmd = _build_encode_cmd(
+            ffmpeg,
+            input_path,
+            output_path,
+            crf_val,
+            preset_val,
+            max_width,
+            max_height,
+            audio_bitrate,
+            copy_audio,
+        )
         result.mode = "visual-lossless"
         result.codec = "H.265"
     elif mode == "high":
         crf_val = crf or 28
         preset_val = preset or "medium"
-        cmd = _build_encode_cmd(ffmpeg, input_path, output_path, crf_val, preset_val,
-                                max_width, max_height, audio_bitrate, copy_audio)
+        cmd = _build_encode_cmd(
+            ffmpeg,
+            input_path,
+            output_path,
+            crf_val,
+            preset_val,
+            max_width,
+            max_height,
+            audio_bitrate,
+            copy_audio,
+        )
         result.mode = "high"
         result.codec = "H.265"
     else:
@@ -235,7 +261,7 @@ def compress_video(
         return result
 
     # 执行
-    os.makedirs(os.path.dirname(output_path) or '.', exist_ok=True)
+    os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
 
     try:
         logger.info(f"[ffmpeg] {' '.join(cmd)}")
@@ -263,23 +289,36 @@ def compress_video(
 # ffmpeg 命令构建
 # ============================================================
 
+
 def _build_lossless_cmd(ffmpeg: str, input_path: str, output_path: str) -> list[str]:
     """无损：仅去元数据 + 重封装"""
     return [
-        ffmpeg, "-y", "-i", input_path,
-        "-map", "0",
-        "-c", "copy",           # 直接复制流
-        "-map_metadata", "-1",  # 去除元数据
-        "-movflags", "+faststart",
+        ffmpeg,
+        "-y",
+        "-i",
+        input_path,
+        "-map",
+        "0",
+        "-c",
+        "copy",  # 直接复制流
+        "-map_metadata",
+        "-1",  # 去除元数据
+        "-movflags",
+        "+faststart",
         output_path,
     ]
 
 
 def _build_encode_cmd(
-    ffmpeg: str, input_path: str, output_path: str,
-    crf: int, preset: str,
-    max_width: int | None, max_height: int | None,
-    audio_bitrate: str | None, copy_audio: bool,
+    ffmpeg: str,
+    input_path: str,
+    output_path: str,
+    crf: int,
+    preset: str,
+    max_width: int | None,
+    max_height: int | None,
+    audio_bitrate: str | None,
+    copy_audio: bool,
 ) -> list[str]:
     """H.265 编码压缩"""
     cmd = [ffmpeg, "-y", "-i", input_path]
@@ -294,13 +333,20 @@ def _build_encode_cmd(
         cmd.extend(["-vf", ",".join(vf_parts)])
 
     # 视频编码
-    cmd.extend([
-        "-c:v", "libx265",
-        "-crf", str(crf),
-        "-preset", preset,
-        "-tag:v", "hvc1",       # Apple 兼容
-        "-movflags", "+faststart",
-    ])
+    cmd.extend(
+        [
+            "-c:v",
+            "libx265",
+            "-crf",
+            str(crf),
+            "-preset",
+            preset,
+            "-tag:v",
+            "hvc1",  # Apple 兼容
+            "-movflags",
+            "+faststart",
+        ]
+    )
 
     # 音频
     if copy_audio:
@@ -316,6 +362,7 @@ def _build_encode_cmd(
 # 分析
 # ============================================================
 
+
 def analyze_video(input_path: str) -> dict[str, Any]:
     """分析视频，预估压缩效果"""
     info = probe_video(input_path)
@@ -329,11 +376,11 @@ def analyze_video(input_path: str) -> dict[str, Any]:
     codec = info.codec.lower()
 
     # 已经是 H.265/AV1 的压缩空间较小
-    if codec in ('hevc', 'h265'):
+    if codec in ("hevc", "h265"):
         lossless_ratio = 0.95  # 仅去元数据
         visual_ratio = 0.80
         high_ratio = 0.60
-    elif codec in ('av1', 'vp9'):
+    elif codec in ("av1", "vp9"):
         lossless_ratio = 0.95
         visual_ratio = 0.85
         high_ratio = 0.70
@@ -368,8 +415,9 @@ def analyze_video(input_path: str) -> dict[str, Any]:
 # 工具函数
 # ============================================================
 
+
 def _human_size(size: int) -> str:
-    for unit in ['B', 'KB', 'MB', 'GB']:
+    for unit in ["B", "KB", "MB", "GB"]:
         if size < 1024:
             return f"{size:.1f} {unit}"
         size /= 1024

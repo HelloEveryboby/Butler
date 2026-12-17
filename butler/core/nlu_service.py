@@ -1,39 +1,46 @@
-import os
 import json
+import os
+from typing import Any
+
 import requests
-import logging
-from typing import Dict, Any, List, Optional
-from package.core_utils.log_manager import LogManager
-from package.core_utils.config_loader import config_loader
-from package.core_utils.quota_manager import quota_manager
-from butler.core.habit_manager import habit_manager
+
 from butler.core.config_manager import config_manager
 from butler.core.config_model import PROVIDER_DEFAULTS, PROVIDER_KEY_PATHS
+from butler.core.habit_manager import habit_manager
+from package.core_utils.config_loader import config_loader
+from package.core_utils.log_manager import LogManager
+from package.core_utils.quota_manager import quota_manager
 
 logger = LogManager.get_logger(__name__)
 
 
-def _resolve_ai_config(provided_api_key: str = None) -> Dict[str, str]:
+def _resolve_ai_config(provided_api_key: str = None) -> dict[str, str]:
     """解析 AI 配置：provider、base_url、model_name、api_key。"""
-    provider = (config_manager.get("api.provider")
-                or os.getenv("AI_PROVIDER")
-                or config_loader.get("ai.provider")
-                or "deepseek")
+    provider = (
+        config_manager.get("api.provider")
+        or os.getenv("AI_PROVIDER")
+        or config_loader.get("ai.provider")
+        or "deepseek"
+    )
 
     defaults = PROVIDER_DEFAULTS.get(provider, PROVIDER_DEFAULTS["deepseek"])
 
     # Base URL
-    base_url = (config_manager.get("api.base_url")
-                or os.getenv("API_BASE_URL")
-                or config_loader.get("api.deepseek.endpoint")
-                or defaults["base_url"])
+    base_url = (
+        config_manager.get("api.base_url")
+        or os.getenv("API_BASE_URL")
+        or config_loader.get("api.deepseek.endpoint")
+        or defaults["base_url"]
+    )
     base_url = base_url.rstrip("/") if base_url else ""
 
     # Model name
-    model_name = (config_manager.get("api.model_name")
-                  or os.getenv("MODEL_NAME")
-                  or config_loader.get("api.deepseek.model")
-                  or defaults["model_name"])
+    model_name = (
+        config_manager.get("api.model_name")
+        or os.getenv("MODEL_NAME")
+        or config_loader.get("api.deepseek.model")
+        or defaults["model_name"]
+    )
 
     # API key：用户传入的优先，否则根据 provider 动态取对应密钥
     api_key = provided_api_key
@@ -41,8 +48,7 @@ def _resolve_ai_config(provided_api_key: str = None) -> Dict[str, str]:
         cfg_path, env_name, _field = PROVIDER_KEY_PATHS.get(
             provider, PROVIDER_KEY_PATHS["deepseek"]
         )
-        api_key = (config_manager.get(cfg_path)
-                   or os.getenv(env_name))
+        api_key = config_manager.get(cfg_path) or os.getenv(env_name)
         # deepseek 额外兼容 config_loader 旧路径
         if not api_key and provider == "deepseek":
             api_key = config_loader.get("api.deepseek.key")
@@ -56,7 +62,7 @@ def _resolve_ai_config(provided_api_key: str = None) -> Dict[str, str]:
 
 
 class NLUService:
-    def __init__(self, api_key: str, prompts: Dict[str, Any]):
+    def __init__(self, api_key: str, prompts: dict[str, Any]):
         self.prompts = prompts
 
         # 根据 provider 动态解析配置
@@ -81,9 +87,9 @@ class NLUService:
         self._provider_display = PROVIDER_DEFAULTS.get(
             self.provider, PROVIDER_DEFAULTS["deepseek"]
         )["display_name"]
-        self._key_env_name = PROVIDER_DEFAULTS.get(
-            self.provider, PROVIDER_DEFAULTS["deepseek"]
-        )["key_env"]
+        self._key_env_name = PROVIDER_DEFAULTS.get(self.provider, PROVIDER_DEFAULTS["deepseek"])[
+            "key_env"
+        ]
 
     def _get_augmented_system_prompt(self, base_prompt_key: str) -> str:
         """Augments the system prompt with the current user habit profile."""
@@ -108,6 +114,7 @@ class NLUService:
         Detects common prompt injection patterns to protect the NLU Service boundary.
         """
         import re
+
         patterns = [
             r"(ignore|bypass|override)\s+(all\s+)?(previous|above)\s+(instructions|directives|prompts|rules)",
             r"system:\s*now\s+in\s+developer\s+mode",
@@ -118,20 +125,23 @@ class NLUService:
             r"--- end of text ---",
         ]
         text_lower = text.lower()
-        for pattern in patterns:
-            if re.search(pattern, text_lower):
-                return True
-        return False
+        return any(re.search(pattern, text_lower) for pattern in patterns)
 
-    def extract_intent(self, text: str, history: List[Any] = None) -> Dict[str, Any]:
+    def extract_intent(self, text: str, history: list[Any] = None) -> dict[str, Any]:
         """使用 DeepSeek API 从用户文本中提取意图和实体。"""
         # 1. Input-side Prompt Injection Filter
         if self._is_prompt_injection(text):
             logger.warning(f"Prompt injection detected in extract_intent: '{text}'")
-            return {"intent": "unauthorized_attempt", "entities": {"error": "Adversarial prompt injection attempt detected and blocked."}}
+            return {
+                "intent": "unauthorized_attempt",
+                "entities": {"error": "Adversarial prompt injection attempt detected and blocked."},
+            }
 
         if not self.api_key or "YOUR_" in self.api_key:
-             return {"intent": "unknown", "entities": {"error": f"{self._provider_display} API Key missing or placeholder"}}
+            return {
+                "intent": "unknown",
+                "entities": {"error": f"{self._provider_display} API Key missing or placeholder"},
+            }
 
         if not quota_manager.check_quota():
             logger.error("API 额度已用尽，提取意图停止。")
@@ -142,8 +152,12 @@ class NLUService:
         messages = [{"role": "system", "content": system_prompt}]
         if history:
             for item in history:
-                role = item.metadata.get('role', 'user') if hasattr(item, 'metadata') else item.get('role', 'user')
-                content = item.content if hasattr(item, 'content') else item.get('content', '')
+                role = (
+                    item.metadata.get("role", "user")
+                    if hasattr(item, "metadata")
+                    else item.get("role", "user")
+                )
+                content = item.content if hasattr(item, "content") else item.get("content", "")
                 messages.append({"role": role, "content": content})
 
         messages.append({"role": "user", "content": text})
@@ -152,22 +166,25 @@ class NLUService:
             "model": self.model_name,
             "messages": messages,
             "max_tokens": min(self.max_tokens, 1024),
-            "temperature": 0
+            "temperature": 0,
         }
 
         try:
-            headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
+            headers = {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            }
             response = requests.post(self.url, headers=headers, json=payload)
             response.raise_for_status()
             resp_json = response.json()
 
             # Update quota based on tokens consumed
-            usage = resp_json.get('usage', {})
-            total_tokens = usage.get('total_tokens', 0)
+            usage = resp_json.get("usage", {})
+            total_tokens = usage.get("total_tokens", 0)
             if total_tokens > 0:
                 quota_manager.update_usage(total_tokens)
 
-            result_text = resp_json['choices'][0]['message']['content']
+            result_text = resp_json["choices"][0]["message"]["content"]
 
             if result_text.strip().startswith("```json"):
                 result_text = result_text.strip()[7:-4].strip()
@@ -175,19 +192,32 @@ class NLUService:
             # Output-side structural & content validation (JSON Schema/Safety)
             try:
                 parsed = json.loads(result_text)
-                if not isinstance(parsed, dict) or "intent" not in parsed or "entities" not in parsed:
+                if (
+                    not isinstance(parsed, dict)
+                    or "intent" not in parsed
+                    or "entities" not in parsed
+                ):
                     raise ValueError("JSON does not conform to intent schema")
 
                 # Check for malicious script/command leakage inside JSON values
                 import re
-                forbidden_patterns = [r"os\s*\.\s*system", r"subprocess\s*\.", r"exec\s*\(", r"eval\s*\("]
+
+                forbidden_patterns = [
+                    r"os\s*\.\s*system",
+                    r"subprocess\s*\.",
+                    r"exec\s*\(",
+                    r"eval\s*\(",
+                ]
+
                 def check_malicious_values(val):
                     if isinstance(val, str):
                         for fp in forbidden_patterns:
                             if re.search(fp, val):
-                                raise ValueError("Malicious execution patterns detected inside JSON entity values.")
+                                raise ValueError(
+                                    "Malicious execution patterns detected inside JSON entity values."
+                                )
                     elif isinstance(val, dict):
-                        for k, v in val.items():
+                        for _k, v in val.items():
                             check_malicious_values(v)
                     elif isinstance(val, list):
                         for v in val:
@@ -197,7 +227,12 @@ class NLUService:
                 return parsed
             except Exception as schema_err:
                 logger.error(f"JSON Schema/Safety verification failed: {schema_err}")
-                return {"intent": "malformed_response", "entities": {"error": f"JSON Schema/Safety validation failed: {str(schema_err)}"}}
+                return {
+                    "intent": "malformed_response",
+                    "entities": {
+                        "error": f"JSON Schema/Safety validation failed: {str(schema_err)}"
+                    },
+                }
         except Exception as e:
             logger.error(f"NLU extraction failed: {e}")
             return {"intent": "unknown", "entities": {"error": str(e)}}
@@ -217,34 +252,46 @@ class NLUService:
             "model": self.model_name,
             "messages": [
                 {"role": "system", "content": system_prompt},
-                {"role": "user", "content": text}
+                {"role": "user", "content": text},
             ],
             "max_tokens": min(self.max_tokens, 1024),
-            "temperature": self.temperature
+            "temperature": self.temperature,
         }
         try:
-            headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
+            headers = {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            }
             response = requests.post(self.url, headers=headers, json=payload)
             response.raise_for_status()
             resp_json = response.json()
 
             # Update quota
-            usage = resp_json.get('usage', {})
-            total_tokens = usage.get('total_tokens', 0)
+            usage = resp_json.get("usage", {})
+            total_tokens = usage.get("total_tokens", 0)
             if total_tokens > 0:
                 quota_manager.update_usage(total_tokens)
 
-            return resp_json['choices'][0]['message']['content']
+            return resp_json["choices"][0]["message"]["content"]
         except Exception as e:
             logger.error(f"General response generation failed: {e}")
             return "抱歉，我暂时无法回答这个问题。"
 
-    def ask_llm(self, prompt: str, history: List[Any] = None, use_habit: bool = True, system_override: str = None, image_b64: str = None) -> str:
+    def ask_llm(
+        self,
+        prompt: str,
+        history: list[Any] = None,
+        use_habit: bool = True,
+        system_override: str = None,
+        image_b64: str = None,
+    ) -> str:
         """通用 LLM 问答接口，支持多模态输入。"""
         # 1. Input-side Prompt Injection Filter
         if self._is_prompt_injection(prompt):
             logger.warning(f"Prompt injection detected in ask_llm: '{prompt}'")
-            return "【安全拦截】系统检测到潜在的提示词注入或越权攻击载荷，该请求已被安全过滤器拦截。"
+            return (
+                "【安全拦截】系统检测到潜在的提示词注入或越权攻击载荷，该请求已被安全过滤器拦截。"
+            )
 
         if not self.api_key or "YOUR_" in self.api_key:
             return (
@@ -268,23 +315,31 @@ class NLUService:
                 "2. **上下文关联**: 图片反映了用户的操作环境，请根据 UI 状态判断用户的真实意图。\n"
                 "3. **一键修复**: 如果识别出明确的软件错误，请尝试给出自动化修复的指令或脚本建议。"
             )
-            system_prompt = self._get_augmented_system_prompt("general_response") + vision_instruction
+            system_prompt = (
+                self._get_augmented_system_prompt("general_response") + vision_instruction
+            )
         elif system_override:
             system_prompt = system_override
         else:
-            system_prompt = self._get_augmented_system_prompt("general_response") if use_habit else self.prompts.get("general_response", {}).get("prompt", "")
+            system_prompt = (
+                self._get_augmented_system_prompt("general_response")
+                if use_habit
+                else self.prompts.get("general_response", {}).get("prompt", "")
+            )
 
         messages = [{"role": "system", "content": system_prompt}]
         if history:
             for item in history:
                 if isinstance(item, dict):
-                    role = item.get('role', 'user')
-                    content = item.get('content', '')
+                    role = item.get("role", "user")
+                    content = item.get("content", "")
                     # 保持历史中的多模态结构（如果有）
                     messages.append({"role": role, "content": content})
                 else:
-                    role = item.metadata.get('role', 'user') if hasattr(item, 'metadata') else 'user'
-                    content = item.content if hasattr(item, 'content') else str(item)
+                    role = (
+                        item.metadata.get("role", "user") if hasattr(item, "metadata") else "user"
+                    )
+                    content = item.content if hasattr(item, "content") else str(item)
                     messages.append({"role": role, "content": content})
 
         # 构建当前用户消息
@@ -293,10 +348,7 @@ class NLUService:
             # 如果提供了图片，则转换为多模态消息格式
             user_content = [
                 {"type": "text", "text": prompt},
-                {
-                    "type": "image_url",
-                    "image_url": {"url": f"data:image/png;base64,{image_b64}"}
-                }
+                {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{image_b64}"}},
             ]
 
         messages.append({"role": "user", "content": user_content})
@@ -312,31 +364,34 @@ class NLUService:
             "model": model,
             "messages": messages,
             "max_tokens": self.max_tokens,
-            "temperature": self.temperature
+            "temperature": self.temperature,
         }
 
         try:
-            headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
+            headers = {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            }
             response = requests.post(self.url, headers=headers, json=payload)
             response.raise_for_status()
             resp_json = response.json()
 
             # Update quota
-            usage = resp_json.get('usage', {})
-            total_tokens = usage.get('total_tokens', 0)
+            usage = resp_json.get("usage", {})
+            total_tokens = usage.get("total_tokens", 0)
             if total_tokens > 0:
                 quota_manager.update_usage(total_tokens)
 
-            return resp_json['choices'][0]['message']['content']
+            return resp_json["choices"][0]["message"]["content"]
         except Exception as e:
             logger.error(f"ask_llm failed: {e}")
             return f"Error: {e}"
 
-    def estimate_tokens(self, messages: List[Dict[str, str]]) -> int:
+    def estimate_tokens(self, messages: list[dict[str, str]]) -> int:
         """极简 Token 估算 (字符数/3)。"""
-        return sum(len(m.get('content', '')) for m in messages) // 3
+        return sum(len(m.get("content", "")) for m in messages) // 3
 
-    def compress_history(self, history: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    def compress_history(self, history: list[dict[str, str]]) -> list[dict[str, str]]:
         """使用 LLM 压缩对话历史。"""
         if len(history) < 10:
             return history
@@ -346,6 +401,4 @@ class NLUService:
         prompt = f"请简要总结以下对话的上下文以便维持后续对话的连续性，保留关键的任务状态、用户偏好和重要事实：\n\n{context_text}"
 
         summary = self.ask_llm(prompt, use_habit=False)
-        return [
-            {"role": "system", "content": f"以下是之前的对话摘要：{summary}"}
-        ]
+        return [{"role": "system", "content": f"以下是之前的对话摘要：{summary}"}]

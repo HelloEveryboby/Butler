@@ -23,6 +23,7 @@ RCLONE_LOG_FILE = RCLONE_DIR / "mount.log"
 ALIST_WEBDAV_URL = "http://localhost:5244/dav"
 ALIST_REMOTE_NAME = "butler-alist"
 
+
 # ---------- 平台检测 ----------
 def get_rclone_download_url() -> str:
     """获取 Rclone 下载链接"""
@@ -56,9 +57,11 @@ def download_rclone() -> bool:
 
     try:
         import urllib.request
+
         urllib.request.urlretrieve(url, download_path)
 
         import zipfile
+
         with zipfile.ZipFile(download_path) as zf:
             for name in zf.namelist():
                 basename = name.split("/")[-1]
@@ -81,9 +84,7 @@ def download_rclone() -> bool:
 
 # ---------- 配置 ----------
 def write_rclone_config(
-    webdav_url: str = ALIST_WEBDAV_URL,
-    username: str = "",
-    password: str = ""
+    webdav_url: str = ALIST_WEBDAV_URL, username: str = "", password: str = ""
 ) -> bool:
     """写入 Rclone 配置，连接 AList WebDAV"""
     RCLONE_DIR.mkdir(parents=True, exist_ok=True)
@@ -111,27 +112,41 @@ def get_mount_command(mount_point: str) -> list[str]:
 
     if system == "Windows":
         # Windows 使用 WinFSP
-        base_cmd.extend([
-            "--vfs-cache-mode", "writes",
-            "--vfs-cache-max-age", "1h",
-            "--volname", "Butler Cloud",
-        ])
+        base_cmd.extend(
+            [
+                "--vfs-cache-mode",
+                "writes",
+                "--vfs-cache-max-age",
+                "1h",
+                "--volname",
+                "Butler Cloud",
+            ]
+        )
     elif system == "Darwin":
         # macOS 使用 macFUSE
-        base_cmd.extend([
-            "--vfs-cache-mode", "writes",
-            "--vfs-cache-max-age", "1h",
-            "--volname", "Butler Cloud",
-            "--allow-other",
-        ])
+        base_cmd.extend(
+            [
+                "--vfs-cache-mode",
+                "writes",
+                "--vfs-cache-max-age",
+                "1h",
+                "--volname",
+                "Butler Cloud",
+                "--allow-other",
+            ]
+        )
     else:
         # Linux 使用 FUSE
-        base_cmd.extend([
-            "--vfs-cache-mode", "writes",
-            "--vfs-cache-max-age", "1h",
-            "--allow-other",
-            "--daemon",
-        ])
+        base_cmd.extend(
+            [
+                "--vfs-cache-mode",
+                "writes",
+                "--vfs-cache-max-age",
+                "1h",
+                "--allow-other",
+                "--daemon",
+            ]
+        )
 
     return base_cmd
 
@@ -141,7 +156,7 @@ def mount(
     letter: str | None = None,
     webdav_url: str = ALIST_WEBDAV_URL,
     username: str = "",
-    password: str = ""
+    password: str = "",
 ) -> dict[str, Any]:
     """挂载网盘为本地磁盘"""
     # 检查是否已挂载
@@ -184,7 +199,9 @@ def mount(
             # 查找 daemon PID
             time.sleep(2)
             # rclone daemon 模式不直接给 PID，通过进程查找
-            ps = subprocess.run(["pgrep", "-f", f"rclone.*{mount_point}"], capture_output=True, text=True)
+            ps = subprocess.run(
+                ["pgrep", "-f", f"rclone.*{mount_point}"], capture_output=True, text=True
+            )
             if ps.stdout.strip():
                 RCLONE_PID_FILE.write_text(ps.stdout.strip().split("\n")[0])
         else:
@@ -254,7 +271,9 @@ def is_mounted() -> bool:
         return False
     try:
         if platform.system() == "Windows":
-            result = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True)
+            result = subprocess.run(
+                ["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True
+            )
             return str(pid) in result.stdout
         else:
             os.kill(pid, 0)
@@ -340,9 +359,11 @@ def check_fuse() -> dict[str, Any]:
 # ---------- CLI ----------
 if __name__ == "__main__":
     import argparse
+
     parser = argparse.ArgumentParser(description="网盘挂载管理")
-    parser.add_argument("action", choices=["mount", "unmount", "status", "check", "download"],
-                        help="操作")
+    parser.add_argument(
+        "action", choices=["mount", "unmount", "status", "check", "download"], help="操作"
+    )
     parser.add_argument("--mount-point", type=str, help="挂载目录路径")
     parser.add_argument("--letter", type=str, help="Windows 盘符 (如 Z)")
     parser.add_argument("--webdav-url", type=str, default=ALIST_WEBDAV_URL, help="WebDAV 地址")
@@ -352,7 +373,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if args.action == "mount":
-        result = mount(args.mount_point or "", args.letter, args.webdav_url, args.username, args.password)
+        result = mount(
+            args.mount_point or "", args.letter, args.webdav_url, args.username, args.password
+        )
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif args.action == "unmount":
         result = unmount()

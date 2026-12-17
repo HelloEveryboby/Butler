@@ -186,9 +186,7 @@ class CommandRecorder:
                     "SELECT * FROM commands WHERE category = ? ORDER BY name", (category,)
                 ).fetchall()
             else:
-                rows = conn.execute(
-                    "SELECT * FROM commands ORDER BY category, name"
-                ).fetchall()
+                rows = conn.execute("SELECT * FROM commands ORDER BY category, name").fetchall()
         return [self._row_to_dict(r) for r in rows]
 
     def categories(self) -> list[dict[str, Any]]:

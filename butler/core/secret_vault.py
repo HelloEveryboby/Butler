@@ -1,13 +1,13 @@
-import os
 import base64
-import json
 import logging
+import os
 import sqlite3
-from typing import Optional, Dict, Any
 from pathlib import Path
+
 from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
 from butler.core.constants import DATA_DIR
 
 try:
@@ -17,17 +17,19 @@ except ImportError:
 
 logger = logging.getLogger("SecretVault")
 
+
 class SecretVault:
     """
     Butler 机密管理模块 (Zero-Trust Vault).
     支持系统凭据管理器 (Keyring) + PBKDF2 主密码派生的双模加密 (AES-256-GCM)。
     """
+
     def __init__(self, db_path: str = None):
         self.db_path = Path(db_path or DATA_DIR / "system_data" / "secrets.db")
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
         self._master_key = None
-        self._key_source = None # 'keyring' or 'password'
+        self._key_source = None  # 'keyring' or 'password'
 
     def _init_db(self):
         with sqlite3.connect(self.db_path) as conn:
@@ -62,11 +64,11 @@ class SecretVault:
             try:
                 system_root_key = keyring.get_password("Butler", "VaultRootKey")
                 if not system_root_key:
-                    system_root_key = base64.b64encode(os.urandom(32)).decode('utf-8')
+                    system_root_key = base64.b64encode(os.urandom(32)).decode("utf-8")
                     keyring.set_password("Butler", "VaultRootKey", system_root_key)
 
                 self._master_key = base64.b64decode(system_root_key)
-                self._key_source = 'keyring'
+                self._key_source = "keyring"
 
                 # [Security Fix] 不再向 Runner 传输主密钥
                 # Runner 通过独立的 token 认证，密钥派生走 HKDF
@@ -81,6 +83,7 @@ class SecretVault:
         # 2. Fallback to Master Password
         if master_password:
             from butler.core.event_bus import event_bus
+
             event_bus.emit("vault_unlocking", {"source": "password"})
 
             salt = self._get_or_create_salt()
@@ -92,7 +95,7 @@ class SecretVault:
                 iterations=600000,
             )
             self._master_key = kdf.derive(master_password.encode())
-            self._key_source = 'password'
+            self._key_source = "password"
 
             # [Security Fix] 不再广播主密钥
             self._sync_runner_derived_key()
@@ -109,8 +112,8 @@ class SecretVault:
         替代旧的明文主密钥传输方案。
         """
         try:
-            from cryptography.hazmat.primitives.kdf.hkdf import HKDF
             from cryptography.hazmat.primitives import hashes as _hashes
+            from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
             hkdf = HKDF(
                 algorithm=_hashes.SHA256(),
@@ -122,9 +125,8 @@ class SecretVault:
 
             # 仅向本地默认 Runner 分发派生子密钥（非主密钥）
             from butler.core.runner_server import runner_server
-            runner_server.send_command(
-                "default_runner", "vault_init", runner_key.hex()
-            )
+
+            runner_server.send_command("default_runner", "vault_init", runner_key.hex())
             logger.debug("Runner 派生子密钥已同步（HKDF）")
         except Exception as e:
             logger.warning(f"Runner 密钥派生同步失败（非致命）: {e}")
@@ -132,6 +134,7 @@ class SecretVault:
     def _ensure_default_tokens(self):
         """Ensures that default secure tokens are generated and stored."""
         import secrets
+
         try:
             if not self.get_secret("rest_api_bearer_token"):
                 token = secrets.token_hex(32)
@@ -151,7 +154,10 @@ class SecretVault:
                 return base64.b64decode(res[0])
             else:
                 salt = os.urandom(16)
-                conn.execute("INSERT INTO vault_meta (meta_key, meta_value) VALUES ('salt', ?)", (base64.b64encode(salt).decode(),))
+                conn.execute(
+                    "INSERT INTO vault_meta (meta_key, meta_value) VALUES ('salt', ?)",
+                    (base64.b64encode(salt).decode(),),
+                )
                 return salt
 
     def set_secret(self, key: str, value: str):
@@ -165,10 +171,10 @@ class SecretVault:
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
                 "INSERT OR REPLACE INTO secrets (key, value, nonce) VALUES (?, ?, ?)",
-                (key, ciphertext, nonce)
+                (key, ciphertext, nonce),
             )
 
-    def get_secret(self, key: str) -> Optional[str]:
+    def get_secret(self, key: str) -> str | None:
         if not self._master_key:
             raise RuntimeError("Vault not initialized.")
 
@@ -193,5 +199,6 @@ class SecretVault:
     def delete_secret(self, key: str):
         with sqlite3.connect(self.db_path) as conn:
             conn.execute("DELETE FROM secrets WHERE key=?", (key,))
+
 
 secret_vault = SecretVault()

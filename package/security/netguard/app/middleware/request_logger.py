@@ -18,7 +18,7 @@ class RequestLoggerMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
 
         if request.url.path.startswith("/api/"):
-            duration_ms = int((time.time() - start) * 1000)
+            int((time.time() - start) * 1000)
             user_id = getattr(request.state, "user_id", 0)
             try:
                 async with AsyncSessionLocal() as db:

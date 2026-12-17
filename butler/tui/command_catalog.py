@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Butler 命令目录 - 完整的命令注册、模糊搜索与意图发现系统.
 
 解决的核心问题:
@@ -11,22 +10,24 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from difflib import SequenceMatcher
-from typing import Optional
+
+from butler.tui.linux_parser import FlagDef
 
 
 @dataclass
 class CommandEntry:
     """一条命令的完整描述."""
-    name: str                           # 主命令名, 如 "weather"
-    aliases: list[str]                  # 别名, 如 ["wt", "天", "天气"]
-    category: str                       # 分类: 网络/安全/文档/系统/对话/技能
-    description: str                    # 一句话说明
-    usage: str                          # 用法示例
-    detail: str                         # 详细说明
-    tags: list[str]                     # 搜索标签 (中英文)
-    example: str = ""                   # 输入示例
+
+    name: str  # 主命令名, 如 "weather"
+    aliases: list[str]  # 别名, 如 ["wt", "天", "天气"]
+    category: str  # 分类: 网络/安全/文档/系统/对话/技能
+    description: str  # 一句话说明
+    usage: str  # 用法示例
+    detail: str  # 详细说明
+    tags: list[str]  # 搜索标签 (中英文)
+    example: str = ""  # 输入示例
 
 
 # ── 命令注册表 ──────────────────────────────────────────────
@@ -34,7 +35,8 @@ class CommandEntry:
 COMMANDS: list[CommandEntry] = [
     # ── 网络 ──
     CommandEntry(
-        name="weather", aliases=["wt", "天", "天气", "tianqi"],
+        name="weather",
+        aliases=["wt", "天", "天气", "tianqi"],
         category="🌐 网络",
         description="查询城市实时天气",
         usage="/weather <城市名>",
@@ -43,7 +45,8 @@ COMMANDS: list[CommandEntry] = [
         example="/weather 上海",
     ),
     CommandEntry(
-        name="crawl_url", aliases=["crawl", "爬", "爬虫", "抓取", "fetch"],
+        name="crawl_url",
+        aliases=["crawl", "爬", "爬虫", "抓取", "fetch"],
         category="🌐 网络",
         description="爬取指定 URL 的网页内容",
         usage="/crawl_url <url>",
@@ -52,7 +55,8 @@ COMMANDS: list[CommandEntry] = [
         example="/crawl_url https://example.com",
     ),
     CommandEntry(
-        name="crawl_query", aliases=["search", "搜", "搜索爬取"],
+        name="crawl_query",
+        aliases=["search", "搜", "搜索爬取"],
         category="🌐 网络",
         description="通过搜索引擎搜索关键词并爬取结果",
         usage="/crawl_query <关键词>",
@@ -61,7 +65,8 @@ COMMANDS: list[CommandEntry] = [
         example="/crawl_query Python教程",
     ),
     CommandEntry(
-        name="email_send", aliases=["mail", "邮件", "发邮件", "发送", "send"],
+        name="email_send",
+        aliases=["mail", "邮件", "发邮件", "发送", "send"],
         category="🌐 网络",
         description="发送电子邮件",
         usage="/email_send <收件人> | <主题> | <正文>",
@@ -70,7 +75,8 @@ COMMANDS: list[CommandEntry] = [
         example="/email_send user@example.com | 会议通知 | 明天下午3点开会",
     ),
     CommandEntry(
-        name="email_recv", aliases=["recv", "收邮件", "收件"],
+        name="email_recv",
+        aliases=["recv", "收邮件", "收件"],
         category="🌐 网络",
         description="检查并显示未读邮件",
         usage="/email_recv",
@@ -79,7 +85,8 @@ COMMANDS: list[CommandEntry] = [
         example="/email_recv",
     ),
     CommandEntry(
-        name="img_search", aliases=["img", "图", "搜图", "图片搜索"],
+        name="img_search",
+        aliases=["img", "图", "搜图", "图片搜索"],
         category="🌐 网络",
         description="通过关键词搜索网络图片",
         usage="/img_search <关键词>",
@@ -88,7 +95,8 @@ COMMANDS: list[CommandEntry] = [
         example="/img_search 猫咪",
     ),
     CommandEntry(
-        name="translate", aliases=["tr", "翻译", "fy", "译"],
+        name="translate",
+        aliases=["tr", "翻译", "fy", "译"],
         category="🌐 网络",
         description="翻译文本内容",
         usage="/translate <文本>",
@@ -97,7 +105,8 @@ COMMANDS: list[CommandEntry] = [
         example="/translate Hello World",
     ),
     CommandEntry(
-        name="translate_file", aliases=["trf", "翻译文件"],
+        name="translate_file",
+        aliases=["trf", "翻译文件"],
         category="🌐 网络",
         description="翻译整个文件内容",
         usage="/translate_file <文件路径>",
@@ -106,7 +115,8 @@ COMMANDS: list[CommandEntry] = [
         example="/translate_file readme.txt",
     ),
     CommandEntry(
-        name="translate_url", aliases=["tru", "翻译网页"],
+        name="translate_url",
+        aliases=["tru", "翻译网页"],
         category="🌐 网络",
         description="翻译网页内容",
         usage="/translate_url <url>",
@@ -114,10 +124,10 @@ COMMANDS: list[CommandEntry] = [
         tags=["翻译", "网页", "translate", "url"],
         example="/translate_url https://example.com",
     ),
-
     # ── 安全 ──
     CommandEntry(
-        name="encrypt", aliases=["enc", "加密", "jiami", "lock"],
+        name="encrypt",
+        aliases=["enc", "加密", "jiami", "lock"],
         category="🔐 安全",
         description="使用 AES 加密文件",
         usage="/encrypt <文件路径>",
@@ -126,7 +136,8 @@ COMMANDS: list[CommandEntry] = [
         example="/encrypt secret.txt",
     ),
     CommandEntry(
-        name="decrypt", aliases=["dec", "解密", "jiemi", "unlock"],
+        name="decrypt",
+        aliases=["dec", "解密", "jiemi", "unlock"],
         category="🔐 安全",
         description="解密已加密的文件",
         usage="/decrypt <文件路径>",
@@ -135,7 +146,8 @@ COMMANDS: list[CommandEntry] = [
         example="/decrypt secret.txt.enc",
     ),
     CommandEntry(
-        name="audit_security", aliases=["audit", "审计", "安全检查", "sec"],
+        name="audit_security",
+        aliases=["audit", "审计", "安全检查", "sec"],
         category="🔐 安全",
         description="执行全面系统安全审计",
         usage="/audit_security",
@@ -144,7 +156,8 @@ COMMANDS: list[CommandEntry] = [
         example="/audit_security",
     ),
     CommandEntry(
-        name="audit_dir", aliases=["auditdir", "目录审计"],
+        name="audit_dir",
+        aliases=["auditdir", "目录审计"],
         category="🔐 安全",
         description="审计指定目录",
         usage="/audit_dir <目录路径>",
@@ -152,10 +165,10 @@ COMMANDS: list[CommandEntry] = [
         tags=["审计", "目录", "安全", "audit", "dir"],
         example="/audit_dir /home/user/projects",
     ),
-
     # ── 文档 ──
     CommandEntry(
-        name="convert", aliases=["cv", "转换", "格式转换", "zhuanhuan"],
+        name="convert",
+        aliases=["cv", "转换", "格式转换", "zhuanhuan"],
         category="📄 文档",
         description="转换文件格式 (如 docx→pdf)",
         usage="/convert <输入文件> -> <输出文件>",
@@ -164,7 +177,8 @@ COMMANDS: list[CommandEntry] = [
         example="/convert report.docx -> report.pdf",
     ),
     CommandEntry(
-        name="file_create", aliases=["fc", "创建文件", "新建文件", "mkfile"],
+        name="file_create",
+        aliases=["fc", "创建文件", "新建文件", "mkfile"],
         category="📄 文档",
         description="创建新文件",
         usage="/file_create <路径> | <内容>",
@@ -173,7 +187,8 @@ COMMANDS: list[CommandEntry] = [
         example="/file_create notes.txt | 这是笔记内容",
     ),
     CommandEntry(
-        name="file_read", aliases=["fr", "读取", "查看文件", "cat"],
+        name="file_read",
+        aliases=["fr", "读取", "查看文件", "cat"],
         category="📄 文档",
         description="读取文件内容",
         usage="/file_read <文件路径>",
@@ -182,7 +197,8 @@ COMMANDS: list[CommandEntry] = [
         example="/file_read config.yaml",
     ),
     CommandEntry(
-        name="file_delete", aliases=["fd", "删除文件", "rm", "del"],
+        name="file_delete",
+        aliases=["fd", "删除文件", "rm", "del"],
         category="📄 文档",
         description="删除指定文件",
         usage="/file_delete <文件路径>",
@@ -191,7 +207,8 @@ COMMANDS: list[CommandEntry] = [
         example="/file_delete temp.log",
     ),
     CommandEntry(
-        name="file_list", aliases=["fl", "ls", "列出", "目录列表"],
+        name="file_list",
+        aliases=["fl", "ls", "列出", "目录列表"],
         category="📄 文档",
         description="列出目录下的文件和子目录",
         usage="/file_list <目录路径>",
@@ -199,10 +216,10 @@ COMMANDS: list[CommandEntry] = [
         tags=["列出", "目录", "list", "ls", "文件列表"],
         example="/file_list /home/user",
     ),
-
     # ── 系统 ──
     CommandEntry(
-        name="monitor", aliases=["mon", "监控", "系统监控", "jiankong"],
+        name="monitor",
+        aliases=["mon", "监控", "系统监控", "jiankong"],
         category="⚙️ 系统",
         description="运行系统健康监控",
         usage="/monitor",
@@ -211,7 +228,8 @@ COMMANDS: list[CommandEntry] = [
         example="/monitor",
     ),
     CommandEntry(
-        name="dep_install", aliases=["dep", "安装依赖", "pip", "install"],
+        name="dep_install",
+        aliases=["dep", "安装依赖", "pip", "install"],
         category="⚙️ 系统",
         description="安装 Python 依赖包",
         usage="/dep_install [包名]",
@@ -220,7 +238,8 @@ COMMANDS: list[CommandEntry] = [
         example="/dep_install requests",
     ),
     CommandEntry(
-        name="dep_all", aliases=["depall", "全量安装", "install_all"],
+        name="dep_all",
+        aliases=["depall", "全量安装", "install_all"],
         category="⚙️ 系统",
         description="一键安装全部依赖",
         usage="/dep_all",
@@ -229,7 +248,8 @@ COMMANDS: list[CommandEntry] = [
         example="/dep_all",
     ),
     CommandEntry(
-        name="doctor", aliases=["doc", "诊断", "体检", "检查", "check"],
+        name="doctor",
+        aliases=["doc", "诊断", "体检", "检查", "check"],
         category="⚙️ 系统",
         description="运行系统诊断自检",
         usage="/doctor",
@@ -238,7 +258,8 @@ COMMANDS: list[CommandEntry] = [
         example="/doctor",
     ),
     CommandEntry(
-        name="skills_list", aliases=["skills", "技能列表", "skill"],
+        name="skills_list",
+        aliases=["skills", "技能列表", "skill"],
         category="⚙️ 系统",
         description="列出所有已加载的技能 (区分手动/Agent)",
         usage="/skills_list [user|agent|all]",
@@ -247,7 +268,8 @@ COMMANDS: list[CommandEntry] = [
         example="/skills_list user",
     ),
     CommandEntry(
-        name="skill_run", aliases=["sr", "运行技能"],
+        name="skill_run",
+        aliases=["sr", "运行技能"],
         category="⚙️ 系统",
         description="运行指定的可调用技能",
         usage="/skill_run <技能ID> [action] [--key value]",
@@ -256,7 +278,8 @@ COMMANDS: list[CommandEntry] = [
         example="/skill_run butler_expert ask --query 架构",
     ),
     CommandEntry(
-        name="skill_info", aliases=["si", "技能详情"],
+        name="skill_info",
+        aliases=["si", "技能详情"],
         category="⚙️ 系统",
         description="查看技能详情 (含类型标签)",
         usage="/skill_info <技能ID>",
@@ -264,10 +287,10 @@ COMMANDS: list[CommandEntry] = [
         tags=["技能", "详情", "info", "信息"],
         example="/skill_info butler_expert",
     ),
-
     # ── 辅助工具 ──
     CommandEntry(
-        name="tool_list", aliases=["tools", "tl", "工具列表"],
+        name="tool_list",
+        aliases=["tools", "tl", "工具列表"],
         category="🔧 工具",
         description="列出所有可用的辅助工具 (read/write/edit/bash 等)",
         usage="/tool_list",
@@ -276,7 +299,8 @@ COMMANDS: list[CommandEntry] = [
         example="/tool_list",
     ),
     CommandEntry(
-        name="tool_run", aliases=["tr", "执行工具", "运行工具"],
+        name="tool_run",
+        aliases=["tr", "执行工具", "运行工具"],
         category="🔧 工具",
         description="执行指定的辅助工具",
         usage="/tool_run <工具名> [--key value ...]",
@@ -285,7 +309,8 @@ COMMANDS: list[CommandEntry] = [
         example="/tool_run read --path config.yaml",
     ),
     CommandEntry(
-        name="tool_info", aliases=["ti", "工具详情"],
+        name="tool_info",
+        aliases=["ti", "工具详情"],
         category="🔧 工具",
         description="查看工具详细信息 (参数/权限)",
         usage="/tool_info <工具名>",
@@ -293,10 +318,10 @@ COMMANDS: list[CommandEntry] = [
         tags=["工具", "详情", "info", "参数"],
         example="/tool_info read",
     ),
-
     # ── 对话/管理 ──
     CommandEntry(
-        name="help", aliases=["h", "?", "帮助", "bz"],
+        name="help",
+        aliases=["h", "?", "帮助", "bz"],
         category="💬 对话",
         description="显示帮助信息",
         usage="/help [命令名]",
@@ -305,7 +330,8 @@ COMMANDS: list[CommandEntry] = [
         example="/help encrypt",
     ),
     CommandEntry(
-        name="commands", aliases=["cmd", "命令列表", "所有命令", "allcmd"],
+        name="commands",
+        aliases=["cmd", "命令列表", "所有命令", "allcmd"],
         category="💬 对话",
         description="浏览所有可用命令（带搜索功能）",
         usage="/commands [关键词]",
@@ -314,7 +340,8 @@ COMMANDS: list[CommandEntry] = [
         example="/commands 安全",
     ),
     CommandEntry(
-        name="howto", aliases=["how", "怎么做", "如何", "怎么"],
+        name="howto",
+        aliases=["how", "怎么做", "如何", "怎么"],
         category="💬 对话",
         description="根据你想做的事情推荐命令",
         usage="/howto <你想做什么>",
@@ -323,7 +350,8 @@ COMMANDS: list[CommandEntry] = [
         example="/howto 我想查一下上海的天气",
     ),
     CommandEntry(
-        name="status", aliases=["st", "状态", "系统状态"],
+        name="status",
+        aliases=["st", "状态", "系统状态"],
         category="💬 对话",
         description="查看 Butler 系统状态",
         usage="/status",
@@ -332,7 +360,8 @@ COMMANDS: list[CommandEntry] = [
         example="/status",
     ),
     CommandEntry(
-        name="kairos", aliases=["kai", "性能", "电池"],
+        name="kairos",
+        aliases=["kai", "性能", "电池"],
         category="💬 对话",
         description="查看 KAIROS 性能调度状态",
         usage="/kairos",
@@ -341,7 +370,8 @@ COMMANDS: list[CommandEntry] = [
         example="/kairos",
     ),
     CommandEntry(
-        name="performance", aliases=["perf", "模式", "性能模式"],
+        name="performance",
+        aliases=["perf", "模式", "性能模式"],
         category="💬 对话",
         description="切换性能模式 (high/eco/normal)",
         usage="/performance <high|eco|normal>",
@@ -350,7 +380,8 @@ COMMANDS: list[CommandEntry] = [
         example="/performance eco",
     ),
     CommandEntry(
-        name="dream", aliases=["dr", "做梦", "记忆整理"],
+        name="dream",
+        aliases=["dr", "做梦", "记忆整理"],
         category="💬 对话",
         description="手动触发做梦引擎（记忆整合）",
         usage="/dream",
@@ -359,7 +390,8 @@ COMMANDS: list[CommandEntry] = [
         example="/dream",
     ),
     CommandEntry(
-        name="focus", aliases=["fo", "专注", "番茄钟", "集中"],
+        name="focus",
+        aliases=["fo", "专注", "番茄钟", "集中"],
         category="💬 对话",
         description="启动专注模式",
         usage="/focus [分钟数]",
@@ -368,7 +400,8 @@ COMMANDS: list[CommandEntry] = [
         example="/focus 30",
     ),
     CommandEntry(
-        name="focus-stop", aliases=["fostop", "停止专注"],
+        name="focus-stop",
+        aliases=["fostop", "停止专注"],
         category="💬 对话",
         description="停止专注模式",
         usage="/focus-stop",
@@ -377,7 +410,8 @@ COMMANDS: list[CommandEntry] = [
         example="/focus-stop",
     ),
     CommandEntry(
-        name="clear", aliases=["cl", "清空", "cls"],
+        name="clear",
+        aliases=["cl", "清空", "cls"],
         category="💬 对话",
         description="清空对话记录",
         usage="/clear",
@@ -386,7 +420,8 @@ COMMANDS: list[CommandEntry] = [
         example="/clear",
     ),
     CommandEntry(
-        name="tasks", aliases=["task", "任务", "看板"],
+        name="tasks",
+        aliases=["task", "任务", "看板"],
         category="💬 对话",
         description="查看任务看板",
         usage="/tasks",
@@ -395,7 +430,8 @@ COMMANDS: list[CommandEntry] = [
         example="/tasks",
     ),
     CommandEntry(
-        name="team", aliases=["tm", "团队", "队友"],
+        name="team",
+        aliases=["tm", "团队", "队友"],
         category="💬 对话",
         description="查看团队成员",
         usage="/team",
@@ -404,7 +440,8 @@ COMMANDS: list[CommandEntry] = [
         example="/team",
     ),
     CommandEntry(
-        name="memory", aliases=["mem", "记忆", "备忘"],
+        name="memory",
+        aliases=["mem", "记忆", "备忘"],
         category="💬 对话",
         description="查看记忆库",
         usage="/memory",
@@ -413,7 +450,8 @@ COMMANDS: list[CommandEntry] = [
         example="/memory",
     ),
     CommandEntry(
-        name="memory_save", aliases=["memsave", "m_save", "保存记忆"],
+        name="memory_save",
+        aliases=["memsave", "m_save", "保存记忆"],
         category="🧠 记忆",
         description="保存 AI 记忆或会话交接",
         usage="/memory_save <标题> | <内容> | [摘要]",
@@ -422,7 +460,8 @@ COMMANDS: list[CommandEntry] = [
         example="/memory_save 架构决策 | 采用 SQLite FTS5 + Zvec | 完成索引设计",
     ),
     CommandEntry(
-        name="memory_query", aliases=["memquery", "m_query", "查询记忆"],
+        name="memory_query",
+        aliases=["memquery", "m_query", "查询记忆"],
         category="🧠 记忆",
         description="混合检索 (RRF) AI 历史记忆",
         usage="/memory_query <关键词/语义问题>",
@@ -431,7 +470,8 @@ COMMANDS: list[CommandEntry] = [
         example="/memory_query FTS5 架构",
     ),
     CommandEntry(
-        name="profile", aliases=["pf", "画像", "习惯"],
+        name="profile",
+        aliases=["pf", "画像", "习惯"],
         category="💬 对话",
         description="查看用户画像",
         usage="/profile",
@@ -440,7 +480,8 @@ COMMANDS: list[CommandEntry] = [
         example="/profile",
     ),
     CommandEntry(
-        name="exit", aliases=["quit", "q", "退出", "再见", "拜拜"],
+        name="exit",
+        aliases=["quit", "q", "退出", "再见", "拜拜"],
         category="💬 对话",
         description="退出 Butler",
         usage="/exit",
@@ -448,10 +489,10 @@ COMMANDS: list[CommandEntry] = [
         tags=["退出", "exit", "quit", "再见", "关闭"],
         example="/exit",
     ),
-
     # ── 技能 (无 AI 可用) ──
     CommandEntry(
-        name="markitdown", aliases=["md", "转markdown", "to_md"],
+        name="markitdown",
+        aliases=["md", "转markdown", "to_md"],
         category="🧰 技能",
         description="将文件转为 Markdown (支持 PDF/DOCX/PPTX/XLSX/HTML 等)",
         usage="/markitdown <文件路径>",
@@ -460,7 +501,8 @@ COMMANDS: list[CommandEntry] = [
         example="/markitdown report.pdf",
     ),
     CommandEntry(
-        name="docx_read", aliases=["dr_word", "读word", "读文档"],
+        name="docx_read",
+        aliases=["dr_word", "读word", "读文档"],
         category="🧰 技能",
         description="读取 Word 文档内容",
         usage="/docx_read <文件路径>",
@@ -469,7 +511,8 @@ COMMANDS: list[CommandEntry] = [
         example="/docx_read report.docx",
     ),
     CommandEntry(
-        name="docx_create", aliases=["dc_word", "建word", "新建文档"],
+        name="docx_create",
+        aliases=["dc_word", "建word", "新建文档"],
         category="🧰 技能",
         description="创建新的 Word 文档",
         usage="/docx_create <输出路径> | <标题> | <内容>",
@@ -478,7 +521,8 @@ COMMANDS: list[CommandEntry] = [
         example="/docx_create new.docx | 我的文档 | 这是正文",
     ),
     CommandEntry(
-        name="pdf_extract", aliases=["pe", "提取pdf", "pdf文本"],
+        name="pdf_extract",
+        aliases=["pe", "提取pdf", "pdf文本"],
         category="🧰 技能",
         description="提取 PDF 文本内容",
         usage="/pdf_extract <文件路径>",
@@ -487,7 +531,8 @@ COMMANDS: list[CommandEntry] = [
         example="/pdf_extract paper.pdf",
     ),
     CommandEntry(
-        name="pdf_merge", aliases=["pm", "合并pdf", "pdf合并"],
+        name="pdf_merge",
+        aliases=["pm", "合并pdf", "pdf合并"],
         category="🧰 技能",
         description="合并多个 PDF 文件",
         usage="/pdf_merge <文件1>,<文件2>,... | <输出路径>",
@@ -496,7 +541,8 @@ COMMANDS: list[CommandEntry] = [
         example="/pdf_merge a.pdf,b.pdf | merged.pdf",
     ),
     CommandEntry(
-        name="pdf_split", aliases=["ps", "拆分pdf", "pdf拆分"],
+        name="pdf_split",
+        aliases=["ps", "拆分pdf", "pdf拆分"],
         category="🧰 技能",
         description="拆分 PDF 文件",
         usage="/pdf_split <文件路径>",
@@ -505,7 +551,8 @@ COMMANDS: list[CommandEntry] = [
         example="/pdf_split large.pdf",
     ),
     CommandEntry(
-        name="archive_compress", aliases=["ac", "压缩", "打包", "zip"],
+        name="archive_compress",
+        aliases=["ac", "压缩", "打包", "zip"],
         category="🧰 技能",
         description="压缩文件或目录 (7z/zip)",
         usage="/archive_compress <输出路径> | <目标路径> [| 密码]",
@@ -514,7 +561,8 @@ COMMANDS: list[CommandEntry] = [
         example="/archive_compress backup.7z | /home/user/docs",
     ),
     CommandEntry(
-        name="archive_extract", aliases=["ae", "解压", "解包", "unzip"],
+        name="archive_extract",
+        aliases=["ae", "解压", "解包", "unzip"],
         category="🧰 技能",
         description="解压压缩包",
         usage="/archive_extract <压缩包路径> [| 输出目录] [| 密码]",
@@ -523,7 +571,8 @@ COMMANDS: list[CommandEntry] = [
         example="/archive_extract backup.7z | /tmp/output",
     ),
     CommandEntry(
-        name="archive_list", aliases=["al", "列出压缩", "查看压缩包"],
+        name="archive_list",
+        aliases=["al", "列出压缩", "查看压缩包"],
         category="🧰 技能",
         description="列出压缩包内容",
         usage="/archive_list <压缩包路径>",
@@ -532,7 +581,8 @@ COMMANDS: list[CommandEntry] = [
         example="/archive_list backup.7z",
     ),
     CommandEntry(
-        name="archive_preview", aliases=["ap", "预览压缩", "预览压缩包"],
+        name="archive_preview",
+        aliases=["ap", "预览压缩", "预览压缩包"],
         category="🧰 技能",
         description="预览压缩包内文件内容",
         usage="/archive_preview <压缩包路径> | <包内文件路径> [| 密码]",
@@ -541,7 +591,8 @@ COMMANDS: list[CommandEntry] = [
         example="/archive_preview backup.7z | docs/readme.md",
     ),
     CommandEntry(
-        name="uninstaller", aliases=["uninst", "卸载", "软件管理"],
+        name="uninstaller",
+        aliases=["uninst", "卸载", "软件管理"],
         category="🧰 技能",
         description="列出/卸载已安装软件",
         usage="/uninstaller [list | uninstall <软件名>]",
@@ -550,7 +601,8 @@ COMMANDS: list[CommandEntry] = [
         example="/uninstaller list",
     ),
     CommandEntry(
-        name="sys_clean", aliases=["clean", "系统清理", "垃圾清理"],
+        name="sys_clean",
+        aliases=["clean", "系统清理", "垃圾清理"],
         category="🧰 技能",
         description="系统垃圾清理 (安装前后快照差异)",
         usage="/sys_clean [track | clean]",
@@ -559,7 +611,8 @@ COMMANDS: list[CommandEntry] = [
         example="/sys_clean clean",
     ),
     CommandEntry(
-        name="media_scan", aliases=["ms", "扫描媒体", "音乐扫描"],
+        name="media_scan",
+        aliases=["ms", "扫描媒体", "音乐扫描"],
         category="🧰 技能",
         description="扫描全盘媒体文件",
         usage="/media_scan",
@@ -568,7 +621,8 @@ COMMANDS: list[CommandEntry] = [
         example="/media_scan",
     ),
     CommandEntry(
-        name="storage_hub", aliases=["sh", "云盘", "网盘"],
+        name="storage_hub",
+        aliases=["sh", "云盘", "网盘"],
         category="🧰 技能",
         description="管理多云盘存储 (OneDrive/WebDAV/百度)",
         usage="/storage_hub [list | upload <路径> | download <文件>]",
@@ -577,7 +631,8 @@ COMMANDS: list[CommandEntry] = [
         example="/storage_hub list",
     ),
     CommandEntry(
-        name="clip_magic", aliases=["cm", "剪贴板分类", "剪贴板"],
+        name="clip_magic",
+        aliases=["cm", "剪贴板分类", "剪贴板"],
         category="🧰 技能",
         description="启动剪贴板智能分类服务",
         usage="/clip_magic",
@@ -586,7 +641,8 @@ COMMANDS: list[CommandEntry] = [
         example="/clip_magic",
     ),
     CommandEntry(
-        name="sec_scan", aliases=["sscan", "端口扫描", "syn扫描"],
+        name="sec_scan",
+        aliases=["sscan", "端口扫描", "syn扫描"],
         category="🧰 技能",
         description="SYN 端口扫描",
         usage="/sec_scan <目标IP>",
@@ -595,7 +651,8 @@ COMMANDS: list[CommandEntry] = [
         example="/sec_scan 127.0.0.1",
     ),
     CommandEntry(
-        name="web_sec_test", aliases=["wst", "web安全", "web测试"],
+        name="web_sec_test",
+        aliases=["wst", "web安全", "web测试"],
         category="🧰 技能",
         description="Web 安全测试 (nmap + nuclei)",
         usage="/web_sec_test <目标URL> [| recon|scan|full]",
@@ -604,7 +661,8 @@ COMMANDS: list[CommandEntry] = [
         example="/web_sec_test https://example.com",
     ),
     CommandEntry(
-        name="format_convert", aliases=["fc_skill", "格式转换技能"],
+        name="format_convert",
+        aliases=["fc_skill", "格式转换技能"],
         category="🧰 技能",
         description="Markdown 转换为 DOCX/EPUB/图片等",
         usage="/format_convert <输入文件> | <输出格式>",
@@ -612,10 +670,10 @@ COMMANDS: list[CommandEntry] = [
         tags=["转换", "convert", "markdown", "docx", "epub"],
         example="/format_convert readme.md | docx",
     ),
-
     # ── 技能控制 (停止/状态/子操作) ──
     CommandEntry(
-        name="skill_stop", aliases=["skillstop", "skstop", "停止技能"],
+        name="skill_stop",
+        aliases=["skillstop", "skstop", "停止技能"],
         category="🧰 技能",
         description="停止正在运行的后台技能服务",
         usage="/skill_stop <技能名>",
@@ -624,7 +682,8 @@ COMMANDS: list[CommandEntry] = [
         example="/skill_stop clip_magic",
     ),
     CommandEntry(
-        name="skill_status", aliases=["skstat", "技能状态", "技能状态"],
+        name="skill_status",
+        aliases=["skstat", "技能状态", "技能状态"],
         category="🧰 技能",
         description="查看技能服务运行状态",
         usage="/skill_status [技能名]",
@@ -633,7 +692,8 @@ COMMANDS: list[CommandEntry] = [
         example="/skill_status clip_magic",
     ),
     CommandEntry(
-        name="clip_history", aliases=["cliphist", "剪贴板历史"],
+        name="clip_history",
+        aliases=["cliphist", "剪贴板历史"],
         category="🧰 技能",
         description="查看剪贴板分类历史记录",
         usage="/clip_history",
@@ -642,7 +702,8 @@ COMMANDS: list[CommandEntry] = [
         example="/clip_history",
     ),
     CommandEntry(
-        name="uninstall_scan", aliases=["uscan", "残留扫描", "扫描残留"],
+        name="uninstall_scan",
+        aliases=["uscan", "残留扫描", "扫描残留"],
         category="🧰 技能",
         description="扫描软件卸载后的残留文件",
         usage="/uninstall_scan <软件名>",
@@ -651,7 +712,8 @@ COMMANDS: list[CommandEntry] = [
         example="/uninstall_scan firefox",
     ),
     CommandEntry(
-        name="uninstall_do", aliases=["udo", "深度卸载", "执行卸载"],
+        name="uninstall_do",
+        aliases=["udo", "深度卸载", "执行卸载"],
         category="🧰 技能",
         description="深度卸载指定软件 (调用卸载程序+清理残留)",
         usage="/uninstall_do <软件名> [| dry_run]",
@@ -660,7 +722,8 @@ COMMANDS: list[CommandEntry] = [
         example="/uninstall_do firefox | dry_run",
     ),
     CommandEntry(
-        name="junk_scan", aliases=["jscan", "垃圾扫描", "扫描垃圾"],
+        name="junk_scan",
+        aliases=["jscan", "垃圾扫描", "扫描垃圾"],
         category="🧰 技能",
         description="扫描系统垃圾文件",
         usage="/junk_scan [| categories]",
@@ -669,7 +732,8 @@ COMMANDS: list[CommandEntry] = [
         example="/junk_scan",
     ),
     CommandEntry(
-        name="junk_clean", aliases=["jclean", "清理垃圾", "执行清理"],
+        name="junk_clean",
+        aliases=["jclean", "清理垃圾", "执行清理"],
         category="🧰 技能",
         description="清理系统垃圾文件",
         usage="/junk_clean [| dry_run]",
@@ -678,7 +742,8 @@ COMMANDS: list[CommandEntry] = [
         example="/junk_clean | dry_run=false",
     ),
     CommandEntry(
-        name="sys_info", aliases=["sinfo", "系统信息", "硬件信息"],
+        name="sys_info",
+        aliases=["sinfo", "系统信息", "硬件信息"],
         category="🧰 技能",
         description="查看系统硬件和资源信息",
         usage="/sys_info",
@@ -687,7 +752,8 @@ COMMANDS: list[CommandEntry] = [
         example="/sys_info",
     ),
     CommandEntry(
-        name="top_procs", aliases=["top", "进程列表", "top进程"],
+        name="top_procs",
+        aliases=["top", "进程列表", "top进程"],
         category="🧰 技能",
         description="查看占用最高的进程",
         usage="/top_procs [| cpu|memory]",
@@ -696,7 +762,8 @@ COMMANDS: list[CommandEntry] = [
         example="/top_procs | memory",
     ),
     CommandEntry(
-        name="cloud_list", aliases=["clist", "云盘文件", "列出云盘"],
+        name="cloud_list",
+        aliases=["clist", "云盘文件", "列出云盘"],
         category="🧰 技能",
         description="列出云盘文件",
         usage="/cloud_list <云盘ID> [| 路径]",
@@ -705,7 +772,8 @@ COMMANDS: list[CommandEntry] = [
         example="/cloud_list onedrive_1 | /Documents",
     ),
     CommandEntry(
-        name="cloud_search", aliases=["csearch", "搜索云盘", "云盘搜索"],
+        name="cloud_search",
+        aliases=["csearch", "搜索云盘", "云盘搜索"],
         category="🧰 技能",
         description="跨云盘搜索文件",
         usage="/cloud_search <关键词>",
@@ -714,7 +782,8 @@ COMMANDS: list[CommandEntry] = [
         example="/cloud_search 报告",
     ),
     CommandEntry(
-        name="cloud_transfer", aliases=["ctransfer", "云盘传输", "跨盘传输"],
+        name="cloud_transfer",
+        aliases=["ctransfer", "云盘传输", "跨盘传输"],
         category="🧰 技能",
         description="跨云盘传输文件",
         usage="/cloud_transfer <源盘> | <目标盘> | <文件名> [| 源路径] [| 目标路径]",
@@ -723,7 +792,8 @@ COMMANDS: list[CommandEntry] = [
         example="/cloud_transfer onedrive_1 | webdav_1 | report.pdf",
     ),
     CommandEntry(
-        name="cloud_status", aliases=["cstatus", "传输状态"],
+        name="cloud_status",
+        aliases=["cstatus", "传输状态"],
         category="🧰 技能",
         description="查看云盘传输任务状态",
         usage="/cloud_status <任务ID>",
@@ -732,7 +802,8 @@ COMMANDS: list[CommandEntry] = [
         example="/cloud_status task_1234567890",
     ),
     CommandEntry(
-        name="cloud_duplicates", aliases=["cdup", "查重", "重复文件"],
+        name="cloud_duplicates",
+        aliases=["cdup", "查重", "重复文件"],
         category="🧰 技能",
         description="查找云盘中的重复文件",
         usage="/cloud_duplicates",
@@ -741,7 +812,8 @@ COMMANDS: list[CommandEntry] = [
         example="/cloud_duplicates",
     ),
     CommandEntry(
-        name="track_start", aliases=["tstart", "开始追踪", "安装追踪"],
+        name="track_start",
+        aliases=["tstart", "开始追踪", "安装追踪"],
         category="🧰 技能",
         description="开始追踪安装变更 (安装前快照)",
         usage="/track_start",
@@ -750,7 +822,8 @@ COMMANDS: list[CommandEntry] = [
         example="/track_start",
     ),
     CommandEntry(
-        name="track_stop", aliases=["tstop", "停止追踪", "安装差异"],
+        name="track_stop",
+        aliases=["tstop", "停止追踪", "安装差异"],
         category="🧰 技能",
         description="停止追踪并生成安装差异报告",
         usage="/track_stop",
@@ -759,7 +832,8 @@ COMMANDS: list[CommandEntry] = [
         example="/track_stop",
     ),
     CommandEntry(
-        name="track_clean", aliases=["tclean", "执行清理", "强力清理"],
+        name="track_clean",
+        aliases=["tclean", "执行清理", "强力清理"],
         category="🧰 技能",
         description="执行残留清理 (清除追踪到的变更)",
         usage="/track_clean",
@@ -767,56 +841,60 @@ COMMANDS: list[CommandEntry] = [
         tags=["清理", "clean", "追踪", "残留", "删除"],
         example="/track_clean",
     ),
-
     # ── 内容与文档 ──
     CommandEntry(
-        name="read", aliases=["朗读", "阅读", "tts", "reader", "有声"],
+        name="read",
+        aliases=["朗读", "阅读", "tts", "reader", "有声"],
         category="📖 内容",
         description="通用朗读：小说/网页/剪贴板/任意文字",
         usage="/read <文件|URL> [-p] [-r] [-t 文本] [-c]",
         detail="支持 txt/md/html/docx/pdf/epub/xlsx/pptx 与网页、剪贴板、管道；\n"
-               "多音色区分角色、自动停顿、按描述调速、断点续读与进度高亮。\n"
-               "--dry-run --out 可在无音频设备时导出 MP3。",
+        "多音色区分角色、自动停顿、按描述调速、断点续读与进度高亮。\n"
+        "--dry-run --out 可在无音频设备时导出 MP3。",
         tags=["朗读", "阅读", "小说", "网页", "tts", "剪贴板", "read"],
         example="/read https://example.com/article -r",
     ),
     CommandEntry(
-        name="scan", aliases=["扫描", "拍照", "ocr", "扫描仪"],
+        name="scan",
+        aliases=["扫描", "拍照", "ocr", "扫描仪"],
         category="📖 内容",
         description="文档扫描：图片/拍照转 PDF，保留彩色勾画",
         usage="/scan <图片...> -o 输出.pdf [-m color|pencil|charcoal] [-O] [-t md]",
         detail="默认输出 PDF；color 模式保留原彩笔迹，pencil/charcoal 适配铅笔素描；\n"
-               "-O/--ocr 追加可复制文字，-t/--to md|docx 同时导出文本。",
+        "-O/--ocr 追加可复制文字，-t/--to md|docx 同时导出文本。",
         tags=["扫描", "拍照", "pdf", "ocr", "铅笔", "素描", "勾画", "scan"],
         example="/scan page.jpg -o page.pdf -k",
     ),
     CommandEntry(
-        name="version", aliases=["版本", "历史", "回溯", "版本管理"],
+        name="version",
+        aliases=["版本", "历史", "回溯", "版本管理"],
         category="📖 内容",
         description="Git 式文件版本管理（含图片/视频快照）",
         usage="/version log|diff|snapshot|restore <文件> [-m 说明] [-r 版本]",
         detail="文本文件走真实 Git（只提交该文件），非 Git 目录走影子仓；\n"
-               "图片/视频走内容寻址快照。每次保存可自动建立版本点。",
+        "图片/视频走内容寻址快照。每次保存可自动建立版本点。",
         tags=["版本", "git", "diff", "历史", "回滚", "快照", "version"],
         example="/version diff 文稿.docx -f 3 -t 5",
     ),
     CommandEntry(
-        name="cmd", aliases=["命令", "命令记录", "command"],
+        name="cmd",
+        aliases=["命令", "命令记录", "command"],
         category="🛠️ 系统",
         description="命令记录器：查询标准命令、统计与自动补录",
         usage="/cmd search|list|stats|sync|promote [-c 分类] [-n 条数] [-j]",
         detail="AI 执行前先查标准命令与组合，避免臆造参数；\n"
-               "未登记或高频命令可自动补录为正式命令。",
+        "未登记或高频命令可自动补录为正式命令。",
         tags=["命令", "记录", "标准命令", "组合", "command", "cli"],
         example="/cmd search 朗读 -n 5",
     ),
     CommandEntry(
-        name="dsh", aliases=["插件市场", "plugin-market", "dsh插件"],
+        name="dsh",
+        aliases=["插件市场", "plugin-market", "dsh插件"],
         category="🛠️ 系统",
         description="dsh 插件适配：搜索/安装/启停（无需官方软件）",
         usage="/dsh search|install|list|info|enable|disable [-n 名称] [-f]",
         detail="复用声明式资产导入，仅加载 skills/commands/agents；\n"
-               "hooks、.mcp.json、dsh_patch 只登记不执行。",
+        "hooks、.mcp.json、dsh_patch 只登记不执行。",
         tags=["插件", "dsh", "市场", "安装", "plugin"],
         example="/dsh install github:owner/repo -f",
     ),
@@ -824,8 +902,6 @@ COMMANDS: list[CommandEntry] = [
 
 # ── Linux 风格选项注册表 ─────────────────────────────────────
 # 每个命令对应的选项定义, 用于 parse_pipeline + merge_flags_with_defs
-
-from butler.tui.linux_parser import FlagDef
 
 FLAG_REGISTRY: dict[str, list[FlagDef]] = {
     "markitdown": [
@@ -939,12 +1015,10 @@ FLAG_REGISTRY: dict[str, list[FlagDef]] = {
     "track_start": [],
     "track_stop": [],
     "track_clean": [],
-
     # ── 旧技能别名 ──
     "sys_clean": [
         FlagDef("", "--action", "action", "操作: track/clean (默认显示帮助)", required=False),
     ],
-
     # ── 命令解释/翻译命令 ──
     "cmd_explain": [
         FlagDef("-c", "--cmd", "cmd_name", "要解释的命令名", required=True),
@@ -967,7 +1041,6 @@ FLAG_REGISTRY: dict[str, list[FlagDef]] = {
     "os_help": [],
     "oslist": [],
     "oscommands": [],
-
     # ── 网络命令 ──
     "weather": [
         FlagDef("-c", "--city", "city", "城市名 (默认北京)", required=False),
@@ -997,7 +1070,6 @@ FLAG_REGISTRY: dict[str, list[FlagDef]] = {
     "translate_url": [
         FlagDef("-u", "--url", "url", "网页 URL", required=True),
     ],
-
     # ── 安全命令 ──
     "encrypt": [
         FlagDef("-i", "--input", "file_path", "要加密的文件", required=True),
@@ -1011,7 +1083,6 @@ FLAG_REGISTRY: dict[str, list[FlagDef]] = {
     "audit_dir": [
         FlagDef("-d", "--dir", "dir_path", "目录路径", required=True),
     ],
-
     # ── 文档命令 ──
     "convert": [
         FlagDef("-i", "--input", "input_file", "输入文件", required=True),
@@ -1032,7 +1103,6 @@ FLAG_REGISTRY: dict[str, list[FlagDef]] = {
         FlagDef("-d", "--dir", "dir_path", "目录路径 (默认当前目录)", required=False),
         FlagDef("-a", "--all", "show_all", "显示隐藏文件 (布尔)", is_bool=True),
     ],
-
     # ── 系统命令 ──
     "monitor": [],
     "dep_install": [
@@ -1041,7 +1111,6 @@ FLAG_REGISTRY: dict[str, list[FlagDef]] = {
     "dep_all": [],
     "doctor": [],
     "skills_list": [],
-
     # ── 辅助工具命令 ──
     "tool_list": [],
     "tool_run": [
@@ -1050,7 +1119,6 @@ FLAG_REGISTRY: dict[str, list[FlagDef]] = {
     "tool_info": [
         FlagDef("-n", "--name", "tool_name", "工具名称", required=True),
     ],
-
     # ── 对话/管理命令 ──
     "help": [
         FlagDef("", "--cmd", "cmd_name", "命令名 (查看特定命令帮助)", required=False),
@@ -1085,7 +1153,6 @@ FLAG_REGISTRY: dict[str, list[FlagDef]] = {
     ],
     "profile": [],
     "exit": [],
-
     # ── 底层执行命令 ──
     "py": [
         FlagDef("-c", "--code", "code", "Python 代码", required=True),
@@ -1097,7 +1164,6 @@ FLAG_REGISTRY: dict[str, list[FlagDef]] = {
     "py_eval": [
         FlagDef("-c", "--code", "code", "Python 表达式", required=True),
     ],
-
     # ── 内容与文档（GNU/POSIX 风格短选项）──
     "read": [
         FlagDef("-o", "--out", "out", "导出 MP3 路径", required=False),
@@ -1158,6 +1224,7 @@ for _cmd in COMMANDS:
 
 
 # ── 模糊匹配引擎 ────────────────────────────────────────────
+
 
 def _score_similarity(query: str, target: str) -> float:
     """计算 query 和 target 的相似度 (0~1)."""
@@ -1263,7 +1330,7 @@ def find_by_intent(description: str, limit: int = 5) -> list[tuple[CommandEntry,
     return scored[:limit]
 
 
-def get_command(name: str) -> Optional[CommandEntry]:
+def get_command(name: str) -> CommandEntry | None:
     """精确查找命令 (名称或别名)."""
     name = name.lower().lstrip("/")
     if name in _BY_NAME:
@@ -1285,14 +1352,14 @@ def format_command_help(cmd: CommandEntry) -> str:
     lines = [
         f"[bold]{cmd.name}[/bold]  ({cmd.category})",
         f"  {cmd.description}",
-        f"",
+        "",
         f"  用法:  {cmd.usage}",
         f"  别名:  {aliases_str}",
-        f"",
+        "",
         f"  {cmd.detail}",
     ]
     if cmd.example:
-        lines.append(f"")
+        lines.append("")
         lines.append(f"  示例:  [cyan]{cmd.example}[/cyan]")
     return "\n".join(lines)
 

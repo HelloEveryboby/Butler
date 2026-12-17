@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Butler 统一入口 - 职责清晰的模式调度.
 
 界面模式 (互斥, 默认 tui):
@@ -18,6 +17,8 @@
 向后兼容 (隐藏, 带废弃提示):
   --tui / --legacy / --headless / --cli / start / legacy
 """
+
+import contextlib
 import sys
 
 
@@ -116,15 +117,18 @@ def main():
 # 启动函数 - 每个职责单一, 互不耦合
 # ────────────────────────────────────────────────────────────
 
+
 def _launch_tui():
     """启动 Textual TUI 终端界面 (默认)."""
     from butler.tui.main import run_tui
+
     run_tui()
 
 
 def _launch_gui(skip_setup: bool = False):
     """启动 Tkinter 经典桌面界面 (强制 --classic, 不回退 web)."""
     from butler.butler_app_enhanced import main as legacy_main
+
     sys.argv = ["butler", "--classic"]
     if skip_setup:
         sys.argv.append("--skip-setup")
@@ -134,12 +138,14 @@ def _launch_gui(skip_setup: bool = False):
 def _launch_web():
     """启动 pywebview 现代桌面界面."""
     from frontend.program.modern_app import main as modern_main
+
     modern_main()
 
 
 def _launch_legacy(skip_setup: bool = False):
     """向后兼容: 调用增强启动器 (先尝试 web, 失败回退 tkinter)."""
     from butler.butler_app_enhanced import main as legacy_main
+
     sys.argv = ["butler"]
     if skip_setup:
         sys.argv.append("--skip-setup")
@@ -150,9 +156,11 @@ def _launch_headless(port: int = 5001, host: str = "0.0.0.0"):
     """无头模式: Butler 后台 + REST API, 无前台 UI."""
     import os
     import time
+
     os.environ.setdefault("BUTLER_API_HOST", host)
     os.environ.setdefault("BUTLER_API_PORT", str(port))
     from butler.butler_app import Butler, USBScreen
+
     usb_screen = USBScreen(40, 8)
     butler = Butler(None, usb_screen, headless=True)
     butler.main()
@@ -162,8 +170,8 @@ def _launch_headless(port: int = 5001, host: str = "0.0.0.0"):
 
 def _launch_api(port: int = None, host: str = None):
     """启动 FastAPI REST 网关服务 (原 start 子命令)."""
-    from package.core_utils.config_loader import config_loader
     from butler.core.runtime import ButlerRuntime
+    from package.core_utils.config_loader import config_loader
 
     gateway = config_loader.get("api_gateway", {}) or {}
     host = host or gateway.get("host") or "127.0.0.1"
@@ -180,6 +188,7 @@ def _launch_api(port: int = None, host: str = None):
 def _launch_old_cli(rest: list):
     """启动功能型 CLI (crawl/email/encrypt 等子命令)."""
     from butler_cli import main as cli_main
+
     sys.argv = ["butler"] + rest
     cli_main()
 
@@ -187,6 +196,7 @@ def _launch_old_cli(rest: list):
 def _launch_agent(rest: list):
     """数字员工管理子命令 (list|run)."""
     import argparse
+
     p = argparse.ArgumentParser(prog="butler agent", description="数字员工管理")
     sub = p.add_subparsers(dest="subaction")
     sub.add_parser("list", help="列出所有可用员工角色")
@@ -198,6 +208,7 @@ def _launch_agent(rest: list):
     args = p.parse_args(rest)
 
     from butler.cli import agent_cmd
+
     if args.subaction == "schedule":
         sys.exit(agent_cmd.run_schedule(rest[1:]))
     if args.subaction == "run":
@@ -216,6 +227,7 @@ def _launch_hybrid(rest: list):
 def _launch_package(rest: list):
     """包管理子命令 (list|install)."""
     import argparse
+
     p = argparse.ArgumentParser(prog="butler package", description="包管理")
     sub = p.add_subparsers(dest="subaction")
     sub.add_parser("list", help="列出已安装包")
@@ -224,6 +236,7 @@ def _launch_package(rest: list):
     args = p.parse_args(rest)
 
     from butler.cli import package_cmd
+
     if args.subaction == "install":
         package_cmd.install_package(args.path)
     else:
@@ -233,12 +246,14 @@ def _launch_package(rest: list):
 def _launch_doctor():
     """系统诊断自检."""
     from butler.cli import doctor_cmd
+
     doctor_cmd.run_doctor()
 
 
 def _launch_dream(rest: list):
     """做梦引擎管理 (status|run|params)."""
     from butler.cli.dream_cmd import run_dream_cli
+
     sys.exit(run_dream_cli(rest))
 
 
@@ -267,9 +282,12 @@ def _friendly_import_error(e: ImportError):
     """依赖缺失时输出标准错误码块，而不是裸 traceback (参见 docs/dev/ERROR_CODES.md)。"""
     try:
         from butler.core.errors import format_error
+
         print(format_error("BTL-1002", detail=str(e)))
     except Exception:
-        print(f"❌ [BTL-1002] 缺少 Python 依赖包: {e}\n   修复: python -m package.dependency_manager install_all")
+        print(
+            f"❌ [BTL-1002] 缺少 Python 依赖包: {e}\n   修复: python -m package.dependency_manager install_all"
+        )
 
 
 def _launch_download(rest: list):
@@ -278,8 +296,10 @@ def _launch_download(rest: list):
         from downloader.cli import build_cli_parser, download_cli
     except ImportError:
         # downloader 是外部可选后端；缺失时按设计给出明确指引，而不是抛 traceback
-        print("❌ 资源下载器后端 (downloader) 未安装；请安装该独立包，"
-              "或改用 network.download（Aria2 下载管理器）")
+        print(
+            "❌ 资源下载器后端 (downloader) 未安装；请安装该独立包，"
+            "或改用 network.download（Aria2 下载管理器）"
+        )
         return
     p = build_cli_parser()
     args = p.parse_args(rest)
@@ -347,16 +367,15 @@ def _launch_dsh(rest: list):
 # 辅助
 # ────────────────────────────────────────────────────────────
 
+
 def _extract_host_port(args: list) -> tuple:
     """从参数列表提取 --host / --port；缺省时由 api_gateway 配置决定。"""
     port, host = None, None
     i = 0
     while i < len(args):
         if args[i] == "--port" and i + 1 < len(args):
-            try:
+            with contextlib.suppress(ValueError):
                 port = int(args[i + 1])
-            except ValueError:
-                pass
             i += 2
         elif args[i] == "--host" and i + 1 < len(args):
             host = args[i + 1]

@@ -1,12 +1,12 @@
 """WebSocket 实时告警路由"""
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from sqlalchemy import select
 
 from app.alerts import alert_manager
-from app.utils.security import decode_token
 from app.database import AsyncSessionLocal
 from app.models.user import User
-from sqlalchemy import select
+from app.utils.security import decode_token
 
 router = APIRouter(tags=["WebSocket"])
 

@@ -1,9 +1,9 @@
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 import zipfile
-import sys
 from pathlib import Path
 
 # Add project root to path
@@ -11,6 +11,7 @@ project_root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(project_root))
 
 from butler.core.system.archive_manager import handle_request, manager, run
+
 
 class TestArchiveManager(unittest.TestCase):
     @classmethod
@@ -27,7 +28,9 @@ class TestArchiveManager(unittest.TestCase):
         with open(cls.file2, "w", encoding="utf-8") as f:
             # Create a large file with UNIQUE distinct lines so 7-zip cannot overcompress it
             for i in range(25000):
-                f.write(f"Line {i:06d} - Butler 7-zip secondary development validation test entry ID {i * 987654321} with additional padding payload text to enlarge.\n")
+                f.write(
+                    f"Line {i:06d} - Butler 7-zip secondary development validation test entry ID {i * 987654321} with additional padding payload text to enlarge.\n"
+                )
 
         # Create a nested directory
         cls.nested_dir = os.path.join(cls.test_dir, "nested")
@@ -45,8 +48,13 @@ class TestArchiveManager(unittest.TestCase):
     def test_01_engine_resolution(self):
         """Verify native 7zz engine is detected and used on Linux."""
         print("\n--- Testing 7-Zip Native Engine Detection ---")
-        self.assertIsNotNone(manager.bin_path, "Error: Native 7zz binary was not found or is not executable!")
-        self.assertTrue(os.path.exists(manager.bin_path), f"Error: Binary path {manager.bin_path} does not exist!")
+        self.assertIsNotNone(
+            manager.bin_path, "Error: Native 7zz binary was not found or is not executable!"
+        )
+        self.assertTrue(
+            os.path.exists(manager.bin_path),
+            f"Error: Binary path {manager.bin_path} does not exist!",
+        )
         print(f"✅ Success: Native 7-Zip executable found at {manager.bin_path}")
 
     def test_02_zip_compression_extraction(self):
@@ -109,20 +117,35 @@ class TestArchiveManager(unittest.TestCase):
         password = "ButlerSuperPassword123!"
 
         # Compress with password
-        res = handle_request("compress", archive_path=archive_path, targets=targets, password=password)
+        res = handle_request(
+            "compress", archive_path=archive_path, targets=targets, password=password
+        )
         self.assertTrue(res["success"], f"Password compression failed: {res.get('error')}")
         self.assertTrue(os.path.exists(archive_path))
         print("✅ Success: AES-256 password-protected .7z compression completed")
 
         # Try extracting without password or with incorrect password (should fail or require password)
-        failed_extract_res = handle_request("extract", archive_path=archive_path, output_dir=os.path.join(self.test_dir, "failed_extract"), password="WrongPassword")
-        self.assertFalse(failed_extract_res["success"], "Security breach: Extraction succeeded with incorrect password!")
+        failed_extract_res = handle_request(
+            "extract",
+            archive_path=archive_path,
+            output_dir=os.path.join(self.test_dir, "failed_extract"),
+            password="WrongPassword",
+        )
+        self.assertFalse(
+            failed_extract_res["success"],
+            "Security breach: Extraction succeeded with incorrect password!",
+        )
         print("✅ Success: Securely blocked extraction with wrong password")
 
         # Extract with correct password
         dest_dir = os.path.join(self.test_dir, "secure_extract")
-        success_extract_res = handle_request("extract", archive_path=archive_path, output_dir=dest_dir, password=password)
-        self.assertTrue(success_extract_res["success"], f"Password extraction failed with correct password: {success_extract_res.get('error')}")
+        success_extract_res = handle_request(
+            "extract", archive_path=archive_path, output_dir=dest_dir, password=password
+        )
+        self.assertTrue(
+            success_extract_res["success"],
+            f"Password extraction failed with correct password: {success_extract_res.get('error')}",
+        )
         self.assertTrue(os.path.exists(os.path.join(dest_dir, "sample1.txt")))
         print("✅ Success: Correct password successfully unlocked and extracted files")
 
@@ -134,27 +157,39 @@ class TestArchiveManager(unittest.TestCase):
         # Split into small volumes of 10 kilobytes to guarantee generation of multiple volumes
         volume_size = "10k"
 
-        res = handle_request("compress", archive_path=archive_path, targets=targets, volume_size=volume_size)
+        res = handle_request(
+            "compress", archive_path=archive_path, targets=targets, volume_size=volume_size
+        )
         self.assertTrue(res["success"], f"Split volume compression failed: {res.get('error')}")
 
         # Verify split volume artifacts (.7z.001, .7z.002, etc.) exist on disk
         first_vol = archive_path + ".001"
         second_vol = archive_path + ".002"
-        self.assertTrue(os.path.exists(first_vol), f"Split volume file {first_vol} was not generated!")
-        self.assertTrue(os.path.exists(second_vol), f"Split volume file {second_vol} was not generated!")
-        print(f"✅ Success: Split volume files generated successfully ({os.path.basename(first_vol)}, {os.path.basename(second_vol)})")
+        self.assertTrue(
+            os.path.exists(first_vol), f"Split volume file {first_vol} was not generated!"
+        )
+        self.assertTrue(
+            os.path.exists(second_vol), f"Split volume file {second_vol} was not generated!"
+        )
+        print(
+            f"✅ Success: Split volume files generated successfully ({os.path.basename(first_vol)}, {os.path.basename(second_vol)})"
+        )
 
         # Extract split volumes (7-Zip automatically merges volumes when pointing to the first volume .001)
         dest_dir = os.path.join(self.test_dir, "split_extracted")
         extract_res = handle_request("extract", archive_path=first_vol, output_dir=dest_dir)
-        self.assertTrue(extract_res["success"], f"Split volume extraction failed: {extract_res.get('error')}")
+        self.assertTrue(
+            extract_res["success"], f"Split volume extraction failed: {extract_res.get('error')}"
+        )
         self.assertTrue(os.path.exists(os.path.join(dest_dir, "sample2.txt")))
 
         # Verify integrity of extracted file
-        with open(os.path.join(dest_dir, "sample2.txt"), "r", encoding="utf-8") as f:
+        with open(os.path.join(dest_dir, "sample2.txt"), encoding="utf-8") as f:
             content = f.read()
         self.assertIn("Butler 7-zip secondary development validation", content)
-        print("✅ Success: Split volumes automatically merged and extracted with perfect data integrity")
+        print(
+            "✅ Success: Split volumes automatically merged and extracted with perfect data integrity"
+        )
 
     def test_06_backwards_compatible_tracking_sync(self):
         """Test the backwards compatible open-track-modify-sync workflow."""
@@ -166,7 +201,9 @@ class TestArchiveManager(unittest.TestCase):
         handle_request("compress", archive_path=archive_path, targets=targets)
 
         # 1. Open and track a file in the zip
-        track_res = handle_request("open_file", archive_path=archive_path, file_in_zip="sample1.txt")
+        track_res = handle_request(
+            "open_file", archive_path=archive_path, file_in_zip="sample1.txt"
+        )
         self.assertTrue(track_res["success"], f"Tracking setup failed: {track_res.get('error')}")
         extracted_path = track_res["extracted_path"]
         self.assertTrue(os.path.exists(extracted_path))
@@ -186,16 +223,20 @@ class TestArchiveManager(unittest.TestCase):
 
         # 4. Sync file back to the zip
         sync_res = handle_request("sync_file", extracted_path=extracted_path, action="Y")
-        self.assertTrue(sync_res["success"], f"Atomic replacement sync failed: {sync_res.get('error')}")
+        self.assertTrue(
+            sync_res["success"], f"Atomic replacement sync failed: {sync_res.get('error')}"
+        )
         print("✅ Success: File edits successfully synchronized back to archive")
 
         # 5. Extract again to verify modification exists in the updated zip
         verify_dest = os.path.join(self.test_dir, "verify_sync")
         handle_request("extract", archive_path=archive_path, output_dir=verify_dest)
-        with open(os.path.join(verify_dest, "sample1.txt"), "r", encoding="utf-8") as f:
+        with open(os.path.join(verify_dest, "sample1.txt"), encoding="utf-8") as f:
             updated_content = f.read()
         self.assertIn("EXTRA EDITED CONTENT BY USER!", updated_content)
-        print("✅ Success: Sync confirmed. Zip has been updated atomically with perfect correctness!")
+        print(
+            "✅ Success: Sync confirmed. Zip has been updated atomically with perfect correctness!"
+        )
 
     def test_07_unified_run_endpoint_mapping(self):
         """Test unified run() mapping triggers for SkillInterceptor compatibility."""
@@ -237,7 +278,9 @@ class TestArchivePreview(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def _preview(self, file_in_zip, **kwargs):
-        return handle_request("preview_file", archive_path=self.zip_path, file_in_zip=file_in_zip, **kwargs)
+        return handle_request(
+            "preview_file", archive_path=self.zip_path, file_in_zip=file_in_zip, **kwargs
+        )
 
     def test_preview_text_returns_content(self):
         r = self._preview("readme.txt")
@@ -253,6 +296,7 @@ class TestArchivePreview(unittest.TestCase):
 
     def test_preview_image_metadata_and_base64(self):
         import base64
+
         r = self._preview("assets/logo.png")
         self.assertTrue(r["success"], r)
         self.assertEqual(r["kind"], "image")
@@ -288,13 +332,17 @@ class TestArchivePreview(unittest.TestCase):
 
     def test_preview_via_capability(self):
         from butler.core.capabilities import capability_registry
+
         r = capability_registry.execute(
-            "system", "preview_archive",
+            "system",
+            "preview_archive",
             {"archive_path": self.zip_path, "file_in_zip": "data/config.json"},
         )
         self.assertTrue(r.get("success"), r)
         self.assertEqual(r.get("content"), self.json_content)
-        err = capability_registry.execute("system", "preview_archive", {"archive_path": self.zip_path})
+        err = capability_registry.execute(
+            "system", "preview_archive", {"archive_path": self.zip_path}
+        )
         self.assertIn("file_in_zip", err.get("error", ""))
 
     def test_preview_plain_7z(self):
@@ -316,9 +364,13 @@ class TestArchivePreview(unittest.TestCase):
         res = handle_request("compress", archive_path=sz, targets=[src], password="pw123")
         self.assertTrue(res.get("success"), res)
         # 无密码应失败
-        self.assertFalse(handle_request("preview_file", archive_path=sz, file_in_zip="secret.txt")["success"])
+        self.assertFalse(
+            handle_request("preview_file", archive_path=sz, file_in_zip="secret.txt")["success"]
+        )
         # 正确密码应成功
-        r = handle_request("preview_file", archive_path=sz, file_in_zip="secret.txt", password="pw123")
+        r = handle_request(
+            "preview_file", archive_path=sz, file_in_zip="secret.txt", password="pw123"
+        )
         self.assertTrue(r["success"], r)
         self.assertEqual(r["content"], "secret payload")
 

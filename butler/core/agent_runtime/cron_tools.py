@@ -294,18 +294,47 @@ _KIND_DOC = (
 )
 
 _SCHEDULE_PROPS = {
-    "kind": {"type": "string", "enum": ["once", "every_minutes", "every_hours", "daily", "weekdays", "weekly", "monthly", "cron"], "description": _KIND_DOC},
+    "kind": {
+        "type": "string",
+        "enum": [
+            "once",
+            "every_minutes",
+            "every_hours",
+            "daily",
+            "weekdays",
+            "weekly",
+            "monthly",
+            "cron",
+        ],
+        "description": _KIND_DOC,
+    },
     "at": {"type": "string", "description": "HH:MM（日历型）或 2026-12-18 09:00（一次性）"},
-    "weekdays": {"type": "array", "items": {"type": "integer"}, "description": "weekly 用，0=周一 … 6=周日"},
+    "weekdays": {
+        "type": "array",
+        "items": {"type": "integer"},
+        "description": "weekly 用，0=周一 … 6=周日",
+    },
     "day": {"type": "integer", "description": "monthly 用，1-31"},
     "minutes": {"type": "integer", "description": "every_minutes 的 N"},
     "hours": {"type": "integer", "description": "every_hours 的 N"},
     "expr": {"type": "string", "description": "cron 的五段表达式，例如 0 9 * * 1-5"},
     "timezone": {"type": "string", "description": "默认 Asia/Shanghai；周期与一次性都按这个时区算"},
-    "mode": {"type": "string", "enum": ["continue", "new", "standalone"], "description": "continue=继续已有会话（需 session_id）；new=每次新会话；standalone=独立任务"},
+    "mode": {
+        "type": "string",
+        "enum": ["continue", "new", "standalone"],
+        "description": "continue=继续已有会话（需 session_id）；new=每次新会话；standalone=独立任务",
+    },
     "session_id": {"type": "string", "description": "mode=continue 时的目标会话"},
-    "notify_policy": {"type": "string", "enum": ["important", "every", "failures", "off"], "description": "重要更新/每次/仅失败/关闭"},
-    "notify_channel": {"type": "string", "enum": ["desktop", "im"], "description": "桌面系统通知或已配置的 IM 渠道"},
+    "notify_policy": {
+        "type": "string",
+        "enum": ["important", "every", "failures", "off"],
+        "description": "重要更新/每次/仅失败/关闭",
+    },
+    "notify_channel": {
+        "type": "string",
+        "enum": ["desktop", "im"],
+        "description": "桌面系统通知或已配置的 IM 渠道",
+    },
 }
 
 
@@ -324,7 +353,10 @@ def register_cron_tools(registry: ToolRegistry) -> None:
         parameters={
             "type": "object",
             "properties": {
-                "name": {"type": "string", "description": "便于查找的任务名，例如 daily-code-review"},
+                "name": {
+                    "type": "string",
+                    "description": "便于查找的任务名，例如 daily-code-review",
+                },
                 "prompt": {"type": "string", "description": "任务指令：做什么、输出什么"},
                 "description": {"type": "string", "description": "可选备注"},
                 **_SCHEDULE_PROPS,
@@ -451,6 +483,4 @@ def register_cron_tools(registry: ToolRegistry) -> None:
         is_concurrency_safe=True,
     )
 
-    logger.info(
-        "Registered schedule tools: schedule_create/list/get/update/control/run_now/runs"
-    )
+    logger.info("Registered schedule tools: schedule_create/list/get/update/control/run_now/runs")

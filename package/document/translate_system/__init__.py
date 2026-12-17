@@ -33,7 +33,7 @@ __all__ = [
 ]
 
 
-_default_system: Optional[TranslationSystem] = None
+_default_system: TranslationSystem | None = None
 
 
 def get_default_system() -> TranslationSystem:
@@ -46,38 +46,42 @@ def get_default_system() -> TranslationSystem:
 
 # ---------- 便捷函数（向后兼容 translators.py） ----------
 
-def translate_text(text: str, to: Optional[str] = None) -> str:
+
+def translate_text(text: str, to: str | None = None) -> str:
     return get_default_system().translate(text, to=to)
 
 
-def translate_bilingual(text: str, context: Optional[str] = None,
-                        to: Optional[str] = None):
+def translate_bilingual(text: str, context: str | None = None, to: str | None = None):
     return get_default_system().translate_bilingual(text, to=to, context=context)
 
 
-def translate_file(input_file: str, output_file: Optional[str] = None,
-                   to: Optional[str] = None) -> str:
+def translate_file(input_file: str, output_file: str | None = None, to: str | None = None) -> str:
     return get_default_system().translate_file(input_file, output_file, to=to)
 
 
-def translate_website(url: str, to: Optional[str] = None) -> dict:
+def translate_website(url: str, to: str | None = None) -> dict:
     return get_default_system().translate_website(url, to=to)
 
 
 # ---------- 双语导出 / AI 上下文 / 翻译记忆 / 预设（惰性导入） ----------
 
+
 def __getattr__(name: str):
     """惰性导出重依赖模块的 API，避免无谓的 import 成本。"""
     if name in ("export_bilingual", "export_bilingual_html"):
         from . import doc_export
+
         return getattr(doc_export, name)
     if name == "build_context":
         from .context import build_context
+
         return build_context
     if name == "TranslationMemory":
         from .tm import TranslationMemory
+
         return TranslationMemory
     if name in ("Preset", "PresetStore"):
         from . import presets
+
         return getattr(presets, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

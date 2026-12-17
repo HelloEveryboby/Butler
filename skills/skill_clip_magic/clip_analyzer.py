@@ -1,17 +1,20 @@
+import ast
+import contextlib
 import os
+import re
 import socket
 import threading
-import re
-import ast
 import time
-from butler.core.ipc_tlv import recv_tlv
+
 from butler.core.blackboard import blackboard
+from butler.core.ipc_tlv import recv_tlv
 
 # 服务状态追踪
 _service_active = False
 _service_thread = None
 _service_started_at = 0.0
 _last_clipboard = {}
+
 
 def handle_request(action, **kwargs):
     global _service_active, _service_thread, _service_started_at
@@ -53,30 +56,33 @@ def handle_request(action, **kwargs):
         return "暂无剪贴板记录"
     return f"Action {action} not supported. 可用: run, stop, status, history"
 
+
 def classify_content(text):
     """AST and Regex based classification."""
     # 1. Regex for URL
-    if re.match(r'^https?://[^\s]+', text):
+    if re.match(r"^https?://[^\s]+", text):
         return "url"
 
     # 2. Regex for IP
-    if re.match(r'^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$', text):
+    if re.match(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$", text):
         return "ip_address"
 
     # 3. AST for Code detection
     try:
         ast.parse(text)
-        if len(text) > 20: # Heuristic for code
+        if len(text) > 20:  # Heuristic for code
             return "python_code"
-    except:
+    except Exception:
         pass
 
     return "plain_text"
 
+
 def clip_bridge_thread():
     global _service_active
     socket_path = "butler_clip.sock"
-    if os.path.exists(socket_path): os.remove(socket_path)
+    if os.path.exists(socket_path):
+        os.remove(socket_path)
 
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     server.bind(socket_path)
@@ -86,17 +92,18 @@ def clip_bridge_thread():
     while _service_active:
         try:
             conn, _ = server.accept()
-        except socket.timeout:
+        except TimeoutError:
             continue
         except OSError:
             break
         try:
             while _service_active:
                 t, v = recv_tlv(conn)
-                if t is None: break
+                if t is None:
+                    break
 
-                if t == 2: # Clipboard Text
-                    content = v.decode('utf-8', errors='ignore')
+                if t == 2:  # Clipboard Text
+                    content = v.decode("utf-8", errors="ignore")
                     ctype = classify_content(content)
 
                     # Update state
@@ -109,12 +116,8 @@ def clip_bridge_thread():
         finally:
             conn.close()
 
-    try:
+    with contextlib.suppress(Exception):
         server.close()
-    except Exception:
-        pass
     if os.path.exists(socket_path):
-        try:
+        with contextlib.suppress(Exception):
             os.remove(socket_path)
-        except Exception:
-            pass

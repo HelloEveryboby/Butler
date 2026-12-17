@@ -122,45 +122,38 @@ class VideoDatabase:
         for key in ("subtitle_languages", "tags"):
             if isinstance(data.get(key), list):
                 import json
+
                 data[key] = json.dumps(data[key], ensure_ascii=False)
 
         columns = ", ".join(data.keys())
         placeholders = ", ".join(["?"] * len(data))
         self._conn.execute(
             f"INSERT OR REPLACE INTO videos ({columns}) VALUES ({placeholders})",
-            list(data.values())
+            list(data.values()),
         )
         self._conn.commit()
         return video_id
 
     def get_video(self, video_id: str) -> dict | None:
         """获取视频详情"""
-        row = self._conn.execute(
-            "SELECT * FROM videos WHERE id = ?", (video_id,)
-        ).fetchone()
+        row = self._conn.execute("SELECT * FROM videos WHERE id = ?", (video_id,)).fetchone()
         return dict(row) if row else None
 
     def get_video_by_path(self, path: str) -> dict | None:
         """通过路径查找视频"""
-        row = self._conn.execute(
-            "SELECT * FROM videos WHERE path = ?", (path,)
-        ).fetchone()
+        row = self._conn.execute("SELECT * FROM videos WHERE path = ?", (path,)).fetchone()
         return dict(row) if row else None
 
     def exists(self, path: str) -> bool:
         """检查路径是否已入库"""
-        row = self._conn.execute(
-            "SELECT 1 FROM videos WHERE path = ?", (path,)
-        ).fetchone()
+        row = self._conn.execute("SELECT 1 FROM videos WHERE path = ?", (path,)).fetchone()
         return row is not None
 
     def update_video(self, video_id: str, updates: dict) -> None:
         """更新视频字段"""
         sets = ", ".join([f"{k} = ?" for k in updates])
         values = list(updates.values()) + [video_id]
-        self._conn.execute(
-            f"UPDATE videos SET {sets} WHERE id = ?", values
-        )
+        self._conn.execute(f"UPDATE videos SET {sets} WHERE id = ?", values)
         self._conn.commit()
 
     def delete_video(self, video_id: str) -> None:
@@ -168,9 +161,14 @@ class VideoDatabase:
         self._conn.execute("DELETE FROM videos WHERE id = ?", (video_id,))
         self._conn.commit()
 
-    def get_all_videos(self, order_by: str = "title ASC",
-                       limit: int = 100, offset: int = 0,
-                       search: str = "", favorite_only: bool = False) -> list[dict]:
+    def get_all_videos(
+        self,
+        order_by: str = "title ASC",
+        limit: int = 100,
+        offset: int = 0,
+        search: str = "",
+        favorite_only: bool = False,
+    ) -> list[dict]:
         """获取视频列表（支持搜索、排序、分页）"""
         where_clauses = []
         params = []
@@ -186,7 +184,7 @@ class VideoDatabase:
 
         rows = self._conn.execute(
             f"SELECT * FROM videos {where} ORDER BY {order_by} LIMIT ? OFFSET ?",
-            params + [limit, offset]
+            params + [limit, offset],
         ).fetchall()
         return [dict(r) for r in rows]
 
@@ -201,9 +199,7 @@ class VideoDatabase:
             where_clauses.append("is_favorite = 1")
         where = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
 
-        row = self._conn.execute(
-            f"SELECT COUNT(*) as cnt FROM videos {where}", params
-        ).fetchone()
+        row = self._conn.execute(f"SELECT COUNT(*) as cnt FROM videos {where}", params).fetchone()
         return row["cnt"] if row else 0
 
     def search_videos(self, query: str) -> list[dict]:
@@ -230,10 +226,7 @@ class VideoDatabase:
         if not row:
             return False
         new_val = 0 if row["is_favorite"] else 1
-        self._conn.execute(
-            "UPDATE videos SET is_favorite = ? WHERE id = ?",
-            (new_val, video_id)
-        )
+        self._conn.execute("UPDATE videos SET is_favorite = ? WHERE id = ?", (new_val, video_id))
         self._conn.commit()
         return bool(new_val)
 
@@ -247,16 +240,15 @@ class VideoDatabase:
         self._conn.execute(
             "INSERT INTO play_history (video_id, position, duration, progress, played_at) "
             "VALUES (?, ?, ?, ?, ?)",
-            (video_id, position, duration, progress, time.time())
+            (video_id, position, duration, progress, time.time()),
         )
         self._conn.commit()
 
     def get_resume_point(self, video_id: str) -> float | None:
         """获取断点续播位置（秒）"""
         row = self._conn.execute(
-            "SELECT position FROM play_history "
-            "WHERE video_id = ? ORDER BY played_at DESC LIMIT 1",
-            (video_id,)
+            "SELECT position FROM play_history WHERE video_id = ? ORDER BY played_at DESC LIMIT 1",
+            (video_id,),
         ).fetchone()
         if row and row["position"] > 5:  # 超过 5 秒才算有效续播点
             return row["position"]
@@ -270,7 +262,7 @@ class VideoDatabase:
             "FROM play_history h "
             "JOIN videos v ON h.video_id = v.id "
             "ORDER BY h.played_at DESC LIMIT ?",
-            (limit,)
+            (limit,),
         ).fetchall()
         return [dict(r) for r in rows]
 
@@ -279,7 +271,7 @@ class VideoDatabase:
         self._conn.execute(
             "INSERT INTO play_history (video_id, position, duration, played_at) "
             "VALUES (?, 0, 0, ?)",
-            (video_id, time.time())
+            (video_id, time.time()),
         )
         self._conn.commit()
 
@@ -292,7 +284,7 @@ class VideoDatabase:
         playlist_id = str(uuid.uuid4())
         self._conn.execute(
             "INSERT INTO playlists (id, name, description) VALUES (?, ?, ?)",
-            (playlist_id, name, description)
+            (playlist_id, name, description),
         )
         self._conn.commit()
         return playlist_id
@@ -311,17 +303,16 @@ class VideoDatabase:
         row = self._conn.execute(
             "SELECT COALESCE(MAX(sort_order), 0) + 1 as next_order "
             "FROM playlist_items WHERE playlist_id = ?",
-            (playlist_id,)
+            (playlist_id,),
         ).fetchone()
         order = row["next_order"] if row else 1
         self._conn.execute(
             "INSERT OR IGNORE INTO playlist_items (playlist_id, video_id, sort_order) "
             "VALUES (?, ?, ?)",
-            (playlist_id, video_id, order)
+            (playlist_id, video_id, order),
         )
         self._conn.execute(
-            "UPDATE playlists SET updated_at = ? WHERE id = ?",
-            (time.time(), playlist_id)
+            "UPDATE playlists SET updated_at = ? WHERE id = ?", (time.time(), playlist_id)
         )
         self._conn.commit()
 
@@ -329,7 +320,7 @@ class VideoDatabase:
         """从播放列表移除视频"""
         self._conn.execute(
             "DELETE FROM playlist_items WHERE playlist_id = ? AND video_id = ?",
-            (playlist_id, video_id)
+            (playlist_id, video_id),
         )
         self._conn.commit()
 
@@ -339,7 +330,7 @@ class VideoDatabase:
             "SELECT v.* FROM playlist_items pi "
             "JOIN videos v ON pi.video_id = v.id "
             "WHERE pi.playlist_id = ? ORDER BY pi.sort_order",
-            (playlist_id,)
+            (playlist_id,),
         ).fetchall()
         return [dict(r) for r in rows]
 
@@ -363,7 +354,7 @@ class VideoDatabase:
         return {
             "video_count": video_count,
             "total_size_bytes": row["total_size"],
-            "total_size_gb": round(row["total_size"] / (1024 ** 3), 2),
+            "total_size_gb": round(row["total_size"] / (1024**3), 2),
             "total_duration_hours": round(row["total_duration"] / 3600, 1),
             "favorite_count": self.count_videos(favorite_only=True),
             "playlist_count": len(self.get_playlists()),
