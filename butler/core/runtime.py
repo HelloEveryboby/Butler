@@ -72,6 +72,11 @@ class ButlerRuntime:
 
             self.schedule_runner = get_runner()
             self.scheduler.add_job("schedule_tick", 60, self._tick_schedules)
+
+            # 真跑：到期与「立即执行」都走进 AgentRuntime（可用 agent.schedule_executor=event 退回）
+            from butler.core.cron.agent_executor import install as install_agent_executor
+
+            install_agent_executor(timeout_seconds=self.schedule_runner.timeout_seconds)
         except Exception as e:  # noqa: BLE001
             logger.warning(f"定时任务调度器初始化失败（不影响主服务）: {e}")
 

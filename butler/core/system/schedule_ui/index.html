@@ -20,6 +20,11 @@
     </div>
   </header>
 
+  <div id="llm-warning" class="banner hidden">
+    没有检测到可用的模型配置：到期任务与「立即执行」会在真正跑之前失败，原因会写在运行记录里。
+    配置 LLM key（或把 <code>agent.schedule_executor</code> 设为 <code>event</code>）后自动恢复。
+  </div>
+
   <main>
     <section class="panel grow">
       <div class="panel-head">

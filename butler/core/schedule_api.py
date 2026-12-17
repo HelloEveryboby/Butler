@@ -137,12 +137,65 @@ def _run_view(run: Any, tz_name: str, *, output_limit: int = 2000) -> dict[str, 
     return summary
 
 
+def _config_get(key: str, default: Any = None) -> Any:
+    try:
+        from package.core_utils.config_loader import config_loader
+
+        value = config_loader.get(key)
+        return default if value is None else value
+    except Exception:
+        return default
+
+
+_executor_ready = False
+
+
+def ensure_executor(force: bool = False) -> bool:
+    """保证 runner 上装的是真跑执行器；进程内只尝试一次。
+
+    单独用 uvicorn 起网关做 UI 调试时不会走 ButlerRuntime.init，所以这里补一手；
+    反过来，"只发事件"仍可用 agent.schedule_executor=event 显式选择。
+    """
+    global _executor_ready
+    if _executor_ready and not force:
+        return True
+    try:
+        from butler.core.cron.agent_executor import install
+
+        install()
+        _executor_ready = True
+    except Exception as exc:  # pragma: no cover - 依赖缺失时保持事件执行器
+        logger.warning("定时任务执行器注入失败：%s", exc)
+    return _executor_ready
+
+
+def _executor_status() -> dict[str, Any]:
+    """执行器现状：是"真跑"还是只发事件，以及 LLM 是否就绪。
+
+    控制台据此提示"立即执行会失败"，而不是让人点完才看到红字。
+    """
+    mode = str(_config_get("agent.schedule_executor", "agent") or "agent").lower()
+    provider = ""
+    ready = False
+    if mode != "event":
+        try:
+            from butler.core.llm_providers import resolve_llm_config
+
+            cfg = resolve_llm_config(_config_get)
+            ready = bool(getattr(cfg, "is_usable", False))
+            provider = str(getattr(cfg, "provider", "") or "")
+        except Exception:  # pragma: no cover - 没装依赖时按未就绪处理
+            ready = False
+    return {"mode": mode, "llm_ready": ready, "provider": provider}
+
+
 def _meta() -> dict[str, Any]:
     from butler.core.cron import notify
     from butler.core.cron.schedule import KINDS
 
     return {
         "success": True,
+        "executor": _executor_status(),
         "kinds": [
             {"value": "once", "label": "一次", "needs": ["at"]},
             {"value": "every_minutes", "label": "每 N 分钟", "needs": ["minutes"]},
@@ -175,6 +228,7 @@ def _meta() -> dict[str, Any]:
 
 def handle_schedule_feature(action: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
     """``/api/features/schedule/{action}`` 的分发实现。"""
+    ensure_executor()
     from butler.core.cron import ScheduleError, get_runner, get_store, normalize_policy
     from butler.core.cron.schedule import payload_from_args
 

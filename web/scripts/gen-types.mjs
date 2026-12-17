@@ -50,8 +50,15 @@ export interface RunRecord {
 ${fields(schedule.run_fields)}
 }
 
+export interface ExecutorStatus {
+  mode: "agent" | "event";
+  llm_ready: boolean;
+  provider: string;
+}
+
 export interface ScheduleMeta {
   success: boolean;
+  executor: ExecutorStatus;
   kinds: Choice[];
   modes: Choice[];
   notify_policies: Choice[];
