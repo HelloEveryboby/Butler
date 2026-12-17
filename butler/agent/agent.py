@@ -129,8 +129,10 @@ class Agent:
             from butler.core.agent_runtime.subagent_manager import SubagentManager
 
             manager = SubagentManager()
-            # 内置 + ~/.butler/agents + ./.butler/agents + ~/.claude/agents + ./.claude/agents
-            found = manager.load_all()
+            # 内置 + 插件(plugins/*/agents) + ~/.butler/agents + ./.butler/agents
+            # + ~/.claude/agents + ./.claude/agents
+            root = getattr(self, "workspace_root", None) or getattr(self, "workspace", None)
+            found = manager.load_all(project_root=root) if root else manager.load_all()
             if found:
                 logger.info("已加载子代理：%s", ", ".join(sorted(manager._definitions)))
             return manager

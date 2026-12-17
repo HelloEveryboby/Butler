@@ -733,8 +733,12 @@ class ButlerAgentBridge:
         if not self._subagent_manager:
             return
 
-        # 用户级 / 项目级 / Claude Code 兼容目录一次加载（后者同名覆盖前者）
-        self._subagent_manager.load_all()
+        # 插件 / 用户级 / 项目级 / Claude Code 兼容目录一次加载（后者同名覆盖前者）
+        root = getattr(self, "workspace_root", None) or getattr(self, "workspace", None)
+        if root:
+            self._subagent_manager.load_all(project_root=root)
+        else:
+            self._subagent_manager.load_all()
 
     @property
     def runtime(self) -> AgentRuntime | None:

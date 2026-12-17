@@ -211,6 +211,12 @@ def main():
         "plugin_args", nargs=argparse.REMAINDER, help="插件子命令 (add/list/info/remove)"
     )
 
+    # 18.5 dsh 插件市场 - 无需安装官方 dsh 也能搜/装/启停
+    dsh_parser = subparsers.add_parser(
+        "dsh", help="dsh 插件市场 (search/install/list/info/enable/disable)"
+    )
+    dsh_parser.add_argument("dsh_args", nargs=argparse.REMAINDER, help="dsh 子命令与参数")
+
     # 19. 下载器 (Download / 下载) - Linux 风格
     dl_parser = subparsers.add_parser("download", help="Linux 风格 CLI / TUI 资源下载器")
     dl_parser.add_argument("url", help="要下载的资源 URL 链接")
@@ -459,6 +465,11 @@ def main():
             from butler.cli.subagent_cmd import run as subagent_run
 
             sys.exit(subagent_run(getattr(args, "subagent_args", []) or []))
+
+        elif args.command == "dsh":
+            from butler.cli.dsh_cmd import main as dsh_main
+
+            sys.exit(dsh_main(getattr(args, "dsh_args", []) or []))
 
         elif args.command == "plugin":
             from butler.cli.plugin_cmd import build_parser

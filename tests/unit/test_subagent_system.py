@@ -625,3 +625,59 @@ def test_cli_run_extracts_flags_from_remainder_prompt():
 
     text, overrides = _split_prompt_flags(["改按钮", "--mode=score"])
     assert text == "改按钮" and overrides == {"mode": "score"}
+
+
+# ---------- dsh 插件包里的 agents ----------
+
+
+def _make_plugin(root: Path, name: str, agents: dict[str, str], enabled=True):
+    plugin = root / "plugins" / name
+    (plugin / "agents").mkdir(parents=True, exist_ok=True)
+    for fname, body in agents.items():
+        (plugin / "agents" / fname).write_text(body, encoding="utf-8")
+    import json
+
+    (plugin / ".butler-plugin.json").write_text(
+        json.dumps({"name": name, "enabled": enabled}), encoding="utf-8"
+    )
+    return plugin
+
+
+def test_plugin_agent_dirs_skips_disabled(tmp_path):
+    _make_plugin(tmp_path, "logger", {"log.md": "---\nname: log\ndescription: d\n---\nbody"})
+    _make_plugin(tmp_path, "off", {"x.md": "---\nname: x\ndescription: d\n---\n"}, enabled=False)
+    assert [name for _, name in SubagentManager.plugin_agent_dirs(tmp_path)] == ["logger"]
+
+
+def test_plugin_agents_get_prefix_and_team(tmp_path):
+    _make_plugin(
+        tmp_path,
+        "logger",
+        {
+            "log.md": "---\nname: log-doctor\ndescription: 看日志\n---\n你是排障专家",
+            "own.md": "---\nname: own-team\ndescription: d\nteam: shared\n---\nbody",
+        },
+    )
+    manager = SubagentManager()
+    manager.load_all(project_root=tmp_path)
+
+    prefixed = manager.get_agent("logger-log-doctor")
+    assert prefixed is not None
+    assert prefixed.team == "logger"  # 没写 team → 归插件同名团队
+    assert prefixed.system_prompt.startswith("你是排障专家")
+    # 定义里自己写了 team 的以定义为准，前缀照加
+    assert manager.get_agent("logger-own-team").team == "shared"
+    # 掉落式识别：插件队友可以直接整队
+    assert [m.name for m in manager.get_team("logger")] == ["logger-log-doctor"]
+
+
+def test_plugin_agent_is_dispatchable_by_team(tmp_path):
+    _make_plugin(
+        tmp_path,
+        "logger",
+        {"log.md": "---\nname: log-doctor\ndescription: 看日志\n---\nbody"},
+    )
+    manager = SubagentManager()
+    manager.load_all(project_root=tmp_path)
+    plan = manager.plan_team("logger", "看下报错", mode="score")
+    assert plan == [("logger-log-doctor", "看下报错")]

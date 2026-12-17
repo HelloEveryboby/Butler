@@ -35,6 +35,7 @@ Subagent 定义格式（Markdown + YAML frontmatter）：
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -292,9 +293,18 @@ class SubagentManager:
         self._definitions[definition.name] = definition
         logger.debug("Registered subagent: %s", definition.name)
 
-    def load_from_directory(self, dir_path: str | Path) -> int:
+    def load_from_directory(
+        self,
+        dir_path: str | Path,
+        prefix: str = "",
+        default_team: str | None = None,
+    ) -> int:
         """
         从目录加载所有 subagent 定义（``*.md``）。
+
+        ``prefix`` / ``default_team`` 供 dsh 插件包使用：插件里的子代理统一加
+        ``<插件名>-`` 前缀避免撞名（与插件命令一致），并默认归入 ``<插件名>`` 团队
+        （定义里自己写了 team 的以定义为准）。
 
         返回加载的定义数量；目录不存在时返回 0。
         """
@@ -311,6 +321,10 @@ class SubagentManager:
                 continue
             if not definition.name:
                 continue
+            if prefix and not definition.name.startswith(prefix):
+                definition.name = f"{prefix}{definition.name}"
+            if default_team and definition.team in ("", DEFAULT_TEAM):
+                definition.team = default_team
             if not definition.description:
                 logger.warning(
                     "Subagent '%s' 缺少 description，LLM 无从判断何时该用它", definition.name
@@ -344,13 +358,51 @@ class SubagentManager:
             root / ".claude" / "agents",
         ]
 
+    @staticmethod
+    def plugin_agent_dirs(project_root: str | Path | None = None) -> list[tuple[Path, str]]:
+        """
+        返回已安装 dsh / 技能包里可用的 ``agents`` 目录：``[(目录, 插件名), ...]``。
+
+        插件装在 ``<项目根>/plugins/<插件名>/``，其 ``agents/*.md`` 在这里被
+        接进子代理系统（同一个插件 = 默认一个团队）。
+        """
+        root = Path(project_root or os.environ.get("BUTLER_INVOKE_CWD") or Path.cwd())
+        plugins = root / "plugins"
+        if not plugins.is_dir():
+            return []
+        found: list[tuple[Path, str]] = []
+        for plugin_dir in sorted(plugins.iterdir()):
+            if not plugin_dir.is_dir() or plugin_dir.name.startswith("."):
+                continue
+            agents_dir = plugin_dir / "agents"
+            if not agents_dir.is_dir():
+                continue
+            name = plugin_dir.name
+            marker = plugin_dir / ".butler-plugin.json"
+            if marker.is_file():
+                try:
+                    payload = json.loads(marker.read_text(encoding="utf-8"))
+                    name = str(payload.get("name") or name)
+                    if payload.get("enabled") is False:
+                        continue
+                except Exception:
+                    pass
+            found.append((agents_dir, name))
+        return found
+
     def load_all(self, project_root: str | Path | None = None) -> dict[str, int]:
-        """一次加载所有约定目录，返回 ``{目录: 加载数量}``。"""
+        """一次加载所有约定目录（含 dsh 插件的 agents），返回 ``{来源: 加载数量}``。"""
         summary: dict[str, int] = {}
         for directory in self.search_dirs(project_root):
             count = self.load_from_directory(directory)
             if count:
                 summary[str(directory)] = count
+        for agents_dir, plugin_name in self.plugin_agent_dirs(project_root):
+            count = self.load_from_directory(
+                agents_dir, prefix=f"{plugin_name}-", default_team=plugin_name
+            )
+            if count:
+                summary[f"{agents_dir}（plugin:{plugin_name}）"] = count
         if not self._definitions:
             logger.info("没有发现任何子代理定义，task 工具将不可用")
         return summary

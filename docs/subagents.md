@@ -139,6 +139,28 @@ butler subagent run product "评审这次改动" --mode all          # 全员各
 `tasks` 数组里每个子任务也可以单独写 `mode`/`limit`。返回里带 `plan`，能直接看到
 这次到底分给了谁。
 
+## 用 dsh / 技能包插件里的子代理
+
+`butler dsh install <git URL | zip | 目录 | npm 包>` 装进来的插件，只要带 `agents/`，
+里面的 `.md` 会**自动接进子代理系统**（和插件里的 skills / commands 一样，装完就能用）：
+
+```bash
+butler dsh install github:owner/some-plugin      # 插件带 agents/*.md
+butler subagent dirs                             # 最后一段会列出 plugins/*/agents
+butler subagent teams                            # 插件名 = 一个团队
+butler subagent run some-plugin "看下报错日志"     # 整队派发（自助分配）
+```
+
+规则（避免和本地定义撞车）：
+
+- 名字统一加 `<插件名>-` 前缀，例如插件 `logger` 里的 `log-doctor` → `logger-log-doctor`；
+- 没写 `team` 的定义自动归入 `<插件名>` 团队，可以 `@logger` 整队派发；
+- 定义里自己写了 `team:` 的以定义为准（前缀照加）；
+- 插件在 `.butler-plugin.json` 里 `enabled: false` 时，它的 agents 也不再加载。
+
+**只导入声明式资产**：`hooks`、`.mcp.json`、`dsh_patch`、JS 运行时一律只登记不执行，
+插件的代码不会被跑。
+
 ## 工具白名单的三种写法
 
 ```yaml

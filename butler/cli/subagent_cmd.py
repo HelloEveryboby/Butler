@@ -340,6 +340,16 @@ def cmd_dirs(_args: argparse.Namespace) -> int:
         mark = f"{count} 个" if count else f"{_C_DIM}—{_C_END}"
         exists = "" if directory.exists() else f"{_C_DIM}(不存在){_C_END}"
         print(f"  {mark:>6}  {directory} {exists}")
+
+    plugin_dirs = SubagentManager.plugin_agent_dirs()
+    print(f"\n{_C_TITLE}dsh / 技能包插件的 agents（自动加 <插件名>- 前缀并归入同名团队）{_C_END}")
+    if not plugin_dirs:
+        print(f"  {_C_DIM}—{_C_END}  没有已安装的插件（butler dsh install <来源>）")
+    for agents_dir, plugin_name in plugin_dirs:
+        count = manager.load_from_directory(
+            agents_dir, prefix=f"{plugin_name}-", default_team=plugin_name
+        )
+        print(f"  {count:>4} 个  {agents_dir} {_C_DIM}(plugin:{plugin_name}){_C_END}")
     return 0
 
 
