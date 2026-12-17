@@ -453,3 +453,100 @@ def test_allow_nesting_reattaches_task_tool():
         manager.delegate(name, "任务", parent_runtime=_fake_parent())
         names = _FakeChildRuntime.instances[-1].tools.list_names()
         assert ("task" in names) is expect, (name, names)
+
+
+# ---------- Agent Teams ----------
+
+
+def _team_manager():
+    manager = SubagentManager()
+    manager.register(
+        SubagentDefinition(
+            name="api-reviewer",
+            description="审接口",
+            system_prompt="p",
+            team="backend",
+            display_name="接口审查员",
+            tools=["read"],
+        )
+    )
+    manager.register(
+        SubagentDefinition(
+            name="db-reviewer",
+            description="审库表",
+            system_prompt="p",
+            team="backend",
+            display_name="库表审查员",
+            tools=["read"],
+        )
+    )
+    manager.register(
+        SubagentDefinition(
+            name="ui-helper", description="改样式", system_prompt="p", team="frontend"
+        )
+    )
+    return manager
+
+
+def test_team_grouping_and_display_name():
+    manager = _team_manager()
+    teams = manager.list_teams()
+    assert list(teams) == ["backend", "frontend"]
+    assert [m.name for m in teams["backend"]] == ["api-reviewer", "db-reviewer"]
+    assert teams["backend"][0].display_name == "接口审查员"
+    # 没写 team 的归入 default
+    manager.register(SubagentDefinition(name="solo", description="d", system_prompt="p"))
+    assert manager.get_team("default")[0].name == "solo"
+
+
+def test_describe_for_prompt_groups_by_team():
+    text = _team_manager().describe_for_prompt()
+    assert "[团队 backend]" in text and "[团队 frontend]" in text
+    assert "接口审查员" in text
+    assert text.index("[团队 backend]") < text.index("[团队 frontend]")
+
+
+def test_resolve_ref_forms():
+    manager = _team_manager()
+    assert manager.resolve("api-reviewer")[1].name == "api-reviewer"
+    assert manager.resolve("接口审查员")[1].name == "api-reviewer"  # 展示名
+    assert manager.resolve("backend/api-reviewer")[1].name == "api-reviewer"
+    assert manager.resolve("backend:api-reviewer")[1].name == "api-reviewer"
+    team, definition = manager.resolve("@backend")
+    assert (team, definition) == ("backend", None)
+    assert manager.resolve("nope") == (None, None)
+
+
+def test_delegate_team_runs_members_in_parallel():
+    manager = _team_manager()
+    result = manager.delegate_team("backend", "审一下", parent_runtime=_fake_parent())
+    assert result["team"] == "backend"
+    assert result["members"] == ["api-reviewer", "db-reviewer"]
+    assert result["stop_reason"] == "end_turn"
+    assert "接口审查员" in result["response"] and "库表审查员" in result["response"]
+    assert len(_FakeChildRuntime.instances) >= 2
+
+
+def test_delegate_team_unknown_team_raises():
+    with pytest.raises(KeyError, match="不存在"):
+        _team_manager().delegate_team("ghost", "x", parent_runtime=_fake_parent())
+
+
+def test_delegate_rejects_team_ref_says_use_delegate_team():
+    with pytest.raises(ValueError, match="delegate_team"):
+        _team_manager().delegate("backend", "x", parent_runtime=_fake_parent())
+
+
+def test_task_tool_dispatches_whole_team():
+    from butler.core.agent_runtime.subagent_tools import register_subagent_tools
+
+    manager = _team_manager()
+    runtime = _fake_parent()
+    registry = ToolRegistry()
+    register_subagent_tools(registry, runtime, manager)
+
+    executor = registry.get("task")
+    payload = executor.execute({"prompt": "审一下", "agent": "@backend"})
+    assert payload.success is True
+    assert payload.metadata["team"] == "backend"
+    assert payload.metadata["members"] == ["api-reviewer", "db-reviewer"]

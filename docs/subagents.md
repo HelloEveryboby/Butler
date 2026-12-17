@@ -82,6 +82,43 @@ TUI / API 都能看到一次委派从开始到结束的边界。
 - 并行派发是线程级的，同一批里若有两个 `worker` 同时改同一个文件，仍会互相覆盖——按目录切分任务。
 - 子代理的 token 消耗计入全局配额，但不会出现在主对话的消息列表里。
 
+## Agent Teams：给子代理命名、分组、整队派发
+
+一个子代理 = 一个 `.md`。加上两行 frontmatter 就变成可命名、可归队的团队成员：
+
+```yaml
+---
+name: frontend-dev            # 机器名：唯一标识，task 里用它
+title: 前端工程师              # 展示名（可中文、可随意改），也认 display_name / label
+team: product                 # 所属 Agent Team，也认 group / team_name；不写归 default
+description: 改 React/TS 前端，调样式、修交互
+tools: [read, glob, grep, ls]
+---
+你是前端工程师。
+```
+
+看一眼整队：
+
+```bash
+butler subagent teams                 # 每队成员、各自描述、整队派发命令
+butler subagent list --team product   # 只看一队
+butler subagent new api-dev --team backend --title 接口开发
+```
+
+派发侧的四种引用写法（`agent` 参数都认）：
+
+| 写法 | 含义 |
+| --- | --- |
+| `frontend-dev` | 按机器名 |
+| `前端工程师` | 按展示名 |
+| `product/frontend-dev` | 团队/成员（`product:frontend-dev` 同义） |
+| `@product` 或 `product` | **整队**：队内所有成员并行跑同一个任务，结果按成员分段汇总 |
+
+整队是并行的（`delegate_team` → `delegate_many`，默认 3 并发），某个成员失败只标记该成员，
+整体返回 `stop_reason="partial"`，不会拖垮其它人。也可以在一次 `task` 调用里用 `tasks` 数组
+混着派：`[{"agent": "@product", "prompt": ...}, {"agent": "reviewer", "prompt": ...}]`
+（团队会展开成队内每个成员）。
+
 ## 工具白名单的三种写法
 
 ```yaml

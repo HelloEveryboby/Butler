@@ -27,6 +27,17 @@ _C_ERR = "\033[1;31m"
 _C_END = "\033[0m"
 
 
+def _dw(text: str) -> int:
+    """终端显示宽度：CJK 全角算 2 列，用于对齐。"""
+    import unicodedata
+
+    return sum(2 if unicodedata.east_asian_width(ch) in "WF" else 1 for ch in text)
+
+
+def _pad(text: str, width: int) -> str:
+    return text + " " * max(0, width - _dw(text))
+
+
 def _manager() -> Any:
     from butler.core.agent_runtime.subagent_manager import SubagentManager
 
@@ -102,37 +113,61 @@ def _build_runtime(workspace: Path) -> Any:
     )
 
 
-def cmd_list(_args: argparse.Namespace) -> int:
+def cmd_list(args: argparse.Namespace) -> int:
     manager = _manager()
-    agents = manager.list_agents()
+    teams = manager.list_teams()
+    if args.team:
+        members = teams.get(args.team, [])
+        if not members:
+            print(f"{_C_ERR}没有名为 '{args.team}' 的团队{_C_END}")
+            print(f"  现有团队: {', '.join(teams) or '无'}")
+            return 1
+        teams = {args.team: members}
+
+    agents = [agent for members in teams.values() for agent in members]
     if not agents:
         print(f"{_C_WARN}没有发现任何子代理定义。{_C_END}")
-        print("  新建一个：butler subagent new my-helper")
+        print("  新建一个：butler subagent new my-helper --team frontend")
         return 0
 
-    print(f"{_C_TITLE}共 {len(agents)} 个子代理{_C_END}")
-    width = max(len(a.name) for a in agents) + 2
-    for agent in agents:
-        model = agent.model if agent.model not in ("", "inherit") else "inherit"
-        tools = ",".join(agent.tools) if agent.tools else "inherit"
-        print(f"  {agent.name:<{width}}{agent.description}")
-        print(
-            f"  {'':<{width}}{_C_DIM}model={model} tools={tools} max_turns={agent.max_turns}{_C_END}"
-        )
-        if agent.source:
-            print(f"  {'':<{width}}{_C_DIM}{agent.source}{_C_END}")
+    print(
+        f"{_C_TITLE}共 {len(agents)} 个子代理 / {len(teams)} 个 Agent Team{_C_END}  "
+        f"{_C_DIM}（团队名可整队派发）{_C_END}"
+    )
+    labels = [
+        agent.name + (f" · {agent.display_name}" if agent.display_name else "") for agent in agents
+    ]
+    width = max(_dw(label) for label in labels) + 2
+    index = 0
+    for team, members in teams.items():
+        print(f"\n{_C_OK}▌ {team}{_C_END} {_C_DIM}({len(members)} 人){_C_END}")
+        for agent in members:
+            model = agent.model if agent.model not in ("", "inherit") else "inherit"
+            tools = ",".join(agent.tools) if agent.tools else "inherit"
+            label = _pad(labels[index], width)
+            index += 1
+            print(f"  {label}{agent.description}")
+            print(
+                f"  {'':<{width}}{_C_DIM}model={model} tools={tools} max_turns={agent.max_turns}{_C_END}"
+            )
+            if agent.source:
+                print(f"  {'':<{width}}{_C_DIM}{agent.source}{_C_END}")
     return 0
 
 
 def cmd_show(args: argparse.Namespace) -> int:
     manager = _manager()
-    agent = manager.get_agent(args.name)
+    team_ref, agent = manager.resolve(args.name)
     if agent is None:
         available = ", ".join(a.name for a in manager.list_agents()) or "无"
         print(f"{_C_ERR}未找到子代理 '{args.name}'{_C_END}  可用: {available}", file=sys.stderr)
         return 1
 
-    print(f"{_C_TITLE}{agent.name}{_C_END}")
+    print(
+        f"{_C_TITLE}{agent.name}{_C_END}"
+        + (f" · {agent.display_name}" if agent.display_name else "")
+    )
+    print(f"  团队: {agent.team or team_ref}")
     print(f"  描述: {agent.description}")
     print(f"  模型: {agent.model or 'inherit'}")
     print(f"  工具: {', '.join(agent.tools) if agent.tools else 'inherit'}")
@@ -150,10 +185,18 @@ def cmd_show(args: argparse.Namespace) -> int:
 def cmd_run(args: argparse.Namespace) -> int:
     _load_dotenv()
     manager = _manager()
-    agent = manager.get_agent(args.name)
-    if agent is None:
-        available = ", ".join(a.name for a in manager.list_agents()) or "无"
-        print(f"{_C_ERR}未找到子代理 '{args.name}'{_C_END}  可用: {available}", file=sys.stderr)
+    team_ref, agent = manager.resolve(args.name)
+    is_team = agent is None and bool(manager.get_team(team_ref or ""))
+    if agent is None and not is_team:
+        available = (
+            ", ".join(f"{name}({len(members)}人)" for name, members in manager.list_teams().items())
+            or "无"
+        )
+        print(
+            f"{_C_ERR}未找到子代理或团队 '{args.name}'{_C_END}  可用: "
+            f"{', '.join(a.name for a in manager.list_agents())} / 团队 {available}",
+            file=sys.stderr,
+        )
         return 1
 
     prompt = " ".join(args.prompt).strip()
@@ -163,12 +206,19 @@ def cmd_run(args: argparse.Namespace) -> int:
         )
         return 2
 
-    workspace = Path(args.workspace or Path.cwd()).resolve()
+    # 启动器把 cwd 固定到仓库根，用户真正的项目目录在 BUTLER_INVOKE_CWD 里
+    import os
+
+    workspace = Path(args.workspace or os.environ.get("BUTLER_INVOKE_CWD") or Path.cwd()).resolve()
     runtime = _build_runtime(workspace)
 
-    print(f"{_C_DIM}▶ 子代理 {agent.name} 开始执行（workspace={workspace}）{_C_END}")
+    target = agent.name if agent is not None else f"团队 {team_ref}"
+    print(f"{_C_DIM}▶ {target} 开始执行（workspace={workspace}）{_C_END}")
     try:
-        result = manager.delegate(agent.name, prompt, parent_runtime=runtime)
+        if is_team:
+            result = manager.delegate_team(team_ref or "", prompt, parent_runtime=runtime)
+        else:
+            result = manager.delegate(agent.name, prompt, parent_runtime=runtime)
     except Exception as exc:
         print(f"{_C_ERR}执行失败：{exc}{_C_END}")
         return 1
@@ -192,8 +242,11 @@ def cmd_new(args: argparse.Namespace) -> int:
         print(f"{_C_ERR}{path} 已存在{_C_END}，加 --force 覆盖")
         return 1
 
+    team = args.team or "default"
+    title_line = f"title: {args.title}\n" if args.title else ""
     template = f"""---
 name: {args.name}
+{title_line}team: {team}
 description: 一句话说清"什么时候该用它"，LLM 靠这句决定是否委派
 tools: [read, grep, glob, ls]
 model: inherit
@@ -205,8 +258,27 @@ max_turns: 20
 3. 还有哪些没做或不确定
 """
     path.write_text(template, encoding="utf-8")
-    print(f"{_C_OK}已创建 {path}{_C_END}")
+    print(f"{_C_OK}已创建 {path}{_C_END}（团队 {team}）")
     print(f"  用 `butler subagent show {args.name}` 检查解析结果")
+    return 0
+
+
+def cmd_teams(_args: argparse.Namespace) -> int:
+    manager = _manager()
+    teams = manager.list_teams()
+    if not teams:
+        print(f"{_C_WARN}还没有任何 Agent Team{_C_END}")
+        return 0
+    print(f"{_C_TITLE}共 {len(teams)} 个 Agent Team{_C_END}")
+    for name, members in teams.items():
+        print(f"\n{_C_OK}▌ {name}{_C_END}")
+        for member in members:
+            label = member.display_name or member.name
+            print(f"  - {label}（{member.name}）: {member.description}")
+        print(
+            f'  {_C_DIM}整队派发: butler subagent run {name} "任务" '
+            f"| 或在 task 工具里写 agent=@{name}{_C_END}"
+        )
     return 0
 
 
@@ -230,7 +302,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="sub", metavar="<action>")
 
-    sub.add_parser("list", help="列出所有子代理").set_defaults(func=cmd_list)
+    p_list = sub.add_parser("list", help="列出所有子代理（按 Agent Team 分组）")
+    p_list.add_argument("--team", default=None, help="只看某一队")
+    p_list.set_defaults(func=cmd_list)
+
+    sub.add_parser("teams", help="列出所有 Agent Team 及其成员").set_defaults(func=cmd_teams)
 
     p_show = sub.add_parser("show", help="查看某个子代理")
     p_show.add_argument("name")
@@ -245,6 +321,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_new = sub.add_parser("new", help="生成一个子代理定义模板")
     p_new.add_argument("name")
     p_new.add_argument("--dir", default=None, help="输出目录，默认 ./.butler/agents")
+    p_new.add_argument("--team", default=None, help="所属 Agent Team，默认 default")
+    p_new.add_argument("--title", default=None, help="展示名（可中文），省略则用 name")
     p_new.add_argument("-f", "--force", action="store_true")
     p_new.set_defaults(func=cmd_new)
 

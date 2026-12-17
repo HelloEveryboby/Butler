@@ -52,6 +52,15 @@ def register_subagent_tools(registry: ToolRegistry, runtime: Any, manager: Any) 
                 item_agent = str(item.get("agent") or "").strip() or (
                     manager.match_agent(item_prompt) or "explorer"
                 )
+                team, member = manager.resolve(item_agent)
+                if member is not None:
+                    plan.append((member.name, item_prompt))
+                    continue
+                # 团队引用展开成队内每个成员各跑一遍
+                members = manager.get_team(team or item_agent)
+                if members:
+                    plan.extend((m.name, item_prompt) for m in members)
+                    continue
                 plan.append((item_agent, item_prompt))
             if not plan:
                 return {"success": False, "error": "tasks 里没有可执行的 {agent, prompt}"}
@@ -76,17 +85,41 @@ def register_subagent_tools(registry: ToolRegistry, runtime: Any, manager: Any) 
         if not prompt:
             return {"success": False, "error": "缺少 prompt 参数"}
 
-        agent_name = str(args.get("agent") or "").strip()
-        if not agent_name:
-            agent_name = manager.match_agent(prompt) or "explorer"
+        ref = str(args.get("agent") or args.get("team") or "").strip()
+        if not ref:
+            ref = manager.match_agent(prompt) or "explorer"
 
-        definition = manager.get_agent(agent_name)
+        # 整队派发：agent="@team" / "team" / 单独给 team 参数
+        team, definition = manager.resolve(ref)
+        if definition is None and team and manager.get_team(team):
+            result = manager.delegate_team(team, prompt, parent_runtime=runtime)
+            members = ", ".join(result.get("members") or [])
+            failed = result.get("failed") or []
+            return {
+                "success": not failed,
+                "content": f"[team:{team}] 成员 {members} 并行完成\n\n{result['response']}",
+                "error": f"以下成员失败: {', '.join(failed)}" if failed else "",
+                "metadata": {
+                    "team": team,
+                    "members": result.get("members") or [],
+                    "turns": result.get("turns", 0),
+                },
+            }
+
+        definition = definition or manager.get_agent(ref)
         if definition is None:
-            available = ", ".join(d.name for d in manager.list_agents())
+            teams = (
+                "；".join(
+                    f"{name}: {', '.join(m.name for m in members)}"
+                    for name, members in manager.list_teams().items()
+                )
+                or "无"
+            )
             return {
                 "success": False,
-                "error": f"未知子代理 '{agent_name}'。可用: {available}",
+                "error": f"未知子代理或团队 '{ref}'。可用团队与成员 → {teams}",
             }
+        agent_name = definition.name
 
         result = manager.delegate(agent_name, prompt, parent_runtime=runtime)
         payload = _format_result(agent_name, result)
@@ -108,6 +141,7 @@ def register_subagent_tools(registry: ToolRegistry, runtime: Any, manager: Any) 
             "把一个有边界的子任务委派给专职子代理，子代理使用隔离上下文执行，只返回摘要。"
             "适合：大范围代码探索、代码审查、独立的小改动/跑测试。"
             "同一回合可并行多次调用，或传 tasks 数组让多个子代理同时干活。\n"
+            "agent 也可以写团队：`@团队名`（或直接把团队名当 agent）会让整队成员并行做同一件事。\n"
             f"可用子代理：\n{manager.describe_for_prompt()}"
         ),
         parameters={
@@ -116,7 +150,14 @@ def register_subagent_tools(registry: ToolRegistry, runtime: Any, manager: Any) 
                 "prompt": {"type": "string", "description": "交给子代理的完整任务描述"},
                 "agent": {
                     "type": "string",
-                    "description": "子代理名；省略时按描述自动匹配，再不中则用 explorer",
+                    "description": (
+                        "子代理引用：name / display_name / team/name / @team（整队）。"
+                        "省略时按描述自动匹配，再不中则用 explorer"
+                    ),
+                },
+                "team": {
+                    "type": "string",
+                    "description": "团队名：整队并行派发同一任务（与 agent 二选一）",
                 },
                 "tasks": {
                     "type": "array",

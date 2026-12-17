@@ -58,6 +58,19 @@ _MAX_NESTING_DEPTH = 5
 DEFAULT_MAX_DEPTH = 5
 
 
+# 没写 team 的定义归到这一队
+DEFAULT_TEAM = "default"
+
+
+def _first_str(mapping: dict[str, Any], *keys: str) -> str:
+    """按顺序取第一个非空字符串字段（兼容多种写法）。"""
+    for key in keys:
+        value = mapping.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
+
+
 # frontmatter 里常见几种"我不限制"的写法，统一归一化成空列表（=继承全部）
 _INHERIT_KEYWORDS = {"inherit", "all", "*", "any", "none"}
 
@@ -126,6 +139,12 @@ class SubagentDefinition:
     allow_nesting: bool = False
     """是否允许该子代理继续派发子代理（默认关闭，与 Claude Code 一致）。"""
 
+    display_name: str = ""
+    """展示名（可中文）。省略时用 ``name``。"""
+
+    team: str = ""
+    """所属 Agent Team。省略时归入 ``default`` 队。"""
+
     source: str = ""
     """定义来源文件路径，便于排查"同名覆盖"。"""
 
@@ -164,6 +183,10 @@ class SubagentDefinition:
                     max_turns=int(frontmatter.get("max_turns", 30) or 30),
                     permission_mode=str(frontmatter.get("permission_mode", "inherit") or "inherit"),
                     allow_nesting=bool(frontmatter.get("allow_nesting", False)),
+                    display_name=_first_str(
+                        frontmatter, "display_name", "displayName", "title", "label"
+                    ),
+                    team=_first_str(frontmatter, "team", "group", "team_name") or DEFAULT_TEAM,
                 )
 
         # 无 frontmatter：整篇内容当描述（旧语义），系统提示留空
@@ -331,15 +354,89 @@ class SubagentManager:
         """获取指定 subagent 定义。"""
         return self._definitions.get(name)
 
+    # ---------- Agent Teams ----------
+
+    def list_teams(self) -> dict[str, list[SubagentDefinition]]:
+        """按团队分组返回定义（团队名排序，队内按成员名排序）。"""
+        teams: dict[str, list[SubagentDefinition]] = {}
+        for definition in self.list_agents():
+            teams.setdefault(definition.team or DEFAULT_TEAM, []).append(definition)
+        return {name: teams[name] for name in sorted(teams)}
+
+    def team_names(self) -> list[str]:
+        return list(self.list_teams())
+
+    def get_team(self, team: str) -> list[SubagentDefinition]:
+        """取某一队的成员；队不存在时返回空列表。"""
+        key = (team or "").strip()
+        return self.list_teams().get(key, [])
+
+    def resolve(self, ref: str) -> tuple[str | None, SubagentDefinition | None]:
+        """
+        解析一次引用，返回 ``(team, definition)``。
+
+        支持四种写法（``team`` 是团队名，``name`` 是子代理名或展示名）：
+            reviewer            裸名；也认 display_name
+            review/reviewer     团队/成员
+            review:reviewer     团队:成员（成员不存在时整串当队名）
+            @review             整队（definition 为 None，等价于裸写队名）
+        """
+        text = (ref or "").strip()
+        if not text:
+            return None, None
+        if text.startswith("@"):
+            return text[1:].strip(), None
+        if "/" in text:
+            team, _, member = text.partition("/")
+            return team.strip() or None, self._match_member(team.strip(), member.strip())
+        if ":" in text:
+            head, _, tail = text.partition(":")
+            head, tail = head.strip(), tail.strip()
+            # 先试「团队:成员」，成员不存在时再把整体当队名
+            member = self._match_member(head, tail)
+            if member is not None:
+                return head, member
+            if self.get_team(head):
+                return head, None
+            return head or None, None
+
+        # 裸名：先按队名，再按成员名/展示名
+        if self.get_team(text):
+            return text, None
+        definition = self.get_agent(text)
+        if definition is not None:
+            return definition.team, definition
+        for candidate in self.list_agents():
+            if candidate.display_name and candidate.display_name == text:
+                return candidate.team, candidate
+        return None, None
+
+    def _match_member(self, team: str, member: str) -> SubagentDefinition | None:
+        """在指定团队里找成员（认 name 与 display_name）。"""
+        if not member:
+            return None
+        pool = self.get_team(team) if team else self.list_agents()
+        for candidate in pool:
+            if candidate.name == member or (candidate.display_name or "") == member:
+                return candidate
+        return None
+
     def describe_for_prompt(self) -> str:
         """给 task 工具描述用的可用子代理清单。"""
         if not self._definitions:
             return "（当前没有任何子代理定义）"
-        lines = []
-        for definition in self.list_agents():
-            tools = ",".join(definition.tools) if definition.tools else "inherit"
-            lines.append(f"- {definition.name}: {definition.description}（tools={tools}）")
-        return "\n".join(lines)
+        blocks = []
+        for team, members in self.list_teams().items():
+            lines = [f"[团队 {team}] 派发整队用 `{team}` 或 `@{team}`"]
+            width = max(len(m.name) for m in members)
+            for definition in members:
+                tools = ",".join(definition.tools) if definition.tools else "inherit"
+                label = f"{definition.name:<{width}}"
+                if definition.display_name:
+                    label += f"（{definition.display_name}）"
+                lines.append(f"- {label}: {definition.description}（tools={tools}）")
+            blocks.append("\n".join(lines))
+        return "\n".join(blocks)
 
     def match_agent(self, task_description: str) -> str | None:
         """
@@ -364,6 +461,9 @@ class SubagentManager:
                 chunk = chunk.strip()
                 if len(chunk) >= 4 and chunk in text:
                     score += 1.0
+            display = (definition.display_name or "").lower()
+            if display and display in text:
+                score += 2.0
             if name.split("-")[0] and name.split("-")[0] in text:
                 score += 1.0
             if score > best_score:
@@ -389,10 +489,18 @@ class SubagentManager:
             KeyError: subagent 未注册
             RuntimeError: 超过最大嵌套深度
         """
-        definition = self._definitions.get(agent_name)
+        team, resolved = self.resolve(agent_name)
+        if resolved is None and team and self.get_team(team):
+            raise ValueError(
+                f"'{agent_name}' 是团队（成员: "
+                f"{', '.join(m.name for m in self.get_team(team))}），请用 delegate_team 整队派发"
+            )
+        definition = resolved
         if not definition:
-            available = ", ".join(d.name for d in self.list_agents()) or "无"
+            available = ", ".join(f"{d.name}（{d.team}）" for d in self.list_agents()) or "无"
             raise KeyError(f"Subagent '{agent_name}' not registered（可用: {available}）")
+        # 统一用真实 name，事件与返回里不出现 team/name 这类引用写法
+        agent_name = definition.name
 
         depth = self.depth
         if depth + 1 > self.max_depth:
@@ -543,6 +651,47 @@ class SubagentManager:
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="subagent") as pool:
             return list(pool.map(run_one, tasks))
 
+    def delegate_team(
+        self,
+        team: str,
+        task: str,
+        parent_runtime: Any,
+        max_workers: int = 3,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        """
+        整队派发：同一队的成员并行跑同一个任务，结果按成员汇总成一段。
+
+        返回 ``{"response", "stop_reason", "turns", "team", "members", "results"}``；
+        任一成员失败只标记该成员，不拖垮整队（``stop_reason="partial"``）。
+        """
+        members = self.get_team(team)
+        if not members:
+            available = ", ".join(self.team_names()) or "无"
+            raise KeyError(f"Agent Team '{team}' 不存在（可用队: {available}）")
+
+        plan = [(member.name, task) for member in members]
+        results = self.delegate_many(
+            plan, parent_runtime=parent_runtime, max_workers=max_workers, **kwargs
+        )
+        blocks = []
+        failed = []
+        for member, result in zip(members, results, strict=False):
+            label = member.display_name or member.name
+            if result.get("stop_reason") == "error":
+                failed.append(member.name)
+            blocks.append(f"### {label}（{member.name}）\n{_format_team_block(result)}")
+        return {
+            "agent": team,
+            "team": team,
+            "members": [m.name for m in members],
+            "results": results,
+            "response": "\n\n".join(blocks),
+            "stop_reason": "partial" if failed else "end_turn",
+            "turns": sum(int(r.get("turns") or 0) for r in results),
+            "failed": failed,
+        }
+
     # ---------- 工具隔离 ----------
 
     def _create_isolated_tools(
@@ -576,6 +725,14 @@ class SubagentManager:
                 child_registry._tools[name] = executor
 
         return child_registry
+
+
+def _format_team_block(result: dict[str, Any]) -> str:
+    """团队汇总里单个成员的片段：保留 stop/turns，正文截断。"""
+    response = str(result.get("response") or "").strip()[:4000]
+    stop = result.get("stop_reason", "")
+    turns = int(result.get("turns") or 0)
+    return f"(stop={stop}, turns={turns})\n{response or '(没有返回文本)'}"
 
 
 def _resolve_model(model: str) -> str:
