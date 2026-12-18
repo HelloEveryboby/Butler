@@ -136,7 +136,7 @@
     function isCandidate(el) {
         if (!el || !el.isConnected)
             return false;
-        if (el.dataset.butlerDone || el.dataset.butlerSeen)
+        if (el.dataset.butlerDone || el.dataset.butlerSeen || el.dataset.butlerSynth)
             return false;
         if (el.closest(SKIP) || el.closest(LAYOUT_SKIP))
             return false;
@@ -147,6 +147,9 @@
             return false;
         // 只要「叶子块」：块里还套着块就交给里层，避免父子重复翻译
         if (el.querySelector(BLOCK))
+            return false;
+        // 整篇文章塞在一个单元格里、靠 <br> 分段：一次甩几万字给模型没意义，交给切段兜底
+        if (text.length > Number(settings.maxBatchChars) * 4 && el.querySelector("br"))
             return false;
         return true;
     }
@@ -185,6 +188,8 @@
                 observe(el);
             });
         }
+        // 常规扫描之外再兜一层：<br> 排版的纯文本页（有块但整篇挤在一个单元格里也常见）
+        synthesizeRuns(root);
         reportProgress();
     }
     function onIntersect(entries) {
@@ -205,6 +210,111 @@
         // 攒一小会儿再发：同一屏的段落一次请求搞定，少打几轮模型
         clearTimeout(drainTimer);
         drainTimer = window.setTimeout(() => void drain(), 80);
+    }
+    // ── 纯文本 / <br> 排版的老站点兜底 ──
+    // Paul Graham 这类页面把整篇文章塞在一个 <td> 里，用 <br><br> 分段，一个块级元素都没有；
+    // 常规扫描找不到「叶子块」，这里把每段文本按 <br> 切出来包成块级 run，再走同一条渲染链路。
+    const SYNTH_MAX_RUNS = 300;
+    function isBlockish(el) {
+        const display = getComputedStyle(el).display;
+        return !["inline", "inline-block", "inline-flex", "inline-grid", "contents", "none"].includes(display);
+    }
+    function synthesizeRuns(root) {
+        if (!root)
+            return 0;
+        const containers = [];
+        if (root instanceof Element && isBlockish(root))
+            containers.push(root);
+        root.querySelectorAll("*").forEach((el) => {
+            if (containers.length < 3000)
+                containers.push(el);
+        });
+        const dbg = document.documentElement.dataset.butlerDebug === "1";
+        let skipped = { seen: 0, child: 0, noText: 0, short: 0 };
+        let made = 0;
+        for (const candidate of containers) {
+            if (made >= SYNTH_MAX_RUNS)
+                break;
+            if (!(candidate instanceof HTMLElement))
+                continue;
+            if (candidate.dataset.butlerSynth ||
+                candidate.dataset.butlerSeen ||
+                candidate.dataset.butlerQueued ||
+                candidate.dataset.butlerDone) {
+                skipped.seen += 1;
+                continue;
+            }
+            if (candidate.closest(SKIP) || candidate.closest(LAYOUT_SKIP))
+                continue;
+            const seenAncestor = candidate.parentElement?.closest("[data-butler-seen],[data-butler-queued],[data-butler-done]");
+            if (seenAncestor)
+                continue;
+            const children = [...candidate.childNodes];
+            const hasBreak = children.some((node) => node.nodeName === "BR");
+            // 老站点爱把整篇塞进 <font>，<br> 在里面：这类内联容器也允许切段（译文放进去照样继承字号）
+            if (!hasBreak && !isBlockish(candidate))
+                continue;
+            const hasText = children.some((node) => node.nodeType === Node.TEXT_NODE && (node.textContent || "").trim().length > 40);
+            if (!hasBreak && !hasText) {
+                skipped.noText += 1;
+                continue;
+            }
+            // 按 <br> 与块级子元素切段；块级子元素原样留着，它自己会被常规扫描处理
+            const runs = [[]];
+            for (const node of children) {
+                if (node.nodeName === "BR") {
+                    runs.push([]);
+                    continue;
+                }
+                if (node.nodeType === Node.ELEMENT_NODE && isBlockish(node)) {
+                    runs.push([]);
+                    continue;
+                }
+                runs[runs.length - 1].push(node);
+            }
+            let wrapped = 0;
+            for (const run of runs) {
+                if (made >= SYNTH_MAX_RUNS)
+                    break;
+                const text = run
+                    .map((node) => node.textContent || "")
+                    .join("")
+                    .replace(/\s+/g, " ")
+                    .trim();
+                if (text.length < Math.max(20, (Number(settings.minChars) || 8) * 2)) {
+                    skipped.short += 1;
+                    continue;
+                }
+                // 一个 run 里塞着整篇文章（内联元素包着 <br>）：别整段吞，留给里层容器自己切
+                if (text.length > Math.max(Number(settings.maxBatchChars) * 4, 2000)) {
+                    skipped.child += 1;
+                    continue;
+                }
+                const first = run.find((node) => node.parentNode === candidate);
+                if (!first)
+                    continue;
+                const wrapper = document.createElement("span");
+                wrapper.className = "butler-tr-run";
+                wrapper.dataset.butlerRun = "1";
+                candidate.insertBefore(wrapper, first);
+                run.forEach((node) => {
+                    if (node.parentNode === candidate)
+                        wrapper.appendChild(node);
+                });
+                observe(wrapper);
+                made += 1;
+                wrapped += 1;
+            }
+            if (wrapped) {
+                candidate.dataset.butlerSynth = "1";
+                if (window.__butlerDbg) {
+                    console.debug("[butler-dbg] synth", candidate.tagName, "runs=", wrapped);
+                }
+            }
+        }
+        if (dbg)
+            console.debug("[butler-dbg] synth", made, "runs", JSON.stringify(skipped), "containers", containers.length);
+        return made;
     }
     // ── 内联保护：⟦n⟧ 占位 ──
     function escapeHtml(text) {

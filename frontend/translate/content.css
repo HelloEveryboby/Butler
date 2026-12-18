@@ -127,3 +127,8 @@
     display: block;
   }
 }
+
+/* 纯文本 / <br> 排版的老站点：把一段文本包成块级容器，才能段内对照 */
+.butler-tr-run {
+  display: block;
+}

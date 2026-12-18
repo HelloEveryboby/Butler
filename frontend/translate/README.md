@@ -89,6 +89,30 @@ npm run typecheck    # 不产物，只查类型
 | 显示方式 | 常显 | 常显 / 悬停显示当前段 |
 | 翻译范围 | 智能正文 | 智能正文 / 整页 |
 
+## 拿真实文章量一遍
+
+```bash
+# 默认用不花钱的占位 provider，量的是「翻全没、翻坏没」
+xvfb-run -a python3 frontend/translate/scripts/check_article.py --url https://paulgraham.com/greatwork.html --out /tmp/art
+
+# 配好真实模型后（config 里填 key）量真译文
+xvfb-run -a python3 frontend/translate/scripts/check_article.py --url <url> --engine config
+
+# 想细看漏在哪：给页面挂 dataset.butlerDebug=1，控制台会打印切段统计
+```
+
+2026-12 实测（占位 provider，只反映版面/覆盖，不代表译文质量）：
+
+| 页面 | 类型 | 长段落 | 覆盖率 | 调用 | 字符 | 耗时 |
+| --- | --- | --- | --- | --- | --- | --- |
+| paulgraham.com/greatwork | 纯文本 + `<br>` | 232 | 99.1% | 72 | 66.5k | 26s |
+| simonwillison.net | 博客列表 | 205 | 100% | 30 | 18.9k | 21s |
+| developer.mozilla.org · Fetch API | 文档（代码多） | 33 | 100% | 7 | 2.0k | 14s |
+
+三篇都是 `<pre>/<code>` 未被动、占位符零泄漏、段内链接全保留。告一段落前
+`greatwork` 那篇的覆盖率是 **0%**——整篇文章塞在一个 `<td>` 里、靠 `<br>` 分段，
+一个块级元素都没有；`synthesizeRuns()` 就是为这类页面补的按 `<br>` 切段兜底。
+
 ## 自检
 
 ```bash
