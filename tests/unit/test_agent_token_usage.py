@@ -10,6 +10,7 @@ from butler.core.agent_runtime.agent_runtime import AgentConfig, AgentRuntime
 from butler.core.agent_runtime.context_manager import ContextManager
 from butler.core.agent_runtime.event_stream import EventStream
 from butler.core.agent_runtime.permission import PermissionSystem
+from butler.core.agent_runtime.model_pricing import ModelPrice
 from butler.core.agent_runtime.token_usage import (
     TokenUsage,
     estimate_tokens,
@@ -87,15 +88,22 @@ class TestTokenUsageObject:
     def test_cost_by_price(self) -> None:
         usage = TokenUsage()
         usage.add(1_000_000, 500_000, False)
-        assert usage.cost(2.0, 8.0) == pytest.approx(2.0 + 4.0)
+        money = usage.cost(ModelPrice(input_per_million=2.0, output_per_million=8.0))
+        assert money["total"] == pytest.approx(2.0 + 4.0)
+        assert money["priced"] is True
 
     def test_to_dict_round_trip(self) -> None:
         usage = TokenUsage()
         usage.add(10, 5, False)
-        data = usage.to_dict(input_price=1.0, output_price=2.0, max_tokens=100)
+        data = usage.to_dict(
+            ModelPrice(input_per_million=1.0, output_per_million=2.0),
+            max_tokens=100,
+        )
         assert data["total_tokens"] == 15
         assert data["max_tokens"] == 100
-        assert data["cost"] == pytest.approx(10 / 1e6 + 10 / 1e6, rel=1e-3)
+        # 10 输入 * 1 + 5 输出 * 2 = 20 / 1e6
+        assert data["cost"] == pytest.approx(20 / 1e6, rel=1e-3)
+        assert data["priced"] is True
 
     def test_reset(self) -> None:
         usage = TokenUsage()
@@ -131,7 +139,11 @@ class TestProviderUsageParsing:
 
         content, tool_calls, stop, usage = chat_completions_detailed(cfg, [{"role": "user"}])
         assert (content, tool_calls, stop) == ("hi", [], "stop")
-        assert usage == {"prompt_tokens": 12, "completion_tokens": 3, "total_tokens": 15}
+        assert usage["prompt_tokens"] == 12
+        assert usage["completion_tokens"] == 3
+        assert usage["total_tokens"] == 15
+        assert usage["cached_tokens"] == 0
+        assert usage["model"] == "m"
 
         # 旧接口保持四元组，只回总数
         content, tool_calls, stop, total = chat_completions(cfg, [{"role": "user"}])
@@ -208,6 +220,61 @@ class TestRuntimeAccounting:
         assert result["stop_reason"] == "budget_exceeded"
         assert result["turns"] == 2
         assert result["usage"]["total_tokens"] >= 100
+
+    def test_cost_follows_model_price_table(self) -> None:
+        def handler(**kwargs):
+            return {
+                "content": "好了",
+                "tool_calls": [],
+                "model": "claude-sonnet-4",
+                "usage": {
+                    "input_tokens": 100,
+                    "output_tokens": 20,
+                    "cache_read_input_tokens": 800,
+                    "cache_creation_input_tokens": 50,
+                },
+            }
+
+        runtime = _runtime(
+            handler,
+            price_table={
+                "claude-sonnet-4": {
+                    "input_per_million": 3.0,
+                    "output_per_million": 15.0,
+                    "cached_input_per_million": 0.3,
+                    "cache_write_per_million": 3.75,
+                }
+            },
+        )
+        result = runtime.run("说句话")
+        usage = result["usage"]
+
+        assert usage["prompt_tokens"] == 950  # 100 + 800 + 50，统一成全部输入
+        assert usage["cached_tokens"] == 800
+        assert usage["cache_write_tokens"] == 50
+        assert usage["price_source"] == "config"
+        expected = (100 * 3.0 + 800 * 0.3 + 50 * 3.75 + 20 * 15.0) / 1e6
+        assert usage["cost"] == pytest.approx(expected, rel=1e-6)
+        assert usage["breakdown"]["cached_input"] > 0
+
+    def test_cost_budget_uses_model_price(self) -> None:
+        def handler(**kwargs):
+            return {
+                "content": "好了",
+                "tool_calls": [],
+                "model": "claude-sonnet-4",
+                "usage": {"input_tokens": 1_000_000, "output_tokens": 0},
+            }
+
+        runtime = _runtime(
+            handler,
+            max_cost=1.0,
+            price_table={"claude-sonnet-4": {"input_per_million": 3.0}},
+        )
+        result = runtime.run("说句话")
+
+        assert result["stop_reason"] == "budget_exceeded"
+        assert result["usage"]["cost"] == pytest.approx(3.0)
 
     def test_cost_budget_stops_loop(self) -> None:
         def handler(**kwargs):

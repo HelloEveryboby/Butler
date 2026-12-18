@@ -120,7 +120,7 @@
 除了硬核底层之外，Butler 已经内置了大量杀手级应用：
 
 * 🤖 **原生 Agent 运行时**：聊天与 `butler agent run` 都由 LLM 原生 tool calling 驱动——自主选择内置工具（read/write/edit/bash/checkpoint/todo…）与 Butler 技能，连续执行直到任务完成，全过程落库可追溯（详见 [docs/agent-runtime.md](./docs/agent-runtime.md)）。
-* 🧮 **Token 计量与预算**：每次 LLM 调用的输入/输出 token 都分开记（提供商给了就用真值，没给按字符估算并标 `estimated`），`run()` 返回 `usage`、`butler agent run` 直接打一行用量；`agent.max_tokens` / `agent.max_cost` 到顶就停（`budget_exceeded`，状态 `incomplete`），定时任务无人值守也不会跑飞。
+* 🧮 **Token 计量与预算**：每次 LLM 调用的输入/输出 token 都分开记（提供商给了就用真值，没给按字符估算并标 `estimated`），`run()` 返回 `usage`、`butler agent run` 直接打一行用量；按模型单价（含缓存命中/写入、推理 token 分项）折算成本，未知模型标 `priced: false` 而不是算成 0；`agent.max_tokens` / `agent.max_cost` 到顶就停（`budget_exceeded`，状态 `incomplete`），定时任务无人值守也不会跑飞。
 * ♻️ **Agent Pro（检查点 / 待办）**：`write`/`edit`/`delete`/`move` 动手前先把原文件存一份，按轮记账；改错了 `checkpoint(action=rewind)` 一句撤回最近一轮（新建文件连删），`checkpoint(action=diff)` 看这一轮到底改了什么，工具返回里本来就带 unified diff；多步任务用 `todo` 写清单，`- [x]` 渲染 + 进度，同轮只允许一项 `in_progress`（详见 [docs/agent-runtime.md](./docs/agent-runtime.md)）。
 * 🧠 **子代理（Claude Code 同款）/ 长期记忆 / 主动代理 / MCP**：`task` 工具把子任务委派给隔离上下文的子代理，一个 `.md` + frontmatter 就能定义（工具白名单、独立模型、独立权限），可直接复用 `~/.claude/agents` 与 `.claude/agents` 里的现成定义；用 `title` 起中文名、`team` 归队（Agent Teams），`@team` 一条指令让整队并行干活；支持同回合并行派发、默认不允许再嵌套；`butler subagent list|show|run|new|dirs` 可查看与试跑（详见 [docs/subagents.md](./docs/subagents.md)）。任务经验沉淀进 `MEMORY.md` 并在同类任务时召回；`butler agent schedule` 管理定时任务；配置 MCP server 后自动获得 `mcp_<server>_<tool>` 工具（详见 [docs/agent-features.md](./docs/agent-features.md)）。
 * 🎙️ **多模态语音交互**：支持本地/百度双端语音。缺省状态下默认走 `LocalVoiceEngine`（本地 Whisper + 离线语音合成），百度云/Picovoice 作为进阶选项，完全免除 Key 申请门槛。

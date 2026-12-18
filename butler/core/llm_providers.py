@@ -161,7 +161,7 @@ def chat_completions_detailed(
     temperature: float = 0.7,
     timeout: int = 60,
     extra_payload: dict[str, Any] | None = None,
-) -> tuple[str, list[dict[str, Any]], str, dict[str, int]]:
+) -> tuple[str, list[dict[str, Any]], str, dict[str, Any]]:
     """同 ``chat_completions``，但把 ``usage`` 原样带回来。
 
     返回 ``(content, tool_calls, stop_reason, usage)``，``usage`` 含
@@ -200,10 +200,32 @@ def chat_completions_detailed(
         raw_usage.get("completion_tokens") or raw_usage.get("output_tokens") or 0
     )
     total_tokens = int(raw_usage.get("total_tokens") or (prompt_tokens + completion_tokens))
+    # 分项：缓存读/写、推理 token。字段名各家不同，这里一次归一，下游不必再认 provider。
+    prompt_details = raw_usage.get("prompt_tokens_details") or {}
+    completion_details = raw_usage.get("completion_tokens_details") or {}
+    cached_tokens = int(
+        prompt_details.get("cached_tokens")
+        or raw_usage.get("prompt_cache_hit_tokens")
+        or raw_usage.get("cache_read_input_tokens")
+        or 0
+    )
+    cache_write_tokens = int(raw_usage.get("cache_creation_input_tokens") or 0)
+    reasoning_tokens = int(
+        completion_details.get("reasoning_tokens") or raw_usage.get("reasoning_tokens") or 0
+    )
+    if cache_write_tokens or raw_usage.get("cache_read_input_tokens"):
+        # Anthropic 口径：input_tokens 不含缓存部分，补回全部输入
+        prompt_tokens += cached_tokens + cache_write_tokens
+        total_tokens = prompt_tokens + completion_tokens
+
     usage = {
         "prompt_tokens": prompt_tokens,
         "completion_tokens": completion_tokens,
         "total_tokens": total_tokens,
+        "cached_tokens": cached_tokens,
+        "cache_write_tokens": cache_write_tokens,
+        "reasoning_tokens": reasoning_tokens,
+        "model": str(data.get("model") or cfg.model or ""),
     }
 
     return (

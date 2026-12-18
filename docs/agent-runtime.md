@@ -94,6 +94,46 @@ checkpoint(action=rewind, turns=2)      # 撤回最近两轮
 * `Agent.run_task()` 的返回同样带 `usage`，`butler agent run` 会打一行「用量: … tokens（输入/输出，N 次调用）」；
 * 定时任务的运行日志里记一行用量，不塞进任务输出（避免污染汇报文本）。
 
+### 按模型计价（缓存 / 推理分项）
+
+各家 `usage` 的口径不一样，`model_pricing.py` 先归一成五个数，再按模型单价算钱：
+
+| 统一字段 | OpenAI | DeepSeek | Anthropic |
+| --- | --- | --- | --- |
+| `prompt_tokens`（全部输入） | `prompt_tokens` | `prompt_tokens`（hit+miss） | `input_tokens` + cache_read + cache_creation |
+| `cached_tokens`（命中缓存） | `prompt_tokens_details.cached_tokens` | `prompt_cache_hit_tokens` | `cache_read_input_tokens` |
+| `cache_write_tokens`（写缓存） | — | — | `cache_creation_input_tokens` |
+| `completion_tokens` | `completion_tokens` | `completion_tokens` | `output_tokens` |
+| `reasoning_tokens`（其中推理） | `completion_tokens_details.reasoning_tokens` | — | — |
+
+计费公式：
+
+```text
+普通输入 = 全部输入 − 缓存命中 − 写入缓存   × 输入单价
+缓存命中                                 × 缓存命中单价（没配就按输入价）
+写入缓存                                 × 写入缓存单价（没配就按输入价）
+普通输出 = 输出 − 推理 token              × 输出单价
+推理 token                               × 推理单价（没配就按输出价）
+```
+
+单价解析顺序：`agent.price.models`（精确 → 前缀，长键优先）→ 内置参考价 →
+`agent.price.input_per_million` / `output_per_million` → 都没有则标 `priced: false`，
+成本记 0 但**明确标注未计价**，不会把未知模型算成免费。
+
+```yaml
+agent:
+  price:
+    models:
+      deepseek-chat: {input_per_million: 0.27, output_per_million: 1.10, cached_input_per_million: 0.07}
+      claude-sonnet-4: {input_per_million: 3, output_per_million: 15, cached_input_per_million: 0.3, cache_write_per_million: 3.75}
+```
+
+内置参考价覆盖 DeepSeek / GPT-4o / o 系列 / Claude 3.5-4 的常见型号（USD / 百万 token），
+**是公开标价的参考值，会随官方调价变化，只用于估算、不对账**；走商务价时用上面这张表覆盖。
+
+`usage.to_dict()` 里因此多了 `cached_tokens`、`cache_write_tokens`、`reasoning_tokens`、
+`model`、`currency`、`priced`、`price_source` 和逐项 `breakdown`。
+
 预算两道闸：`agent.max_tokens`（token）与 `agent.max_cost`（按 `agent.price.*` 折算）。
 任一超出就在下一轮开始前停下，`stop_reason=budget_exceeded`，任务状态记 `incomplete`
 ——不会假装成功，也不会继续烧钱。默认都是 0，即不限。

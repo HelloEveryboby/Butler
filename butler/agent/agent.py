@@ -75,12 +75,18 @@ def _usage_line(usage: dict[str, Any]) -> str:
         f"{total} tokens（输入 {int(usage.get('prompt_tokens') or 0)} / "
         f"输出 {int(usage.get('completion_tokens') or 0)}，{int(usage.get('calls') or 0)} 次调用"
     )
+    cached = int(usage.get("cached_tokens") or 0)
+    if cached:
+        line += f"，缓存命中 {cached}"
     if usage.get("estimated"):
         line += "，含估算"
     line += "）"
+    model = str(usage.get("model") or "")
+    if model:
+        line += f"，模型 {model}"
     cost = float(usage.get("cost") or 0)
     if cost > 0:
-        line += f"，约 {cost:.4f}"
+        line += f"，约 {cost:.4f} {usage.get('currency') or ''}".rstrip()
     budget = int(usage.get("max_tokens") or 0)
     if budget:
         line += f"，预算 {budget}"
@@ -310,6 +316,7 @@ class Agent:
                 output_price_per_million=float(
                     _config_get("agent.price.output_per_million", 0) or 0
                 ),
+                price_table=_config_get("agent.price.models", {}) or {},
             ),
             tool_registry=self._build_registry(),
             permission_system=self._build_permission_system(),

@@ -60,11 +60,15 @@ def run_agent_task(
             f"（输入 {usage.get('prompt_tokens', 0)} / 输出 {usage.get('completion_tokens', 0)}，"
             f"{usage.get('calls', 0)} 次调用"
         )
+        if int(usage.get("cached_tokens") or 0):
+            line += f"，缓存命中 {usage['cached_tokens']}"
         if usage.get("estimated"):
             line += "，含估算"
         line += "）"
+        if usage.get("model"):
+            line += f"，模型 {usage['model']}"
         if float(usage.get("cost") or 0) > 0:
-            line += f"，约 {usage['cost']:.4f}"
+            line += f"，约 {usage['cost']:.4f} {usage.get('currency') or ''}".rstrip()
         print(line)
 
     plan = res.get("plan") or []

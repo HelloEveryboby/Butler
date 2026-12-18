@@ -34,6 +34,7 @@ from typing import Any
 
 from .context_manager import CompactionStage, ContextManager
 from .event_stream import EventStream
+from .model_pricing import PriceBook
 from .permission import PermissionDecision, PermissionSystem
 from .planner import Planner, Reflector, needs_planning
 from .token_usage import TokenUsage
@@ -82,10 +83,16 @@ class AgentConfig:
     """单任务花费上限；需配合下面两个单价，0 表示不限。"""
 
     input_price_per_million: float = 0.0
-    """输入 token 每百万单价（与配置里币种一致，不做汇率换算）。"""
+    """通用输入单价（未命中任何模型价格时用；与配置币种一致，不做汇率换算）。"""
 
     output_price_per_million: float = 0.0
-    """输出 token 每百万单价。"""
+    """通用输出单价。"""
+
+    price_table: dict[str, Any] | None = None
+    """
+    按模型的单价表：``{"deepseek-chat": {"input_per_million":…, "output_per_million":…}}``。
+    支持前缀匹配，覆盖内置参考价。
+    """
 
     model: str = ""
     """
@@ -210,6 +217,13 @@ class AgentRuntime:
         self.context = context_manager
         self.events = event_stream
         self.usage = TokenUsage()
+        self.price_book = PriceBook.from_config(
+            config.price_table,
+            default={
+                "input_per_million": config.input_price_per_million,
+                "output_per_million": config.output_price_per_million,
+            },
+        )
         # 规划器 / 反思器：默认 None（纯 ReAct，向后兼容）；传入后启用 Plan-Execute-Reflect。
         self.planner = planner
         self.reflector = reflector
@@ -463,11 +477,7 @@ class AgentRuntime:
             "turns": turns_used,
             "session_id": self._session_id,
             "events": self.events.events,
-            "usage": self.usage.to_dict(
-                self.config.input_price_per_million,
-                self.config.output_price_per_million,
-                self.config.max_total_tokens,
-            ),
+            "usage": self.usage.to_dict(self.current_price(), self.config.max_total_tokens),
         }
 
     def _call_llm(self, **kwargs: Any) -> dict[str, Any]:
@@ -491,7 +501,10 @@ class AgentRuntime:
             )
             if isinstance(response, dict) and not response.get("error"):
                 self.usage.record_response(
-                    response, messages, str(response.get("content") or "")
+                    response,
+                    messages,
+                    str(response.get("content") or ""),
+                    model=str((response or {}).get("model") or self.config.model or ""),
                 )
             return response
 
@@ -525,6 +538,10 @@ class AgentRuntime:
 
         raise RuntimeError("LLM call failed after context recovery")
 
+    def current_price(self) -> Any:
+        """当前生效的单价：优先显式模型名，其次提供商回报的模型名。"""
+        return self.price_book.resolve(self.config.model or self.usage.model)
+
     def _over_budget(self) -> bool:
         """是否已超出本任务的 token / 花费上限。"""
         max_tokens = int(self.config.max_total_tokens or 0)
@@ -532,10 +549,7 @@ class AgentRuntime:
             return True
         max_cost = float(self.config.max_cost or 0)
         if max_cost > 0:
-            spent = self.usage.cost(
-                self.config.input_price_per_million,
-                self.config.output_price_per_million,
-            )
+            spent = float(self.usage.cost(self.current_price()).get("total") or 0)
             if spent >= max_cost:
                 return True
         return False
