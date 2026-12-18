@@ -259,6 +259,7 @@ class _Session:
         page = self._page_handle()
         before = len(self._ctx.pages)
         loc = self._locator(page, ref=ref, selector=selector, text=text)
+        label = self._label_of(loc)
         try:
             loc.scroll_into_view_if_needed()
             loc.click()
@@ -266,7 +267,25 @@ class _Session:
             raise _BrowserError(f"点击失败：{exc}") from exc
         self._settle(page)
         page = self._follow_new_tab(before)
-        return self._describe(page, "已点击")
+        described = self._describe(page, "已点击")
+        described["label"] = label
+        return described
+
+    @staticmethod
+    def _label_of(loc) -> str:
+        """取元素的可读名字：固化 recipe 时用它代替 ref，比序号稳。"""
+        for getter in (
+            lambda: loc.inner_text(timeout=1000),
+            lambda: loc.get_attribute("aria-label") or "",
+            lambda: loc.get_attribute("value") or "",
+        ):
+            try:
+                value = (getter() or "").strip().replace("\n", " ")
+            except Exception:
+                continue
+            if value:
+                return value[:80]
+        return ""
 
     def fill(self, *, text_value: str, ref=None, selector=None, submit=False) -> dict[str, Any]:
         page = self._page_handle()
@@ -465,6 +484,8 @@ def _make_handler(context: Any = None):
 
 
 def _run_browser(arguments: dict[str, Any], context: Any = None) -> dict[str, Any]:
+    from butler.core.cron import policy as policy_mod
+
     action = str(arguments.get("action") or "").strip().lower()
     if not action:
         return {
@@ -545,6 +566,15 @@ def _run_browser(arguments: dict[str, Any], context: Any = None) -> dict[str, An
         logger.warning("browser 工具异常：%s", exc)
         return {"success": False, "error": f"{type(exc).__name__}: {exc}"}
 
+    ctx = context if context is not None else policy_mod.current()
+    if ctx is not None:
+        ctx.note(
+            action,
+            arguments,
+            ok=True,
+            content=result.get("content") or "",
+            label=str(result.get("label") or ""),
+        )
     return {"success": True, "content": result.get("content") or "", "metadata": result}
 
 

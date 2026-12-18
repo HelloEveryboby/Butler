@@ -158,6 +158,8 @@ class AgentTaskExecutor:
         evidence = _extract_evidence(report)
 
         if status_text == "completed":
+            if not context.blocked:
+                _maybe_record_recipe(task, run, context)
             if context.blocked:
                 # 事没做完不是能力问题，是策略在等人点头：如实落成"需确认"。
                 blocked = "\n".join(f"- {item}" for item in context.blocked)
@@ -216,9 +218,38 @@ def install(*, timeout_seconds: int = 1800) -> bool:
     if mode == "event":
         logger.info("[Schedule] 使用事件总线执行器（agent.schedule_executor=event）")
         return False
-    get_runner().executor = AgentTaskExecutor(timeout_seconds=timeout_seconds)
+    executor: Any = AgentTaskExecutor(timeout_seconds=timeout_seconds)
+    if _recipe_enabled():
+        from butler.core.cron.recipe import RecipeExecutor
+
+        executor = RecipeExecutor(executor)
+        logger.info("[Schedule] 固定步骤（recipe）已启用：命中则不调用模型")
+    else:
+        logger.info("[Schedule] 固定步骤（recipe）已关闭（agent.schedule_recipe=off）")
+    get_runner().executor = executor
     logger.info("[Schedule] 已接入 Agent 执行器（超时 %ss）", timeout_seconds)
     return True
+
+
+def _recipe_enabled() -> bool:
+    return str(_config_get("agent.schedule_recipe", "auto") or "auto").lower() != "off"
+
+
+def _maybe_record_recipe(task: ScheduledTask, run: RunRecord, context: RunContext) -> None:
+    """一次跑通后把浏览器步骤固化成 recipe；抽不出校验词就不存。"""
+    if not _recipe_enabled() or not context.trace:
+        return
+    from butler.core.cron.recipe import derive_recipe
+    from butler.core.cron.store import get_store
+
+    try:
+        steps, expect = derive_recipe(context.trace)
+        if not steps or not expect:
+            return
+        recipe = get_store().recipe_save(task.id, steps, expect, source_run=run.id)
+        logger.info("任务 %s 已固化固定步骤：%s", task.id, recipe.describe())
+    except Exception as exc:  # noqa: BLE001 - 记录 recipe 失败不影响本次结果
+        logger.warning("固化固定步骤失败：%s", exc)
 
 
 def _extract_evidence(report: str) -> list[str]:

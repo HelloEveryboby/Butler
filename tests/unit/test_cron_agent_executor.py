@@ -10,6 +10,7 @@ import time
 import butler.core.cron as cron_mod
 import butler.core.cron.agent_executor as executor_mod
 from butler.core.cron.agent_executor import AgentTaskExecutor, _permit, install
+from butler.core.cron.recipe import RecipeExecutor
 from butler.core.cron.store import (
     MODE_CONTINUE,
     MODE_NEW,
@@ -187,5 +188,24 @@ def test_install_wires_agent_executor(monkeypatch):
     monkeypatch.setattr(executor_mod, "_config_get", lambda key, default=None: "agent")
 
     assert install(timeout_seconds=42) is True
+    # 默认外面套一层固定步骤：命中就不叫模型，未命中再回落到 Agent
+    assert isinstance(runner.executor, RecipeExecutor)
+    assert isinstance(runner.executor.fallback, AgentTaskExecutor)
+    assert runner.executor.fallback.timeout_seconds == 42
+
+
+def test_install_can_skip_recipe_wrapper(monkeypatch):
+    class Runner:
+        def __init__(self):
+            self.executor = "event-default"
+
+    runner = Runner()
+    monkeypatch.setattr(cron_mod, "get_runner", lambda: runner)
+    monkeypatch.setattr(
+        executor_mod,
+        "_config_get",
+        lambda key, default=None: "off" if key == "agent.schedule_recipe" else "agent",
+    )
+
+    assert install(timeout_seconds=7) is True
     assert isinstance(runner.executor, AgentTaskExecutor)
-    assert runner.executor.timeout_seconds == 42

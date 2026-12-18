@@ -93,6 +93,20 @@ CREATE INDEX IF NOT EXISTS idx_tasks_due ON schedule_tasks(deleted, enabled, nex
 
 -- 跨次记忆：执行型任务要能记住"这周已经领过""上次下单的地址"，
 -- 不靠翻聊天记录，也不靠模型自己记。
+-- 固定步骤：一次跑通之后固化成"不用模型重放"的动作列表
+CREATE TABLE IF NOT EXISTS schedule_recipes (
+    task_id         TEXT PRIMARY KEY,
+    version         INTEGER NOT NULL DEFAULT 1,
+    steps_json      TEXT NOT NULL,
+    expect_json     TEXT NOT NULL DEFAULT '[]',
+    enabled         INTEGER NOT NULL DEFAULT 1,
+    source_run      TEXT,
+    created_at      REAL NOT NULL,
+    updated_at      REAL NOT NULL,
+    success_count   INTEGER NOT NULL DEFAULT 0,
+    fail_count      INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS schedule_state (
     task_id         TEXT NOT NULL,
     key             TEXT NOT NULL,
@@ -539,6 +553,105 @@ class ScheduleStore:
             )
         return stale
 
+    # -- 固定步骤（recipe） ------------------------------------------------ #
+
+    def recipe_get(self, task_id: str) -> Any:
+        from butler.core.cron.recipe import Recipe
+
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM schedule_recipes WHERE task_id = ?", (task_id,)
+            ).fetchone()
+        if row is None:
+            return None
+        return Recipe(
+            task_id=row["task_id"],
+            steps=_json_list(row["steps_json"]),
+            expect=[str(item) for item in _json_list(row["expect_json"])],
+            version=int(row["version"]),
+            enabled=bool(row["enabled"]),
+            source_run=row["source_run"],
+            success_count=int(row["success_count"]),
+            fail_count=int(row["fail_count"]),
+            created_at=float(row["created_at"]),
+        )
+
+    def recipe_save(
+        self,
+        task_id: str,
+        steps: list[dict[str, Any]],
+        expect: list[str],
+        *,
+        source_run: str | None = None,
+    ) -> Any:
+        from butler.core.cron.recipe import Recipe
+
+        if not steps or not expect:
+            raise ValueError("recipe 需要非空 steps 与 expect（没有校验条件就不算固定步骤）")
+        now = time.time()
+        existing = self.recipe_get(task_id)
+        version = (existing.version + 1) if existing else 1
+        created = existing.created_at if existing else now
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO schedule_recipes (task_id, version, steps_json, expect_json, "
+                "enabled, source_run, created_at, updated_at) VALUES (?,?,?,?,1,?,?,?) "
+                "ON CONFLICT(task_id) DO UPDATE SET version=excluded.version, "
+                "steps_json=excluded.steps_json, expect_json=excluded.expect_json, "
+                "enabled=1, source_run=excluded.source_run, updated_at=excluded.updated_at",
+                (
+                    task_id,
+                    version,
+                    json.dumps(steps, ensure_ascii=False),
+                    json.dumps(expect, ensure_ascii=False),
+                    source_run,
+                    created,
+                    now,
+                ),
+            )
+        return Recipe(
+            task_id=task_id,
+            steps=steps,
+            expect=expect,
+            version=version,
+            enabled=True,
+            source_run=source_run,
+        )
+
+    def recipe_feedback(self, task_id: str, *, ok: bool) -> None:
+        column = "success_count" if ok else "fail_count"
+        with self._connect() as conn:
+            conn.execute(
+                f"UPDATE schedule_recipes SET {column} = {column} + 1, updated_at = ? "
+                "WHERE task_id = ?",
+                (time.time(), task_id),
+            )
+
+    def recipe_set_expect(self, task_id: str, expect: list[str]) -> bool:
+        clean = [str(item).strip() for item in expect if str(item).strip()]
+        if not clean:
+            return False
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE schedule_recipes SET expect_json = ?, enabled = 1, updated_at = ? "
+                "WHERE task_id = ?",
+                (json.dumps(clean, ensure_ascii=False), time.time(), task_id),
+            )
+        return cur.rowcount > 0
+
+    def recipe_set_enabled(self, task_id: str, enabled: bool) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE schedule_recipes SET enabled = ?, updated_at = ? WHERE task_id = ?",
+                (1 if enabled else 0, time.time(), task_id),
+            )
+        return cur.rowcount > 0
+
+    def recipe_clear(self, task_id: str) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute("DELETE FROM schedule_recipes WHERE task_id = ?", (task_id,))
+        return cur.rowcount > 0
+
     # -- 跨次记忆（执行型任务的幂等依据） ---------------------------------- #
 
     def state_get(self, task_id: str, key: str, default: Any = None) -> Any:
@@ -667,6 +780,14 @@ def _row_to_run(row: sqlite3.Row) -> RunRecord:
         session_id=row["session_id"],
         missed=row["missed"],
     )
+
+
+def _json_list(raw: Any) -> list[Any]:
+    try:
+        data = json.loads(raw or "[]")
+    except (TypeError, ValueError):
+        return []
+    return data if isinstance(data, list) else []
 
 
 def _row_policy(row: sqlite3.Row) -> dict[str, Any]:

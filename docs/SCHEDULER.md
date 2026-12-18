@@ -85,7 +85,7 @@ cron             expr="0 9 * * 1-5"
 
 ## 工具
 
-`butler/core/agent_runtime/cron_tools.py` 注册七个工具（与记忆工具同批加载）：
+`butler/core/agent_runtime/cron_tools.py` 注册九个工具（与记忆工具同批加载）：
 
 | 工具 | 作用 |
 | --- | --- |
@@ -97,6 +97,7 @@ cron             expr="0 9 * * 1-5"
 | `schedule_run_now` | 立即执行一次 |
 | `schedule_runs` | 读运行记录（状态、耗时、输出摘要、证据、会话） |
 | `schedule_state` | 跨次记忆：get / set / list / delete，执行型任务靠它做幂等 |
+| `schedule_recipe` | 固定步骤：get / clear / enable / disable / expect |
 
 参数错误会返回稳定的 `code`（如 `cron_field_count`、`bad_time`、`bad_weekday`），
 模型可据此自我修正。
@@ -200,6 +201,7 @@ AI_PROVIDER=custom API_BASE_URL=http://127.0.0.1:8899/v1 CUSTOM_API_KEY=stub \
 | `agent.browser.profile_dir` | `~/.butler/browser-profile` | 登录态与 cookie |
 | `agent.browser.timeout_ms` | `20000` | 单步超时 |
 | `agent.browser.executable_path` | 自动探测 | Playwright 版本与浏览器不一致时指定本机 chrome |
+| `agent.schedule_recipe` | `auto` | `off` = 不记录也不重放固定步骤 |
 
 依赖单独一组，避免给不用网页的人增负担：
 
@@ -237,6 +239,42 @@ schedule_state(action=set, key="week", value={"claimed": ["game-a"]})
 
 执行简报里会要求 Agent 开始前先查一次，避免重复下单、重复领取。它也是"幂等"的落地
 方式：页面本身会显示「已在库中」，本地状态只是第二道保险。
+
+### 固定步骤（recipe）：跑通一次，之后不用模型
+
+执行型任务成功后，系统会把这次的浏览器动作与"成功长什么样"固化下来：
+
+```text
+v1｜2 步（open、click）｜启用｜校验 已加入库｜成功 3 / 失败 0
+  1. open url=http://store.epicgames.com/free-games
+  2. click text=获取
+```
+
+之后每次到点先重放这几步，**完全不调用模型**；页面读出来必须出现校验词
+（例如「已加入库」「已在库中」）才算成功：
+
+| 情况 | 行为 |
+| --- | --- |
+| 重放成功且校验通过 | `done`，`evidence` 记链接，几十秒内结束 |
+| 某一步失败 / 校验词没出现 | `fail_count`+1，**当场退回 Agent** 重跑，输出里标注"固定步骤未命中" |
+| 步骤里有花钱动作 | 策略照旧拦下，落 `needs_confirmation`，**不会**回退去绕 |
+| 没存过 recipe | 直接走 Agent |
+
+几条刻意的限制：只固化浏览器动作（`open/click/fill/press/back/scroll/wait`），
+不重放 bash 与文件写入；点击优先存按钮上的**可读文字**而不是 `e0` 这种序号，页面
+重排后仍能命中；没有"动作前/后的页面文本"可比对时就不存 recipe——宁可用模型，也不
+留下没有成功判据的脚本。
+
+管理指令（也可以直接问 Agent）：
+
+```text
+schedule_recipe(action=get)                       # 看步骤、校验词、成功/失败次数
+schedule_recipe(action=expect, expect=["已拥有"])  # 页面文案变了，改校验词
+schedule_recipe(action=disable) / (action=enable)
+schedule_recipe(action=clear)                     # 退回"每次都走模型"
+```
+
+关闭整套机制：`agent.schedule_recipe: off`（配置项）。
 
 ### 运行记录里的证据
 

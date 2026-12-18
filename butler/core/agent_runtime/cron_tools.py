@@ -1,6 +1,6 @@
 """定时任务工具组 — 让 Agent 真的能"把一段指令存下来，到点自己跑"。
 
-八个工具，覆盖桌面端那套定时任务的完整操作面：
+九个工具，覆盖桌面端那套定时任务的完整操作面：
 
     schedule_create   新建任务（指令 + 时间规则 + 运行于哪个会话 + 通知偏好）
     schedule_list     列出任务（名称、计划、下次时间、状态）
@@ -10,6 +10,7 @@
     schedule_run_now  立即执行一次（真干活，不是预览）
     schedule_runs     读运行记录（状态、耗时、输出摘要、证据、关联会话）
     schedule_state    跨次记忆（"这周已领过""上次下单地址"），执行型任务靠它做幂等
+    schedule_recipe   固定步骤：跑通一次后固化成动作列表，之后不叫模型直接重放
 
 任务默认是执行型：到点真的开一轮 Agent 去做（打开网页、点按钮、领东西、下单），
 不是弹一句提醒。为此每个任务带一份执行策略（policy），在工具层拦截越界动作。
@@ -51,6 +52,84 @@ def _build_schedule(args: dict[str, Any]) -> dict[str, Any]:
     from butler.core.cron.schedule import payload_from_args
 
     return payload_from_args(args)
+
+
+def _schedule_recipe(arguments: dict[str, Any], **ctx: Any) -> dict[str, Any]:
+    """查看/调整固定步骤：命中就不叫模型，未命中自动退回 Agent。"""
+    cron = _cron()
+    store = cron.get_store()
+    task = _resolve(arguments)
+    if task is None:
+        return {"success": False, "error": "没找到这个任务"}
+    action = str(arguments.get("action") or "get").strip().lower()
+
+    if action == "get":
+        recipe = store.recipe_get(task.id)
+        if recipe is None:
+            return {
+                "success": True,
+                "content": (
+                    f"「{task.name}」还没有固定步骤。让它用模型成功跑一次，"
+                    "系统会自动把浏览器步骤与校验词存下来；也可以 action=expect 指定校验词。"
+                ),
+            }
+        lines = [f"「{task.name}」固定步骤：{recipe.describe()}"]
+        if recipe.source_run:
+            lines.append(f"来源：{recipe.source_run}")
+        for index, step in enumerate(recipe.steps, start=1):
+            lines.append(f"  {index}. {step.get('action')} {_step_detail(step)}")
+        return {
+            "success": True,
+            "content": "\n".join(lines),
+            "recipe": {
+                "version": recipe.version,
+                "steps": recipe.steps,
+                "expect": recipe.expect,
+                "enabled": recipe.enabled,
+                "success_count": recipe.success_count,
+                "fail_count": recipe.fail_count,
+            },
+        }
+
+    if action == "clear":
+        removed = store.recipe_clear(task.id)
+        return {
+            "success": True,
+            "content": f"已清除「{task.name}」的固定步骤，之后每次都由 Agent 执行。"
+            if removed
+            else "本来就没有固定步骤。",
+        }
+
+    if action in ("enable", "disable"):
+        changed = store.recipe_set_enabled(task.id, action == "enable")
+        if not changed:
+            return {"success": False, "error": "这个任务还没有固定步骤"}
+        return {
+            "success": True,
+            "content": f"已{'启用' if action == 'enable' else '停用'}固定步骤。",
+        }
+
+    if action == "expect":
+        expect = arguments.get("expect")
+        if isinstance(expect, str):
+            expect = [expect]
+        if not isinstance(expect, list) or not expect:
+            return {"success": False, "error": "action=expect 需要 expect（字符串或数组）"}
+        if not store.recipe_set_expect(task.id, [str(item) for item in expect]):
+            return {"success": False, "error": "这个任务还没有固定步骤可改"}
+        return {
+            "success": True,
+            "content": f"校验词已更新为「{'、'.join(str(i) for i in expect)}」，并已启用固定步骤。",
+        }
+
+    return {"success": False, "error": "action 只支持 get / clear / enable / disable / expect"}
+
+
+def _step_detail(step: dict[str, Any]) -> str:
+    for key in ("text", "url", "value", "key", "ref"):
+        if step.get(key):
+            return f"{key}={step[key]}"
+    return ""
 
 
 def _make_state_handler(context: Any = None):
@@ -236,6 +315,9 @@ def _schedule_get(arguments: dict[str, Any], **ctx: Any) -> dict[str, Any]:
         f"执行策略：{task.summary()['policy_text']}",
         "任务指令：\n" + (task.prompt or "（空）"),
     ]
+    recipe = store.recipe_get(task.id)
+    if recipe is not None:
+        lines.append(f"固定步骤：{recipe.describe()}")
     state = store.state_items(task.id)
     if state:
         lines.append("跨次记忆：")
@@ -613,6 +695,37 @@ def register_cron_tools(registry: ToolRegistry, policy_context: Any = None) -> N
     )
 
     registry.register(
+        handler=_schedule_recipe,
+        name="schedule_recipe",
+        description=(
+            "Inspect or tune a task's recorded browser recipe. A recipe is the exact "
+            "step list from a successful run, replayed without any model; it is used "
+            "only when it has verification text (expect), otherwise the task falls back "
+            "to the agent. Actions: get / clear / enable / disable / expect."
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "task_id": {"type": "string"},
+                "name": {"type": "string"},
+                "action": {
+                    "type": "string",
+                    "enum": ["get", "clear", "enable", "disable", "expect"],
+                },
+                "expect": {
+                    "type": ["array", "string"],
+                    "items": {"type": "string"},
+                    "description": "action=expect 时要出现在页面上的校验词，例如「已加入库」",
+                },
+            },
+            "required": ["action"],
+        },
+        permission_level=PermissionLevel.ALWAYS_ALLOW,
+        is_read_only=False,
+        is_concurrency_safe=False,
+    )
+
+    registry.register(
         handler=_make_state_handler(policy_context),
         name="schedule_state",
         description=(
@@ -636,5 +749,6 @@ def register_cron_tools(registry: ToolRegistry, policy_context: Any = None) -> N
     )
 
     logger.info(
-        "Registered schedule tools: schedule_create/list/get/update/control/run_now/runs/state"
+        "Registered schedule tools: "
+        "schedule_create/list/get/update/control/run_now/runs/state/recipe"
     )

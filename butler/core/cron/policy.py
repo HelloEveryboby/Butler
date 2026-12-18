@@ -195,6 +195,27 @@ class RunContext:
     policy: TaskPolicy = field(default_factory=TaskPolicy)
     actions: int = 0
     blocked: list[str] = field(default_factory=list)
+    # 浏览器动作轨迹：一次跑通之后据此固化成"不用模型的固定步骤"
+    trace: list[dict[str, Any]] = field(default_factory=list)
+
+    def note(
+        self,
+        action: str,
+        arguments: dict[str, Any],
+        *,
+        ok: bool,
+        content: str = "",
+        label: str = "",
+    ) -> None:
+        self.trace.append(
+            {
+                "action": action,
+                "arguments": dict(arguments or {}),
+                "ok": bool(ok),
+                "content": str(content or "")[:4000],
+                "label": str(label or "")[:80],
+            }
+        )
 
     def charge_action(self) -> None:
         self.actions += 1

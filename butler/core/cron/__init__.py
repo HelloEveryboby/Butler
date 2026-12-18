@@ -24,6 +24,7 @@ from butler.core.cron.policy import (
     bind,
 )
 from butler.core.cron.policy import current as current_policy
+from butler.core.cron.recipe import Recipe, RecipeExecutor, derive_recipe
 from butler.core.cron.runner import (
     EventBusExecutor,
     ExecResult,
@@ -59,6 +60,8 @@ __all__ = [
     "MODE_NEW",
     "MODE_STANDALONE",
     "POLICIES",
+    "Recipe",
+    "RecipeExecutor",
     "RunContext",
     "STATUS_DEFERRED",
     "STATUS_DONE",
@@ -77,6 +80,7 @@ __all__ = [
     "TaskPolicy",
     "bind",
     "build_notification",
+    "derive_recipe",
     "current_policy",
     "get_runner",
     "get_store",
