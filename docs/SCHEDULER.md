@@ -201,6 +201,12 @@ AI_PROVIDER=custom API_BASE_URL=http://127.0.0.1:8899/v1 CUSTOM_API_KEY=stub \
 | `agent.browser.timeout_ms` | `20000` | 单步超时 |
 | `agent.browser.executable_path` | 自动探测 | Playwright 版本与浏览器不一致时指定本机 chrome |
 
+依赖单独一组，避免给不用网页的人增负担：
+
+```bash
+pip install -e ".[browser]" && python -m playwright install chromium
+```
+
 没装 Playwright 时工具会返回明确的安装命令，不会把栈抛给模型。
 
 ### 执行策略（`policy`）

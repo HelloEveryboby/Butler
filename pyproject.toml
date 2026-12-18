@@ -108,6 +108,9 @@ llm = [
     "deepseek",
     "instructor"
 ]
+browser = [
+    "playwright>=1.40"
+]
 crawler = [
     "scrapy",
     "selenium",
