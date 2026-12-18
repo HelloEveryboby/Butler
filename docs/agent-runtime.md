@@ -49,6 +49,32 @@ agent:
 技能工具默认是 `require_confirm`：GUI 走原有确认弹窗，headless/CLI 由
 `auto_confirm` 决定，`rm -rf /`、`mkfs`、`dd if=` 等命令永远拒绝。
 
+## Agent Pro：检查点与待办
+
+两块对标 Claude Code 的能力，都在运行时内，不依赖外部服务。
+
+**检查点（`checkpoint` 工具）**：`write` / `edit` / `multi_edit` / `delete` / `move` / `copy`
+在动手前把原文件内容存进 `data/checkpoints/blobs`（按 sha 去重），并在 `data/checkpoints/checkpoints.db`
+记一条「第几轮、哪个工具、哪个文件、改动前是否存在」。主循环每轮开始前把
+`(session_id, turn)` 写进检查点作用域，所以按轮撤回是准的：
+
+```text
+checkpoint(action=list)                 # 最近 10 轮各改了哪些文件
+checkpoint(action=diff, turn=3)         # 第 3 轮的改动前 → 现在
+checkpoint(action=rewind)               # 撤回最近一轮，新建的文件会被删掉
+checkpoint(action=rewind, turns=2)      # 撤回最近两轮
+```
+
+`write` / `edit` / `multi_edit` 的返回里直接附带紧凑 unified diff（最多 40 行），
+模型和用户都不用再 `read` 一遍才知道改了什么。撤回是幂等的：同一轮撤两次，第二次返回空。
+
+**待办（`todo` 工具）**：`write` 覆盖整张清单（`content` + `status`：`pending` /
+`in_progress` / `completed`），`list` 看进度，`clear` 清空；同一会话只允许一项
+`in_progress`。清单落在 `data/agent_todos/<session>.json`，按会话隔离，渲染成
+`- [x]` 形式并带 `进度：2/5`。
+
+两块都失败降级：检查点写不进去只记日志、不会挡住正常写盘；清单读坏了当空清单。
+
 ## 验证
 
 ```bash

@@ -35,10 +35,33 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from . import checkpoints
 from .tool_registry import ToolRegistry
 from .types import PermissionLevel
 
 logger = logging.getLogger(__name__)
+
+
+def _small_diff(path: Path, before: str | None, after: str, max_lines: int = 40) -> str:
+    """改动前后的紧凑 unified diff，给模型和用户看清"到底改了什么"。"""
+    import difflib
+
+    old = (before or "").splitlines(keepends=True)
+    new = after.splitlines(keepends=True)
+    lines = list(
+        difflib.unified_diff(
+            old,
+            new,
+            fromfile=f"a/{path.name}" if before is not None else "/dev/null",
+            tofile=f"b/{path.name}",
+            n=2,
+        )
+    )
+    if not lines:
+        return ""
+    if len(lines) > max_lines:
+        lines = lines[:max_lines] + [f"...（还有 {len(lines) - max_lines} 行差异）\n"]
+    return "".join(lines)
 
 
 def register_builtin_tools(
@@ -82,6 +105,12 @@ def register_builtin_tools(
     from .browser_tools import register_browser_tools
 
     register_browser_tools(registry, context=policy_context)
+
+    # Agent Pro：检查点与待办清单
+    from .pro_tools import register_checkpoint_tool, register_todo_tool
+
+    register_checkpoint_tool(registry)
+    register_todo_tool(registry)
 
     logger.info(f"Registered {len(registry.list_names())} builtin tools")
 
@@ -198,15 +227,33 @@ def _register_write_tool(registry: ToolRegistry, ws_root: Path) -> None:
         path = _safe_path(arguments["path"], ws_root)
         content = arguments["content"]
 
+        before: str | None = None
+        if path.exists():
+            try:
+                before = path.read_text(encoding="utf-8")
+            except Exception:
+                before = None
+
+        if arguments.get("dry_run"):
+            diff = _small_diff(path, before, content)
+            return {
+                "success": True,
+                "content": f"预览（未写入 {path}）：\n{diff or '内容无变化'}",
+            }
+
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
+            edit_id = checkpoints.record_before(path, "write")
             path.write_text(content, encoding="utf-8")
+            checkpoints.record_after(edit_id, path)
             from butler.core.version_hooks import snapshot_after_save
 
             snapshot_after_save(path, "agent write")
+            message = f"Successfully wrote {len(content)} characters to {path}"
+            diff = _small_diff(path, before, content)
             return {
                 "success": True,
-                "content": f"Successfully wrote {len(content)} characters to {path}",
+                "content": message + (f"\n\n{diff}" if diff else ""),
             }
         except Exception as e:
             return {"success": False, "error": str(e)}
@@ -225,6 +272,10 @@ def _register_write_tool(registry: ToolRegistry, ws_root: Path) -> None:
                 "content": {
                     "type": "string",
                     "description": "The content to write to the file.",
+                },
+                "dry_run": {
+                    "type": "boolean",
+                    "description": "只返回 diff 预览，不真正写入",
                 },
             },
             "required": ["path", "content"],
@@ -273,14 +324,24 @@ def _register_edit_tool(registry: ToolRegistry, ws_root: Path) -> None:
         # 执行替换
         new_content = content.replace(old_str, new_str, 1)
 
+        if arguments.get("dry_run"):
+            diff = _small_diff(path, content, new_content)
+            return {
+                "success": True,
+                "content": f"预览（未写入 {path}）：\n{diff or '内容无变化'}",
+            }
+
         try:
+            edit_id = checkpoints.record_before(path, "edit")
             path.write_text(new_content, encoding="utf-8")
+            checkpoints.record_after(edit_id, path)
             from butler.core.version_hooks import snapshot_after_save
 
             snapshot_after_save(path, "agent edit")
+            diff = _small_diff(path, content, new_content)
             return {
                 "success": True,
-                "content": f"Successfully edited {path}",
+                "content": f"Successfully edited {path}" + (f"\n\n{diff}" if diff else ""),
             }
         except Exception as e:
             return {"success": False, "error": str(e)}
@@ -303,6 +364,10 @@ def _register_edit_tool(registry: ToolRegistry, ws_root: Path) -> None:
                 "new_string": {
                     "type": "string",
                     "description": "The string to replace old_string with.",
+                },
+                "dry_run": {
+                    "type": "boolean",
+                    "description": "只返回 diff 预览，不真正写入",
                 },
             },
             "required": ["path", "old_string", "new_string"],
@@ -329,6 +394,7 @@ def _register_multi_edit_tool(registry: ToolRegistry, ws_root: Path) -> None:
             content = path.read_text(encoding="utf-8")
         except Exception as e:
             return {"success": False, "error": str(e)}
+        original = content
 
         # 按顺序应用所有编辑
         applied = 0
@@ -352,14 +418,25 @@ def _register_multi_edit_tool(registry: ToolRegistry, ws_root: Path) -> None:
             content = content.replace(old_str, new_str, 1)
             applied += 1
 
+        if arguments.get("dry_run"):
+            diff = _small_diff(path, original, content)
+            return {
+                "success": True,
+                "content": f"预览（未写入 {path}，共 {applied} 处）：\n{diff or '内容无变化'}",
+            }
+
         try:
+            edit_id = checkpoints.record_before(path, "multi_edit")
             path.write_text(content, encoding="utf-8")
+            checkpoints.record_after(edit_id, path)
             from butler.core.version_hooks import snapshot_after_save
 
             snapshot_after_save(path, "agent multi_edit")
+            diff = _small_diff(path, original, content)
             return {
                 "success": True,
-                "content": f"Successfully applied {applied} edits to {path}",
+                "content": f"Successfully applied {applied} edits to {path}"
+                + (f"\n\n{diff}" if diff else ""),
             }
         except Exception as e:
             return {"success": False, "error": str(e)}
@@ -386,6 +463,10 @@ def _register_multi_edit_tool(registry: ToolRegistry, ws_root: Path) -> None:
                         "required": ["old_string", "new_string"],
                     },
                     "description": "List of edits to apply in sequence.",
+                },
+                "dry_run": {
+                    "type": "boolean",
+                    "description": "只返回 diff 预览，不真正写入",
                 },
             },
             "required": ["path", "edits"],
@@ -616,12 +697,18 @@ def _register_delete_tool(registry: ToolRegistry, ws_root: Path) -> None:
 
         try:
             if path.is_dir():
+                for child in sorted(path.rglob("*"))[:200]:
+                    if child.is_file():
+                        checkpoints.record_before(child, "delete")
+            else:
+                checkpoints.record_before(path, "delete")
+            if path.is_dir():
                 shutil.rmtree(path)
             else:
                 path.unlink()
             return {
                 "success": True,
-                "content": f"Successfully deleted {path}",
+                "content": f"Successfully deleted {path}（可用 checkpoint rewind 恢复）",
             }
         except Exception as e:
             return {"success": False, "error": str(e)}
@@ -629,7 +716,7 @@ def _register_delete_tool(registry: ToolRegistry, ws_root: Path) -> None:
     registry.register(
         handler=delete_path,
         name="delete",
-        description="Delete a file or directory. Directories are removed recursively. This operation cannot be undone.",
+        description="Delete a file or directory. Directories are removed recursively. Deleted files are snapshotted first and can be restored with checkpoint(action=rewind).",
         parameters={
             "type": "object",
             "properties": {
@@ -665,6 +752,8 @@ def _register_move_tool(registry: ToolRegistry, ws_root: Path) -> None:
 
         try:
             dst.parent.mkdir(parents=True, exist_ok=True)
+            checkpoints.record_before(src, "move")
+            checkpoints.record_before(dst, "move")
             shutil.move(str(src), str(dst))
             return {
                 "success": True,
@@ -716,6 +805,7 @@ def _register_copy_tool(registry: ToolRegistry, ws_root: Path) -> None:
 
         try:
             dst.parent.mkdir(parents=True, exist_ok=True)
+            checkpoints.record_before(dst, "copy")
             if src.is_dir():
                 shutil.copytree(str(src), str(dst))
             else:
@@ -867,7 +957,7 @@ class PersistentShell:
                 self._history.append(record)
                 return record
 
-    def __del__(self):
+    def __del__(self) -> None:
         """清理环境状态文件。"""
         try:
             if self._env_file.exists():

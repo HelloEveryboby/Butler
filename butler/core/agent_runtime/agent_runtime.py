@@ -343,7 +343,14 @@ class AgentRuntime:
                     self._save_checkpoint_if_needed()
                     break
 
-                results = self._execute_tool_calls(tool_calls)
+                # 让写类工具知道"这一轮是第几轮"，检查点按轮记账
+                from .checkpoints import clear_scope, set_scope
+
+                set_scope(self._session_id, turns_used)
+                try:
+                    results = self._execute_tool_calls(tool_calls)
+                finally:
+                    clear_scope()
                 failures: list[tuple[str, str]] = []
                 for tc, result in zip(tool_calls, results, strict=False):
                     if result is None:
