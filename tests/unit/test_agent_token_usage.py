@@ -9,8 +9,8 @@ import pytest
 from butler.core.agent_runtime.agent_runtime import AgentConfig, AgentRuntime
 from butler.core.agent_runtime.context_manager import ContextManager
 from butler.core.agent_runtime.event_stream import EventStream
+from butler.core.agent_runtime.model_pricing import ModelPrice, resolve_price
 from butler.core.agent_runtime.permission import PermissionSystem
-from butler.core.agent_runtime.model_pricing import ModelPrice
 from butler.core.agent_runtime.token_usage import (
     TokenUsage,
     estimate_tokens,
@@ -293,3 +293,54 @@ class TestRuntimeAccounting:
 
         assert result["stop_reason"] == "budget_exceeded"
         assert result["usage"]["cost"] == pytest.approx(2.0)
+
+
+class TestPerCallBilling:
+    """成本按次结算：阶梯/峰谷/币种都跟着这一次请求走。"""
+
+    def test_tier_chosen_per_call_not_on_total(self) -> None:
+        usage = TokenUsage()
+        price = resolve_price("doubao-seed-1.6-thinking")
+        # 两次各 10K 输入：都在 32K 档内，不能因为累计 20K 就跳档
+        for _ in range(2):
+            usage.record_response(
+                {"usage": {"prompt_tokens": 10_000, "completion_tokens": 1_000}}, price=price
+            )
+        assert usage.prompt_tokens == 20_000
+        assert usage.cost_total == pytest.approx(2 * (0.01 * 0.80 + 0.001 * 8.00), rel=1e-6)
+
+    def test_currencies_are_not_added_together(self) -> None:
+        usage = TokenUsage()
+        usage.record_response(
+            {"usage": {"prompt_tokens": 1_000_000, "completion_tokens": 0}},
+            price=resolve_price("deepseek-flash"),
+        )
+        usage.record_response(
+            {"usage": {"prompt_tokens": 1_000_000, "completion_tokens": 0}},
+            price=resolve_price("kimi-k2.6"),
+        )
+        money = usage.cost()
+        assert set(money["by_currency"]) == {"USD", "CNY"}
+        assert money["by_currency"]["CNY"] == pytest.approx(6.50, rel=1e-6)
+        assert money["priced_calls"] == 2
+
+    def test_unpriced_calls_counted_not_free(self) -> None:
+        usage = TokenUsage()
+        usage.record_response(
+            {"usage": {"prompt_tokens": 100, "completion_tokens": 10}},
+            price=resolve_price("some-local-7b"),
+        )
+        money = usage.cost()
+        assert money["priced"] is False
+        assert usage.unpriced_calls == 1
+        assert "未计价" in usage.summary()
+
+    def test_summary_shows_money_and_price_date(self) -> None:
+        usage = TokenUsage()
+        usage.record_response(
+            {"usage": {"prompt_tokens": 1_000_000, "completion_tokens": 0}},
+            price=resolve_price("gpt-6.1-terra"),
+        )
+        text = usage.summary()
+        assert "1.000000 USD" in text
+        assert "价目 2026-12-18" in text

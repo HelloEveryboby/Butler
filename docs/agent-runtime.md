@@ -94,29 +94,41 @@ checkpoint(action=rewind, turns=2)      # 撤回最近两轮
 * `Agent.run_task()` 的返回同样带 `usage`，`butler agent run` 会打一行「用量: … tokens（输入/输出，N 次调用）」；
 * 定时任务的运行日志里记一行用量，不塞进任务输出（避免污染汇报文本）。
 
-### 按模型计价（缓存 / 推理分项）
+### 按模型计价（官方口径，按次结算）
 
-各家 `usage` 的口径不一样，`model_pricing.py` 先归一成五个数，再按模型单价算钱：
+各家 `usage` 的口径不一样，`model_pricing.py` 先归一，再按**每一次调用**的
+输入长度和时刻去选价，而不是拿任务累计 token 乘一个平均价——否则阶梯价、峰谷价、
+缓存档位都会对不上官方账单。
 
 | 统一字段 | OpenAI | DeepSeek | Anthropic |
 | --- | --- | --- | --- |
 | `prompt_tokens`（全部输入） | `prompt_tokens` | `prompt_tokens`（hit+miss） | `input_tokens` + cache_read + cache_creation |
 | `cached_tokens`（命中缓存） | `prompt_tokens_details.cached_tokens` | `prompt_cache_hit_tokens` | `cache_read_input_tokens` |
-| `cache_write_tokens`（写缓存） | — | — | `cache_creation_input_tokens` |
+| `cache_write_tokens`（写缓存，总数） | `cache_write_tokens` | — | `cache_creation_input_tokens` 或 `cache_creation.*` 之和 |
+| `cache_write_1h_tokens`（其中 1 小时档） | — | — | `cache_creation.ephemeral_1h_input_tokens` |
 | `completion_tokens` | `completion_tokens` | `completion_tokens` | `output_tokens` |
-| `reasoning_tokens`（其中推理） | `completion_tokens_details.reasoning_tokens` | — | — |
+| `reasoning_tokens`（其中推理） | `completion_tokens_details.reasoning_tokens` | `completion_tokens_details.reasoning_tokens` | — |
 
-计费公式：
+计费公式（与官方文档一致）：
 
 ```text
 普通输入 = 全部输入 − 缓存命中 − 写入缓存   × 输入单价
 缓存命中                                 × 缓存命中单价（没配就按输入价）
-写入缓存                                 × 写入缓存单价（没配就按输入价）
+写入缓存（5 分钟档）                      × 5 分钟写入价（没配就按输入价）
+写入缓存（1 小时档）                      × 1 小时写入价（没配按 5 分钟档）
 普通输出 = 输出 − 推理 token              × 输出单价
 推理 token                               × 推理单价（没配就按输出价）
 ```
 
-单价解析顺序：`agent.price.models`（精确 → 前缀，长键优先）→ 内置参考价 →
+三种官方特例都实现了：
+
+- **阶梯价**：`doubao-seed-1.6-*`、`glm-5.1` 等按单次输入长度分档，档位内所有 token
+  都用该档单价（火山官方原话：“模型产生的所有 token 按照…单价计费”）；
+- **峰谷价**：DeepSeek 表内为高峰价，低谷 ×0.5；高峰 = UTC 周一至周五 01:00–04:00、
+  06:00–10:00，其余（含周末）走低谷；
+- **两档缓存写入**：Anthropic 5 分钟档 1.25× 输入、1 小时档 2× 输入。
+
+单价解析顺序：`agent.price.models`（精确 → 前缀，长键优先）→ 内置官方价 →
 `agent.price.input_per_million` / `output_per_million` → 都没有则标 `priced: false`，
 成本记 0 但**明确标注未计价**，不会把未知模型算成免费。
 
@@ -124,17 +136,40 @@ checkpoint(action=rewind, turns=2)      # 撤回最近两轮
 agent:
   price:
     models:
-      deepseek-chat: {input_per_million: 0.27, output_per_million: 1.10, cached_input_per_million: 0.07}
-      claude-sonnet-4: {input_per_million: 3, output_per_million: 15, cached_input_per_million: 0.3, cache_write_per_million: 3.75}
+      # 覆盖内置价（例如商务折扣），支持阶梯
+      deepseek-flash: {input_per_million: 0.30, output_per_million: 1.20, cached_input_per_million: 0.006,
+                       off_peak_multiplier: 0.5, peak_hours_utc: [[1, 4], [6, 10]], peak_weekdays_only: true}
+      my-proxy-model:
+        currency: CNY
+        tiers:
+          - {up_to_input_tokens: 32000, input_per_million: 0.8, output_per_million: 2.0}
+          - {up_to_input_tokens: 0, input_per_million: 2.4, output_per_million: 24.0}
 ```
 
-内置参考价覆盖 DeepSeek / GPT-4o / o 系列 / Claude 3.5-4 的常见型号（USD / 百万 token），
-**是公开标价的参考值，会随官方调价变化，只用于估算、不对账**；走商务价时用上面这张表覆盖。
+内置价逐条对应官方定价页（抓取日期 **2026-12-18**，`as_of` 字段会随 `usage` 一起回传）：
 
-`usage.to_dict()` 里因此多了 `cached_tokens`、`cache_write_tokens`、`reasoning_tokens`、
-`model`、`currency`、`priced`、`price_source` 和逐项 `breakdown`。
+| 供应商 | 覆盖型号 | 币种 | 官方页 |
+| --- | --- | --- | --- |
+| DeepSeek | `deepseek-flash`、`deepseek-v4-pro`（含峰谷） | USD | api-docs.deepseek.com/quick_start/pricing |
+| OpenAI | `gpt-6.3-astra`、`gpt-6.2-sol`、`gpt-6.1-terra`、`gpt-6-luna`、`chat-latest`（标准短上下文） | USD | developers.openai.com/api/docs/pricing |
+| Anthropic | Opus 4.7/4.6/4.5/4.1、Sonnet 4.6/4.5、Haiku 4.5、Haiku 3.5 | USD | docs.claude.com/en/docs/about-claude/pricing |
+| 月之暗面 | `kimi-k2.6` | CNY | platform.kimi.com/docs/pricing/chat-k26 |
+| 智谱 | `glm-5.4`、`glm-5.3`、`glm-5.3-flash`、`glm-5.3-flashx`、`glm-5.2`、`glm-5.1`（两档） | CNY | open.bigmodel.cn/pricing |
+| 火山方舟 | `doubao-seed-1.6-flash`、`doubao-seed-1.6-thinking`（三档）、`doubao-1.5-pro-32k`、`doubao-1.5-lite-32k` | CNY | volcengine.com/docs/82379/1544106 |
 
-预算两道闸：`agent.max_tokens`（token）与 `agent.max_cost`（按 `agent.price.*` 折算）。
+口径外的部分**不估算、直接说明**：Fast / Ultrafast / Batch / 离线推理 / 批量推理价、
+缓存存储费（方舟 0.017 元/百万/小时）、TPM 保障包、图片/视频/向量模型按张或按秒的计费、
+`doubao-seed-1.6` 基础版按**输出长度**（0.2K）分档的那一档（只按输入长度分档）。
+要精确复现这些场景，用 `agent.price.models` 写实际结算价。
+
+币种不混算：`usage.cost_by_currency` 分别累计美元与人民币，`cost` / `currency` 取金额大的那个；
+`agent.max_cost` 视为**每种币种各自的上限**，任一币种花超就停。
+
+`usage.to_dict()` 里因此有 `cached_tokens`、`cache_write_tokens`、`cache_write_1h_tokens`、
+`reasoning_tokens`、`model`、`currency`、`cost_by_currency`、`priced`、`price_source`、
+`price_as_of`、`priced_calls` / `unpriced_calls` 和逐项 `breakdown`。
+
+预算两道闸：`agent.max_tokens`（token）与 `agent.max_cost`（按次结算的金额）。
 任一超出就在下一轮开始前停下，`stop_reason=budget_exceeded`，任务状态记 `incomplete`
 ——不会假装成功，也不会继续烧钱。默认都是 0，即不限。
 

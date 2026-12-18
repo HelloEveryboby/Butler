@@ -500,11 +500,15 @@ class AgentRuntime:
                 **kwargs,
             )
             if isinstance(response, dict) and not response.get("error"):
+                price = self.price_book.resolve(
+                    str((response or {}).get("model") or self.config.model or "")
+                )
                 self.usage.record_response(
                     response,
                     messages,
                     str(response.get("content") or ""),
                     model=str((response or {}).get("model") or self.config.model or ""),
+                    price=price,
                 )
             return response
 
@@ -549,8 +553,10 @@ class AgentRuntime:
             return True
         max_cost = float(self.config.max_cost or 0)
         if max_cost > 0:
-            spent = float(self.usage.cost(self.current_price()).get("total") or 0)
-            if spent >= max_cost:
+            # 成本按次结算、按币种分开累计；max_cost 视为“每种币种各自的上限”，
+            # 避免把美元和人民币直接相加。
+            spent = self.usage.cost().get("by_currency") or {}
+            if any(float(amount) >= max_cost for amount in spent.values()):
                 return True
         return False
 
