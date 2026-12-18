@@ -283,6 +283,8 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider) -> dict:
                 "() => getComputedStyle(document.querySelector('#p1 .butler-tr')).display"
             )
             if shot_dir:
+                page.mouse.move(2, 2)  # 鼠标挪开，别把「偷看原文」拍进去
+                time.sleep(0.3)
                 page.screenshot(
                     path=str(Path(shot_dir) / "translated-only.png"), full_page=True
                 )

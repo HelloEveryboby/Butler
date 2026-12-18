@@ -403,14 +403,29 @@
   }
 
   // ── 悬停看原文（仅译文模式下） ──
+  let peekTimer = 0;
+
+  function clearPeek() {
+    document.querySelectorAll(".butler-tr-peek").forEach((el) => el.classList.remove("butler-tr-peek"));
+  }
+
   document.addEventListener(
     "mouseover",
     (event) => {
       const node = event.target instanceof Element ? event.target.closest(".butler-tr") : null;
-      if (!node) return;
+      if (!node) {
+        clearPeek(); // 鼠标离开译文就把「偷看原文」收回去，别留残影
+        return;
+      }
+      clearPeek();
+      // 「偷看原文」只在仅译文模式下有意义；布局抖动时鼠标可能落在别的块上，1.5s 自动收回
+      if (settings.mode !== "translated") return;
       const host = node.parentElement;
       const original = host && host.querySelector(":scope > .butler-tr-original");
-      if (original) original.classList.add("butler-tr-peek");
+      if (!original) return;
+      original.classList.add("butler-tr-peek");
+      clearTimeout(peekTimer);
+      peekTimer = setTimeout(clearPeek, 1500);
     },
     true
   );
