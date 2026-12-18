@@ -1,35 +1,67 @@
 /* Butler Translate · 对照样式
  *
- * 原则：不抢原文的字体、字号、行高、颜色；只加一条左侧细线和一个稍浅的字色。
- * 译文默认隐藏，只有 html.butler-tr-on（双语/仅译文模式）时才显示——
- * 这样关掉开关不用删 DOM，重新打开瞬间回来。
+ * 四种译文样式（immersive 那味儿，默认 minimal）：
+ *   minimal   无边框，字色略淡、字号可微调 —— 最不打断阅读
+ *   border    左侧细线，边界清楚
+ *   underline 虚线下划线，像批注
+ *   card      浅底色块，像卡片
+ *
+ * 译文默认隐藏，只有 html.butler-tr-on 时才显示——关掉开关不删 DOM，重新打开瞬间回来。
+ * 悬停模式（.butler-tr-hover）下，只有鼠标所在段落露译文。
  */
 
 .butler-tr {
   display: none;
   margin: 0.35em 0 0.15em;
-  padding-left: 0.6em;
-  border-left: 2px solid rgba(59, 108, 246, 0.5);
-  color: inherit;
+  color: var(--butler-tr-color, inherit);
   font: inherit;
+  font-size: calc(1em * var(--butler-tr-scale, 1));
   font-style: normal;
-  font-weight: inherit;
   line-height: inherit;
   opacity: 0.92;
   white-space: normal;
   word-break: break-word;
+  border: 0;
+  padding: 0;
 }
 
 .butler-tr-on .butler-tr {
   display: block;
 }
 
-/* 仅译文模式：原文收起，译文顶上 */
+/* ── 样式：minimal（默认） ── */
+.butler-style-minimal .butler-tr {
+  opacity: 0.8;
+}
+
+/* ── 样式：左侧细线 ── */
+.butler-style-border .butler-tr {
+  padding-left: 0.6em;
+  border-left: 2px solid var(--butler-tr-accent, rgba(59, 108, 246, 0.5));
+}
+
+/* ── 样式：虚线下划线 ── */
+.butler-style-underline .butler-tr {
+  opacity: 0.88;
+  text-decoration: underline dashed rgba(59, 108, 246, 0.42);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* ── 样式：浅底色卡片 ── */
+.butler-style-card .butler-tr {
+  margin: 0.4em 0 0.2em;
+  padding: 0.28em 0.55em;
+  border-radius: 6px;
+  background: var(--butler-tr-card, rgba(59, 108, 246, 0.07));
+}
+
+/* ── 仅译文模式：原文收起，译文顶上 ── */
 .butler-tr-only .butler-tr-original {
   display: none !important;
 }
 
-/* 悬停偷看原文（仅译文模式下有用） */
+/* 悬停偷看原文（仅译文模式下） */
 .butler-tr-only .butler-tr-original.butler-tr-peek {
   display: inline !important;
   color: #8a8a8a;
@@ -37,16 +69,28 @@
   text-decoration-thickness: 1px;
 }
 
-/* 占位失败 / 批次失败的段落给一个不刺眼的提示 */
+/* ── 悬停显示模式：只有鼠标所在段落露译文 ── */
+.butler-tr-on.butler-tr-hover .butler-tr {
+  display: none;
+}
+
+.butler-tr-on.butler-tr-hover [data-butler-done]:hover > .butler-tr {
+  display: block;
+}
+
+/* 批次失败 / 后端判定没真翻的段落：不刺眼的提示 */
 [data-butler-failed] {
-  outline: 1px dashed rgba(255, 122, 0, 0.45);
+  outline: 1px dashed rgba(255, 122, 0, 0.4);
   outline-offset: 2px;
 }
 
-/* 划词翻译气泡 */
+/* ── 划词翻译气泡 ── */
 .butler-tr-bubble {
   position: absolute;
   z-index: 2147483000;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   max-width: min(520px, 80vw);
   padding: 8px 10px;
   border-radius: 8px;
@@ -56,7 +100,26 @@
   line-height: 1.5;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
   cursor: pointer;
+}
+
+.butler-tr-bubble-text {
   white-space: pre-wrap;
+}
+
+.butler-tr-bubble-speak {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  padding: 2px 0 0;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.butler-tr-bubble-speak:hover {
+  opacity: 1;
 }
 
 @media print {

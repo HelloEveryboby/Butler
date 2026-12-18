@@ -27,7 +27,14 @@
     auto: false,
     mode: "off", // off | bilingual | translated
     context: true,
+    style: "minimal", // minimal | border | underline | card
+    fontScale: 1, // 译文字号相对原文的倍数
+    displayMode: "always", // always | hover（悬停显示当前段译文）
+    scope: "smart", // smart（只翻正文）| page（整页）
   };
+
+  // 整页翻译时也不碰的容器；智能模式下还会把范围收窄到正文
+  const LAYOUT_SKIP = "nav,aside,footer,form,[role='navigation'],[role='complementary'],[aria-hidden='true']";
 
   const BLOCK = "p,li,h1,h2,h3,h4,h5,h6,td,th,dd,dt,blockquote,figcaption,summary";
   const SKIP =
@@ -46,6 +53,8 @@
   let inflight = false;
   const stats = { seen: 0, done: 0, failed: 0 };
   let lastMouse = { x: 0, y: 0 };
+  /** 当前翻译范围：智能模式收窄到正文容器，整页模式就是 body */
+  let activeRoot = null;
   let bubble = null;
 
   const io =
@@ -72,9 +81,16 @@
       }
     }
     if (!touched) return;
+    const scopeChanged = "scope" in changes && changes.scope.newValue !== changes.scope.oldValue;
     applyMode();
-    if (settings.mode === "off") stop();
-    else if (!running) start();
+    if (settings.mode === "off") {
+      stop();
+    } else if (scopeChanged) {
+      stop();
+      start();
+    } else if (!running) {
+      start();
+    }
   });
 
   // ── 与后台的 RPC ──
@@ -115,6 +131,12 @@
     const root = document.documentElement;
     root.classList.toggle("butler-tr-on", settings.mode !== "off");
     root.classList.toggle("butler-tr-only", settings.mode === "translated");
+    root.classList.toggle("butler-tr-hover", settings.mode !== "off" && settings.displayMode === "hover");
+    for (const name of ["minimal", "border", "underline", "card"]) {
+      root.classList.toggle(`butler-style-${name}`, settings.style === name);
+    }
+    const scale = Number(settings.fontScale) || 1;
+    root.style.setProperty("--butler-tr-scale", String(Math.min(1.5, Math.max(0.8, scale))));
   }
 
   function reportProgress() {
@@ -129,7 +151,8 @@
   function isCandidate(el) {
     if (!el || !el.isConnected) return false;
     if (el.dataset.butlerDone || el.dataset.butlerSeen) return false;
-    if (el.closest(SKIP)) return false;
+    if (el.closest(SKIP) || el.closest(LAYOUT_SKIP)) return false;
+    if (activeRoot && !activeRoot.contains(el)) return false;
     const text = (el.textContent || "").replace(/\s+/g, " ").trim();
     if (text.length < Math.max(1, Number(settings.minChars) || 1)) return false;
     // 只要「叶子块」：块里还套着块就交给里层，避免父子重复翻译
@@ -331,13 +354,43 @@
   });
 
   // ── 开关 ──
+  /** 正文识别：优先 article/main 等语义容器，取文本最长的那个；太短就退回整页。 */
+  function pickContentRoot() {
+    if (settings.scope === "page") return document.body;
+    const selectors = [
+      "article",
+      "main",
+      "[role='main']",
+      "#content",
+      "#main",
+      ".post",
+      ".article",
+      ".markdown-body",
+      ".entry-content",
+    ];
+    let best = null;
+    let bestLen = 0;
+    for (const selector of selectors) {
+      document.querySelectorAll(selector).forEach((el) => {
+        if (el.closest("nav,aside,footer")) return;
+        const len = (el.innerText || "").length;
+        if (len > bestLen) {
+          best = el;
+          bestLen = len;
+        }
+      });
+    }
+    return best && bestLen >= 300 ? best : document.body;
+  }
+
   function start() {
     if (running) return;
     running = true;
     applyMode();
     if (settings.mode === "off") return;
     if (settings.context) seedContext();
-    scan(document.body);
+    activeRoot = pickContentRoot();
+    scan(activeRoot);
     mo.observe(document.body, { childList: true, subtree: true });
   }
 
@@ -387,17 +440,105 @@
     bubble = null;
   }
 
-  function showBubble(text) {
+  function speak(text) {
+    try {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = document.documentElement.lang || "";
+      utterance.rate = 0.95;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(utterance);
+    } catch (error) {
+      console.warn("[butler-translate] 发音失败", error);
+    }
+  }
+
+  function showBubble(text, sourceText) {
     hideBubble();
     bubble = document.createElement("div");
     bubble.className = "butler-tr-bubble";
-    bubble.textContent = text;
+
+    const body = document.createElement("div");
+    body.className = "butler-tr-bubble-text";
+    body.textContent = text;
+    bubble.appendChild(body);
+
+    if (sourceText) {
+      const speakButton = document.createElement("button");
+      speakButton.className = "butler-tr-bubble-speak";
+      speakButton.type = "button";
+      speakButton.title = "朗读原文";
+      speakButton.textContent = "🔊";
+      speakButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        speak(sourceText);
+      });
+      bubble.appendChild(speakButton);
+    }
+
     bubble.style.left = `${Math.max(8, lastMouse.x)}px`;
     bubble.style.top = `${lastMouse.y + 8}px`;
     document.body.appendChild(bubble);
     setTimeout(hideBubble, 12000);
     bubble.addEventListener("click", hideBubble);
   }
+
+  // ── 输入框翻译：连按 3 次空格 ──
+  let spaceStreak = { count: 0, at: 0 };
+
+  function isEditable(el) {
+    if (!el || !el.tagName) return false;
+    if (el.isContentEditable) return true;
+    if (el.tagName === "TEXTAREA") return true;
+    if (el.tagName === "INPUT") {
+      const type = (el.type || "text").toLowerCase();
+      return ["text", "search", "url", "email", "tel", ""].includes(type);
+    }
+    return false;
+  }
+
+  async function translateInput(el) {
+    const editable = el.isContentEditable;
+    const raw = editable ? el.innerText : el.value;
+    const text = String(raw || "").trim();
+    if (!text) return;
+    try {
+      const data = await rpc("translate.text", { text, to: settings.target, from: "auto" });
+      const translated = String((data && data.translated) || "");
+      if (!translated) return;
+      if (editable) {
+        el.innerText = translated;
+      } else {
+        // 走原生 setter，页面框架（React/Vue）才认这次赋值
+        const setter = Object.getOwnPropertyDescriptor(
+          Object.getPrototypeOf(el),
+          "value"
+        )?.set;
+        if (setter) setter.call(el, translated);
+        else el.value = translated;
+      }
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    } catch (error) {
+      console.warn("[butler-translate] 输入框翻译失败：", error);
+    }
+  }
+
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== " " || event.isComposing) return;
+      if (!isEditable(event.target)) return;
+      const now = Date.now();
+      spaceStreak =
+        now - spaceStreak.at < 700
+          ? { count: spaceStreak.count + 1, at: now }
+          : { count: 1, at: now };
+      if (spaceStreak.count < 3) return;
+      spaceStreak = { count: 0, at: 0 };
+      event.preventDefault();
+      translateInput(event.target);
+    },
+    true
+  );
 
   // ── 与弹窗 / 后台的对话 ──
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
@@ -418,7 +559,8 @@
       return true;
     }
     if (msg.type === "butler-selection-result") {
-      showBubble(msg.error ? `翻译失败：${msg.error}` : msg.translated || "（空）");
+      if (msg.error) showBubble(`翻译失败：${msg.error}`);
+      else showBubble(msg.translated || "（空）", msg.source || "");
       return true;
     }
     return undefined;

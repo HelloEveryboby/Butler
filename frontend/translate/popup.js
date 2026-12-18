@@ -8,6 +8,9 @@ const DEFAULTS = {
   minChars: 8,
   maxBatchChars: 1200,
   context: true,
+  style: "minimal",
+  displayMode: "always",
+  scope: "smart",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -79,6 +82,9 @@ function probeBackend(wsUrl) {
 async function refresh() {
   const settings = await getSettings();
   $("target").value = settings.target;
+  $("style").value = settings.style;
+  $("displayMode").value = settings.displayMode;
+  $("scope").value = settings.scope;
   setModeButtons(settings.mode);
 
   const tab = await activeTab();
@@ -123,6 +129,17 @@ document.addEventListener("DOMContentLoaded", () => {
     await chrome.storage.sync.set({ target: event.target.value });
     refresh();
   });
+
+  for (const [id, key] of [
+    ["style", "style"],
+    ["displayMode", "displayMode"],
+    ["scope", "scope"],
+  ]) {
+    $(id).addEventListener("change", async (event) => {
+      await chrome.storage.sync.set({ [key]: event.target.value });
+      refresh();
+    });
+  }
 
   $("start").addEventListener("click", async () => {
     const settings = await getSettings();

@@ -18,6 +18,14 @@
     "toggle-translate": {
       "suggested_key": { "default": "Alt+T" },
       "description": "在本页开关双语对照"
+    },
+    "toggle-display": {
+      "suggested_key": { "default": "Alt+W" },
+      "description": "在「双语」与「仅译文」之间切换"
+    },
+    "toggle-hover": {
+      "suggested_key": { "default": "Alt+S" },
+      "description": "在「常显」与「悬停显示」之间切换"
     }
   },
   "content_scripts": [

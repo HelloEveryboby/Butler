@@ -168,12 +168,23 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 
 // ── 快捷键：Alt+T 开关 ──
 chrome.commands.onCommand.addListener(async (command) => {
-  if (command !== "toggle-translate") return;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab || !tab.id) return;
   const settings = await getSettings();
-  const next = settings.mode === "off" ? "bilingual" : "off";
-  await chrome.storage.sync.set({ mode: next });
+
+  if (command === "toggle-translate") {
+    const next = settings.mode === "off" ? "bilingual" : "off";
+    await chrome.storage.sync.set({ mode: next });
+  } else if (command === "toggle-display") {
+    // 双语 ↔ 仅译文；关着的时候顺手打开
+    const next = settings.mode === "bilingual" ? "translated" : "bilingual";
+    await chrome.storage.sync.set({ mode: next });
+  } else if (command === "toggle-hover") {
+    const next = settings.displayMode === "hover" ? "always" : "hover";
+    await chrome.storage.sync.set({ displayMode: next });
+  } else {
+    return;
+  }
   chrome.tabs.sendMessage(tab.id, { type: "butler-mode-changed" }).catch(() => {});
 });
 

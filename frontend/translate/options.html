@@ -58,6 +58,29 @@
       <label for="maxBatchChars">每批最大字符数（越大越快，太大容易触发模型截断）</label>
       <input id="maxBatchChars" type="number" min="200" max="6000" step="100" />
 
+      <label for="style">译文样式</label>
+      <select id="style">
+        <option value="minimal">简洁：无边框，字色略淡（最不打断阅读）</option>
+        <option value="border">左侧细线</option>
+        <option value="underline">虚线下划线</option>
+        <option value="card">浅底色块</option>
+      </select>
+
+      <label for="fontScale">译文字号（相对原文，0.8–1.2）</label>
+      <input id="fontScale" type="number" min="0.8" max="1.2" step="0.05" />
+
+      <label for="displayMode">显示方式</label>
+      <select id="displayMode">
+        <option value="always">常显：译文一直显示</option>
+        <option value="hover">悬停显示：鼠标所在段落才露译文（Alt+S 快切）</option>
+      </select>
+
+      <label for="scope">翻译范围</label>
+      <select id="scope">
+        <option value="smart">智能正文：优先 article/main，跳过导航与页脚</option>
+        <option value="page">整页：除代码块外全翻</option>
+      </select>
+
       <div class="inline">
         <input id="auto" type="checkbox" />
         <label for="auto" style="margin: 0">打开网页时自动翻译（目标语言与页面语言相同则跳过）</label>

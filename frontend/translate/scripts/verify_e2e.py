@@ -83,6 +83,9 @@ PAGE_HTML = """<!doctype html>
   <pre id="code">const answer = 42; // must not be translated</pre>
   <p id="skip" translate="no">Do not translate this sentence at all.</p>
   <ul><li id="li1">List items should also get a translation block inside them.</li></ul>
+  <nav><p id="navp">Navigation labels should be skipped in smart mode, because they are chrome.</p></nav>
+  <footer><p id="footp">Footer text should also be skipped in smart mode for the same reason.</p></footer>
+  <textarea id="input" style="width:100%;height:60px">Translate this input text</textarea>
 </body></html>
 """
 
@@ -205,8 +208,18 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider) -> dict:
             )
             worker.evaluate(
                 """(cfg) => chrome.storage.sync.set(cfg)""",
-                {"wsUrl": f"ws://127.0.0.1:{ws_port}", "mode": "bilingual", "auto": True,
-                 "target": "zh-CN", "minChars": 4, "maxBatchChars": 1200, "context": False},
+                {
+                    "wsUrl": f"ws://127.0.0.1:{ws_port}",
+                    "mode": "bilingual",
+                    "auto": True,
+                    "target": "zh-CN",
+                    "minChars": 4,
+                    "maxBatchChars": 1200,
+                    "context": False,
+                    "style": "minimal",
+                    "displayMode": "always",
+                    "scope": "smart",
+                },
             )
 
             page = context.new_page()
@@ -218,6 +231,43 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider) -> dict:
             result["code_untouched"] = page.query_selector("#code .butler-tr") is None
             result["skip_untouched"] = page.query_selector("#skip .butler-tr") is None
             result["li_inside"] = page.query_selector("#li1 .butler-tr") is not None
+            result["nav_skipped"] = page.query_selector("#navp .butler-tr") is None
+            result["footer_skipped"] = page.query_selector("#footp .butler-tr") is None
+            result["minimal_border"] = page.evaluate(
+                "() => getComputedStyle(document.querySelector('#p1 .butler-tr')).borderLeftWidth"
+            )
+
+            # 输入框三击空格翻译
+            page.click("#input")
+            page.fill("#input", "Translate this input text")
+            for _ in range(3):
+                page.keyboard.press(" ")
+                time.sleep(0.05)
+            time.sleep(1.2)
+            result["input_translated"] = page.input_value("#input")
+
+            # 换样式：浅底色块应真的有背景色
+            worker.evaluate("() => chrome.storage.sync.set({style: 'card'})")
+            time.sleep(0.5)
+            result["card_background"] = page.evaluate(
+                "() => getComputedStyle(document.querySelector('#p1 .butler-tr')).backgroundColor"
+            )
+            worker.evaluate("() => chrome.storage.sync.set({style: 'minimal'})")
+
+            # 悬停显示模式：不 hover 时不可见，hover 后出现
+            worker.evaluate("() => chrome.storage.sync.set({displayMode: 'hover'})")
+            time.sleep(0.5)
+            result["hover_before"] = page.evaluate(
+                "() => getComputedStyle(document.querySelector('#p1 .butler-tr')).display"
+            )
+            page.hover("#p1")
+            time.sleep(0.3)
+            result["hover_after"] = page.evaluate(
+                "() => getComputedStyle(document.querySelector('#p1 .butler-tr')).display"
+            )
+            worker.evaluate("() => chrome.storage.sync.set({displayMode: 'always'})")
+            time.sleep(0.3)
+
             shot_dir = os.environ.get("SHOT_DIR")
             if shot_dir:
                 Path(shot_dir).mkdir(parents=True, exist_ok=True)
@@ -247,7 +297,8 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider) -> dict:
         finally:
             context.close()
 
-    result["provider_batches"] = len(provider.calls)
+    # 只数“批量”调用（输入框翻译是单条调用，不参与合并统计）
+    result["provider_batches"] = sum(1 for call in provider.calls if len(call) > 1)
     return result
 
 
@@ -276,6 +327,13 @@ def main() -> int:
         "关闭后隐藏": browser["off_mode_display"] == "none",
         "关闭不丢 DOM": browser["off_mode_dom_kept"],
         "同屏批次已合并": browser["provider_batches"] <= 2,
+        "智能模式跳过导航": browser["nav_skipped"],
+        "智能模式跳过页脚": browser["footer_skipped"],
+        "默认样式无边框": browser["minimal_border"] == "0px",
+        "样式切换生效": browser["card_background"] not in ("rgba(0, 0, 0, 0)", "transparent"),
+        "悬停前不显示": browser["hover_before"] == "none",
+        "悬停后显示": browser["hover_after"] == "block",
+        "输入框三击空格翻译": "译文" in browser["input_translated"],
     }
     failed = [name for name, ok in checks.items() if not ok]
     for name, ok in checks.items():

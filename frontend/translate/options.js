@@ -8,6 +8,10 @@ const DEFAULTS = {
   auto: false,
   context: true,
   mode: "off",
+  style: "minimal",
+  fontScale: 1,
+  displayMode: "always",
+  scope: "smart",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -19,6 +23,10 @@ chrome.storage.sync.get(DEFAULTS, (settings) => {
   $("maxBatchChars").value = settings.maxBatchChars;
   $("auto").checked = Boolean(settings.auto);
   $("context").checked = Boolean(settings.context);
+  $("style").value = settings.style;
+  $("fontScale").value = settings.fontScale;
+  $("displayMode").value = settings.displayMode;
+  $("scope").value = settings.scope;
 });
 
 $("save").addEventListener("click", async () => {
@@ -29,6 +37,10 @@ $("save").addEventListener("click", async () => {
     maxBatchChars: Math.max(200, Number($("maxBatchChars").value) || DEFAULTS.maxBatchChars),
     auto: $("auto").checked,
     context: $("context").checked,
+    style: $("style").value,
+    fontScale: Math.min(1.2, Math.max(0.8, Number($("fontScale").value) || 1)),
+    displayMode: $("displayMode").value,
+    scope: $("scope").value,
   };
   await chrome.storage.sync.set(next);
   $("saved").textContent = "已保存";
