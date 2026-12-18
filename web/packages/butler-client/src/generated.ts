@@ -30,6 +30,8 @@ export interface ScheduleTask {
   worktree: boolean;
   notify_policy: NotifyPolicy;
   notify_channel: NotifyChannel;
+  policy: TaskPolicy;
+  policy_text: string;
   enabled: boolean;
   deleted: boolean;
   next_run: number | null;
@@ -53,6 +55,7 @@ export interface RunRecord {
   duration_ms: number | null;
   session_id: string | null;
   missed: number;
+  evidence: string[];
   output: string;
   output_truncated: boolean;
   output_length: number;

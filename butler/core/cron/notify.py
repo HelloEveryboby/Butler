@@ -19,6 +19,7 @@ from butler.core.cron.store import (
     STATUS_DEFERRED,
     STATUS_DONE,
     STATUS_FAILED,
+    STATUS_NEEDS_CONFIRM,
     STATUS_RUNNING,
     STATUS_TIMEOUT,
     RunRecord,
@@ -82,7 +83,8 @@ def should_notify(
         return False
     if status in (STATUS_RUNNING, STATUS_DEFERRED):
         return False
-    if status in (STATUS_FAILED, STATUS_TIMEOUT):
+    # 需确认：任务把事做到"只差人点头"，这时候沉默才是错的
+    if status in (STATUS_FAILED, STATUS_TIMEOUT, STATUS_NEEDS_CONFIRM):
         return True
     if policy == POLICY_FAILURES:
         return False
@@ -109,9 +111,13 @@ def build_notification(
         head = "已完成"
     elif run.status == STATUS_TIMEOUT:
         head = "超时"
+    elif run.status == STATUS_NEEDS_CONFIRM:
+        head = "需确认"
     else:
         head = "失败"
     body_parts = [f"{head}｜{plan}"]
+    if run.status == STATUS_NEEDS_CONFIRM:
+        body_parts.append("已按任务策略停下：有一步需要你点头（例如涉及支付/下单）")
     if run.missed:
         body_parts.append(f"离线期间错过 {run.missed} 次，本次只补跑一次")
     if run.duration_ms is not None:

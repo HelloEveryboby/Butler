@@ -18,6 +18,12 @@ from butler.core.cron.notify import (
     normalize_policy,
     should_notify,
 )
+from butler.core.cron.policy import (
+    RunContext,
+    TaskPolicy,
+    bind,
+)
+from butler.core.cron.policy import current as current_policy
 from butler.core.cron.runner import (
     EventBusExecutor,
     ExecResult,
@@ -38,6 +44,7 @@ from butler.core.cron.store import (
     STATUS_DEFERRED,
     STATUS_DONE,
     STATUS_FAILED,
+    STATUS_NEEDS_CONFIRM,
     STATUS_RUNNING,
     STATUS_TIMEOUT,
     RunRecord,
@@ -52,9 +59,11 @@ __all__ = [
     "MODE_NEW",
     "MODE_STANDALONE",
     "POLICIES",
+    "RunContext",
     "STATUS_DEFERRED",
     "STATUS_DONE",
     "STATUS_FAILED",
+    "STATUS_NEEDS_CONFIRM",
     "STATUS_RUNNING",
     "STATUS_TIMEOUT",
     "EventBusExecutor",
@@ -65,7 +74,10 @@ __all__ = [
     "ScheduleStore",
     "ScheduledTask",
     "SchedulerRunner",
+    "TaskPolicy",
+    "bind",
     "build_notification",
+    "current_policy",
     "get_runner",
     "get_store",
     "normalize_policy",

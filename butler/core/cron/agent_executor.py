@@ -20,21 +20,28 @@
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from collections.abc import Callable
 from typing import Any
 
+from butler.core.cron import policy as policy_mod
+from butler.core.cron.policy import RunContext, TaskPolicy
 from butler.core.cron.runner import ExecResult
 from butler.core.cron.store import (
     MODE_CONTINUE,
     STATUS_DONE,
     STATUS_FAILED,
+    STATUS_NEEDS_CONFIRM,
     STATUS_TIMEOUT,
     RunRecord,
     ScheduledTask,
 )
 
 logger = logging.getLogger(__name__)
+
+_URL_RE = re.compile(r"https?://[^\s<>\"'）)\]】，。；]+", re.IGNORECASE)
+_MAX_EVIDENCE = 12
 
 
 def _config_get(key: str, default: Any = None) -> Any:
@@ -82,7 +89,13 @@ class AgentTaskExecutor:
         self.max_turns = max_turns
 
     def __call__(self, task: ScheduledTask, run: RunRecord) -> ExecResult:
-        kwargs: dict[str, Any] = {}
+        policy = TaskPolicy.from_dict(task.policy)
+        context = RunContext(task_id=task.id, policy=policy)
+
+        kwargs: dict[str, Any] = {
+            "system_prompt_suffix": _execution_brief(task, policy),
+            "policy_context": context,
+        }
         if task.workdir:
             kwargs["workspace_root"] = task.workdir
         if self.max_turns:
@@ -98,13 +111,16 @@ class AgentTaskExecutor:
         holder: dict[str, Any] = {}
 
         def work() -> None:
+            # 策略绑在这条线程上：browser 等工具在别的线程里被调用时看不到它，
+            # 所以整个 run_task 都在这条绑定了上下文的线程里跑。
             try:
-                if resume:
-                    holder["result"] = agent.run_task(
-                        task.prompt, session_id=task.session_id, resume=True
-                    )
-                else:
-                    holder["result"] = agent.run_task(task.prompt)
+                with policy_mod.bind(context):
+                    if resume:
+                        holder["result"] = agent.run_task(
+                            task.prompt, session_id=task.session_id, resume=True
+                        )
+                    else:
+                        holder["result"] = agent.run_task(task.prompt)
             except BaseException as exc:  # noqa: BLE001 - 线程里必须兜住一切
                 holder["error"] = exc
 
@@ -139,12 +155,25 @@ class AgentTaskExecutor:
         report = str(raw.get("report") or raw.get("response") or "").strip()
         turns = int(raw.get("turns") or 0)
         session_id = self._session_id(agent) or task.session_id
+        evidence = _extract_evidence(report)
 
         if status_text == "completed":
+            if context.blocked:
+                # 事没做完不是能力问题，是策略在等人点头：如实落成"需确认"。
+                blocked = "\n".join(f"- {item}" for item in context.blocked)
+                return ExecResult(
+                    status=STATUS_NEEDS_CONFIRM,
+                    output=f"{report}\n\n【需确认】\n{blocked}".strip(),
+                    error=context.blocked[0][:500],
+                    session_id=session_id,
+                    evidence=evidence,
+                    changed=True,
+                )
             return ExecResult(
                 status=STATUS_DONE,
                 output=report,
                 session_id=session_id,
+                evidence=evidence,
             )
 
         reason = {
@@ -156,6 +185,7 @@ class AgentTaskExecutor:
             output=report,
             error=reason,
             session_id=session_id,
+            evidence=evidence,
         )
 
     @staticmethod
@@ -189,3 +219,36 @@ def install(*, timeout_seconds: int = 1800) -> bool:
     get_runner().executor = AgentTaskExecutor(timeout_seconds=timeout_seconds)
     logger.info("[Schedule] 已接入 Agent 执行器（超时 %ss）", timeout_seconds)
     return True
+
+
+def _extract_evidence(report: str) -> list[str]:
+    """从最终回答里取可核对的证据（URL），去重限量。"""
+    seen: list[str] = []
+    for match in _URL_RE.findall(report or ""):
+        cleaned = match.rstrip(".,;")
+        if cleaned not in seen:
+            seen.append(cleaned)
+        if len(seen) >= _MAX_EVIDENCE:
+            break
+    return seen
+
+
+def _execution_brief(task: ScheduledTask, policy: TaskPolicy) -> str:
+    """写进系统提示的执行契约：真的做、留证据、不许假装做完。"""
+    return f"""
+
+## 定时任务模式（无人值守）
+
+你不是在聊天，你是在替用户执行一个已排定的任务：现在就把事做完，不要只写提醒。
+
+- 任务：{task.name}（{task.id}）
+- 执行策略：{policy.describe()}
+- 上网页做事用 `browser` 工具（登录态持久化在用户 profile 里）：
+  `open` → `snapshot` 看可点元素 → 按 ref `click` → 再 `snapshot` 核实。
+- 跨次记住事实用 `schedule_state`（本任务 id 已自动带上）：例如「本周已领」「上次的收货地址」。
+  开始前先 `schedule_state(action=get)` 查一下，别重复做已经做过的事。
+- 策略拦下的动作（要花钱/下单）不要绕：把这一步写进结论，标注“需确认”，然后停下。
+- 结束前必须核实结果（页面上真的出现“已加入库 / 已领取 / 订单号”这类字样），并在最终回答里给出：
+  结论 / 证据（URL 或截图路径）/ 仍待办。
+- 不要在没做成时说做成了。
+"""

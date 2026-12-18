@@ -95,7 +95,8 @@ cron             expr="0 9 * * 1-5"
 | `schedule_update` | 改指令 / 时间 / 模式 / 会话 / 通知 |
 | `schedule_control` | 暂停、恢复、删除 |
 | `schedule_run_now` | 立即执行一次 |
-| `schedule_runs` | 读运行记录（状态、耗时、输出摘要、会话） |
+| `schedule_runs` | 读运行记录（状态、耗时、输出摘要、证据、会话） |
+| `schedule_state` | 跨次记忆：get / set / list / delete，执行型任务靠它做幂等 |
 
 参数错误会返回稳定的 `code`（如 `cron_field_count`、`bad_time`、`bad_weekday`），
 模型可据此自我修正。
@@ -165,6 +166,84 @@ python3 scripts/dev/mock_llm_server.py 8899 &
 AI_PROVIDER=custom API_BASE_URL=http://127.0.0.1:8899/v1 CUSTOM_API_KEY=stub \
   MODEL_NAME=stub-model python3 -m uvicorn butler.core.api:app --port 8777
 ```
+
+## 执行型任务：到点真的把事做完
+
+定时任务的默认语义是**执行**，不是提醒。到点时真的开一轮 Agent：能开网页、点按钮、
+领东西、下单、改文件、跑命令。两个典型场景：
+
+| 场景 | 任务指令（节选） | 需要的策略 |
+| --- | --- | --- |
+| 领 Steam / Epic 周免 | 去 Epic 商城把本周免费游戏逐个领到账户；领完确认页面显示「已拥有」/「已在库中」，输出领到的清单与链接 | `allow_domains=[store.epicgames.com, store.steampowered.com]`，`allow_spend=false`（默认） |
+| 订外卖 | 打开外卖平台，把「公司地址 + 常点的那家」单人餐下单；下单前确认金额；输出订单号 | `allow_spend=true` + `max_spend=40`（必须显式开） |
+
+### 浏览器：`browser` 工具
+
+无头 Chromium，登录态持久化在 `~/.butler/browser-profile`（首次需要人工登录一次，
+之后复用 cookie）。动作：`open` / `snapshot` / `click` / `fill` / `press` / `back` /
+`scroll` / `wait` / `text` / `screenshot` / `tabs` / `close`。
+
+`snapshot` 会把可点元素编号成 `e0`、`e1`…，模型按编号点击，不需要猜 CSS：
+
+```text
+可操作元素（3 个，点击用 ref）：
+- e0 button '添加到库'
+- e1 a '下一款' → /free-games
+- e2 button '立即购买'
+```
+
+配置：
+
+| key | 默认 | 作用 |
+| --- | --- | --- |
+| `agent.browser.headless` | `true` | 无头运行；排障可改 false 看窗口 |
+| `agent.browser.profile_dir` | `~/.butler/browser-profile` | 登录态与 cookie |
+| `agent.browser.timeout_ms` | `20000` | 单步超时 |
+| `agent.browser.executable_path` | 自动探测 | Playwright 版本与浏览器不一致时指定本机 chrome |
+
+没装 Playwright 时工具会返回明确的安装命令，不会把栈抛给模型。
+
+### 执行策略（`policy`）
+
+随任务保存（`schedule_tasks.policy_json`），一次运行内生效，不写全局配置：
+
+| 字段 | 默认 | 含义 |
+| --- | --- | --- |
+| `allow_domains` | `[]` | 只允许这些域名（含子域）；空 = 不限 |
+| `deny_domains` | `[]` | 一律禁止，优先级最高 |
+| `read_only` | `false` | 只读：能开、能读、能截图，不能点/输入 |
+| `allow_spend` | `false` | 是否允许下单/支付/充值；**默认关** |
+| `max_spend` | 空 | 单次花费上限，写进提示与记录供人核对 |
+| `max_actions` | `80` | 单次运行的浏览器动作上限，防死循环刷页 |
+
+闸门在**工具层**执行，模型绕不过去：`allow_spend=false` 时点到「支付 / 提交订单 /
+立即购买」这类按钮会被拦下（「免费」「0 元」「领取」「获取」放行），本次运行落成
+`needs_confirmation` 并通知人去确认——不是失败，也不是假装做完了。
+
+### 跨次记忆：`schedule_state`
+
+执行型任务要能记住「这周已经领过」「上次用的收货地址」。每个任务一张键值表：
+
+```text
+schedule_state(action=get, key="week")          # 任务内不需要 task_id
+schedule_state(action=set, key="week", value={"claimed": ["game-a"]})
+```
+
+执行简报里会要求 Agent 开始前先查一次，避免重复下单、重复领取。它也是"幂等"的落地
+方式：页面本身会显示「已在库中」，本地状态只是第二道保险。
+
+### 运行记录里的证据
+
+`schedule_runs.evidence` 存最终回答里出现的链接（去重、最多 12 条），`schedule_runs`
+在这些结果未知时**不会**推断成功：
+
+| 状态 | 含义 |
+| --- | --- |
+| `done` | 做完了，有输出与证据 |
+| `needs_confirmation` | 做到"只差人点头"（例如要付款），已停下并通知 |
+| `failed` | 执行失败或未收敛（撞轮次/长度上限），原因写在 `error` |
+| `timeout` | 超过 `timeout_seconds`，已请求中断 |
+| `deferred` | 绑定的会话正忙，延后 60s |
 
 ## Web 控制台与 HTTP 接口
 

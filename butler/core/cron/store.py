@@ -33,8 +33,10 @@ STATUS_DONE = "done"
 STATUS_FAILED = "failed"
 STATUS_TIMEOUT = "timeout"
 STATUS_DEFERRED = "deferred"
+# 执行型任务遇到"要花钱但策略没放行"这类必须人点头的动作：不算失败，也不算做成
+STATUS_NEEDS_CONFIRM = "needs_confirmation"
 
-TERMINAL_STATUSES = (STATUS_DONE, STATUS_FAILED, STATUS_TIMEOUT)
+TERMINAL_STATUSES = (STATUS_DONE, STATUS_FAILED, STATUS_TIMEOUT, STATUS_NEEDS_CONFIRM)
 
 # 运行于
 MODE_CONTINUE = "continue"  # 继续已有会话（沿用该会话的模型/权限/工作目录）
@@ -57,6 +59,7 @@ CREATE TABLE IF NOT EXISTS schedule_tasks (
     worktree        INTEGER NOT NULL DEFAULT 0,
     notify_policy   TEXT NOT NULL DEFAULT 'important',
     notify_channel  TEXT NOT NULL DEFAULT 'desktop',
+    policy_json     TEXT NOT NULL DEFAULT '{}',
     enabled         INTEGER NOT NULL DEFAULT 1,
     created_at      REAL NOT NULL,
     updated_at      REAL NOT NULL,
@@ -80,13 +83,32 @@ CREATE TABLE IF NOT EXISTS schedule_runs (
     duration_ms     INTEGER,
     output          TEXT,
     error           TEXT,
+    evidence        TEXT,
     session_id      TEXT,
     missed          INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS idx_runs_task ON schedule_runs(task_id, started_at DESC);
 CREATE INDEX IF NOT EXISTS idx_tasks_due ON schedule_tasks(deleted, enabled, next_run);
+
+-- 跨次记忆：执行型任务要能记住"这周已经领过""上次下单的地址"，
+-- 不靠翻聊天记录，也不靠模型自己记。
+CREATE TABLE IF NOT EXISTS schedule_state (
+    task_id         TEXT NOT NULL,
+    key             TEXT NOT NULL,
+    value           TEXT NOT NULL,
+    updated_at      REAL NOT NULL,
+    PRIMARY KEY (task_id, key)
+);
 """
+
+# 旧库升级：CREATE TABLE IF NOT EXISTS 不会补列，这里按需 ALTER
+_TASK_MIGRATIONS = {
+    "policy_json": "TEXT NOT NULL DEFAULT '{}'",
+}
+_RUN_MIGRATIONS = {
+    "evidence": "TEXT",
+}
 
 
 @dataclass
@@ -104,6 +126,7 @@ class ScheduledTask:
     worktree: bool = False
     notify_policy: str = "important"
     notify_channel: str = "desktop"
+    policy: dict[str, Any] = field(default_factory=dict)
     enabled: bool = True
     created_at: float = 0.0
     updated_at: float = 0.0
@@ -123,12 +146,14 @@ class ScheduledTask:
         return self.enabled and not self.deleted
 
     def summary(self) -> dict[str, Any]:
+        from butler.core.cron.policy import TaskPolicy
         from butler.core.cron.schedule import Schedule
 
         try:
             plan = Schedule.from_dict(self.schedule).describe()
         except Exception:  # pragma: no cover - 存储损坏时不要让列表炸掉
             plan = str(self.schedule)
+        policy = TaskPolicy.from_dict(self.policy)
         return {
             "id": self.id,
             "name": self.name,
@@ -138,6 +163,8 @@ class ScheduledTask:
             "mode": self.mode,
             "session_id": self.session_id,
             "notify_policy": self.notify_policy,
+            "policy": policy.as_dict(),
+            "policy_text": policy.describe(),
             "enabled": self.enabled,
             "deleted": self.deleted,
             "next_run": self.next_run,
@@ -160,6 +187,7 @@ class RunRecord:
     duration_ms: int | None = None
     output: str | None = None
     error: str | None = None
+    evidence: list[str] = field(default_factory=list)
     session_id: str | None = None
     missed: int = 0
     meta: dict[str, Any] = field(default_factory=dict)
@@ -178,6 +206,7 @@ class RunRecord:
             "duration_ms": self.duration_ms,
             "session_id": self.session_id,
             "missed": self.missed,
+            "evidence": list(self.evidence),
             "output": text[:output_limit],
             "output_truncated": truncated,
             "output_length": len(text),
@@ -191,6 +220,7 @@ class ScheduleStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as conn:
             conn.executescript(_SCHEMA)
+            _migrate(conn)
 
     # -- 连接 ------------------------------------------------------------- #
 
@@ -228,6 +258,7 @@ class ScheduleStore:
             worktree=bool(fields.get("worktree")),
             notify_policy=str(fields.get("notify_policy") or "important"),
             notify_channel=str(fields.get("notify_channel") or "desktop"),
+            policy=_coerce_policy(fields.get("policy")),
             enabled=bool(fields.get("enabled", True)),
             created_at=now,
             updated_at=now,
@@ -246,9 +277,9 @@ class ScheduleStore:
                 INSERT INTO schedule_tasks (
                     id, name, description, prompt, schedule_json, timezone, mode,
                     session_id, model, workdir, worktree, notify_policy,
-                    notify_channel, enabled, created_at, updated_at, next_run,
+                    notify_channel, policy_json, enabled, created_at, updated_at, next_run,
                     last_run, last_status, last_error, missed_count, deferrals, deleted
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(id) DO UPDATE SET
                     name=excluded.name,
                     description=excluded.description,
@@ -262,6 +293,7 @@ class ScheduleStore:
                     worktree=excluded.worktree,
                     notify_policy=excluded.notify_policy,
                     notify_channel=excluded.notify_channel,
+                    policy_json=excluded.policy_json,
                     enabled=excluded.enabled,
                     updated_at=excluded.updated_at,
                     next_run=excluded.next_run,
@@ -286,6 +318,7 @@ class ScheduleStore:
                     1 if task.worktree else 0,
                     task.notify_policy,
                     task.notify_channel,
+                    json.dumps(task.policy or {}, ensure_ascii=False),
                     1 if task.enabled else 0,
                     task.created_at,
                     task.updated_at,
@@ -405,25 +438,29 @@ class ScheduleStore:
         status: str,
         output: str | None = None,
         error: str | None = None,
+        evidence: list[str] | None = None,
         session_id: str | None = None,
         finished_at: float | None = None,
     ) -> RunRecord:
         run.status = status
         run.output = output
         run.error = error
+        if evidence is not None:
+            run.evidence = list(evidence)
         run.session_id = session_id or run.session_id
         run.finished_at = finished_at if finished_at is not None else time.time()
         run.duration_ms = int(max(0.0, run.finished_at - run.started_at) * 1000)
         with self._connect() as conn:
             conn.execute(
                 "UPDATE schedule_runs SET status=?, finished_at=?, duration_ms=?, "
-                "output=?, error=?, session_id=? WHERE id=?",
+                "output=?, error=?, evidence=?, session_id=? WHERE id=?",
                 (
                     run.status,
                     run.finished_at,
                     run.duration_ms,
                     run.output,
                     run.error,
+                    json.dumps(run.evidence, ensure_ascii=False),
                     run.session_id,
                     run.id,
                 ),
@@ -502,6 +539,54 @@ class ScheduleStore:
             )
         return stale
 
+    # -- 跨次记忆（执行型任务的幂等依据） ---------------------------------- #
+
+    def state_get(self, task_id: str, key: str, default: Any = None) -> Any:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT value FROM schedule_state WHERE task_id = ? AND key = ?",
+                (task_id, key),
+            ).fetchone()
+        if row is None:
+            return default
+        try:
+            return json.loads(row["value"])
+        except (TypeError, ValueError):  # pragma: no cover - 手写坏值时别炸
+            return row["value"]
+
+    def state_set(self, task_id: str, key: str, value: Any) -> Any:
+        payload = json.dumps(value, ensure_ascii=False)
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO schedule_state (task_id, key, value, updated_at) VALUES (?,?,?,?) "
+                "ON CONFLICT(task_id, key) DO UPDATE SET value=excluded.value, "
+                "updated_at=excluded.updated_at",
+                (task_id, key, payload, time.time()),
+            )
+        return value
+
+    def state_delete(self, task_id: str, key: str) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM schedule_state WHERE task_id = ? AND key = ?",
+                (task_id, key),
+            )
+        return cur.rowcount > 0
+
+    def state_items(self, task_id: str) -> dict[str, Any]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT key, value FROM schedule_state WHERE task_id = ? ORDER BY key",
+                (task_id,),
+            ).fetchall()
+        out: dict[str, Any] = {}
+        for row in rows:
+            try:
+                out[row["key"]] = json.loads(row["value"])
+            except (TypeError, ValueError):  # pragma: no cover
+                out[row["key"]] = row["value"]
+        return out
+
 
 def _from_ts(value: float) -> datetime:
     from datetime import datetime
@@ -519,6 +604,24 @@ def _coerce_mode(value: Any) -> str:
     return mode if mode in MODES else MODE_STANDALONE
 
 
+def _coerce_policy(value: Any) -> dict[str, Any]:
+    from butler.core.cron.policy import TaskPolicy
+
+    return TaskPolicy.from_dict(value).as_dict()
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """老库补列：``CREATE TABLE IF NOT EXISTS`` 不会给已存在的表加字段。"""
+    for table, columns in (
+        ("schedule_tasks", _TASK_MIGRATIONS),
+        ("schedule_runs", _RUN_MIGRATIONS),
+    ):
+        existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        for name, ddl in columns.items():
+            if name not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+
+
 def _row_to_task(row: sqlite3.Row) -> ScheduledTask:
     return ScheduledTask(
         id=row["id"],
@@ -534,6 +637,7 @@ def _row_to_task(row: sqlite3.Row) -> ScheduledTask:
         worktree=bool(row["worktree"]),
         notify_policy=row["notify_policy"],
         notify_channel=row["notify_channel"],
+        policy=_row_policy(row),
         enabled=bool(row["enabled"]),
         created_at=row["created_at"],
         updated_at=row["updated_at"],
@@ -559,9 +663,38 @@ def _row_to_run(row: sqlite3.Row) -> RunRecord:
         duration_ms=row["duration_ms"],
         output=row["output"],
         error=row["error"],
+        evidence=_row_evidence(row),
         session_id=row["session_id"],
         missed=row["missed"],
     )
+
+
+def _row_policy(row: sqlite3.Row) -> dict[str, Any]:
+    try:
+        keys = row.keys()
+    except AttributeError:  # pragma: no cover
+        return {}
+    if "policy_json" not in keys:
+        return {}
+    try:
+        data = json.loads(row["policy_json"] or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _row_evidence(row: sqlite3.Row) -> list[str]:
+    try:
+        keys = row.keys()
+    except AttributeError:  # pragma: no cover
+        return []
+    if "evidence" not in keys:
+        return []
+    try:
+        data = json.loads(row["evidence"] or "[]")
+    except (TypeError, ValueError):
+        return []
+    return [str(item) for item in data] if isinstance(data, list) else []
 
 
 _default_store: ScheduleStore | None = None

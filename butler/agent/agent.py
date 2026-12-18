@@ -86,6 +86,8 @@ class Agent:
         max_turns: int | None = None,
         workspace_root: str | None = None,
         memory: Any = None,
+        policy_context: Any = None,
+        system_prompt_suffix: str = "",
     ):
         self.role = role
         if db_path is None:
@@ -100,6 +102,9 @@ class Agent:
         self._llm_call_handler = llm_call_handler
         self.max_turns = max_turns or _as_int(_config_get("agent.max_turns", 25), 25)
         self.workspace_root = str(workspace_root or os.getcwd())
+        # 定时任务把执行策略与任务 id 注进来；交互式对话为 None
+        self.policy_context = policy_context
+        self.system_prompt_suffix = system_prompt_suffix or ""
         self.skill_manager = (
             skill_manager if skill_manager is not None else self._load_skill_manager()
         )
@@ -185,7 +190,11 @@ class Agent:
         from butler.core.agent_runtime.tool_registry import ToolRegistry
 
         registry = ToolRegistry()
-        register_builtin_tools(registry, workspace_root=self.workspace_root)
+        register_builtin_tools(
+            registry,
+            workspace_root=self.workspace_root,
+            policy_context=self.policy_context,
+        )
         register_native_tools(registry)
         try:
             from butler.core.agent_runtime.mcp_stdio import register_mcp_tools
@@ -263,7 +272,7 @@ class Agent:
             config=AgentConfig(
                 max_turns=self.max_turns,
                 max_parallel_tools=_as_int(_config_get("agent.max_parallel_tools", 4), 4),
-                system_prompt=_DEFAULT_SYSTEM_PROMPT,
+                system_prompt=_DEFAULT_SYSTEM_PROMPT + self.system_prompt_suffix,
                 llm_call_handler=handler,
                 auto_confirm_handler=self._auto_confirm,
                 enable_self_healing=True,

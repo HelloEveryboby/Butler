@@ -48,6 +48,7 @@ class ExecResult:
     session_id: str | None = None
     changed: bool | None = None
     timeout: bool = False
+    evidence: list[str] | None = None
 
 
 class EventBusExecutor:
@@ -154,6 +155,7 @@ class SchedulerRunner:
             status=status,
             output=result.output,
             error=result.error,
+            evidence=result.evidence,
             session_id=result.session_id or task.session_id,
             finished_at=self._now(None),
         )
@@ -197,6 +199,7 @@ class SchedulerRunner:
                 session_id=raw.get("session_id"),
                 changed=raw.get("changed"),
                 timeout=bool(raw.get("timeout")),
+                evidence=_as_evidence(raw.get("evidence")),
             )
         if raw is None:
             return ExecResult()
@@ -231,6 +234,16 @@ class SchedulerRunner:
 
 def _dt(value: float) -> datetime:
     return datetime.fromtimestamp(value, tz=timezone.utc)
+
+
+def _as_evidence(value: Any) -> list[str] | None:
+    if value is None:
+        return None
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, (list, tuple)):
+        return [str(item) for item in value if str(item).strip()]
+    return None
 
 
 _default_runner: SchedulerRunner | None = None

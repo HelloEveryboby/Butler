@@ -44,6 +44,7 @@ logger = logging.getLogger(__name__)
 def register_builtin_tools(
     registry: ToolRegistry,
     workspace_root: str | None = None,
+    policy_context: Any = None,
 ) -> None:
     """
     注册所有内置工具到 ToolRegistry。
@@ -51,6 +52,7 @@ def register_builtin_tools(
     参数:
         registry: 工具注册表
         workspace_root: 工作区根目录（用于路径安全检查）
+        policy_context: 定时任务的执行上下文（策略 + 任务 id）；交互式对话为 None
     """
     ws_root = Path(workspace_root or os.getcwd()).resolve()
 
@@ -71,10 +73,15 @@ def register_builtin_tools(
 
     register_memory_tools(registry)
 
-    # 定时任务工具组（schedule_create/list/get/update/control/run_now/runs）
+    # 定时任务工具组（schedule_create/list/get/update/control/run_now/runs/state）
     from .cron_tools import register_cron_tools
 
-    register_cron_tools(registry)
+    register_cron_tools(registry, policy_context=policy_context)
+
+    # 浏览器（限免领取、查单、填表这类必须"上网页"的活）
+    from .browser_tools import register_browser_tools
+
+    register_browser_tools(registry, context=policy_context)
 
     logger.info(f"Registered {len(registry.list_names())} builtin tools")
 

@@ -1,6 +1,6 @@
 """定时任务工具组 — 让 Agent 真的能"把一段指令存下来，到点自己跑"。
 
-七个工具，覆盖桌面端那套定时任务的完整操作面：
+八个工具，覆盖桌面端那套定时任务的完整操作面：
 
     schedule_create   新建任务（指令 + 时间规则 + 运行于哪个会话 + 通知偏好）
     schedule_list     列出任务（名称、计划、下次时间、状态）
@@ -8,7 +8,11 @@
     schedule_update   改指令/时间/通知偏好/运行模式
     schedule_control  暂停、恢复、删除
     schedule_run_now  立即执行一次（真干活，不是预览）
-    schedule_runs     读运行记录（状态、耗时、输出摘要、关联会话）
+    schedule_runs     读运行记录（状态、耗时、输出摘要、证据、关联会话）
+    schedule_state    跨次记忆（"这周已领过""上次下单地址"），执行型任务靠它做幂等
+
+任务默认是执行型：到点真的开一轮 Agent 去做（打开网页、点按钮、领东西、下单），
+不是弹一句提醒。为此每个任务带一份执行策略（policy），在工具层拦截越界动作。
 
 结果一律来自 ``schedule_runs`` 表；没跑过就是没跑过，不根据任务指令推测。
 """
@@ -49,6 +53,79 @@ def _build_schedule(args: dict[str, Any]) -> dict[str, Any]:
     return payload_from_args(args)
 
 
+def _make_state_handler(context: Any = None):
+    """跨次记忆：执行型任务的幂等依据（这周领没领过、上次下单地址）。"""
+
+    def _schedule_state(arguments: dict[str, Any], **ctx: Any) -> dict[str, Any]:
+        cron = _cron()
+        store = cron.get_store()
+        task_id = str(arguments.get("task_id") or "").strip()
+        if not task_id and context is not None:
+            task_id = str(getattr(context, "task_id", "") or "")
+        if not task_id:
+            return {"success": False, "error": "需要 task_id（在定时任务里运行时可省略）"}
+        if store.get(task_id) is None:
+            return {"success": False, "error": f"任务不存在：{task_id}"}
+        action = str(arguments.get("action") or "get").strip().lower()
+
+        if action == "list":
+            items = store.state_items(task_id)
+            if not items:
+                return {"success": True, "content": f"{task_id} 还没有跨次记忆。"}
+            body = "\n".join(f"- {key} = {str(value)[:200]}" for key, value in items.items())
+            return {"success": True, "content": f"{task_id} 的跨次记忆：\n{body}", "state": items}
+
+        key = str(arguments.get("key") or "").strip()
+        if not key:
+            return {"success": False, "error": "需要 key"}
+
+        if action == "get":
+            value = store.state_get(task_id, key)
+            if value is None:
+                return {"success": True, "content": f"{key} 还没有记录（视为从未发生过）。"}
+            return {"success": True, "content": f"{key} = {str(value)[:500]}", "value": value}
+
+        if action == "set":
+            if "value" not in arguments:
+                return {"success": False, "error": "action=set 需要 value"}
+            store.state_set(task_id, key, arguments.get("value"))
+            return {
+                "success": True,
+                "content": f"已记住 {key} = {str(arguments.get('value'))[:200]}",
+            }
+
+        if action == "delete":
+            store.state_delete(task_id, key)
+            return {"success": True, "content": f"已忘掉 {key}"}
+
+        return {"success": False, "error": "action 只支持 get / set / list / delete"}
+
+    return _schedule_state
+
+
+_POLICY_KEYS = (
+    "allow_domains",
+    "deny_domains",
+    "read_only",
+    "allow_spend",
+    "max_spend",
+    "max_actions",
+)
+
+
+def _policy_from_args(
+    arguments: dict[str, Any], base: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """把工具参数里的策略字段并进已有策略；没给的字段保持原样。"""
+    from butler.core.cron.policy import TaskPolicy
+
+    merged: dict[str, Any] = dict(base or {})
+    for key in _POLICY_KEYS:
+        if key in arguments and arguments[key] is not None:
+            merged[key] = arguments[key]
+    return TaskPolicy.from_dict(merged).as_dict()
+
+
 def _task_line(task: Any) -> str:
     summary = task.summary()
     state = "已暂停" if not task.enabled else "启用中"
@@ -85,6 +162,7 @@ def _schedule_create(arguments: dict[str, Any], **ctx: Any) -> dict[str, Any]:
             workdir=arguments.get("workdir"),
             notify_policy=cron.normalize_policy(arguments.get("notify_policy")),
             notify_channel=arguments.get("notify_channel") or "desktop",
+            policy=_policy_from_args(arguments),
         )
     except cron.ScheduleError as exc:
         return {"success": False, **exc.as_dict()}
@@ -99,8 +177,10 @@ def _schedule_create(arguments: dict[str, Any], **ctx: Any) -> dict[str, Any]:
             f"计划：{summary['plan']}\n"
             f"运行于：{_mode_text(task.mode, task.session_id)}\n"
             f"通知：{task.notify_policy} / {task.notify_channel}\n"
+            f"执行策略：{summary['policy_text']}\n"
             f"首次执行：{_fmt_ts(task.next_run, task.timezone)}\n"
-            "注意事项：任务在本机执行，需要应用开着；错过只补跑一次，周期任务不会重放。"
+            "注意事项：任务在本机执行，需要应用开着；到点会真的动手去做，不是发提醒；"
+            "错过只补跑一次，周期任务不会重放。"
         ),
         "task": summary,
     }
@@ -143,7 +223,8 @@ def _schedule_get(arguments: dict[str, Any], **ctx: Any) -> dict[str, Any]:
     task = _resolve(arguments)
     if task is None:
         return {"success": False, "error": "没找到这个任务，请用 task_id 或准确的任务名"}
-    runs = _cron().get_store().recent_runs(task.id, limit=3)
+    store = _cron().get_store()
+    runs = store.recent_runs(task.id, limit=3)
     lines = [
         f"{task.name}（{task.id}）",
         f"计划：{task.summary()['plan']}",
@@ -152,14 +233,21 @@ def _schedule_get(arguments: dict[str, Any], **ctx: Any) -> dict[str, Any]:
         f"状态：{'启用' if task.enabled else '暂停'}{'（已删除）' if task.deleted else ''}",
         f"下次：{_fmt_ts(task.next_run, task.timezone)}｜上次：{_fmt_ts(task.last_run, task.timezone)} {task.last_status or ''}",
         f"错过补跑：{task.missed_count} 次｜会话忙延后：{task.deferrals} 次",
+        f"执行策略：{task.summary()['policy_text']}",
         "任务指令：\n" + (task.prompt or "（空）"),
     ]
+    state = store.state_items(task.id)
+    if state:
+        lines.append("跨次记忆：")
+        for key, value in state.items():
+            lines.append(f"- {key} = {str(value)[:200]}")
     if runs:
         lines.append("最近运行：")
         for run in runs:
             lines.append(
                 f"- {_fmt_ts(run.started_at, task.timezone)}｜{run.status}｜"
                 f"{(run.duration_ms or 0) / 1000:.1f}s"
+                + (f"｜证据 {len(run.evidence)} 条" if run.evidence else "")
             )
     return {"success": True, "content": "\n".join(lines), "task": task.summary()}
 
@@ -188,6 +276,9 @@ def _schedule_update(arguments: dict[str, Any], **ctx: Any) -> dict[str, Any]:
     if arguments.get("notify_channel"):
         task.notify_channel = str(arguments["notify_channel"])
         changed.append("notify_channel")
+    if any(arguments.get(key) is not None for key in _POLICY_KEYS):
+        task.policy = _policy_from_args(arguments, base=task.policy)
+        changed.append("policy")
     if arguments.get("kind"):
         try:
             plan = cron.parse_schedule(_build_schedule(arguments))
@@ -282,6 +373,8 @@ def _schedule_runs(arguments: dict[str, Any], **ctx: Any) -> dict[str, Any]:
         if run.output:
             preview = run.output.strip().replace("\n", " ")[:300]
             lines.append(f"  输出：{preview}")
+        for item in run.evidence[:5]:
+            lines.append(f"  证据：{item[:200]}")
         if run.session_id:
             lines.append(f"  会话：{run.session_id}")
     return {"success": True, "content": "\n".join(lines), "runs": [r.summary() for r in runs]}
@@ -338,17 +431,51 @@ _SCHEDULE_PROPS = {
 }
 
 
-def register_cron_tools(registry: ToolRegistry) -> None:
+_POLICY_PROPS = {
+    "allow_domains": {
+        "type": "array",
+        "items": {"type": "string"},
+        "description": '只允许访问这些域名（含子域），例如 ["store.steampowered.com", "store.epicgames.com"]；空 = 不限',
+    },
+    "deny_domains": {
+        "type": "array",
+        "items": {"type": "string"},
+        "description": "一律不准访问的域名，优先级最高",
+    },
+    "read_only": {
+        "type": "boolean",
+        "description": "只读任务：只许打开/读取/截图，不许点击或输入",
+    },
+    "allow_spend": {
+        "type": "boolean",
+        "description": "是否允许花钱的动作（下单、支付、充值）。默认 false：点到这类按钮会被拦下并标记需确认",
+    },
+    "max_spend": {
+        "type": "number",
+        "description": "单次花费上限（元），写进提示与记录，供人核对",
+    },
+    "max_actions": {
+        "type": "integer",
+        "description": "单次运行的浏览器动作上限，默认 80，防死循环",
+    },
+}
+
+
+def register_cron_tools(registry: ToolRegistry, policy_context: Any = None) -> None:
     registry.register(
         handler=_schedule_create,
         name="schedule_create",
         description=(
-            "Save a task instruction and run it later on a calendar rule. "
+            "Save a task instruction and run it later on a calendar rule — and it really "
+            "runs: an agent starts at the scheduled time and does the work (open websites, "
+            "click, claim things, place orders), not just a reminder. "
             "Supports once / every N minutes / every N hours / daily / weekdays / weekly / "
             "monthly / 5-field cron, with its own timezone.\n"
-            "Write `prompt` as a self-contained instruction: what to do and what to output. "
-            "`mode` decides where it runs: continue an existing session, open a new one each "
-            "time, or run standalone. Missed runs are caught up once, never replayed."
+            "Write `prompt` as a self-contained instruction: what to do, what counts as done, "
+            'what output you expect (e.g. "去 Epic 把本周免费游戏领到账户，领完确认显示已拥有"). '
+            "`mode` decides where it runs. Execution policy: `allow_domains` limits sites, "
+            "`read_only` forbids clicking, `allow_spend` (default false) blocks payment/order "
+            "actions and turns the run into needs_confirmation. Missed runs are caught up once."
         ),
         parameters={
             "type": "object",
@@ -360,6 +487,7 @@ def register_cron_tools(registry: ToolRegistry) -> None:
                 "prompt": {"type": "string", "description": "任务指令：做什么、输出什么"},
                 "description": {"type": "string", "description": "可选备注"},
                 **_SCHEDULE_PROPS,
+                **_POLICY_PROPS,
             },
             "required": ["name", "prompt", "kind"],
         },
@@ -415,6 +543,7 @@ def register_cron_tools(registry: ToolRegistry) -> None:
                 "prompt": {"type": "string"},
                 "description": {"type": "string"},
                 **_SCHEDULE_PROPS,
+                **_POLICY_PROPS,
             },
         },
         permission_level=PermissionLevel.ALWAYS_ALLOW,
@@ -483,4 +612,29 @@ def register_cron_tools(registry: ToolRegistry) -> None:
         is_concurrency_safe=True,
     )
 
-    logger.info("Registered schedule tools: schedule_create/list/get/update/control/run_now/runs")
+    registry.register(
+        handler=_make_state_handler(policy_context),
+        name="schedule_state",
+        description=(
+            'Per-task memory across runs (idempotency): remember "already claimed this '
+            'week" or the delivery address used last time. Inside a scheduled run the '
+            "task id is implied; outside, pass task_id."
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "task_id": {"type": "string", "description": "定时任务 id（任务内可省略）"},
+                "action": {"type": "string", "enum": ["get", "set", "list", "delete"]},
+                "key": {"type": "string"},
+                "value": {"description": "action=set 要记住的值（任意 JSON）"},
+            },
+            "required": ["action"],
+        },
+        permission_level=PermissionLevel.ALWAYS_ALLOW,
+        is_read_only=False,
+        is_concurrency_safe=False,
+    )
+
+    logger.info(
+        "Registered schedule tools: schedule_create/list/get/update/control/run_now/runs/state"
+    )
