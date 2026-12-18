@@ -156,6 +156,17 @@ class AgentTaskExecutor:
         turns = int(raw.get("turns") or 0)
         session_id = self._session_id(agent) or task.session_id
         evidence = _extract_evidence(report)
+        usage = dict(raw.get("usage") or {})
+        if int(usage.get("total_tokens") or 0) > 0:
+            logger.info(
+                "任务 %s 本次用量：%s tokens（输入 %s / 输出 %s，%s 次调用%s）",
+                task.id,
+                usage.get("total_tokens"),
+                usage.get("prompt_tokens", 0),
+                usage.get("completion_tokens", 0),
+                usage.get("calls", 0),
+                "，含估算" if usage.get("estimated") else "",
+            )
 
         if status_text == "completed":
             if not context.blocked:

@@ -62,6 +62,7 @@ class StopReason(str, Enum):
     ERROR = "error"
     USER_INTERRUPT = "user_interrupt"
     PERMISSION_DENIED = "permission_denied"
+    BUDGET = "budget_exceeded"
 
 
 @dataclass(frozen=True)

@@ -209,7 +209,12 @@ def test_butler_bridge_end_to_end_with_skill_tool(monkeypatch):
     def fake_chat(cfg, messages, tools=None, **kwargs):
         tool_call, stop_reason = responses.pop(0)
         content = "工具执行完毕，任务完成" if stop_reason == "end_turn" else ""
-        return content, [tool_call] if tool_call else [], stop_reason, 42
+        return (
+            content,
+            [tool_call] if tool_call else [],
+            stop_reason,
+            {"prompt_tokens": 30, "completion_tokens": 12, "total_tokens": 42},
+        )
 
     class FakeConfig:
         is_usable = True
@@ -218,7 +223,9 @@ def test_butler_bridge_end_to_end_with_skill_tool(monkeypatch):
         "butler.core.agent_runtime.butler_adapter.resolve_llm_config",
         lambda *a, **k: FakeConfig(),
     )
-    monkeypatch.setattr("butler.core.agent_runtime.butler_adapter.chat_completions", fake_chat)
+    monkeypatch.setattr(
+        "butler.core.agent_runtime.butler_adapter.chat_completions_detailed", fake_chat
+    )
 
     bridge = ButlerAgentBridge(butler, enabled=True, echo_assistant=False)
     result = bridge.run("用 demo 技能回显 butler")

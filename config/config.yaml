@@ -29,6 +29,12 @@ agent:
   memory_limit: 3
   memory_file: null
   scheduler_autostart: false
+  # 单任务 token / 花费上限（0 表示不限）；超了就地停下，状态 budget_exceeded
+  max_tokens: 0
+  max_cost: 0
+  price:
+    input_per_million: 0
+    output_per_million: 0
 mcp:
   servers: []
 voice:

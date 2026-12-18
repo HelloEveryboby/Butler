@@ -44,6 +44,11 @@ agent:
   permission_mode: default # default | accept_edits | auto | plan | bypass_permissions
   auto_confirm: true       # 无 UI 时自动批准非只读工具（自毁命令始终拒绝）
   expose_intents: false    # 额外把意图处理器注册为工具
+  max_tokens: 0            # 单任务 token 上限（输入+输出），0 = 不限
+  max_cost: 0              # 单任务花费上限，配合下面单价使用
+  price:
+    input_per_million: 0   # 输入每百万 token 单价
+    output_per_million: 0  # 输出每百万 token 单价
 ```
 
 技能工具默认是 `require_confirm`：GUI 走原有确认弹窗，headless/CLI 由
@@ -74,6 +79,24 @@ checkpoint(action=rewind, turns=2)      # 撤回最近两轮
 `- [x]` 形式并带 `进度：2/5`。
 
 两块都失败降级：检查点写不进去只记日志、不会挡住正常写盘；清单读坏了当空清单。
+
+## Token 计量与预算
+
+每次 LLM 调用都记账，来源优先用提供商的 `usage`（OpenAI 兼容的
+`prompt_tokens`/`completion_tokens`，或 Anthropic 风格的 `input_tokens`/`output_tokens`）；
+提供商没给就按字符估算（中文按字、英文 4 字符 1 token），并在结果里标 `estimated: true`。
+
+记账落在 `AgentRuntime.usage`，随手可见：
+
+* 每轮 `TURN` 事件带 `tokens_used`（累计）；
+* `runtime.run()` 返回 `usage`：`{prompt_tokens, completion_tokens, total_tokens, calls,
+  estimated, cost, max_tokens, elapsed_sec}`；
+* `Agent.run_task()` 的返回同样带 `usage`，`butler agent run` 会打一行「用量: … tokens（输入/输出，N 次调用）」；
+* 定时任务的运行日志里记一行用量，不塞进任务输出（避免污染汇报文本）。
+
+预算两道闸：`agent.max_tokens`（token）与 `agent.max_cost`（按 `agent.price.*` 折算）。
+任一超出就在下一轮开始前停下，`stop_reason=budget_exceeded`，任务状态记 `incomplete`
+——不会假装成功，也不会继续烧钱。默认都是 0，即不限。
 
 ## 验证
 

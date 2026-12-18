@@ -27,7 +27,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from butler.core.llm_providers import chat_completions, resolve_llm_config
+from butler.core.llm_providers import chat_completions_detailed, resolve_llm_config
 
 from .agent_runtime import AgentConfig, AgentRuntime
 from .builtin_tools import register_builtin_tools
@@ -283,7 +283,7 @@ class ButlerAgentBridge:
                         "stop_reason": "end_turn",
                     }
 
-                content, tool_calls, stop_reason, total_tokens = chat_completions(
+                content, tool_calls, stop_reason, usage = chat_completions_detailed(
                     cfg,
                     messages,
                     tools=tools,
@@ -292,6 +292,7 @@ class ButlerAgentBridge:
                     extra_payload={"model": model_override} if model_override else None,
                 )
 
+                total_tokens = int(usage.get("total_tokens") or 0)
                 if total_tokens > 0 and hasattr(butler, "nlu_service"):
                     try:
                         from package.core_utils.quota_manager import quota_manager
@@ -304,6 +305,7 @@ class ButlerAgentBridge:
                     "content": content,
                     "tool_calls": tool_calls,
                     "stop_reason": stop_reason,
+                    "usage": usage,
                 }
 
             except Exception as e:

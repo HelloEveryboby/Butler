@@ -36,6 +36,7 @@ from .context_manager import CompactionStage, ContextManager
 from .event_stream import EventStream
 from .permission import PermissionDecision, PermissionSystem
 from .planner import Planner, Reflector, needs_planning
+from .token_usage import TokenUsage
 from .tool_registry import ToolExecutor, ToolRegistry
 from .types import (
     ConversationState,
@@ -73,6 +74,18 @@ class AgentConfig:
 
     max_turns: int = 50
     """最大循环轮次（参考 Claude Code 默认 50）。"""
+
+    max_total_tokens: int = 0
+    """单任务 token 上限（输入+输出）；0 表示不限。超出即停，避免无人值守时跑飞。"""
+
+    max_cost: float = 0.0
+    """单任务花费上限；需配合下面两个单价，0 表示不限。"""
+
+    input_price_per_million: float = 0.0
+    """输入 token 每百万单价（与配置里币种一致，不做汇率换算）。"""
+
+    output_price_per_million: float = 0.0
+    """输出 token 每百万单价。"""
 
     model: str = ""
     """
@@ -196,6 +209,7 @@ class AgentRuntime:
         self.permissions = permission_system
         self.context = context_manager
         self.events = event_stream
+        self.usage = TokenUsage()
         # 规划器 / 反思器：默认 None（纯 ReAct，向后兼容）；传入后启用 Plan-Execute-Reflect。
         self.planner = planner
         self.reflector = reflector
@@ -249,6 +263,7 @@ class AgentRuntime:
         """
         self._cancel_event.clear()
         self._state = None
+        self.usage.reset()
         self._session_id = session_id
 
         resumed = bool(resume) and self._load_checkpoint(session_id)
@@ -333,8 +348,17 @@ class AgentRuntime:
                         turn=turns_used,
                         tool_calls=len(tool_calls),
                         estimated_tokens=self._state.estimate_tokens(),
+                        tokens_used=self.usage.total_tokens,
                     )
                 )
+
+                if self._over_budget():
+                    logger.warning(
+                        "任务超出 token 预算（%s），停止继续执行",
+                        self.usage.summary(self.config.max_total_tokens),
+                    )
+                    stop_reason = StopReason.BUDGET
+                    break
 
                 # 以「是否有工具调用」作为唯一终止依据：部分 OpenAI 兼容服务
                 # 会返回 finish_reason="stop" 却仍带 tool_calls，不能据此短路。
@@ -439,6 +463,11 @@ class AgentRuntime:
             "turns": turns_used,
             "session_id": self._session_id,
             "events": self.events.events,
+            "usage": self.usage.to_dict(
+                self.config.input_price_per_million,
+                self.config.output_price_per_million,
+                self.config.max_total_tokens,
+            ),
         }
 
     def _call_llm(self, **kwargs: Any) -> dict[str, Any]:
@@ -455,11 +484,16 @@ class AgentRuntime:
             if self.config.model:
                 # 只在显式指定模型时透传，避免打断不接受该参数的旧 handler
                 kwargs.setdefault("model", self.config.model)
-            return self.config.llm_call_handler(
+            response = self.config.llm_call_handler(
                 messages=messages,
                 tools=tools,
                 **kwargs,
             )
+            if isinstance(response, dict) and not response.get("error"):
+                self.usage.record_response(
+                    response, messages, str(response.get("content") or "")
+                )
+            return response
 
         logger.warning("No LLM call handler configured, returning empty response")
         return {"content": "", "tool_calls": [], "stop_reason": "end_turn"}
@@ -490,6 +524,21 @@ class AgentRuntime:
                 self.events.emit(Event.create(EventType.COMPACTION, **result))
 
         raise RuntimeError("LLM call failed after context recovery")
+
+    def _over_budget(self) -> bool:
+        """是否已超出本任务的 token / 花费上限。"""
+        max_tokens = int(self.config.max_total_tokens or 0)
+        if max_tokens > 0 and self.usage.total_tokens >= max_tokens:
+            return True
+        max_cost = float(self.config.max_cost or 0)
+        if max_cost > 0:
+            spent = self.usage.cost(
+                self.config.input_price_per_million,
+                self.config.output_price_per_million,
+            )
+            if spent >= max_cost:
+                return True
+        return False
 
     @staticmethod
     def _is_context_error(error: Any) -> bool:

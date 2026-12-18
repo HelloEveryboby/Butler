@@ -152,19 +152,20 @@ def resolve_llm_config(
     return cfg
 
 
-def chat_completions(
+def chat_completions_detailed(
     cfg: LLMConfig,
-    messages: list[dict],
-    tools: list[dict] | None = None,
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]] | None = None,
     *,
     max_tokens: int = 4096,
     temperature: float = 0.7,
     timeout: int = 60,
-    extra_payload: dict | None = None,
-) -> tuple[str, list[dict], str, int]:
-    """调用 OpenAI 兼容的 ``/chat/completions`` 端点。
+    extra_payload: dict[str, Any] | None = None,
+) -> tuple[str, list[dict[str, Any]], str, dict[str, int]]:
+    """同 ``chat_completions``，但把 ``usage`` 原样带回来。
 
-    返回 ``(content, tool_calls, stop_reason, total_tokens)``。
+    返回 ``(content, tool_calls, stop_reason, usage)``，``usage`` 含
+    ``prompt_tokens`` / ``completion_tokens`` / ``total_tokens``（缺的补 0）。
     异常会向上抛出，由调用方决定降级策略。
     """
     import requests  # 延迟导入，避免未安装时影响模块加载
@@ -193,11 +194,48 @@ def chat_completions(
     choice = data.get("choices", [{}])[0]
     message = choice.get("message", {})
     stop_reason = choice.get("finish_reason", "end_turn")
-    total_tokens = (data.get("usage") or {}).get("total_tokens", 0)
+    raw_usage = data.get("usage") or {}
+    prompt_tokens = int(raw_usage.get("prompt_tokens") or raw_usage.get("input_tokens") or 0)
+    completion_tokens = int(
+        raw_usage.get("completion_tokens") or raw_usage.get("output_tokens") or 0
+    )
+    total_tokens = int(raw_usage.get("total_tokens") or (prompt_tokens + completion_tokens))
+    usage = {
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "total_tokens": total_tokens,
+    }
 
     return (
         message.get("content") or "",
         message.get("tool_calls") or [],
         stop_reason,
-        int(total_tokens or 0),
+        usage,
     )
+
+
+def chat_completions(
+    cfg: LLMConfig,
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]] | None = None,
+    *,
+    max_tokens: int = 4096,
+    temperature: float = 0.7,
+    timeout: int = 60,
+    extra_payload: dict[str, Any] | None = None,
+) -> tuple[str, list[dict[str, Any]], str, int]:
+    """调用 OpenAI 兼容的 ``/chat/completions`` 端点。
+
+    返回 ``(content, tool_calls, stop_reason, total_tokens)``；
+    需要分项的输入/输出 token 时用 ``chat_completions_detailed``。
+    """
+    content, tool_calls, stop_reason, usage = chat_completions_detailed(
+        cfg,
+        messages,
+        tools,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        timeout=timeout,
+        extra_payload=extra_payload,
+    )
+    return content, tool_calls, stop_reason, int(usage.get("total_tokens") or 0)

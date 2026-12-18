@@ -66,6 +66,27 @@ def _config_get(key: str, default: Any = None) -> Any:
         return default
 
 
+def _usage_line(usage: dict[str, Any]) -> str:
+    """把 usage 摘要压成一行，写进任务报告。"""
+    total = int(usage.get("total_tokens") or 0)
+    if total <= 0:
+        return ""
+    line = (
+        f"{total} tokens（输入 {int(usage.get('prompt_tokens') or 0)} / "
+        f"输出 {int(usage.get('completion_tokens') or 0)}，{int(usage.get('calls') or 0)} 次调用"
+    )
+    if usage.get("estimated"):
+        line += "，含估算"
+    line += "）"
+    cost = float(usage.get("cost") or 0)
+    if cost > 0:
+        line += f"，约 {cost:.4f}"
+    budget = int(usage.get("max_tokens") or 0)
+    if budget:
+        line += f"，预算 {budget}"
+    return line
+
+
 def _as_int(value: Any, default: int) -> int:
     try:
         return int(value)
@@ -239,7 +260,7 @@ class Agent:
     def _default_llm_handler(
         self, messages: list[dict], tools: list[dict], **kwargs
     ) -> dict[str, Any]:
-        from butler.core.llm_providers import chat_completions, resolve_llm_config
+        from butler.core.llm_providers import chat_completions_detailed, resolve_llm_config
 
         cfg = resolve_llm_config(_config_get)
         if not cfg.is_usable:
@@ -248,14 +269,19 @@ class Agent:
                 "或用 AI_PROVIDER=ollama 指向本地模型。"
             )
 
-        content, tool_calls, stop_reason, _tokens = chat_completions(
+        content, tool_calls, stop_reason, usage = chat_completions_detailed(
             cfg,
             messages,
             tools=tools,
             max_tokens=_as_int(_config_get("api.max_tokens", 4096), 4096),
             temperature=float(_config_get("api.temperature", 0.3) or 0.3),
         )
-        return {"content": content, "tool_calls": tool_calls, "stop_reason": stop_reason}
+        return {
+            "content": content,
+            "tool_calls": tool_calls,
+            "stop_reason": stop_reason,
+            "usage": usage,
+        }
 
     def get_runtime(self):
         """构建（并缓存）AgentRuntime，供 CLI/TUI/测试复用。"""
@@ -276,6 +302,14 @@ class Agent:
                 llm_call_handler=handler,
                 auto_confirm_handler=self._auto_confirm,
                 enable_self_healing=True,
+                max_total_tokens=_as_int(_config_get("agent.max_tokens", 0), 0),
+                max_cost=float(_config_get("agent.max_cost", 0) or 0),
+                input_price_per_million=float(
+                    _config_get("agent.price.input_per_million", 0) or 0
+                ),
+                output_price_per_million=float(
+                    _config_get("agent.price.output_per_million", 0) or 0
+                ),
             ),
             tool_registry=self._build_registry(),
             permission_system=self._build_permission_system(),
@@ -353,6 +387,10 @@ class Agent:
         elif stop_reason == "max_turns":
             status = "incomplete"
             report = f"已达到最大轮次 {self.max_turns}，任务尚未收敛。\n\n最近结果:\n{response}"
+        elif stop_reason == "budget_exceeded":
+            status = "incomplete"
+            usage_line = _usage_line(raw.get("usage") or {})
+            report = f"已达到 token/花费预算，任务中止（{usage_line}）。\n\n最近结果:\n{response}"
         elif stop_reason == "permission_denied":
             status = "failed"
             report = "权限被拒绝，任务中止。"
@@ -369,6 +407,11 @@ class Agent:
             status = "failed"
             report = response or f"任务失败（stop_reason={stop_reason}）。"
 
+        usage = dict(raw.get("usage") or {})
+        usage_line = _usage_line(usage)
+        if usage_line:
+            logger.info("[%s] 任务 %s 用量: %s", self.role, task_id, usage_line)
+
         self._update_task_db(task_id, status, task_input, report)
         if self.memory is not None:
             try:
@@ -376,7 +419,9 @@ class Agent:
             except Exception as exc:
                 logger.warning("沉淀任务经验失败: %s", exc)
         logger.info("[%s] 任务 %s 结束: %s (%d 轮)", self.role, task_id, status, turns)
-        return self._result(task_id, status, plan, results, report, stop_reason, turns)
+        return self._result(
+            task_id, status, plan, results, report, stop_reason, turns, usage=usage
+        )
 
     def _extract_trace(self, runtime) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """从最终对话状态里提取「计划 = 工具调用序列」和「工具结果」。"""
@@ -415,6 +460,7 @@ class Agent:
         report: str,
         stop_reason: str,
         turns: int,
+        usage: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         return {
             "task_id": task_id,
@@ -425,6 +471,7 @@ class Agent:
             "response": report,
             "stop_reason": stop_reason,
             "turns": turns,
+            "usage": usage or {},
         }
 
     def _update_task_db(

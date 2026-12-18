@@ -53,6 +53,20 @@ def run_agent_task(
         f"\n[*] 任务 {res['task_id']} 最终状态: {res['status']}（{res['turns']} 轮，{res['stop_reason']}）"
     )
 
+    usage = res.get("usage") or {}
+    if int(usage.get("total_tokens") or 0) > 0:
+        line = (
+            f"[*] 用量: {usage['total_tokens']} tokens"
+            f"（输入 {usage.get('prompt_tokens', 0)} / 输出 {usage.get('completion_tokens', 0)}，"
+            f"{usage.get('calls', 0)} 次调用"
+        )
+        if usage.get("estimated"):
+            line += "，含估算"
+        line += "）"
+        if float(usage.get("cost") or 0) > 0:
+            line += f"，约 {usage['cost']:.4f}"
+        print(line)
+
     plan = res.get("plan") or []
     if plan:
         print("[*] 工具调用链:")
