@@ -17,7 +17,9 @@ import json
 import logging
 import os
 import re
+import shutil
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -29,9 +31,26 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
 EXT_DIR = Path(__file__).resolve().parents[1]
+ENTRY = EXT_DIR / "dist" / "content.js"
 
 WORD_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9_+\-]*\b")
 KEEP = {"Butler", "GPT", "OpenAI"}
+
+
+def ensure_build() -> None:
+    """扩展源码是 TypeScript：跑自检前先编到 dist，已是最新就跳过。"""
+    src = EXT_DIR / "src"
+    newest = max((p.stat().st_mtime for p in src.rglob("*.ts")), default=0.0)
+    if ENTRY.exists() and ENTRY.stat().st_mtime >= newest:
+        return
+    tsc = EXT_DIR / "node_modules" / ".bin" / "tsc"
+    if not tsc.exists():
+        found = shutil.which("tsc")
+        if not found:
+            raise SystemExit("找不到 tsc：先在 frontend/translate 下跑 npm install")
+        tsc = Path(found)
+    print(f"编译扩展：{tsc} -p tsconfig.json")
+    subprocess.run([str(tsc), "-p", "tsconfig.json"], cwd=EXT_DIR, check=True)
 
 
 def fake_translation(text: str) -> str:
@@ -305,6 +324,7 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider) -> dict:
 
 
 def main() -> int:
+    ensure_build()
     provider = FakeProvider()
     ws_port, page_port = free_port(), free_port()
     data_dir = Path(TemporaryDirectory().name) / "translate"

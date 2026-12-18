@@ -10,42 +10,41 @@
  * 翻译本身（缓存、术语表、文档上下文、可信度门禁）全在后端，扩展不重复实现。
  */
 
-const DEFAULTS = {
-  wsUrl: "ws://127.0.0.1:8765",
-  target: "zh-CN",
-  minChars: 8,
-  maxBatchChars: 1200,
-  auto: false,
-  mode: "off", // off | bilingual | translated
-  context: true, // 翻译前先让后端建一次文档上下文（术语表）
-};
+importScripts("shared.js");
 
-let socket = null;
-let connecting = null;
+type ButlerSettings = ButlerShared.Settings;
+
+let socket: WebSocket | null = null;
+let connecting: Promise<WebSocket> | null = null;
 let seq = 0;
-/** @type {Map<string, {resolve: Function, reject: Function}>} */
-const pending = new Map();
 
-function getSettings() {
-  return new Promise((resolve) => chrome.storage.sync.get(DEFAULTS, resolve));
+interface Pending {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
 }
 
-function rejectAll(reason) {
-  for (const [, p] of pending) p.reject(new Error(reason));
+const pending = new Map<string, Pending>();
+
+function getSettings(): Promise<ButlerSettings> {
+  return ButlerShared.loadSettings();
+}
+
+function rejectAll(reason: string): void {
+  for (const waiter of pending.values()) waiter.reject(new Error(reason));
   pending.clear();
 }
 
 /** 建立（或复用）WebSocket；失败时给出能直接照做的提示。 */
-async function connect() {
+async function connect(): Promise<WebSocket> {
   if (socket && socket.readyState === WebSocket.OPEN) return socket;
   if (connecting) return connecting;
 
   const { wsUrl } = await getSettings();
-  connecting = new Promise((resolve, reject) => {
-    let ws;
+  connecting = new Promise<WebSocket>((resolve, reject) => {
+    let ws: WebSocket;
     try {
       ws = new WebSocket(wsUrl);
-    } catch (e) {
+    } catch {
       connecting = null;
       reject(new Error(`地址无效：${wsUrl}`));
       return;
@@ -84,23 +83,23 @@ async function connect() {
       if (socket === ws) socket = null;
       rejectAll("与翻译后端的连接已断开");
     };
-    ws.onmessage = (event) => {
-      let msg;
+    ws.onmessage = (event: MessageEvent<string>) => {
+      let message: { action?: string; payload?: { id?: string; error?: string; message?: string } };
       try {
-        msg = JSON.parse(event.data);
+        message = JSON.parse(event.data);
       } catch {
         return;
       }
-      const id = msg && msg.payload && msg.payload.id;
+      const id = message?.payload?.id;
       if (!id) return;
       const waiter = pending.get(id);
       if (!waiter) return;
       pending.delete(id);
-      const action = String(msg.action || "");
+      const action = String(message.action || "");
       if (action.endsWith(".error")) {
-        waiter.reject(new Error(msg.payload.error || msg.payload.message || "翻译失败"));
+        waiter.reject(new Error(message.payload?.error || message.payload?.message || "翻译失败"));
       } else {
-        waiter.resolve(msg.payload);
+        waiter.resolve(message.payload);
       }
     };
   });
@@ -108,7 +107,7 @@ async function connect() {
 }
 
 /** 发一条协议消息并等结果（默认 3 分钟，够长文批次）。 */
-async function rpc(action, payload, timeoutMs = 180000) {
+async function rpc(action: string, payload: Record<string, unknown>, timeoutMs = 180000): Promise<unknown> {
   const ws = await connect();
   const id = `${action}-${Date.now()}-${++seq}`;
   return new Promise((resolve, reject) => {
@@ -133,59 +132,71 @@ async function rpc(action, payload, timeoutMs = 180000) {
 // ── content script 的长连接：翻译期间保活 service worker ──
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "butler-translate") return;
-  port.onMessage.addListener(async (msg) => {
-    if (!msg || msg.type !== "rpc") return;
+  port.onMessage.addListener(async (message: ButlerShared.RpcRequest) => {
+    if (!message || message.type !== "rpc") return;
     try {
-      const data = await rpc(msg.action, msg.payload || {});
-      port.postMessage({ type: "rpc-result", id: msg.id, ok: true, data });
-    } catch (error) {
-      port.postMessage({
+      const data = await rpc(message.action, (message.payload || {}) as Record<string, unknown>);
+      const response: ButlerShared.RpcResponse = {
         type: "rpc-result",
-        id: msg.id,
+        id: message.id,
+        ok: true,
+        data,
+      };
+      port.postMessage(response);
+    } catch (error) {
+      const response: ButlerShared.RpcResponse = {
+        type: "rpc-result",
+        id: message.id,
         ok: false,
-        error: String((error && error.message) || error),
-      });
+        error: String((error instanceof Error && error.message) || error),
+      };
+      port.postMessage(response);
     }
   });
 });
 
 // ── 进度角标 ──
-chrome.runtime.onMessage.addListener((msg, sender) => {
-  if (!msg) return;
-  // 进度角标画在发消息的那个标签页上（content script 拿不到自己的 tabId）
-  const tabId = (sender && sender.tab && sender.tab.id) || msg.tabId;
-  if (!tabId) return;
-  if (msg.type === "progress") {
-    const { done = 0, total = 0 } = msg;
-    const text = total ? `${Math.min(99, Math.round((done / total) * 100))}%` : "";
-    chrome.action.setBadgeBackgroundColor({ color: "#3B6CF6" });
-    chrome.action.setBadgeText({ tabId, text });
+chrome.runtime.onMessage.addListener(
+  (message: { type?: string; tabId?: number; done?: number; total?: number }, sender) => {
+    if (!message) return;
+    // 进度角标画在发消息的那个标签页上（content script 拿不到自己的 tabId）
+    const tabId = sender?.tab?.id || message.tabId;
+    if (!tabId) return;
+    if (message.type === "progress") {
+      const done = message.done || 0;
+      const total = message.total || 0;
+      const text = total ? `${Math.min(99, Math.round((done / total) * 100))}%` : "";
+      chrome.action.setBadgeBackgroundColor({ color: "#3B6CF6" });
+      chrome.action.setBadgeText({ tabId, text });
+    }
+    if (message.type === "clear-progress") {
+      chrome.action.setBadgeText({ tabId, text: "" });
+    }
   }
-  if (msg.type === "clear-progress") {
-    chrome.action.setBadgeText({ tabId, text: "" });
-  }
-});
+);
 
-// ── 快捷键：Alt+T 开关 ──
-chrome.commands.onCommand.addListener(async (command) => {
+// ── 快捷键：Alt+T / Alt+W / Alt+S ──
+chrome.commands.onCommand.addListener(async (command: string) => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab || !tab.id) return;
   const settings = await getSettings();
 
   if (command === "toggle-translate") {
-    const next = settings.mode === "off" ? "bilingual" : "off";
+    const next: ButlerShared.Mode = settings.mode === "off" ? "bilingual" : "off";
     await chrome.storage.sync.set({ mode: next });
   } else if (command === "toggle-display") {
     // 双语 ↔ 仅译文；关着的时候顺手打开
-    const next = settings.mode === "bilingual" ? "translated" : "bilingual";
+    const next: ButlerShared.Mode = settings.mode === "bilingual" ? "translated" : "bilingual";
     await chrome.storage.sync.set({ mode: next });
   } else if (command === "toggle-hover") {
-    const next = settings.displayMode === "hover" ? "always" : "hover";
+    const next: ButlerShared.DisplayMode = settings.displayMode === "hover" ? "always" : "hover";
     await chrome.storage.sync.set({ displayMode: next });
   } else {
     return;
   }
-  chrome.tabs.sendMessage(tab.id, { type: "butler-mode-changed" }).catch(() => {});
+  chrome.tabs.sendMessage(tab.id, { type: "butler-mode-changed" }).catch(() => {
+    /* 当前页没注入 content script（chrome:// 等）就忽略 */
+  });
 });
 
 // ── 右键菜单：翻译选中文本 ──
@@ -199,18 +210,22 @@ chrome.runtime.onInstalled.addListener(() => {
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== "butler-translate-selection" || !tab || !tab.id) return;
+  const target = (await getSettings()).target;
   try {
-    const data = await rpc("translate.text", { text: info.selectionText || "", to: (await getSettings()).target });
+    const data = (await rpc("translate.text", {
+      text: info.selectionText || "",
+      to: target,
+    })) as ButlerShared.TextResult;
     chrome.tabs.sendMessage(tab.id, {
       type: "butler-selection-result",
       source: info.selectionText || "",
-      translated: data.translated || "",
+      translated: data?.translated || "",
     });
   } catch (error) {
     chrome.tabs.sendMessage(tab.id, {
       type: "butler-selection-result",
       source: info.selectionText || "",
-      error: String((error && error.message) || error),
+      error: String((error instanceof Error && error.message) || error),
     });
   }
 });

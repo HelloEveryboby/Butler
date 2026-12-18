@@ -1,0 +1,15 @@
+{
+  "name": "butler-translate",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Butler 网页翻译扩展（TypeScript 源码，tsc 直出 classic scripts，无需打包器）",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "watch": "tsc -p tsconfig.json --watch",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.287",
+    "typescript": "^6.0.3"
+  }
+}

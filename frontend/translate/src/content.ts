@@ -15,26 +15,19 @@
  *   - 译文与原文相同（后端可信度门禁判定没真翻）时宁可不插，也不糊一层废话。
  */
 
+interface Window {
+  __butlerTranslateInjected?: boolean;
+}
+
 (() => {
   if (window.__butlerTranslateInjected) return;
   window.__butlerTranslateInjected = true;
 
-  const DEFAULTS = {
-    wsUrl: "ws://127.0.0.1:8765",
-    target: "zh-CN",
-    minChars: 8,
-    maxBatchChars: 1200,
-    auto: false,
-    mode: "off", // off | bilingual | translated
-    context: true,
-    style: "minimal", // minimal | border | underline | card
-    fontScale: 1, // 译文字号相对原文的倍数
-    displayMode: "always", // always | hover（悬停显示当前段译文）
-    scope: "smart", // smart（只翻正文）| page（整页）
-  };
+  type Settings = ButlerShared.Settings;
 
   // 整页翻译时也不碰的容器；智能模式下还会把范围收窄到正文
-  const LAYOUT_SKIP = "nav,aside,footer,form,[role='navigation'],[role='complementary'],[aria-hidden='true']";
+  const LAYOUT_SKIP =
+    "nav,aside,footer,form,[role='navigation'],[role='complementary'],[aria-hidden='true']";
 
   const BLOCK = "p,li,h1,h2,h3,h4,h5,h6,td,th,dd,dt,blockquote,figcaption,summary";
   const SKIP =
@@ -42,46 +35,43 @@
     '[translate="no"],[contenteditable="true"],[data-butler-skip],.butler-tr,.butler-tr-original';
   const KEEP_INLINE = "a,code,kbd,samp,var,br,img,button,svg";
 
-  let settings = { ...DEFAULTS };
+  let settings: Settings = { ...ButlerShared.DEFAULT_SETTINGS };
   let running = false;
-  let port = null;
+  let port: chrome.runtime.Port | null = null;
   let rpcSeq = 0;
-  const rpcWaiters = new Map();
 
-  /** @type {Element[]} */
-  const queue = [];
+  interface Waiter {
+    resolve: (value: unknown) => void;
+    reject: (error: Error) => void;
+  }
+
+  const rpcWaiters = new Map<string, Waiter>();
+
+  const queue: ButlerShared.ButlerNode[] = [];
   let inflight = false;
-  const stats = { seen: 0, done: 0, failed: 0 };
+  const stats: ButlerShared.ProgressStats = { seen: 0, done: 0, failed: 0 };
   let lastMouse = { x: 0, y: 0 };
   /** 当前翻译范围：智能模式收窄到正文容器，整页模式就是 body */
-  let activeRoot = null;
-  let bubble = null;
+  let activeRoot: HTMLElement | null = null;
+  let bubble: HTMLDivElement | null = null;
 
-  const io =
+  const io: IntersectionObserver | null =
     typeof IntersectionObserver === "function"
       ? new IntersectionObserver(onIntersect, { rootMargin: "600px 0px" })
       : null;
 
   // ── 设置 ──
-  function loadSettings() {
-    return new Promise((resolve) =>
-      chrome.storage.sync.get(DEFAULTS, (value) => {
-        settings = { ...DEFAULTS, ...value };
-        resolve(settings);
-      })
-    );
-  }
-
-  chrome.storage.onChanged.addListener((changes) => {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "sync") return;
     let touched = false;
     for (const key of Object.keys(changes)) {
-      if (key in DEFAULTS) {
-        settings[key] = changes[key].newValue;
-        touched = true;
-      }
+      if (!(key in ButlerShared.DEFAULT_SETTINGS)) continue;
+      (settings as unknown as Record<string, unknown>)[key] = changes[key].newValue;
+      touched = true;
     }
     if (!touched) return;
-    const scopeChanged = "scope" in changes && changes.scope.newValue !== changes.scope.oldValue;
+    const scopeChange = changes.scope;
+    const scopeChanged = Boolean(scopeChange) && scopeChange.newValue !== scopeChange.oldValue;
     applyMode();
     if (settings.mode === "off") {
       stop();
@@ -94,61 +84,71 @@
   });
 
   // ── 与后台的 RPC ──
-  function ensurePort() {
+  function ensurePort(): chrome.runtime.Port {
     if (port) return port;
-    port = chrome.runtime.connect({ name: "butler-translate" });
-    port.onMessage.addListener((msg) => {
-      if (!msg || msg.type !== "rpc-result") return;
-      const waiter = rpcWaiters.get(msg.id);
+    const opened = chrome.runtime.connect({ name: "butler-translate" });
+    opened.onMessage.addListener((message: ButlerShared.RpcResponse) => {
+      if (!message || message.type !== "rpc-result") return;
+      const waiter = rpcWaiters.get(message.id);
       if (!waiter) return;
-      rpcWaiters.delete(msg.id);
-      if (msg.ok) waiter.resolve(msg.data);
-      else waiter.reject(new Error(msg.error || "翻译失败"));
+      rpcWaiters.delete(message.id);
+      if (message.ok) waiter.resolve(message.data);
+      else waiter.reject(new Error(message.error || "翻译失败"));
     });
-    port.onDisconnect.addListener(() => {
+    opened.onDisconnect.addListener(() => {
       port = null;
-      for (const [, waiter] of rpcWaiters) waiter.reject(new Error("后台连接已断开"));
+      for (const waiter of rpcWaiters.values()) waiter.reject(new Error("后台连接已断开"));
       rpcWaiters.clear();
     });
-    return port;
+    port = opened;
+    return opened;
   }
 
-  function rpc(action, payload) {
-    return new Promise((resolve, reject) => {
+  function rpc<T>(action: ButlerShared.RpcAction, payload: unknown): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
       const id = `c-${Date.now()}-${++rpcSeq}`;
-      rpcWaiters.set(id, { resolve, reject });
+      rpcWaiters.set(id, { resolve: resolve as (value: unknown) => void, reject });
       try {
-        ensurePort().postMessage({ type: "rpc", id, action, payload });
+        const request: ButlerShared.RpcRequest = { type: "rpc", id, action, payload };
+        ensurePort().postMessage(request);
       } catch (error) {
         rpcWaiters.delete(id);
-        reject(error);
+        reject(error instanceof Error ? error : new Error(String(error)));
       }
     });
   }
 
   // ── 模式 ──
-  function applyMode() {
+  function applyMode(): void {
     const root = document.documentElement;
     root.classList.toggle("butler-tr-on", settings.mode !== "off");
     root.classList.toggle("butler-tr-only", settings.mode === "translated");
-    root.classList.toggle("butler-tr-hover", settings.mode !== "off" && settings.displayMode === "hover");
-    for (const name of ["minimal", "border", "underline", "card"]) {
+    root.classList.toggle(
+      "butler-tr-hover",
+      settings.mode !== "off" && settings.displayMode === "hover"
+    );
+    for (const name of ButlerShared.STYLE_NAMES) {
       root.classList.toggle(`butler-style-${name}`, settings.style === name);
     }
     const scale = Number(settings.fontScale) || 1;
     root.style.setProperty("--butler-tr-scale", String(Math.min(1.5, Math.max(0.8, scale))));
   }
 
-  function reportProgress() {
+  function reportProgress(): void {
     try {
-      chrome.runtime.sendMessage({ type: "progress", done: stats.done, total: stats.seen });
+      const message: ButlerShared.ProgressMessage = {
+        type: "progress",
+        done: stats.done,
+        total: stats.seen,
+      };
+      chrome.runtime.sendMessage(message);
     } catch {
-      /* ignore */
+      /* 后台没醒也不影响翻译 */
     }
   }
 
   // ── 候选节点 ──
-  function isCandidate(el) {
+  function isCandidate(el: HTMLElement): boolean {
     if (!el || !el.isConnected) return false;
     if (el.dataset.butlerDone || el.dataset.butlerSeen) return false;
     if (el.closest(SKIP) || el.closest(LAYOUT_SKIP)) return false;
@@ -160,24 +160,20 @@
     return true;
   }
 
-  function observe(el) {
-    if (!el) return;
+  function observe(el: ButlerShared.ButlerNode): void {
     el.dataset.butlerSeen = "1";
     stats.seen += 1;
-    if (io && el.getBoundingClientRect) {
-      io.observe(el);
-    } else {
-      enqueue(el);
-    }
+    if (io) io.observe(el);
+    else enqueue(el);
   }
 
-  function scan(root) {
+  function scan(root: Element | null): void {
     if (!root || !root.querySelectorAll) return;
-    if (root.nodeType === 1 && root.matches && root.matches(BLOCK) && isCandidate(root)) {
+    if (root instanceof HTMLElement && root.matches(BLOCK) && isCandidate(root)) {
       observe(root);
     }
     let found = 0;
-    root.querySelectorAll(BLOCK).forEach((el) => {
+    root.querySelectorAll<HTMLElement>(BLOCK).forEach((el) => {
       if (!isCandidate(el)) return;
       found += 1;
       observe(el);
@@ -186,7 +182,7 @@
     // div 布局的站点（新闻、博客、文档）：一个块都没有时，退一步找「纯内联的 div」
     if (found === 0) {
       let budget = 400;
-      root.querySelectorAll("div,section,article").forEach((el) => {
+      root.querySelectorAll<HTMLElement>("div,section,article").forEach((el) => {
         if (budget <= 0) return;
         if (!isCandidate(el)) return;
         if (el.querySelector("div,section,article")) return;
@@ -197,52 +193,57 @@
     reportProgress();
   }
 
-  function onIntersect(entries) {
+  function onIntersect(entries: IntersectionObserverEntry[]): void {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
-      io.unobserve(entry.target);
-      enqueue(entry.target);
+      if (io) io.unobserve(entry.target);
+      enqueue(entry.target as ButlerShared.ButlerNode);
     }
   }
 
   let drainTimer = 0;
 
-  function enqueue(el) {
+  function enqueue(el: ButlerShared.ButlerNode): void {
     if (!el || !el.isConnected || el.dataset.butlerDone || el.dataset.butlerQueued) return;
     el.dataset.butlerQueued = "1";
     queue.push(el);
     // 攒一小会儿再发：同一屏的段落一次请求搞定，少打几轮模型
     clearTimeout(drainTimer);
-    drainTimer = setTimeout(() => drain(), 80);
+    drainTimer = window.setTimeout(() => void drain(), 80);
   }
 
   // ── 内联保护：⟦n⟧ 占位 ──
-  function escapeHtml(text) {
-    return text.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch]);
+  function escapeHtml(text: string): string {
+    return text.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch] as string);
   }
 
-  function serialize(el) {
-    const clone = el.cloneNode(true);
-    const tokens = [];
+  interface Serialized {
+    text: string;
+    tokens: string[];
+  }
+
+  function serialize(el: HTMLElement): Serialized {
+    const clone = el.cloneNode(true) as HTMLElement;
+    const tokens: string[] = [];
     clone.querySelectorAll(KEEP_INLINE).forEach((node) => {
       const index = tokens.length;
-      tokens.push(node.outerHTML);
+      tokens.push((node as HTMLElement).outerHTML);
       node.replaceWith(document.createTextNode(`⟦${index}⟧`));
     });
     const text = (clone.textContent || "").replace(/\s+/g, " ").trim();
     return { text, tokens };
   }
 
-  function restoreInline(text, tokens) {
-    if (!tokens || !tokens.length) return null;
-    const used = [...text.matchAll(/⟦(\d+)⟧/g)].map((m) => Number(m[1]));
+  function restoreInline(text: string, tokens: string[]): string | null {
+    if (!tokens.length) return null;
+    const used = [...text.matchAll(/⟦(\d+)⟧/g)].map((match) => Number(match[1]));
     if (used.some((index) => index >= tokens.length)) return null; // 占位被吃掉 → 退回纯文本
-    return escapeHtml(text).replace(/⟦(\d+)⟧/g, (match, index) => tokens[Number(index)]);
+    return escapeHtml(text).replace(/⟦(\d+)⟧/g, (_match, index: string) => tokens[Number(index)]);
   }
 
   // ── 渲染 ──
-  function wrapOriginal(el) {
-    const existing = el.querySelector(":scope > .butler-tr-original");
+  function wrapOriginal(el: HTMLElement): HTMLElement {
+    const existing = el.querySelector<HTMLElement>(":scope > .butler-tr-original");
     if (existing) return existing;
     const holder = document.createElement("span");
     holder.className = "butler-tr-original";
@@ -251,7 +252,7 @@
     return holder;
   }
 
-  function render(el, translated) {
+  function render(el: ButlerShared.ButlerNode, translated: string | undefined): void {
     if (!el.isConnected || el.dataset.butlerDone) return;
     const text = String(translated || "").trim();
     if (!text) return;
@@ -274,12 +275,12 @@
   }
 
   // ── 批次 ──
-  async function drain() {
+  async function drain(): Promise<void> {
     if (inflight || !running) return;
     inflight = true;
     try {
       while (queue.length && running) {
-        const batch = [];
+        const batch: Array<{ el: ButlerShared.ButlerNode; text: string }> = [];
         let size = 0;
         while (queue.length && batch.length < 10) {
           const el = queue[0];
@@ -302,12 +303,13 @@
         if (!batch.length) continue;
 
         try {
-          const data = await rpc("translate.batch", {
+          const payload: ButlerShared.BatchPayload = {
             texts: batch.map((item) => item.text),
             to: settings.target,
             from: "auto",
-          });
-          const translations = (data && data.translations) || [];
+          };
+          const data = await rpc<ButlerShared.BatchResult>("translate.batch", payload);
+          const translations = data?.translations || [];
           batch.forEach((item, index) => render(item.el, translations[index]));
           stats.done += batch.length;
         } catch (error) {
@@ -326,27 +328,30 @@
   }
 
   // ── 文档上下文：一次调用抽出术语，后面所有批次都吃这套译名 ──
-  function seedContext() {
+  function seedContext(): void {
     if (!settings.context) return;
-    const head = `${document.title}\n\n${(document.body.innerText || "").slice(0, 1500)}`;
-    rpc("translate.begin", { text: head, to: settings.target }).catch(() => {
+    const payload: ButlerShared.BeginPayload = {
+      text: `${document.title}\n\n${(document.body.innerText || "").slice(0, 1500)}`,
+      to: settings.target,
+    };
+    rpc<ButlerShared.BeginResult>("translate.begin", payload).catch(() => {
       /* 上下文建不起来也不影响翻译 */
     });
   }
 
   // ── 增删改：SPA 也要跟得上 ──
   let scanTimer = 0;
-  const pendingRoots = new Set();
+  const pendingRoots = new Set<Element>();
   const mo = new MutationObserver((records) => {
     if (!running) return;
     for (const record of records) {
       record.addedNodes.forEach((node) => {
-        if (node.nodeType === 1) pendingRoots.add(node);
+        if (node.nodeType === Node.ELEMENT_NODE) pendingRoots.add(node as Element);
       });
     }
     if (!pendingRoots.size) return;
     clearTimeout(scanTimer);
-    scanTimer = setTimeout(() => {
+    scanTimer = window.setTimeout(() => {
       const roots = [...pendingRoots];
       pendingRoots.clear();
       roots.forEach((root) => scan(root));
@@ -355,7 +360,7 @@
 
   // ── 开关 ──
   /** 正文识别：优先 article/main 等语义容器，取文本最长的那个；太短就退回整页。 */
-  function pickContentRoot() {
+  function pickContentRoot(): HTMLElement {
     if (settings.scope === "page") return document.body;
     const selectors = [
       "article",
@@ -368,10 +373,10 @@
       ".markdown-body",
       ".entry-content",
     ];
-    let best = null;
+    let best: HTMLElement | null = null;
     let bestLen = 0;
     for (const selector of selectors) {
-      document.querySelectorAll(selector).forEach((el) => {
+      document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
         if (el.closest("nav,aside,footer")) return;
         const len = (el.innerText || "").length;
         if (len > bestLen) {
@@ -380,10 +385,10 @@
         }
       });
     }
-    return best && bestLen >= 300 ? best : document.body;
+    return best && bestLen >= 300 ? (best as HTMLElement) : document.body;
   }
 
-  function start() {
+  function start(): void {
     if (running) return;
     running = true;
     applyMode();
@@ -394,7 +399,7 @@
     mo.observe(document.body, { childList: true, subtree: true });
   }
 
-  function stop() {
+  function stop(): void {
     running = false;
     queue.length = 0;
     if (io) io.disconnect();
@@ -405,8 +410,10 @@
   // ── 悬停看原文（仅译文模式下） ──
   let peekTimer = 0;
 
-  function clearPeek() {
-    document.querySelectorAll(".butler-tr-peek").forEach((el) => el.classList.remove("butler-tr-peek"));
+  function clearPeek(): void {
+    document
+      .querySelectorAll(".butler-tr-peek")
+      .forEach((el) => el.classList.remove("butler-tr-peek"));
   }
 
   document.addEventListener(
@@ -425,7 +432,7 @@
       if (!original) return;
       original.classList.add("butler-tr-peek");
       clearTimeout(peekTimer);
-      peekTimer = setTimeout(clearPeek, 1500);
+      peekTimer = window.setTimeout(clearPeek, 1500);
     },
     true
   );
@@ -450,12 +457,12 @@
     }
   });
 
-  function hideBubble() {
+  function hideBubble(): void {
     if (bubble && bubble.parentElement) bubble.remove();
     bubble = null;
   }
 
-  function speak(text) {
+  function speak(text: string): void {
     try {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = document.documentElement.lang || "";
@@ -467,15 +474,15 @@
     }
   }
 
-  function showBubble(text, sourceText) {
+  function showBubble(text: string, sourceText?: string): void {
     hideBubble();
-    bubble = document.createElement("div");
-    bubble.className = "butler-tr-bubble";
+    const node = document.createElement("div");
+    node.className = "butler-tr-bubble";
 
     const body = document.createElement("div");
     body.className = "butler-tr-bubble-text";
     body.textContent = text;
-    bubble.appendChild(body);
+    node.appendChild(body);
 
     if (sourceText) {
       const speakButton = document.createElement("button");
@@ -487,49 +494,49 @@
         event.stopPropagation();
         speak(sourceText);
       });
-      bubble.appendChild(speakButton);
+      node.appendChild(speakButton);
     }
 
-    bubble.style.left = `${Math.max(8, lastMouse.x)}px`;
-    bubble.style.top = `${lastMouse.y + 8}px`;
-    document.body.appendChild(bubble);
-    setTimeout(hideBubble, 12000);
-    bubble.addEventListener("click", hideBubble);
+    node.style.left = `${Math.max(8, lastMouse.x)}px`;
+    node.style.top = `${lastMouse.y + 8}px`;
+    document.body.appendChild(node);
+    bubble = node;
+    window.setTimeout(hideBubble, 12000);
+    node.addEventListener("click", hideBubble);
   }
 
   // ── 输入框翻译：连按 3 次空格 ──
   let spaceStreak = { count: 0, at: 0 };
 
-  function isEditable(el) {
-    if (!el || !el.tagName) return false;
+  function isEditable(el: EventTarget | null): el is HTMLElement {
+    if (!(el instanceof HTMLElement)) return false;
     if (el.isContentEditable) return true;
     if (el.tagName === "TEXTAREA") return true;
     if (el.tagName === "INPUT") {
-      const type = (el.type || "text").toLowerCase();
+      const type = ((el as HTMLInputElement).type || "text").toLowerCase();
       return ["text", "search", "url", "email", "tel", ""].includes(type);
     }
     return false;
   }
 
-  async function translateInput(el) {
+  async function translateInput(el: HTMLElement): Promise<void> {
     const editable = el.isContentEditable;
-    const raw = editable ? el.innerText : el.value;
+    const raw = editable ? el.innerText : (el as HTMLInputElement).value;
     const text = String(raw || "").trim();
     if (!text) return;
     try {
-      const data = await rpc("translate.text", { text, to: settings.target, from: "auto" });
-      const translated = String((data && data.translated) || "");
+      const payload: ButlerShared.TextPayload = { text, to: settings.target, from: "auto" };
+      const data = await rpc<ButlerShared.TextResult>("translate.text", payload);
+      const translated = String(data?.translated || "");
       if (!translated) return;
       if (editable) {
         el.innerText = translated;
       } else {
         // 走原生 setter，页面框架（React/Vue）才认这次赋值
-        const setter = Object.getOwnPropertyDescriptor(
-          Object.getPrototypeOf(el),
-          "value"
-        )?.set;
-        if (setter) setter.call(el, translated);
-        else el.value = translated;
+        const input = el as HTMLInputElement;
+        const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set;
+        if (setter) setter.call(input, translated);
+        else input.value = translated;
       }
       el.dispatchEvent(new Event("input", { bubbles: true }));
     } catch (error) {
@@ -550,50 +557,57 @@
       if (spaceStreak.count < 3) return;
       spaceStreak = { count: 0, at: 0 };
       event.preventDefault();
-      translateInput(event.target);
+      void translateInput(event.target);
     },
     true
   );
 
   // ── 与弹窗 / 后台的对话 ──
-  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-    if (!msg) return;
-    if (msg.type === "butler-status") {
-      sendResponse({ running, mode: settings.mode, stats, supported: true });
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (!message) return;
+    if (message.type === "butler-status") {
+      const status: ButlerShared.StatusResponse = {
+        running,
+        mode: settings.mode,
+        stats,
+        supported: true,
+      };
+      sendResponse(status);
       return true;
     }
-    if (msg.type === "butler-start") {
+    if (message.type === "butler-start") {
       settings.mode = settings.mode === "off" ? "bilingual" : settings.mode;
       start();
       sendResponse({ ok: true });
       return true;
     }
-    if (msg.type === "butler-stop") {
+    if (message.type === "butler-stop") {
       stop();
       sendResponse({ ok: true });
       return true;
     }
-    if (msg.type === "butler-selection-result") {
-      if (msg.error) showBubble(`翻译失败：${msg.error}`);
-      else showBubble(msg.translated || "（空）", msg.source || "");
+    if (message.type === "butler-selection-result") {
+      if (message.error) showBubble(`翻译失败：${message.error}`);
+      else showBubble(message.translated || "（空）", message.source || "");
       return true;
     }
     return undefined;
   });
 
   // ── 启动 ──
-  loadSettings().then(() => {
+  function looksChinese(): boolean {
+    const sample = (document.body.innerText || "").slice(0, 1200);
+    if (!sample.trim()) return false;
+    const cjk = (sample.match(/[\u4e00-\u9fff]/g) || []).length;
+    return cjk / sample.length > 0.3;
+  }
+
+  ButlerShared.loadSettings().then((loaded) => {
+    settings = loaded;
     applyMode();
     const pageLang = (document.documentElement.lang || "").toLowerCase();
     const target = settings.target.toLowerCase();
     const sameLang = target.startsWith("zh") && (pageLang.startsWith("zh") || looksChinese());
     if (settings.mode !== "off" && settings.auto && !sameLang) start();
   });
-
-  function looksChinese() {
-    const sample = (document.body.innerText || "").slice(0, 1200);
-    if (!sample.trim()) return false;
-    const cjk = (sample.match(/[\u4e00-\u9fff]/g) || []).length;
-    return cjk / sample.length > 0.3;
-  }
 })();

@@ -22,6 +22,33 @@
 | 字幕 / 图片翻译 | ❌ | 后端有 OCR 与字幕骨架，扩展侧未接 |
 | 站内 iframe、Shadow DOM、虚拟滚动列表 | ❌ | 目前只处理主文档的常规块级节点与 `div` 布局站点 |
 
+## 技术栈与源码结构
+
+源码是 **TypeScript**（`strict` 打开），用 `tsc` 直接编成 Chrome 能跑的 classic script，
+**不引入打包器**——扩展本来就不大，少一层工具链少一类问题：
+
+```
+src/
+  shared.ts        # 设置默认值 + 协议/消息类型（全局命名空间 ButlerShared）
+  content.ts       # 注入主逻辑：扫描、批次、渲染、样式、悬停、输入框、划词
+  background.ts    # service worker：WebSocket、RPC 配对、快捷键、右键菜单、角标
+  popup.ts         # 弹窗
+  options.ts       # 设置页
+  globals.d.ts     # service worker 的 importScripts 声明
+dist/              # tsc 产物，随仓库提交（克隆后可直接「加载已解压」）
+```
+
+四个入口都是普通脚本：`shared.js` 由 `manifest.content_scripts` 先加载、
+`importScripts("shared.js")` 在 worker 里引入、两个页面用两个 `<script>` 依次引入，
+所以不需要 ESM 也不需要 bundle，类型仍然是共享的一份。
+
+```bash
+cd frontend/translate
+npm install          # 只装 typescript + @types/chrome
+npm run build        # 或 npm run watch
+npm run typecheck    # 不产物，只查类型
+```
+
 ## 安装
 
 1. 启动后端（必须，否则扩展只会提示连不上）：
@@ -33,7 +60,7 @@
    ```
 
 2. Chrome / Edge 打开 `chrome://extensions` → 打开「开发者模式」→「加载已解压的扩展程序」→ 选本目录
-   `frontend/translate`。
+   `frontend/translate`（`dist/` 已随仓库提交；改了 `src/*.ts` 记得 `npm run build`）。
 
 3. 打开任意英文网页，`Alt+T` 或点扩展图标 → 「双语」。
 
@@ -69,7 +96,7 @@
 xvfb-run -a python3 frontend/translate/scripts/verify_e2e.py
 ```
 
-会验证 17 项：批量协议顺序与空串直通、译文注入位置、`<pre>` 与 `translate=no` 不被碰、
+脚本会先检查并自动编译 `src → dist`（`dist` 比源码旧就重编），再验证 17 项：批量协议顺序与空串直通、译文注入位置、`<pre>` 与 `translate=no` 不被碰、
 段内链接保留、`li` 内联注入、三态切换的 computed style、关闭后 DOM 不丢、同屏批次合并、
 智能模式跳过导航与页脚、默认样式无边框、样式切换生效、悬停模式的显隐、输入框三击空格翻译。
 
