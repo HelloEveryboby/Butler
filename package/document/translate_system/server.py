@@ -8,6 +8,16 @@
 响应:
   {"action": "translate.result", "payload": {"id": "...", "translated": "..."}}
 
+批量（扩展按段落批量翻译，走缓存 / 术语表 / 批量编号解析）:
+  {"action": "translate.batch", "payload": {"id": "...", "texts": ["...", "..."], "to": "zh-CN"}}
+响应:
+  {"action": "translate.batch.result", "payload": {"id": "...", "translations": ["...", "..."]}}
+
+文档上下文（一次 LLM 调用抽出摘要与术语，术语写入术语表）:
+  {"action": "translate.begin", "payload": {"id": "...", "text": "<标题 + 开头正文>", "to": "zh-CN"}}
+响应:
+  {"action": "translate.begin.result", "payload": {"id": "...", "terms": [{"source": "...", "target": "..."}]}}
+
 额外支持（用于扩展与后端术语表/历史同步）:
   glossary.list  -> glossary.data
   glossary.add   -> ok
@@ -56,6 +66,10 @@ class TranslationBHPServer:
 
             if action == "translate.text":
                 await self._handle_translate(websocket, payload)
+            elif action == "translate.batch":
+                await self._handle_translate_batch(websocket, payload)
+            elif action == "translate.begin":
+                await self._handle_translate_begin(websocket, payload)
             elif action == "translate.image":
                 await self._handle_translate_image(websocket, payload)
             elif action == "export.pdf":
@@ -99,7 +113,9 @@ class TranslationBHPServer:
         from_lang = payload.get("from", "auto")
         to_lang = payload.get("to", "zh-CN")
         try:
-            translated = await asyncio.to_thread(self.system.translate, text, to_lang, from_lang)
+            translated = await asyncio.to_thread(
+                        self.system.translate, text, to=to_lang, from_lang=from_lang
+                    )
             await websocket.send(
                 json.dumps(
                     {
@@ -116,6 +132,95 @@ class TranslationBHPServer:
                     {
                         "action": "translate.error",
                         "payload": {"id": req_id, "error": str(e)},
+                    },
+                    ensure_ascii=False,
+                )
+            )
+
+    async def _handle_translate_batch(self, websocket, payload):
+        """批量翻译：扩展一次送多个段落，顺序原样返回。
+
+        请求:  {"action":"translate.batch", "payload":{"id","texts":[...],"from","to"}}
+        响应:  {"action":"translate.batch.result", "payload":{"id","translations":[...]}}
+        """
+        req_id = payload.get("id")
+        texts = payload.get("texts") or []
+        from_lang = payload.get("from", "auto")
+        to_lang = payload.get("to", "zh-CN")
+        if not isinstance(texts, list):
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "translate.error",
+                        "payload": {"id": req_id, "error": "texts 必须是字符串数组"},
+                    },
+                    ensure_ascii=False,
+                )
+            )
+            return
+        texts = [str(item) for item in texts]
+        # 空串原样返回：不浪费一次模型调用，也保持顺序对齐
+        blanks = [not text.strip() for text in texts]
+        todo = [text for text, blank in zip(texts, blanks, strict=True) if not blank]
+        try:
+            if todo:
+                batch_fn = getattr(self.system, "translate_batch", None)
+                if callable(batch_fn):
+                    done = list(await asyncio.to_thread(batch_fn, todo, to_lang, from_lang))
+                else:  # 兼容只实现 translate() 的引擎（测试替身）
+                    done = [
+                        await asyncio.to_thread(
+                            self.system.translate, text, to=to_lang, from_lang=from_lang
+                        )
+                        for text in todo
+                    ]
+            else:
+                done = []
+            queue = list(done)
+            translations = [text if blank else queue.pop(0) for text, blank in zip(texts, blanks, strict=True)]
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "translate.batch.result",
+                        "payload": {"id": req_id, "translations": list(translations)},
+                    },
+                    ensure_ascii=False,
+                )
+            )
+        except Exception as e:  # noqa: BLE001
+            logger.exception("translate.batch failed")
+            await websocket.send(
+                json.dumps(
+                    {"action": "translate.error", "payload": {"id": req_id, "error": str(e)}},
+                    ensure_ascii=False,
+                )
+            )
+
+    async def _handle_translate_begin(self, websocket, payload):
+        """为整页建立文档上下文（摘要 + 术语），术语写入术语表供后续批次复用。"""
+        req_id = payload.get("id")
+        text = str(payload.get("text") or "")[:6000]
+        to_lang = payload.get("to", "zh-CN")
+        try:
+            begin = getattr(self.system, "begin_document", None)
+            ctx = await asyncio.to_thread(begin, text, to_lang) if callable(begin) else {}
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "translate.begin.result",
+                        "payload": {"id": req_id, "terms": (ctx or {}).get("terms", [])},
+                    },
+                    ensure_ascii=False,
+                )
+            )
+        except Exception as e:  # noqa: BLE001
+            # 上下文建不起来不阻断翻译，如实回报即可
+            logger.warning("translate.begin failed: %s", e)
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "translate.begin.result",
+                        "payload": {"id": req_id, "terms": [], "error": str(e)},
                     },
                     ensure_ascii=False,
                 )
@@ -138,7 +243,9 @@ class TranslationBHPServer:
             if not text:
                 raise RuntimeError("OCR 未识别到文字")
 
-            translated = await asyncio.to_thread(self.system.translate, text, to_lang, from_lang)
+            translated = await asyncio.to_thread(
+                        self.system.translate, text, to=to_lang, from_lang=from_lang
+                    )
             await websocket.send(
                 json.dumps(
                     {

@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Butler Translate · 双语对照",
+  "version": "0.1.0",
+  "description": "用本地 Butler 翻译后端（缓存/术语表/文档上下文）做段落级双语对照，原文不丢、排版不变。",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "activeTab", "scripting", "contextMenus"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Butler Translate"
+  },
+  "options_page": "options.html",
+  "commands": {
+    "toggle-translate": {
+      "suggested_key": { "default": "Alt+T" },
+      "description": "在本页开关双语对照"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

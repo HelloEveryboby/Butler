@@ -1,0 +1,66 @@
+/* Butler Translate · 对照样式
+ *
+ * 原则：不抢原文的字体、字号、行高、颜色；只加一条左侧细线和一个稍浅的字色。
+ * 译文默认隐藏，只有 html.butler-tr-on（双语/仅译文模式）时才显示——
+ * 这样关掉开关不用删 DOM，重新打开瞬间回来。
+ */
+
+.butler-tr {
+  display: none;
+  margin: 0.35em 0 0.15em;
+  padding-left: 0.6em;
+  border-left: 2px solid rgba(59, 108, 246, 0.5);
+  color: inherit;
+  font: inherit;
+  font-style: normal;
+  font-weight: inherit;
+  line-height: inherit;
+  opacity: 0.92;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.butler-tr-on .butler-tr {
+  display: block;
+}
+
+/* 仅译文模式：原文收起，译文顶上 */
+.butler-tr-only .butler-tr-original {
+  display: none !important;
+}
+
+/* 悬停偷看原文（仅译文模式下有用） */
+.butler-tr-only .butler-tr-original.butler-tr-peek {
+  display: inline !important;
+  color: #8a8a8a;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+/* 占位失败 / 批次失败的段落给一个不刺眼的提示 */
+[data-butler-failed] {
+  outline: 1px dashed rgba(255, 122, 0, 0.45);
+  outline-offset: 2px;
+}
+
+/* 划词翻译气泡 */
+.butler-tr-bubble {
+  position: absolute;
+  z-index: 2147483000;
+  max-width: min(520px, 80vw);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #1f2430;
+  color: #f5f6f8;
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  white-space: pre-wrap;
+}
+
+@media print {
+  .butler-tr {
+    display: block;
+  }
+}

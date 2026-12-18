@@ -143,3 +143,42 @@ def test_cli_serve_subcommand():
     assert args.host == "0.0.0.0"
     assert args.port == 9999
     assert callable(args.func)
+
+
+# ---------- 扩展用的批量 / 文档上下文 ----------
+
+
+def test_translate_batch_keeps_order():
+    server = object.__new__(TranslationBHPServer)
+    server.system = MockEngine()
+    ws = _FakeWS()
+
+    asyncio.run(
+        server._handle_translate_batch(ws, {"id": "b1", "texts": ["a", "b", ""], "to": "zh-CN"})
+    )
+
+    assert ws.sent and ws.sent[0]["action"] == "translate.batch.result"
+    payload = ws.sent[0]["payload"]
+    assert payload["id"] == "b1"
+    assert payload["translations"] == ["译文:a", "译文:b", ""]
+
+
+def test_translate_batch_rejects_non_list():
+    server = object.__new__(TranslationBHPServer)
+    server.system = MockEngine()
+    ws = _FakeWS()
+
+    asyncio.run(server._handle_translate_batch(ws, {"id": "b2", "texts": "不是数组"}))
+
+    assert ws.sent[0]["action"] == "translate.error"
+
+
+def test_translate_begin_reports_terms_when_unavailable():
+    server = object.__new__(TranslationBHPServer)
+    server.system = MockEngine()  # 没有 begin_document
+    ws = _FakeWS()
+
+    asyncio.run(server._handle_translate_begin(ws, {"id": "c1", "text": "hello"}))
+
+    assert ws.sent[0]["action"] == "translate.begin.result"
+    assert ws.sent[0]["payload"]["terms"] == []
