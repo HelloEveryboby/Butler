@@ -1448,3 +1448,41 @@ progress.bar::-moz-progress-bar {
 .notice .btn {
   margin-top: 8px;
 }
+
+/* ── 软件屏：残留勾选 ─────────────────────────────────────────── */
+.app-row .card-head h3 {
+  font-size: 15px;
+}
+
+.pick {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #e6e3dd);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  cursor: pointer;
+}
+
+.pick input {
+  margin-top: 3px;
+  flex: none;
+}
+
+.pick-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pick-main .mono {
+  overflow-wrap: anywhere;
+}
+
+.pick.blocked {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: var(--surface-sunken, #faf8f4);
+}

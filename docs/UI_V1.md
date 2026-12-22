@@ -1,5 +1,8 @@
 # Butler 面板 V1 —— 一个入口，五个屏幕
 
+> 后续追加了第六屏「软件」（残留清理与隔离区还原），见 [SOFTWARE_UNINSTALL.md](./SOFTWARE_UNINSTALL.md)。
+> 本文其余内容描述 V1 的五个主屏幕，仍然有效。
+
 > 目标：把 Butler 从「一个要记命令的终端工具」变成「一件可以托付的事」。
 > 本文只描述**已经能跑的实现**，不写设想。
 
@@ -150,5 +153,5 @@ butler open                                  # 另开一个终端打开面板
 | `butler/core/usage_ledger.py` | 调用账本（SQLite，逐次计价） |
 | `butler/core/api_token.py` | 令牌读取/生成（vault → env → 文件） |
 | `butler/cli/open_cmd.py` | `butler open` |
-| `web/apps/butler-ui/src/**` | 面板前端（五屏 + 路由 + 组件） |
+| `web/apps/butler-ui/src/**` | 面板前端（五屏 + 后加的软件屏 + 路由 + 组件） |
 | `tests/test_ui_api.py` | 16 个用例：计价、确认、鉴权、静态托管 |

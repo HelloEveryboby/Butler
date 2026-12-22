@@ -184,6 +184,65 @@ export interface ChatJob {
   changed_files?: number;
 }
 
+export interface SoftwareItem {
+  name: string;
+  version: string;
+  publisher: string;
+  install_location: string;
+  size: number;
+  size_text: string;
+  source: string;
+  package: string;
+}
+
+export interface SoftwareFile {
+  path: string;
+  kind: string;
+  size: number;
+  size_text: string;
+  safe: boolean;
+  reason: string;
+}
+
+export interface SoftwareRegistry {
+  full: string;
+  hive: string;
+  path: string;
+  allowed: boolean;
+  reason: string;
+}
+
+export interface SoftwarePlan {
+  name: string;
+  version: string;
+  publisher: string;
+  source: string;
+  install_location: string;
+  uninstaller: { kind: string; command: string };
+  files: SoftwareFile[];
+  registry: SoftwareRegistry[];
+  needs_elevation: boolean;
+  notes: string[];
+}
+
+export interface QuarantineEntry {
+  origin: string;
+  stored: string;
+  size: number;
+  kind: string;
+}
+
+export interface QuarantineRecord {
+  id: string;
+  reason: string;
+  created_at: number;
+  created_text: string;
+  size: number;
+  entries: QuarantineEntry[];
+  restored_at: number | null;
+  purged_at: number | null;
+}
+
 export interface ScheduleTask {
   id: string;
   name: string;

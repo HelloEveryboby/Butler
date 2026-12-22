@@ -20,6 +20,7 @@ if SKILL_DIR not in sys.path:
 
 from .core.cleaner import JunkCleaner
 from .core.monitor import SystemMonitor
+from .core.quarantine import Quarantine
 from .core.uninstaller import Uninstaller
 from .core.utils import format_bytes, format_size_short
 
@@ -29,6 +30,14 @@ logger = logging.getLogger("GeekUninstaller")
 _uninstaller: Uninstaller | None = None
 _cleaner: JunkCleaner | None = None
 _monitor: SystemMonitor | None = None
+_quarantine: Quarantine | None = None
+
+
+def _get_quarantine() -> Quarantine:
+    global _quarantine
+    if _quarantine is None:
+        _quarantine = Quarantine()
+    return _quarantine
 
 
 def _get_uninstaller() -> Uninstaller:
@@ -110,45 +119,157 @@ def scan_leftovers(kwargs: dict) -> dict:
         return {"status": "error", "message": str(e)}
 
 
-# ---------------- 深度卸载 ----------------
+# ---------------- 卸载计划与执行 ----------------
+
+
+def _leftover_payload(items) -> list[dict]:
+    return [
+        {
+            "kind": item.kind,
+            "path": item.path,
+            "size": item.size,
+            "size_text": item.size_text,
+            "safe": item.safe,
+            "reason": item.reason,
+        }
+        for item in items
+    ]
+
+
+def plan(kwargs: dict) -> dict:
+    """出卸载计划：卸载命令 + 可删文件 + 可删注册表项，不删任何东西。"""
+    name = (kwargs.get("name") or "").strip()
+    if not name:
+        return {"status": "error", "message": "缺少参数 name"}
+    try:
+        engine = _get_uninstaller()
+        sw = engine.find(name)
+        if not sw:
+            return {"status": "not_found", "message": f"未找到匹配的软件：{name}"}
+        data = engine.plan(sw)
+        data["status"] = "ok"
+        return data
+    except Exception as e:  # noqa: BLE001
+        logger.exception("plan failed")
+        return {"status": "error", "message": str(e)}
+
+
+def apply(kwargs: dict) -> dict:
+    """按勾选执行：官方卸载 → 注册表导出后删除 → 文件进隔离区。
+
+    参数：name、files（路径数组）、registry（注册表项数组）、
+    run_uninstaller（是否跑官方卸载器）、dry_run（默认 true）。
+    """
+    name = (kwargs.get("name") or "").strip()
+    if not name:
+        return {"status": "error", "message": "缺少参数 name"}
+    dry_run = bool(kwargs.get("dry_run", True))
+    files = kwargs.get("files") or []
+    reg_items = kwargs.get("registry") or []
+    if isinstance(files, str):
+        files = [files]
+    if isinstance(reg_items, str):
+        reg_items = [reg_items]
+    run_uninstaller = bool(kwargs.get("run_uninstaller", False))
+    try:
+        engine = _get_uninstaller()
+        sw = engine.find(name)
+        if not sw:
+            return {"status": "not_found", "message": f"未找到匹配的软件：{name}"}
+        result = engine.apply(
+            sw,
+            files=list(files),
+            registry_items=list(reg_items),
+            run_uninstaller=run_uninstaller,
+            dry_run=dry_run,
+        )
+        return {
+            "status": "ok",
+            "dry_run": dry_run,
+            "name": sw.name,
+            "needs_elevation": result.needs_elevation,
+            "uninstalled": result.uninstalled,
+            "cleaned": result.cleaned,
+            "freed_bytes": result.freed_bytes,
+            "freed_text": format_bytes(result.freed_bytes),
+            "quarantine_id": result.quarantine_id,
+            "quarantined": result.quarantined,
+            "registry": result.registry,
+            "rejected": result.rejected,
+            "message": result.message,
+            "leftovers": _leftover_payload(result.leftovers),
+        }
+    except Exception as e:  # noqa: BLE001
+        logger.exception("apply failed")
+        return {"status": "error", "message": str(e)}
 
 
 def uninstall(kwargs: dict) -> dict:
-    """深度卸载指定软件:调用官方卸载程序 → 扫描残留 → 清理残留。
-
-    dry_run=True 时仅模拟,不实际删除。
-    """
-    name = kwargs.get("name", "").strip()
+    """旧入口：跑一次官方卸载器并列出残留，不自动删除任何文件。"""
+    name = (kwargs.get("name") or "").strip()
     if not name:
         return {"status": "error", "message": "缺少参数 name"}
     dry_run = bool(kwargs.get("dry_run", True))
     try:
-        un = _get_uninstaller()
-        sw = un.find(name)
+        engine = _get_uninstaller()
+        sw = engine.find(name)
         if not sw:
-            return {"status": "not_found", "message": f"未找到匹配的软件: {name}"}
-        result = un.uninstall(sw, dry_run=dry_run)
+            return {"status": "not_found", "message": f"未找到匹配的软件：{name}"}
+        result = engine.uninstall(sw, dry_run=dry_run)
         return {
             "status": "ok",
             "dry_run": dry_run,
             "name": sw.name,
             "version": sw.version or "",
             "source": sw.source or "",
-            "uninstall_string": sw.uninstall_string or sw.package or "",
             "uninstalled": result.uninstalled,
-            "leftover_count": len(result.leftovers),
-            "leftover_total_size": sum(lf.size for lf in result.leftovers),
-            "cleaned": result.cleaned,
-            "freed_bytes": result.freed_bytes,
-            "freed_text": format_bytes(result.freed_bytes),
             "message": result.message,
-            "leftovers": [
-                {"kind": lf.kind, "path": lf.path, "size_text": lf.size_text}
-                for lf in result.leftovers
-            ],
+            "leftovers": _leftover_payload(result.leftovers),
         }
     except Exception as e:  # noqa: BLE001
         logger.exception("uninstall failed")
+        return {"status": "error", "message": str(e)}
+
+
+# ---------------- 隔离区 ----------------
+
+
+def quarantine_list(kwargs: dict) -> dict:
+    """列出隔离区里的批次（删除前搬家过去的东西）。"""
+    try:
+        limit = int(kwargs.get("limit", 20))
+        items = _get_quarantine().list(limit=limit)
+        return {
+            "status": "ok",
+            "count": len(items),
+            "items": [item.to_dict() for item in items],
+        }
+    except Exception as e:  # noqa: BLE001
+        logger.exception("quarantine_list failed")
+        return {"status": "error", "message": str(e)}
+
+
+def quarantine_restore(kwargs: dict) -> dict:
+    """把某个批次搬回原位（注册表项只提示手动导入 .reg）。"""
+    qid = (kwargs.get("id") or "").strip()
+    if not qid:
+        return {"status": "error", "message": "缺少参数 id"}
+    try:
+        return _get_quarantine().restore(qid)
+    except Exception as e:  # noqa: BLE001
+        logger.exception("quarantine_restore failed")
+        return {"status": "error", "message": str(e)}
+
+
+def quarantine_purge(kwargs: dict) -> dict:
+    """彻底删除一个批次（不可恢复）。"""
+    qid = (kwargs.get("id") or "").strip()
+    if not qid:
+        return {"status": "error", "message": "缺少参数 id"}
+    try:
+        return _get_quarantine().purge(qid)
+    except Exception as e:  # noqa: BLE001
+        logger.exception("quarantine_purge failed")
         return {"status": "error", "message": str(e)}
 
 
@@ -308,8 +429,13 @@ def top_processes(kwargs: dict) -> dict:
 # action 分发表
 _ACTIONS = {
     "list_software": list_software,
+    "plan": plan,
+    "apply": apply,
     "scan_leftovers": scan_leftovers,
     "uninstall": uninstall,
+    "quarantine_list": quarantine_list,
+    "quarantine_restore": quarantine_restore,
+    "quarantine_purge": quarantine_purge,
     "scan_junk": scan_junk,
     "clean_junk": clean_junk,
     "system_info": system_info,

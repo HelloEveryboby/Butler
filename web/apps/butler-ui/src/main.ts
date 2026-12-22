@@ -14,6 +14,7 @@ import { renderChat } from "./screens/chat";
 import { renderActivity } from "./screens/activity";
 import { renderMemory } from "./screens/memory";
 import { renderBilling } from "./screens/billing";
+import { renderSoftware } from "./screens/software";
 
 interface Screen {
   id: string;
@@ -27,6 +28,7 @@ const SCREENS: Screen[] = [
   { id: "activity", title: "活动", render: renderActivity },
   { id: "memory", title: "记忆", render: renderMemory },
   { id: "billing", title: "账单", render: renderBilling },
+  { id: "software", title: "软件", render: renderSoftware },
 ];
 
 const view = document.getElementById("view") as HTMLElement;

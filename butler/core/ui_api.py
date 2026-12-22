@@ -44,6 +44,12 @@ UI_ACTIONS = (
     "chat/history",
     "approvals/list",
     "approvals/respond",
+    "software/list",
+    "software/plan",
+    "software/apply",
+    "software/quarantine",
+    "software/restore",
+    "software/purge",
 )
 
 DEFAULT_TZ = "Asia/Shanghai"
@@ -648,8 +654,90 @@ def _bootstrap() -> dict[str, Any]:
             {"id": "activity", "title": "活动"},
             {"id": "memory", "title": "记忆"},
             {"id": "billing", "title": "账单"},
+            {"id": "software", "title": "软件"},
         ],
     )
+
+
+def _software_list(payload: dict[str, Any]) -> dict[str, Any]:
+    from butler.core.system.geek_uninstaller import main as geek
+
+    query = str(payload.get("query") or "").strip().lower()
+    data = geek.handle_request("list_software")
+    items = data.get("items") or []
+    if query:
+        items = [item for item in items if query in str(item.get("name", "")).lower()]
+    items.sort(key=lambda item: -(item.get("size") or 0))
+    return _ok(count=len(items), items=items[:300])
+
+
+def _software_plan(payload: dict[str, Any]) -> dict[str, Any]:
+    from butler.core.system.geek_uninstaller import main as geek
+
+    name = str(payload.get("name") or "").strip()
+    if not name:
+        return _fail("bad_request", "缺少 name")
+    data = geek.handle_request("plan", name=name)
+    if data.get("status") == "not_found":
+        return _fail("not_found", str(data.get("message") or "没有这个软件"))
+    if data.get("status") != "ok":
+        return _fail("error", str(data.get("message") or "生成计划失败"))
+    return _ok(plan=data)
+
+
+def _software_apply(payload: dict[str, Any]) -> dict[str, Any]:
+    from butler.core.system.geek_uninstaller import main as geek
+
+    name = str(payload.get("name") or "").strip()
+    if not name:
+        return _fail("bad_request", "缺少 name")
+    files = payload.get("files") or []
+    registry_items = payload.get("registry") or []
+    dry_run = bool(payload.get("dry_run", True))
+    data = geek.handle_request(
+        "apply",
+        name=name,
+        files=list(files) if isinstance(files, list) else [str(files)],
+        registry=list(registry_items) if isinstance(registry_items, list) else [str(registry_items)],
+        run_uninstaller=bool(payload.get("run_uninstaller", False)),
+        dry_run=dry_run,
+    )
+    if data.get("status") == "not_found":
+        return _fail("not_found", str(data.get("message") or "没有这个软件"))
+    if data.get("status") != "ok":
+        return _fail("error", str(data.get("message") or "执行失败"))
+    return _ok(result=data)
+
+
+def _software_quarantine(payload: dict[str, Any]) -> dict[str, Any]:
+    from butler.core.system.geek_uninstaller import main as geek
+
+    data = geek.handle_request("quarantine_list", limit=int(payload.get("limit", 20) or 20))
+    return _ok(items=data.get("items") or [], count=data.get("count", 0))
+
+
+def _software_restore(payload: dict[str, Any]) -> dict[str, Any]:
+    from butler.core.system.geek_uninstaller import main as geek
+
+    qid = str(payload.get("id") or "").strip()
+    if not qid:
+        return _fail("bad_request", "缺少 id")
+    data = geek.handle_request("quarantine_restore", id=qid)
+    if data.get("status") != "ok":
+        return _fail("error", str(data.get("message") or "还原失败"))
+    return _ok(result=data)
+
+
+def _software_purge(payload: dict[str, Any]) -> dict[str, Any]:
+    from butler.core.system.geek_uninstaller import main as geek
+
+    qid = str(payload.get("id") or "").strip()
+    if not qid:
+        return _fail("bad_request", "缺少 id")
+    data = geek.handle_request("quarantine_purge", id=qid)
+    if data.get("status") != "ok":
+        return _fail("error", str(data.get("message") or "删除失败"))
+    return _ok(result=data)
 
 
 # ── 分发 ────────────────────────────────────────────────────────────
@@ -678,6 +766,12 @@ def handle_ui_feature(action: str, payload: dict[str, Any] | None = None) -> dic
         "chat/history": _chat_history,
         "approvals/list": _approvals,
         "approvals/respond": _approvals_respond,
+        "software/list": _software_list,
+        "software/plan": _software_plan,
+        "software/apply": _software_apply,
+        "software/quarantine": _software_quarantine,
+        "software/restore": _software_restore,
+        "software/purge": _software_purge,
     }
     handler = handlers.get(action)
     if handler is None:

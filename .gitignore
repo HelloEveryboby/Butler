@@ -99,3 +99,4 @@ skills/expense_tracker/expenses.json
 !frontend/translate/dist/
 !frontend/translate/dist/**
 data/api_token
+data/quarantine/

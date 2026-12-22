@@ -193,6 +193,12 @@ def main():
     open_parser.add_argument("--path", default="/ui/app/", help="面板路径，默认 /ui/app/")
     open_parser.add_argument("--new-token", action="store_true", help="重新生成访问令牌")
 
+    # 15c. 软件盘点与深度卸载（先出计划，再按勾选移入隔离区）
+    app_parser = subparsers.add_parser("app", help="软件盘点与深度卸载 (list/plan/remove/quarantine)")
+    app_parser.add_argument(
+        "app_args", nargs=argparse.REMAINDER, help="子命令 (list/plan/remove/quarantine/restore/purge)"
+    )
+
     # 16. 技能独立运行器 (Skill Runner) - Linux 风格
     skill_parser = subparsers.add_parser("skill", help="技能独立运行器 (One Folder = One Skill)")
     skill_parser.add_argument(
@@ -462,6 +468,11 @@ def main():
                 path=str(getattr(args, "path", "/ui/app/") or "/ui/app/"),
                 refresh_token=bool(getattr(args, "new_token", False)),
             )
+
+        elif args.command == "app":
+            from butler.core.system.geek_uninstaller.cli import main as app_main
+
+            return app_main(getattr(args, "app_args", []) or [])
 
         elif args.command == "skill":
             from butler.cli.skill_cmd import build_parser

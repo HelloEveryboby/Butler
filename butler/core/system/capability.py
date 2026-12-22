@@ -43,8 +43,13 @@ def _uninstaller(action: str, payload: dict[str, Any]) -> dict[str, Any]:
     mapping = {
         "list": "list_software",
         "list_software": "list_software",
+        "plan": "plan",
+        "apply": "apply",
         "scan_leftovers": "scan_leftovers",
         "uninstall": "uninstall",
+        "quarantine_list": "quarantine_list",
+        "quarantine_restore": "quarantine_restore",
+        "quarantine_purge": "quarantine_purge",
         "scan_junk": "scan_junk",
         "clean_junk": "clean_junk",
         "system_info": "system_info",
