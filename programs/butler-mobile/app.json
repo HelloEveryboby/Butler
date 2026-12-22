@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "Butler",
+    "scheme": "butler",
+    "slug": "butler-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.helloeveryboby.butler",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "用于连接你局域网内的 Butler 服务。"
+      }
+    },
+    "android": {
+      "package": "com.helloeveryboby.butler",
+      "adaptiveIcon": {
+        "backgroundColor": "#ECE9E2",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#ECE9E2"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
