@@ -231,6 +231,23 @@ class AgentRuntime:
         self._executor: concurrent.futures.ThreadPoolExecutor | None = None
         self._cancel_event = threading.Event()
         self._session_id: str | None = None
+        # 账单页用来把花费归到「哪件事」；调用方可以覆盖（网页对话、定时任务）
+        self.task_label: str | None = None
+
+    def _record_usage(self, detail: dict[str, Any]) -> None:
+        """把这次调用追加到用量账本；账本不可用不能影响对话。"""
+        try:
+            from butler.core import usage_ledger
+
+            usage_ledger.record_call(
+                detail,
+                getattr(self.usage, "last_call_cost", None),
+                session_id=self._session_id,
+                task=self.task_label,
+                source="task" if self.task_label else "chat",
+            )
+        except Exception:  # noqa: BLE001 - 记账失败只丢账，不丢对话
+            logger.debug("用量账本写入跳过", exc_info=True)
 
     @property
     def state(self) -> ConversationState | None:
@@ -503,13 +520,14 @@ class AgentRuntime:
                 price = self.price_book.resolve(
                     str((response or {}).get("model") or self.config.model or "")
                 )
-                self.usage.record_response(
+                detail = self.usage.record_response(
                     response,
                     messages,
                     str(response.get("content") or ""),
                     model=str((response or {}).get("model") or self.config.model or ""),
                     price=price,
                 )
+                self._record_usage(detail)
             return response
 
         logger.warning("No LLM call handler configured, returning empty response")

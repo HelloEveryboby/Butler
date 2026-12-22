@@ -15,6 +15,15 @@ export interface Choice {
   needs?: string[];
 }
 
+export interface TaskPolicy {
+  allow_domains: string[];
+  deny_domains: string[];
+  read_only: boolean;
+  allow_spend: boolean;
+  max_spend: number | null;
+  max_actions: number;
+}
+
 export interface ScheduleTask {
   id: string;
   name: string;

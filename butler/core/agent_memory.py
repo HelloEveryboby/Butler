@@ -159,6 +159,78 @@ class AgentMemory:
         scored.sort(key=lambda item: (item["score"], item["created_at"]), reverse=True)
         return scored[:limit]
 
+    def items(self, query: str = "", limit: int = 50) -> list[dict[str, Any]]:
+        """给「记忆」页用的平铺列表：按时间倒序，可选关键词过滤。
+
+        与 ``recall`` 的区别：recall 是给模型挑最相关几条，这里是给人看全部记了什么。
+        """
+        if not self.enabled:
+            return []
+        sql = "SELECT id, task, summary, tools, status, created_at FROM agent_experiences"
+        params: list[Any] = []
+        keyword = (query or "").strip()
+        if keyword:
+            sql += " WHERE task LIKE ? OR summary LIKE ?"
+            like = f"%{keyword}%"
+            params.extend([like, like])
+        sql += " ORDER BY id DESC LIMIT ?"
+        params.append(max(1, min(int(limit), 500)))
+        try:
+            conn = self._connect()
+            rows = conn.execute(sql, params).fetchall()
+            conn.close()
+        except Exception as exc:
+            logger.error("读取记忆列表失败: %s", exc)
+            return []
+        return [
+            {
+                "id": int(row[0]),
+                "task": row[1],
+                "summary": row[2],
+                "tools": [t for t in str(row[3] or "").split(",") if t],
+                "status": row[4],
+                "created_at": row[5],
+            }
+            for row in rows
+        ]
+
+    def forget(self, item_id: int) -> bool:
+        """删掉一条任务经验。只删库里的结构化记录，不动 MEMORY.md 正文。
+
+        MEMORY.md 是追加式文本，硬删会破坏它的版本历史；用户在页面上删除后，
+        这里再追加一行标记，让后续整理知道这条已被本人否决。
+        """
+        if not self.enabled:
+            return False
+        try:
+            conn = self._connect()
+            with conn:
+                row = conn.execute(
+                    "SELECT task, summary FROM agent_experiences WHERE id=?", (int(item_id),)
+                ).fetchone()
+                if row is None:
+                    conn.close()
+                    return False
+                conn.execute("DELETE FROM agent_experiences WHERE id=?", (int(item_id),))
+            conn.close()
+        except Exception as exc:
+            logger.error("删除记忆失败: %s", exc)
+            return False
+        self._note_forget(str(row[0]), str(row[1]))
+        return True
+
+    def _note_forget(self, task: str, summary: str) -> None:
+        try:
+            from butler.core.memory.service import MemoryService
+
+            MemoryService(root=self.markdown_path.parent).remember(
+                f"[forgot] 用户删除了这条记忆：{task[:100]}",
+                kind="lesson",
+                source="ui_memory_forget",
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("写入删除标记失败: %s", exc)
+
     def format_for_prompt(self, query: str, limit: int = 3) -> str:
         """把召回结果格式化成可注入上下文的短文本。"""
         rows = self.recall(query, limit=limit)

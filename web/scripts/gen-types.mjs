@@ -42,6 +42,10 @@ export interface Choice {
   needs?: string[];
 }
 
+export interface TaskPolicy {
+${fields(schedule.task_policy_fields)}
+}
+
 export interface ScheduleTask {
 ${fields(schedule.task_fields)}
 }

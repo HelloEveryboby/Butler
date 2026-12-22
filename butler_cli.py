@@ -187,6 +187,12 @@ def main():
     tui_parser = subparsers.add_parser("tui", help="启动 Butler TUI 终端用户界面")
     tui_parser.add_argument("--headless", action="store_true", help="无头模式 (仅 API 服务)")
 
+    # 15b. 打开面板 (open)：一条命令拿到带令牌的地址
+    open_parser = subparsers.add_parser("open", help="打开网页面板（今日 / 对话 / 活动 / 记忆 / 账单）")
+    open_parser.add_argument("--print", action="store_true", help="只打印地址，不自动打开浏览器")
+    open_parser.add_argument("--path", default="/ui/app/", help="面板路径，默认 /ui/app/")
+    open_parser.add_argument("--new-token", action="store_true", help="重新生成访问令牌")
+
     # 16. 技能独立运行器 (Skill Runner) - Linux 风格
     skill_parser = subparsers.add_parser("skill", help="技能独立运行器 (One Folder = One Skill)")
     skill_parser.add_argument(
@@ -447,6 +453,15 @@ def main():
             from butler.tui.main import run_tui
 
             run_tui()
+
+        elif args.command == "open":
+            from butler.cli.open_cmd import run_open
+
+            run_open(
+                print_only=bool(getattr(args, "print", False)),
+                path=str(getattr(args, "path", "/ui/app/") or "/ui/app/"),
+                refresh_token=bool(getattr(args, "new_token", False)),
+            )
 
         elif args.command == "skill":
             from butler.cli.skill_cmd import build_parser

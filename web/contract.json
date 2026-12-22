@@ -210,6 +210,14 @@
       "error": "string | null",
       "started_local": "string | null",
       "finished_local": "string | null"
+    },
+    "task_policy_fields": {
+      "allow_domains": "string[]",
+      "deny_domains": "string[]",
+      "read_only": "boolean",
+      "allow_spend": "boolean",
+      "max_spend": "number | null",
+      "max_actions": "number"
     }
   }
 }

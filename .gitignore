@@ -98,3 +98,4 @@ skills/expense_tracker/expenses.json
 # 扩展编译产物要入库（用户直接「加载已解压」就能用），单独放行
 !frontend/translate/dist/
 !frontend/translate/dist/**
+data/api_token

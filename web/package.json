@@ -5,7 +5,7 @@
   "description": "Butler Web 前端：契约生成 + TypeScript 客户端 + 定时任务控制台",
   "scripts": {
     "gen": "node scripts/gen-types.mjs",
-    "typecheck": "tsc -p packages/butler-client/tsconfig.json && tsc -p apps/dashboard/tsconfig.json",
+    "typecheck": "tsc -p packages/butler-client/tsconfig.json && tsc -p apps/dashboard/tsconfig.json && tsc -p apps/butler-ui/tsconfig.json",
     "build": "bun run scripts/build.mjs",
     "all": "pnpm gen && pnpm typecheck && pnpm build"
   },

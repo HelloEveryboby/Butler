@@ -213,13 +213,26 @@ class CheckpointStore:
 
     # ── diff ───────────────────────────────────────────────
 
-    def diff(self, turn: int | None = None, path: str | None = None, max_lines: int = 200) -> str:
-        """某一轮（或某个文件）改动前 → 现在的 unified diff。"""
+    def diff(
+        self,
+        turn: int | None = None,
+        path: str | None = None,
+        max_lines: int = 200,
+        session_id: str | None = None,
+    ) -> str:
+        """某一轮（或某个文件）改动前 → 现在的 unified diff。
+
+        ``session_id`` 是必要的：每个作业的轮次都从 1 开始，只按 turn 过滤会把
+        另一个会话的第 3 轮混进来。
+        """
         sql = "SELECT * FROM edits WHERE undone=0"
         params: list[Any] = []
         if turn is not None:
             sql += " AND turn=?"
             params.append(turn)
+        if session_id is not None:
+            sql += " AND session_id=?"
+            params.append(session_id)
         if path is not None:
             sql += " AND path=?"
             params.append(str(Path(path).resolve()))
@@ -270,11 +283,15 @@ class CheckpointStore:
             return []
 
         marks = ",".join("?" for _ in target_turns)
+        sql = f"SELECT * FROM edits WHERE undone=0 AND turn IN ({marks})"
+        params: list[Any] = list(target_turns)
+        if session_id is not None:
+            # 不过滤会话会把「另一个作业的第 3 轮」一起撤掉——这是数据，不是显示问题
+            sql += " AND session_id=?"
+            params.append(session_id)
+        sql += " ORDER BY id DESC"
         with self._connect() as conn:
-            edit_rows = conn.execute(
-                f"SELECT * FROM edits WHERE undone=0 AND turn IN ({marks}) ORDER BY id DESC",
-                target_turns,
-            ).fetchall()
+            edit_rows = conn.execute(sql, params).fetchall()
 
         touched: list[str] = []
         for row in edit_rows:

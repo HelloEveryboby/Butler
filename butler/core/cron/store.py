@@ -529,6 +529,16 @@ class ScheduleStore:
             ).fetchall()
         return [_row_to_run(row) for row in rows]
 
+    def runs_since(self, since: float, *, limit: int = 100) -> list[RunRecord]:
+        """跨任务查询某时刻之后的运行记录（「今日」与「活动」页用）。"""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM schedule_runs WHERE started_at >= ? "
+                "ORDER BY started_at DESC LIMIT ?",
+                (float(since), max(1, int(limit))),
+            ).fetchall()
+        return [_row_to_run(row) for row in rows]
+
     def get_run(self, run_id: str) -> RunRecord | None:
         with self._connect() as conn:
             row = conn.execute("SELECT * FROM schedule_runs WHERE id = ?", (run_id,)).fetchone()

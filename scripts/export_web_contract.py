@@ -88,6 +88,16 @@ def build_contract() -> dict:
             ],
             "task_fields": TASK_VIEW_FIELDS,
             "run_fields": RUN_VIEW_FIELDS,
+            # TaskPolicy（butler/core/cron/policy.py）目前以 dict 落在 policy 字段里，
+            # 之前契约引用了 TaskPolicy 却没导出定义，导致 generated.ts 编译不过。
+            "task_policy_fields": {
+                "allow_domains": "string[]",
+                "deny_domains": "string[]",
+                "read_only": "boolean",
+                "allow_spend": "boolean",
+                "max_spend": "number | null",
+                "max_actions": "number",
+            },
         },
     }
 

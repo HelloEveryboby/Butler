@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import Response
+from starlette.responses import RedirectResponse, Response
 
 from butler.core.e2e_crypto import (
     E2EError,
@@ -38,12 +38,14 @@ security_scheme = HTTPBearer()
 
 
 def _expected_api_token() -> str | None:
-    """从 SecretVault / 环境变量读取 API Bearer token。"""
+    """从 SecretVault / 环境变量 / data/api_token 读取 Bearer token。"""
     try:
-        token = secret_vault.get_secret("rest_api_bearer_token")
-    except Exception:
-        token = None
-    return token or os.getenv("BUTLER_API_TOKEN") or None
+        from butler.core.api_token import read_api_token
+
+        return read_api_token()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("读取网关令牌失败: %s", exc)
+        return os.getenv("BUTLER_API_TOKEN") or None
 
 
 def verify_api_token(  # noqa: B008 - FastAPI 依赖注入就用默认值语法
@@ -149,6 +151,22 @@ if SCHEDULE_UI_DIR.is_dir():
     )
 else:  # pragma: no cover - 只在裁剪过的发行包里出现
     logger.warning(f"定时任务控制台静态目录不存在：{SCHEDULE_UI_DIR}")
+
+# 五屏面板（今日/对话/活动/记忆/账单），同样是构建产物入库，不装 Node 也能用
+UI_APP_DIR = Path(__file__).resolve().parent / "system" / "ui_app"
+if UI_APP_DIR.is_dir():
+    app.mount(
+        "/ui/app",
+        StaticFiles(directory=str(UI_APP_DIR), html=True),
+        name="ui-app",
+    )
+
+    @app.get("/", include_in_schema=False)
+    def _root_to_app():
+        """根路径直接送到面板，不再让用户猜端口后面该加什么。"""
+        return RedirectResponse(url="/ui/app/")
+else:  # pragma: no cover
+    logger.warning(f"面板静态目录不存在：{UI_APP_DIR}")
 
 
 class BodySizeLimitMiddleware(BaseHTTPMiddleware):
@@ -281,6 +299,13 @@ def _handle_schedule_feature(action: str, payload: dict) -> dict:
     return handle_schedule_feature(action, payload)
 
 
+def _handle_ui_feature(action: str, payload: dict) -> dict:
+    """面板接口：今日 / 对话 / 活动 / 记忆 / 账单（见 butler/core/ui_api.py）。"""
+    from butler.core.ui_api import handle_ui_feature
+
+    return handle_ui_feature(action, payload)
+
+
 def _dispatch_feature(module: str, action: str, payload: dict | None = None):
     """按模块分发功能调用；REST 与 E2E 端点共用。"""
     payload = payload or {}
@@ -296,6 +321,7 @@ def _dispatch_feature(module: str, action: str, payload: dict | None = None):
         "cmd": _handle_cmd_feature,
         "dsh": _handle_dsh_feature,
         "schedule": _handle_schedule_feature,
+        "ui": _handle_ui_feature,
     }
     handler = handlers.get(module)
     if not handler:
@@ -328,7 +354,7 @@ def e2e_info(token: str = Depends(verify_api_token)):
     }
 
 
-@app.post("/api/e2e/exec/{module}/{action}")
+@app.post("/api/e2e/exec/{module}/{action:path}")
 def e2e_exec(module: str, action: str, envelope: dict, token: str = Depends(verify_api_token)):
     """端到端加密的功能调用：请求/响应均为 AES-256-GCM 信封。"""
     if not E2E_ENABLED:
@@ -354,12 +380,20 @@ def e2e_exec(module: str, action: str, envelope: dict, token: str = Depends(veri
     return _encrypted_response(result, token)
 
 
-@app.post("/api/features/{module}/{action}")
-def features_api(module: str, action: str, payload: dict = None):
+@app.post("/api/features/{module}/{action:path}")
+def features_api(module: str, action: str, payload: dict = None, token: str = Depends(verify_api_token)):
     """
     功能中心统一 API 端点（明文 HTTP；需要端到端加密请用 /api/e2e/exec/...）。
 
+    需要 Bearer token：这个入口能跑命令、改文件、发起对话，
+    放在本机也不能裸奔。令牌用 ``butler open`` 拿。
+
     支持的模块：
+    - ui: bootstrap, onboarding, settings/llm, settings/llm/save, settings/llm/clear,
+          today, activity, activity/diff, activity/rewind,
+          memory/list, memory/delete, memory/export, billing,
+          chat/start, chat/poll, chat/stop, chat/history,
+          approvals/list, approvals/respond
     - git: status, diff, commit, push, pr, branches, checkout, stage
     - session: modes, create, switch
     - project: list, add, remove, switch
@@ -656,8 +690,20 @@ def _handle_dsh_feature(action: str, payload: dict) -> dict:
     raise ValueError(f"未知插件动作: {action}")
 
 
+def _ensure_gateway_token() -> None:
+    """启动时保证有令牌可校验；只在没有时生成，已存在不动。"""
+    try:
+        from butler.core.api_token import TOKEN_FILE, ensure_api_token
+
+        ensure_api_token()
+        logger.info("网关令牌就绪：%s（用 butler open 打开面板）", TOKEN_FILE)
+    except Exception as exc:  # noqa: BLE001 - 没有令牌时接口返回 500，进程仍可跑
+        logger.warning("准备网关令牌失败: %s", exc)
+
+
 def run_api_server(host: str | None = None, port: int | None = None, use_ssl: bool | None = None):
     """Launches the FastAPI Gateway using uvicorn and api_gateway config."""
+    _ensure_gateway_token()
     settings = load_gateway_settings()
     host = host or settings["host"]
     port = int(port or settings["port"])

@@ -95,6 +95,11 @@ api_gateway:
   e2e_enabled: true
   e2e_ttl_seconds: 300
   max_body_mb: 16
+ui:
+  # 网页面板把「需要确认」的动作变成一张等人点头的卡；关掉则退回 agent.auto_confirm 的老行为
+  confirm_enabled: true
+  confirm_timeout_seconds: 120
+  timezone: Asia/Shanghai
 reading:
   backend: edge
   female_voices:
