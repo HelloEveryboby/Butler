@@ -75,6 +75,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 | `programs/` | 混合语言模块（BHL/HBL） | 用其他语言写的性能/专用模块（C/C++/Go/Rust/TS/JS/Shell…） |
 | `package/` | 通用独立包 | 可复用的文档/算法/网络等库 |
 | `capabilities/` | 功能清单（自动生成） | 由 `feature_catalog.py` 生成，勿手改 |
+| `docs/` | 文档 | 唯一目录是 [`docs/index.md`](docs/index.md)：安装 → `start/`，规范/错误码 → `dev/`，不再维护 → `archive/`；新增必须登记，提交前跑 `python3 scripts/check_docs_links.py` |
 
 ## 铁律：不要乱做 skills
 

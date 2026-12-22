@@ -1,3 +1,6 @@
+> **状态：已归档（2026-12-22）**。这是「意图分类 + 字典派发」时代的输入说明（`/legacy`、`/os-mode`、`/display` 等）。
+> Butler 现在由 LLM 原生 tool calling 循环执行任务，不再走意图分类，见 [`../agent-runtime.md`](../agent-runtime.md)。
+
 # Input Classification
 
 This document classifies the different ways a user can interact with the application.

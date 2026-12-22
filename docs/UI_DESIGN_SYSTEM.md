@@ -1,7 +1,7 @@
 # Butler 界面视觉规范 —「安静的管家」
 
 > 2026-10 界面去「AI 感」重构。本文档记录问题诊断、设计原则、设计 token 与改动清单。
-> 历史方案见 `FRONTEND_MODERN_UI.md`（玻璃拟态 / UI 2.0，已废除其装饰性部分）。
+> 历史方案见 [`archive/frontend-modern-ui.md`](./archive/frontend-modern-ui.md)（玻璃拟态 / UI 2.0，已废除其装饰性部分）。
 
 ## 一、为什么之前的界面有「AI 感」
 

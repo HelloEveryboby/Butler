@@ -29,7 +29,7 @@
 
 技能管理功能已集成到 **设置 (Settings)** 界面中。
 
-![技能管理界面](../assets/ui_screenshots/settings_skills.png)
+（界面已换成面板 V1/V2，这里不再放旧截图。）
 
 ### 操作步骤
 1. 点击左侧导航栏的 **设置** 图标。

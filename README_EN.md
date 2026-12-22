@@ -24,19 +24,35 @@
 
 ---
 
-## 🎨 Space Matrix: 2x2 Glassmorphism Spatial Interface
+## 📚 Documentation
 
-Butler UI 3.0 breaks the mold of conventional flat, one-dimensional web navigation, introducing a **$2 \times 2$ Multi-Dimensional Space Matrix**. Using `Ctrl + Arrow Keys` or two-finger swipes, you can glide seamlessly between four quadrants, blending absolute productivity with Apple-grade aesthetic tokens:
+Everything lives in one place: **[docs/index.md](./docs/index.md)** (Chinese, each page marked current / reference / archived).
 
-| **(0, 0) Smart Chat & Multi-Modal Diagnostics** | **(1, 0) DAG Visual Workflow Pipeline** |
-| :---: | :---: |
-| <img src="assets/ui_2_0/matrix_chat.png" width="100%" alt="Smart Chat"/> | <img src="assets/ui_2_0/matrix_dag.png" width="100%" alt="DAG Pipeline"/> |
-| Capture screenshots for immediate troubleshooting; scans and parses compiler errors and offers one-click resolutions. | Interactive nodes built on spring physics (Hooke's Law) and glowing connections to drag-and-drop automation workflows. |
-| **(0, 1) Unified Time Machine Observability** | **(1, 1) Modular Skills & File Compartments** |
-| <img src="assets/ui_2_0/matrix_timemachine.png" width="100%" alt="Time Machine"/> | <img src="assets/ui_2_0/matrix_terminal.png" width="100%" alt="Skills and Terminal"/> |
-| Cinematic rollback of system state; use the timeline slider to view past metrics, with automatic highlighting of past warnings. | "One Folder = One Skill" drawer layout featuring transparent high-performance overlay terminal and memo panels. |
+| I want to | Start here |
+| :--- | :--- |
+| Install and run it once | [Installation & startup](./docs/start/install_en.md) · [`.env` reference](./docs/start/env-reference.md) |
+| Open the panel and get work done | [Panel V1](./docs/UI_V1.md) · [Panel V2](./docs/UI_V2.md) · [Scheduler](./docs/SCHEDULER.md) |
+| Write a skill / delegate to subagents | [Skills](./docs/SKILLS_GUIDE.md) · [Agent runtime](./docs/agent-runtime.md) · [Subagents](./docs/subagents.md) |
+| Understand the architecture | [Code wiki](./docs/Butler_Code_Wiki.md) · [BHL](./docs/bhl.md) · [Error codes](./docs/dev/ERROR_CODES.md) |
 
-*Note: Includes a fast-access floating overlay (`flash_input.html` triggered via Alt+Space) for seamless keystroke autocomplete, command submission, and full desktop control.*
+> Docs ship in the same PR as the code: `python3 scripts/check_docs_links.py` fails on broken links, unregistered pages or archived pages without a status line.
+
+---
+
+## 🖥️ The Panel: One Entry, Five Screens
+
+`butler tui` starts the gateway, `butler open` prints a tokenized URL and opens the browser.
+**Today / Chat / Activity / Memory / Billing** — the home screen answers "what is waiting for *me*",
+every "done" carries evidence, failures never vanish silently, and every call is priced.
+
+```bash
+butler tui        # start the gateway
+butler open       # open the panel (token is prepared for you)
+```
+
+V2 adds in-panel model setup (writes your local `.env`), a real scheduler you can create/pause/inspect,
+"this run changed N files → diff / rewind" on every job, and risk labels on every approval card.
+See [docs/UI_V1.md](./docs/UI_V1.md) and [docs/UI_V2.md](./docs/UI_V2.md).
 
 ---
 

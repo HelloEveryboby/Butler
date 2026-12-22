@@ -1,47 +1,110 @@
-# Butler 文档中心（索引）
+# Butler 文档中心
 
-> 不知道从哪看起？**新手请直接走 [安装与启动指南](./start/install.md)**（5 分钟跑通）。
+**这里是唯一入口。** `docs/` 下每一篇文档都在本页登记，并标明状态（现行 / 参考 / 报告 / 占位 / 已归档）。
 
-## 🚀 新手入门（Start）
+> 只想把它跑起来？→ [安装与启动指南](./start/install.md)（5 分钟）→ `butler open`（打开面板）。
+> 想让它替你干活？→ [面板 V2](./UI_V2.md) 的「上手还有几步」会一步步带你走。
 
-| 文档 | 内容 |
-| :--- | :--- |
-| [安装与启动指南](./start/install.md) | 一键部署 / 手动部署 / 首次运行 / 常见问题（**唯一安装入口**） |
-| [安装与启动指南 (EN)](./start/install_en.md) | English version |
-| [完整环境变量参考](./start/env-reference.md) | `.env` 全部可选项：8 家 AI 服务商 / 语音 / MQTT |
-| [OOTB 工作流](./OOTB_WORKFLOW.md) | 开箱即用的标准工作流 |
-| [命令系统全攻略](./COMMAND_SYSTEM.md) | CLI 与自然语言命令速查 |
-| [错误码规范](./dev/ERROR_CODES.md) | BTL-xxxx 错误码：原因 + 一键修复 |
+---
 
-## 📘 用户指南（Guide）
+## 一、按人来选路
 
-| 文档 | 内容 |
-| :--- | :--- |
-| [便携模式指南](./PORTABLE_MODE_GUIDE.md) | 绿色免安装 / `lib_external` 隔离运行 |
-| [Linux 命令指南](./LINUX_COMMAND_GUIDE.md) | 内置 Linux 风格命令参考 |
-| [配额系统](./QUOTA_SYSTEM.md) | 用量与配额说明 |
-| [无 AI 能力清单](./NO_AI_CAPABILITIES.md) | 不依赖 AI 也可用的功能 |
-| [前端现代化 UI](./FRONTEND_MODERN_UI.md) / [UI 设计系统](./UI_DESIGN_SYSTEM.md) / [UI 升级预览](./UI_UPGRADE_PREVIEW.md) | Web UI 说明 |
-| [PWA 翻译](./PWA_TRANSLATE.md) | 界面多语言 |
+| 你是谁 | 读这四篇就够 | 大约 |
+| :--- | :--- | :--- |
+| **第一次用** | [安装与启动](./start/install.md) → [面板 V1](./UI_V1.md) → [面板 V2](./UI_V2.md) → [定时任务](./SCHEDULER.md) | 40 分钟 |
+| **要写技能 / 接工具** | [技能系统指南](./SKILLS_GUIDE.md) → [SKILL.md 元数据](./dev/SKILL_FRONTMATTER.md) → [技能 CLI](./SKILL_CLI.md) → [原生 Agent 运行时](./agent-runtime.md) | 1 小时 |
+| **要改内核 / 排障** | [架构内参](./Butler_Code_Wiki.md) → [BHL 链路](./bhl.md) → [错误码](./dev/ERROR_CODES.md) → [技术债报告](./TECH_DEBT.md) | 2 小时 |
+| **要对外介绍项目** | [README](../README.md) → [营销指南](./MARKETING_GUIDE.md) → [安全审计](./SECURITY_AUDIT_REPORT.md) | 30 分钟 |
 
-## 🛠️ 开发者（Dev）
+---
 
-| 文档 | 内容 |
-| :--- | :--- |
-| [技能贡献与创建指南](./SKILLS_GUIDE.md) | One Folder = One Skill 快速上手 |
-| [SKILL.md 元数据规范](./dev/SKILL_FRONTMATTER.md) | front-matter 字段 + 降级规则（让技能可被发现） |
-| [技能 CLI](./SKILL_CLI.md) / [技能管理器指南](./SKILL_MANAGER_GUIDE.md) | 技能管理与调试 |
-| [架构深度解密](./Butler_Code_Wiki.md) | 系统技术内参 |
-| [Karpathy 示例](./KARPATHY_EXAMPLES.md) | 代码风格范例 |
-| [输入分类](./INPUT_CLASSIFICATION.md) | 意图/输入处理 |
-| [混合链路规范](./HYBRID_LINK_SPEC.md) / [通知器规范](./HYBRID_LINK_NOTIFIER_SPEC.md) / [通知器 PRD](./PRD_NOTIFIER_SYSTEM.md) | BHL 二进制混合链路 |
-| [硬件协议 v1](./hardware_protocol_v1.md) | HAL 硬件抽象层协议 |
-| [Agent gRPC 定义](./butler_agent.proto) | 数字员工接口 |
+## 二、新手入门（Start）
 
-## 🔒 运维与质量（Ops）
+| 文档 | 讲什么 | 状态 |
+| :--- | :--- | :--- |
+| [start/install.md](./start/install.md) | 一键 / 手动部署、首次运行、常见问题。**唯一安装入口**（已合并旧 DEPLOY / SETUP） | 现行 |
+| [start/install_en.md](./start/install_en.md) | 英文版安装指南 | 现行 |
+| [start/env-reference.md](./start/env-reference.md) | `.env` 全量可选项：8 家模型服务商、语音、MQTT | 现行 |
+| [OOTB_WORKFLOW.md](./OOTB_WORKFLOW.md) | 从下载到可用的自动流程（黑盒视角） | 参考（细节以 install 为准） |
+| [COMMAND_SYSTEM.md](./COMMAND_SYSTEM.md) | CLI 子命令 + 自然语言指令 + 斜杠指令速查 | 现行（子命令以 `butler --help` 为准） |
+| [LINUX_COMMAND_GUIDE.md](./LINUX_COMMAND_GUIDE.md) | 内置 Linux 风格命令（无模型也能用） | 现行 |
+| [dev/ERROR_CODES.md](./dev/ERROR_CODES.md) | `BTL-xxxx` 错误码：人话原因 + 修复命令 | 现行 |
 
-| 文档 | 内容 |
-| :--- | :--- |
-| [做梦引擎](./DREAM.md) | 记忆整合引擎说明 |
-| [安全审计报告](./SECURITY_AUDIT_REPORT.md) | 安全现状与改进 |
-| [营销指南](./MARKETING_GUIDE.md) | 对外推广材料（非技术文档） |
+## 三、使用与能力（Use）
+
+| 文档 | 讲什么 | 状态 |
+| :--- | :--- | :--- |
+| [UI_V1.md](./UI_V1.md) | 面板 V1：一个入口五个屏幕（今日/对话/活动/记忆/账单）、令牌与权限 | 现行 |
+| [UI_V2.md](./UI_V2.md) | 面板 V2：上手清单、面板内配模型、定时任务 CRUD、改动闭环、确认风险分级 | 现行 |
+| [UI_DESIGN_SYSTEM.md](./UI_DESIGN_SYSTEM.md) | 视觉规范「安静的管家」：设计 token、去 AI 感原则 | 现行 |
+| [SCHEDULER.md](./SCHEDULER.md) | 定时任务：五段 Cron、错过补跑、执行策略、固定步骤重放、运行证据 | 现行 |
+| [MEMORY_SYSTEM.md](./MEMORY_SYSTEM.md) | 记忆系统：唯一权威实现、多级降级、写入与召回时机 | 现行 |
+| [DREAM.md](./DREAM.md) | 做梦引擎 / Dream-RSI：闲置时回放探索策略、写出 policy | 现行（实验性） |
+| [QUOTA_SYSTEM.md](./QUOTA_SYSTEM.md) | 金额与 token 额度监控、超限关断 | 现行 |
+| [PORTABLE_MODE_GUIDE.md](./PORTABLE_MODE_GUIDE.md) | 便携模式：依赖装进 `lib_external/`，删目录即卸载 | 现行 |
+| [NO_AI_CAPABILITIES.md](./NO_AI_CAPABILITIES.md) | 没有模型时还能做什么（纯指令模式清单） | 现行 |
+| [STARTUP_CONTEXT.md](./STARTUP_CONTEXT.md) | 开机即懂：上下文预热、链路分档、语速跟随、远程控制桥 | 现行 |
+| [PHONE_UI_CONTROL.md](./PHONE_UI_CONTROL.md) | 手机无障碍读屏 / 点屏（「天翼云屏」链路） | 现行 |
+| [PWA_TRANSLATE.md](./PWA_TRANSLATE.md) | 移动端翻译 PWA：安装到主屏、离线可用 | 现行 |
+
+## 四、Agent 内核与扩展（Agent）
+
+| 文档 | 讲什么 | 状态 |
+| :--- | :--- | :--- |
+| [agent-runtime.md](./agent-runtime.md) | 原生 tool calling 循环、检查点与撤回、待办、预算 | 现行 |
+| [agent-features.md](./agent-features.md) | 子代理、长期记忆、主动代理、MCP 接入 | 现行 |
+| [subagents.md](./subagents.md) | 子代理定义（`.md` + frontmatter）、Agent Teams、CLI | 现行 |
+| [SKILLS_GUIDE.md](./SKILLS_GUIDE.md) | One Folder = One Skill：什么时候该做技能、怎么写 | 现行 |
+| [SKILL_CLI.md](./SKILL_CLI.md) | 技能 CLI：安装、调试、查看 schema | 现行 |
+| [SKILL_MANAGER_GUIDE.md](./SKILL_MANAGER_GUIDE.md) | 技能管理器 + MarkItDown 技能用法 | 现行（§3 前端章节已过时） |
+| [dev/SKILL_FRONTMATTER.md](./dev/SKILL_FRONTMATTER.md) | `SKILL.md` 元数据字段与降级解析规则 | 现行 |
+
+## 五、架构与协议（Arch）
+
+| 文档 | 讲什么 | 状态 |
+| :--- | :--- | :--- |
+| [Butler_Code_Wiki.md](./Butler_Code_Wiki.md) | 系统技术内参：模块分层与调用关系 | 现行（部分模块名偏旧） |
+| [bhl.md](./bhl.md) | BHL 混合链路：manifest → 编译 → 路由 → JSON-RPC，`butler hybrid` 命令 | 现行 |
+| [HYBRID_LINK_SPEC.md](./HYBRID_LINK_SPEC.md) | BHL 协议规范：传输层、信封、错误 | 现行 |
+| [HYBRID_LINK_NOTIFIER_SPEC.md](./HYBRID_LINK_NOTIFIER_SPEC.md) | 提醒器的 BHL 通信协议 | 现行 |
+| [PRD_NOTIFIER_SYSTEM.md](./PRD_NOTIFIER_SYSTEM.md) | 事件提醒系统需求文档 | 现行（PRD） |
+| [hardware_protocol_v1.md](./hardware_protocol_v1.md) | 跨平台硬件通信协议 HCP v1（STM32 / Runner / 主进程） | 现行 |
+| [butler_agent.proto](./butler_agent.proto) | 数字员工 gRPC 接口定义（`docs/butler_agent_pb2*.py` 是生成代码，被 `butler/core/agent_node.py` 直接导入，**不要移动**） | 现行 |
+| [API_GATEWAY.md](./API_GATEWAY.md) | REST 网关：host/port/TLS/CORS/token 与 `/api/e2e/*` 信封加密 | 现行 |
+| [RUNNER_E2E.md](./RUNNER_E2E.md) | Runner WebSocket 消息级端到端加密 | 现行 |
+| [KARPATHY_EXAMPLES.md](./KARPATHY_EXAMPLES.md) | 代码风格范例（四原则的正反例） | 现行 |
+
+## 六、运维、质量与产品（Ops）
+
+| 文档 | 讲什么 | 状态 |
+| :--- | :--- | :--- |
+| [SECURITY_AUDIT_REPORT.md](./SECURITY_AUDIT_REPORT.md) | 安全审计：网关、Runner、NLU 边界、沙箱、凭据 | 报告（2026-11-29 快照） |
+| [TECH_DEBT.md](./TECH_DEBT.md) | 技术债机械扫描 + 语义审计，P0/P1/P2 分级 | 报告（2026-12-11 快照） |
+| [MARKETING_GUIDE.md](./MARKETING_GUIDE.md) | 对外宣发与种子用户获取（非技术） | 现行 |
+
+## 七、归档与占位（Archive）
+
+| 文档 | 说明 | 状态 |
+| :--- | :--- | :--- |
+| [archive/](./archive/README.md) | 归档目录说明：为什么留、以谁为准 | 目录 |
+| [archive/frontend-modern-ui.md](./archive/frontend-modern-ui.md) | 3.0「空间矩阵」UI 设计史 | 已归档 |
+| [archive/ui-upgrade-preview.md](./archive/ui-upgrade-preview.md) | 矩阵 UI 英文宣传页 | 已归档 |
+| [archive/input-classification.md](./archive/input-classification.md) | 意图分类时代的输入说明 | 已归档 |
+| [DEPLOY.md](./DEPLOY.md) / [SETUP_GUIDE.md](./SETUP_GUIDE.md) / [DEPLOY_GUIDE.md](./DEPLOY_GUIDE.md) | 只剩一句「已迁移」的跳转页，**保留原路径专为不让旧链接 404**，可以删 | 占位 |
+
+---
+
+## 八、文档维护规范（改文档前先看这四条）
+
+1. **先找归属，再决定要不要新建。** 安装/部署 → `start/`；规范与错误码 → `dev/`；不再维护 → `archive/`；其余按主题放 `docs/` 根。能改现有文档就不要新增，同一个主题只留一篇「现行」。
+2. **每篇开头写状态行。** 现行文档不需要；历史文档必须写 `> **状态：已归档（日期）**…以 X 为准`；一次性报告写清审计日期与范围。读者应该看三行就知道这篇还能不能信。
+3. **改名或移动必须同时改引用。** 改完跑：
+
+   ```bash
+   python3 scripts/check_docs_links.py      # 断链 / 孤立文档 / 未登记文档，退出码非 0 即失败
+   ```
+
+   本页（`docs/index.md`）是唯一目录，新增或下线文档都要在这里增删一行，否则脚本会报「未登记」。
+4. **文档跟代码同一个提交。** 改了 CLI 参数、接口动作、配置字段，就在同一个 PR 里改对应文档；`README.md` 只放钩子与最短路径，细节一律放 `docs/`。
+
+> 生成代码例外：`docs/butler_agent_pb2.py` / `butler_agent_pb2_grpc.py` 是 `butler_agent.proto` 的产物，被 `butler/core/agent_node.py` 以 `from docs import ...` 导入，不属于文档，不要当文档改。

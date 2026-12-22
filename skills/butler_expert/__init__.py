@@ -50,7 +50,7 @@ BUTLER_KNOWLEDGE = {
         },
         "ui": {
             "title": "UI 启动失败",
-            "content": "问题：Web UI 无法访问。解决：检查端口是否被占用，参考 docs/FRONTEND_MODERN_UI.md。",
+            "content": "问题：Web UI 无法访问。解决：检查端口是否被占用，参考 docs/UI_V1.md（面板）与 docs/start/install.md（启动）。",
         },
         "plugins": {
             "title": "插件/包加载失败",

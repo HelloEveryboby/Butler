@@ -24,6 +24,23 @@
 
 ---
 
+## 📚 文档
+
+**全部文档只有一个入口：[docs/index.md](./docs/index.md)**（按「新手 / 写技能 / 改内核 / 对外介绍」四条路分流，每篇标了状态）。
+
+| 想做什么 | 直接看 |
+| :--- | :--- |
+| 装起来、跑通第一次 | [安装与启动指南](./docs/start/install.md) · [`.env` 全量参考](./docs/start/env-reference.md) |
+| 打开面板开始用 | [面板 V1](./docs/UI_V1.md) · [面板 V2](./docs/UI_V2.md) · [定时任务](./docs/SCHEDULER.md) |
+| 写技能 / 接子代理 | [技能指南](./docs/SKILLS_GUIDE.md) · [Agent 运行时](./docs/agent-runtime.md) · [子代理](./docs/subagents.md) |
+| 看架构 / 排障 | [架构内参](./docs/Butler_Code_Wiki.md) · [BHL 链路](./docs/bhl.md) · [错误码](./docs/dev/ERROR_CODES.md) |
+| 查现状与欠账 | [安全审计](./docs/SECURITY_AUDIT_REPORT.md) · [技术债](./docs/TECH_DEBT.md) |
+
+> 文档与代码同仓同 PR：改了参数、接口、配置，就改对应文档并在 `docs/index.md` 登记；
+> 提交前跑 `python3 scripts/check_docs_links.py`（断链 / 未登记 / 归档缺状态 会直接失败）。
+
+---
+
 ## ⚡ 杀手级特性（Killer Features）与痛点重塑
 
 ### 1. One Folder = One Skill（极简热插拔插件系统）
@@ -112,6 +129,18 @@
    DEEPSEEK_API_KEY="您的_deepseek_api_密钥"
    ```
    > 其余可选项（其他 AI 服务商 / 语音 / MQTT 等）请参考 **[完整环境变量参考](./docs/start/env-reference.md)**。
+
+5. **打开面板（一个入口，五个屏幕）：**
+   ```bash
+   butler tui        # 起网关
+   butler open       # 另一个终端：打印带令牌的地址并打开浏览器
+   ```
+   `今日 / 对话 / 活动 / 记忆 / 账单` 五屏，首页先告诉你「有什么等**你**点头」，
+   每个「做完了」都带证据，失败不会凭空消失，花费按次计价可查。
+   模型可以就在页面里接上（写本机 `.env`，不用回终端）；定时任务能建、能停、能看运行记录；
+   对话结束后直接看「这次改了哪些文件 / 撤回」。详见 **[docs/UI_V1.md](./docs/UI_V1.md)** 与 **[docs/UI_V2.md](./docs/UI_V2.md)**。
+   > `/api/features/*` 现在需要 Bearer 令牌；`butler open` 会自动准备（`data/api_token`，0600），
+   > 旧的 `/ui/schedule` 控制台第一次打开时需要在右上角设置里填一次同一令牌。
 
 ---
 
