@@ -3,6 +3,9 @@
 # dependencies
 node_modules/
 
+# 本机手机构建工具链
+.tools/
+
 # Expo
 .expo/
 dist/

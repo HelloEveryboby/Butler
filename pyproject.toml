@@ -24,6 +24,8 @@ classifiers = [
 dependencies = [
     # default install includes core + office + llm
     "Flask",
+    "fastapi",
+    "uvicorn[standard]",
     "requests>=2.32.0",
     "python-dotenv",
     "PyYAML",
@@ -58,6 +60,8 @@ dependencies = [
 [project.optional-dependencies]
 core = [
     "Flask",
+    "fastapi",
+    "uvicorn[standard]",
     "requests>=2.32.0",
     "python-dotenv",
     "PyYAML",
@@ -141,6 +145,8 @@ security = [
 ]
 all = [
     "Flask",
+    "fastapi",
+    "uvicorn[standard]",
     "requests>=2.32.0",
     "python-dotenv",
     "PyYAML",
