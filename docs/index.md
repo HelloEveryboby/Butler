@@ -64,7 +64,7 @@
 
 | 文档 | 讲什么 | 状态 |
 | :--- | :--- | :--- |
-| [Butler_Code_Wiki.md](./Butler_Code_Wiki.md) | 系统技术内参：模块分层与调用关系 | 现行（部分模块名偏旧） |
+| [Butler_Code_Wiki.md](./Butler_Code_Wiki.md) | Code Wiki：总体架构、模块职责、关键类/函数、依赖、数据流与运行方式 | 现行（源码快照 aa2ed3f） |
 | [bhl.md](./bhl.md) | BHL 混合链路：manifest → 编译 → 路由 → JSON-RPC，`butler hybrid` 命令 | 现行 |
 | [HYBRID_LINK_SPEC.md](./HYBRID_LINK_SPEC.md) | BHL 协议规范：传输层、信封、错误 | 现行 |
 | [HYBRID_LINK_NOTIFIER_SPEC.md](./HYBRID_LINK_NOTIFIER_SPEC.md) | 提醒器的 BHL 通信协议 | 现行 |
