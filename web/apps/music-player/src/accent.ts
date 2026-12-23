@@ -42,7 +42,10 @@ export class CoverArt {
     private readonly img: HTMLImageElement,
     private readonly cover: HTMLElement,
     private readonly initial: HTMLElement,
-  ) {}
+  ) {
+    // 连远端网关时封面是跨域图：不带这个属性，画布会被标记为「污染」，取色直接抛异常
+    this.img.crossOrigin = "anonymous";
+  }
 
   /** src 为 null 表示没有封面（离线预览、或服务端没读到图） */
   render(src: string | null, key: TrackId, seed: Pick<Track, "title" | "artist">): void {

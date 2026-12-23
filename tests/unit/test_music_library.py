@@ -321,3 +321,40 @@ def test_api_playlist_crud(client):
 
 def test_default_music_dir_is_path():
     assert library_mod.default_music_dir().name in ("Music", "音乐")
+
+
+def test_music_api_allows_offline_page_origin(monkeypatch):
+    """离线单文件版（Origin: null）要能连回本机网关，且这口子只开给 /api/music/*。"""
+    fake = types.SimpleNamespace(
+        library=None,
+        start_scan=lambda **kwargs: True,
+        status=lambda: {"tracks": 0, "folders": [], "scanning": False},
+    )
+    monkeypatch.setattr(music_router, "music_service", fake)
+    monkeypatch.setattr(music_router, "_expected_token", lambda: "secret")
+
+    app = FastAPI()
+    app.include_router(music_router.router)
+    app.add_middleware(music_router.MusicCorsMiddleware)
+
+    with TestClient(app) as client:
+        preflight = client.options(
+            "/api/music/status",
+            headers={"Origin": "null", "Access-Control-Request-Method": "GET"},
+        )
+        assert preflight.status_code == 204
+        assert preflight.headers["access-control-allow-origin"] == "null"
+        assert "GET" in preflight.headers["access-control-allow-methods"]
+
+        # 401 也带跨域头：否则浏览器只报 CORS 错误，看不出其实是令牌不对
+        denied = client.get("/api/music/tracks", headers={"Origin": "null"})
+        assert denied.status_code == 401
+        assert denied.headers["access-control-allow-origin"] == "null"
+
+        ok = client.get("/api/music/status?token=secret", headers={"Origin": "null"})
+        assert ok.status_code == 200
+        assert ok.json()["status"]["tracks"] == 0
+
+        # 音乐以外的路径不加这层头，普通网页没法借机访问别的接口
+        other = client.get("/nope", headers={"Origin": "null"})
+        assert "access-control-allow-origin" not in other.headers

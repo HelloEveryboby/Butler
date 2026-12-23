@@ -16,6 +16,8 @@ export interface ListActions {
   startScan(): void;
   openFolders(): void;
   pickLocalFiles(): void;
+  /** 离线单文件版连回本机网关 */
+  connect(): void;
 }
 
 export interface ListContext {
@@ -150,7 +152,11 @@ function emptyState(ctx: ListContext): HTMLElement {
     btn.type = "button";
     btn.addEventListener("click", () => ctx.actions.pickLocalFiles());
     wrap.append(btn);
-    wrap.append(el("p", null, "接入 Butler 后（butler music），这里会变成整目录的曲库。"));
+    const link = el("button", "btn plain", "连接 Butler 曲库");
+    link.type = "button";
+    link.addEventListener("click", () => ctx.actions.connect());
+    wrap.append(link);
+    wrap.append(el("p", null, "接上正在跑的 Butler，这里就是家里那整份曲库，不用重新索引。"));
     return wrap;
   }
   wrap.append(el("h2", null, "曲库还是空的"));

@@ -91,6 +91,25 @@ python3 scripts/build_music_standalone.py 音乐播放器.html   # 三件套内�
 
 ---
 
+## 2.2 离线单文件版也能连回 Butler
+
+`音乐播放器.html` 双击就是本地模式（选文件即听，不上传、不索引）。想让它用家里那份曲库时，点顶栏 **连接 Butler**，填「地址 + 访问令牌」，验过一次 `/api/music/status` 才切模式：
+
+- 地址：`butler open` 打印的那个（默认 `127.0.0.1:5001`，开了 https 就写 `https://`）。
+- 令牌：仓库里的 `data/api_token`（43 位随机串，权限 0600）。
+- 连上后曲库、封面、歌词、歌单、最近播放全部走服务端；断开就刷新页面，回到本地模式。
+- 失败不会留半连接状态：地址或令牌错、网关没起，都会原样退回本地模式并给出原因。
+
+**为什么要动服务端**：`file://` 页面的 `Origin` 是字面量 `null`，浏览器的 `fetch` 会被同源策略拦掉（`<audio src>` 不受限，所以「能放歌但列表是空的」）。因此新增 `MusicCorsMiddleware`（`butler/core/music/router.py`），只对 `/api/music/*` 回显 `Origin`，预检直接 `204`：
+
+```python
+# 只覆盖音乐路径；鉴权仍是 ?token=，不带 Cookie，所以不开 allow_credentials
+# 装在最外层（FastAPI 里后 add 的在外面），错误响应也带得上跨域头
+app.add_middleware(MusicCorsMiddleware)
+```
+
+边界说清楚：这层头只加在 `/api/music/*`；别的接口不加，普通网页借不到。真正的门槛还是令牌——没令牌一律 401（且 401 也带跨域头，否则浏览器只会报「CORS 错误」，让人误以为是配置问题）。
+
 ## 3. 接口
 
 | 方法 | 路径 | 说明 |
@@ -160,7 +179,7 @@ Tauri 要 Rust 工具链与各平台签名，等真的要发安装包再上。
 ## 7. 测试与验收
 
 ```bash
-pytest tests/unit/test_music_library.py -q     # 20 项：标签/增量/Range/歌单/API
+pytest tests/unit/test_music_library.py -q     # 21 项：标签/增量/Range/歌单/API/跨域
 cd web && bun test apps/music-player            # 16 项纯函数：fmtTime / LRC / 过滤 / 配色
 cd web && bun run typecheck                     # 含播放器的 strict 类型检查
 ```
@@ -173,7 +192,7 @@ python3 -m uvicorn butler.core.api:app --port 5057
 chromium --headless=new --remote-debugging-port=9222 --autoplay-policy=no-user-gesture-required \
          --no-sandbox --user-data-dir=/tmp/cdp-profile about:blank
 
-# 终端 C：跑验收（24 项，含音频真的在走、面板第七屏、离线单文件版）
+# 终端 C：跑验收（27 项，含音频真的在走、面板第七屏、离线单文件版连回网关）
 node scripts/e2e_music_player.mjs "$(cat /tmp/tok.txt)" /tmp
 # 单文件版不在仓库根时：BUTLER_STANDALONE=/path/音乐播放器.html node scripts/e2e_music_player.mjs ...
 ```

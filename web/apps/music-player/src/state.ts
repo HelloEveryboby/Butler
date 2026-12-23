@@ -6,6 +6,7 @@ import type { Mode, MusicStatus, Playlist, Tab, Track } from "./types";
 export const MODE: Mode = location.protocol === "file:" ? "local" : "server";
 
 export interface AppState {
+  /** 初始由协议决定（file:// 是 local），单文件版可以手动「连接 Butler」切到 server */
   mode: Mode;
   token: string;
   base: string;

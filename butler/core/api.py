@@ -187,9 +187,12 @@ else:  # pragma: no cover
 
 # 音乐内核的 REST 路由（/api/music/*）。单独 try：音乐不可用不能拖垮整个网关
 try:
+    from butler.core.music.router import MusicCorsMiddleware
     from butler.core.music.router import router as _music_router
 
     app.include_router(_music_router)
+    # 只给 /api/music/* 加跨域：离线单文件版（file://）连回来当客户端用
+    app.add_middleware(MusicCorsMiddleware)
 except Exception as _music_exc:  # noqa: BLE001 - 只在裁剪包里出现
     logger.warning(f"音乐路由未启用：{_music_exc}")
 

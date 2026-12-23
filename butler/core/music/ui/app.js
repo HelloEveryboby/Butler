@@ -32,6 +32,7 @@
       this.img = img;
       this.cover = cover;
       this.initial = initial;
+      this.img.crossOrigin = "anonymous";
     }
     render(src, key, seed) {
       const ticket = ++this.seq;
@@ -561,7 +562,11 @@
       btn.type = "button";
       btn.addEventListener("click", () => ctx.actions.pickLocalFiles());
       wrap.append(btn);
-      wrap.append(el("p", null, "接入 Butler 后（butler music），这里会变成整目录的曲库。"));
+      const link = el("button", "btn plain", "连接 Butler 曲库");
+      link.type = "button";
+      link.addEventListener("click", () => ctx.actions.connect());
+      wrap.append(link);
+      wrap.append(el("p", null, "接上正在跑的 Butler，这里就是家里那整份曲库，不用重新索引。"));
       return wrap;
     }
     wrap.append(el("h2", null, "曲库还是空的"));
@@ -1027,7 +1032,8 @@
       }
     }
     try {
-      state.base = (localStorage.getItem(BASE_KEY) ?? "").replace(/\/+$/, "");
+      const stored = (localStorage.getItem(BASE_KEY) ?? "").replace(/\/+$/, "");
+      state.base = MODE === "local" ? stored : "";
     } catch {
       state.base = "";
     }
@@ -1087,6 +1093,9 @@
     },
     pickLocalFiles() {
       pickLocalFiles();
+    },
+    connect() {
+      openConnect();
     }
   };
   var listCtx = { player, actions };
@@ -1481,6 +1490,7 @@
     note.textContent = "点歌词某一行可以直接跳到那一句；把文件拖进窗口也能直接试听。";
     layer.card.append(note);
   });
+  $("btn-connect").addEventListener("click", () => openConnect());
   $("btn-folder").addEventListener("click", () => openFolders());
   $("btn-scan").addEventListener("click", () => void scan());
   document.addEventListener("keydown", (event) => {
@@ -1548,6 +1558,68 @@
     spectrum.resize();
     spectrum.draw();
   });
+  var DEFAULT_BASE = "http://127.0.0.1:5001";
+  function applyModeChrome() {
+    const local = state.mode === "local";
+    $("brand-sub").textContent = local ? "离线预览" : "本地音乐";
+    $("btn-scan").textContent = local ? "选文件" : "扫描";
+    $("btn-connect").hidden = !local;
+  }
+  function openConnect() {
+    const layer = sheet();
+    layer.card.append(el("h3", null, "连接 Butler"));
+    layer.card.append(el("p", "lead", "接上之后，这里用的就是 Butler 已经索引好的那份曲库：封面、歌词、歌单、播放记录都在服务端，不重新扫一遍。"));
+    const form = el("div", "folder-add");
+    const url = el("input");
+    url.placeholder = DEFAULT_BASE;
+    url.value = state.base || DEFAULT_BASE;
+    url.spellcheck = false;
+    const token = el("input");
+    token.type = "password";
+    token.placeholder = "访问令牌（data/api_token）";
+    const ok = el("button", "btn", "连接");
+    ok.type = "button";
+    const submit = async () => {
+      const base = url.value.trim().replace(/\/+$/, "");
+      const value = token.value.trim();
+      if (!base || !value) {
+        toast("地址和令牌都要填");
+        return;
+      }
+      ok.disabled = true;
+      const previous = { base: state.base, token: state.token };
+      state.base = base;
+      state.token = value;
+      try {
+        const data = await api.status();
+        state.mode = "server";
+        state.online = true;
+        try {
+          localStorage.setItem(BASE_KEY, base);
+          sessionStorage.setItem(TOKEN_KEY, value);
+        } catch {}
+        layer.close();
+        applyModeChrome();
+        await loadLibrary();
+        toast(`已连上：${data.status.tracks} 首 · ${data.status.folders.length} 个目录`);
+      } catch (error) {
+        state.base = previous.base;
+        state.token = previous.token;
+        const detail = error.message || "连不上";
+        toast(`连不上：${detail}。确认 butler tui 在跑，地址与令牌对得上`);
+      } finally {
+        ok.disabled = false;
+      }
+    };
+    ok.addEventListener("click", () => void submit());
+    token.addEventListener("keydown", (event) => {
+      if (event.key === "Enter")
+        submit();
+    });
+    form.append(url, token, ok);
+    layer.card.append(form);
+    layer.card.append(el("p", "lead", "地址以 `butler open` 打印的为准（默认 127.0.0.1:5001，开了 https 就用 https）；令牌在仓库的 data/api_token。"));
+  }
   function showTokenGate(message) {
     const layer = sheet();
     layer.card.append(el("h3", null, "需要访问令牌"));
@@ -1582,9 +1654,8 @@
     deck.paintVolume();
     deck.paintPlaying();
     deck.paintTime();
+    applyModeChrome();
     if (state.mode === "local") {
-      $("brand-sub").textContent = "离线预览";
-      $("btn-scan").textContent = "选文件";
       deck.paintIdle("还没选歌", "点右上「选文件」，或把歌曲拖进窗口");
       art.fallback({ title: "AURA", artist: "" });
       paintStatus();

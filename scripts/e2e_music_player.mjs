@@ -366,6 +366,43 @@ const offlineState = await evaluate(offline, "__aura.state()");
 const offlineCta = await evaluate(offline, "document.querySelector('.empty .btn')?.textContent || ''");
 check("离线单文件版进入 local 模式", offlineState.mode === "local", JSON.stringify(offlineState));
 check("离线版给出「选择音乐文件」入口", offlineCta.includes("选择"), offlineCta);
+
+// 单文件版连回本机 Butler：这一步才证明「file:// 能被当客户端用」
+await click(offline, "#btn-connect");
+await sleep(600);
+const filled = await evaluate(
+  offline,
+  `(() => {
+     const inputs = [...document.querySelectorAll('.sheet-card input')];
+     if (inputs.length < 2) return 'no-form';
+     inputs[0].value = ${JSON.stringify(APP)};
+     inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+     inputs[1].value = ${JSON.stringify(TOKEN)};
+     inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+     return 'ok';
+   })()`,
+);
+check("离线版弹出连接表单", filled === "ok", String(filled));
+await click(offline, ".sheet-card .btn");
+await waitFor(
+  offline,
+  "__aura.state().mode === 'server' && __aura.state().library === 8",
+  12000,
+  "单文件版连上 Butler",
+);
+const connected = await evaluate(offline, "__aura.state()");
+check("连上后读到服务端曲库", connected.library === 8, JSON.stringify(connected));
+await shot(offline, "ts-06-standalone-connected");
+
+await click(offline, "#list .row", 0);
+await sleep(1600);
+const remote = await evaluate(offline, "__aura.state()");
+check(
+  "连上后能播服务端的歌（跨域流）",
+  remote.playing === true && remote.track !== null && remote.duration > 30,
+  JSON.stringify(remote),
+);
+await shot(offline, "ts-07-standalone-playing");
 }
 
 /* ----------------------------------------------------------- 收尾 */

@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from butler.core.music import music_service
 from butler.core.music.stream import RangeNotSatisfiable, iter_file, parse_range
@@ -45,6 +46,34 @@ def require_token(request: Request) -> None:
         raise HTTPException(status_code=503, detail="网关令牌未配置")
     if not token or not hmac.compare_digest(token, expected):
         raise HTTPException(status_code=401, detail="令牌不对")
+
+
+class MusicCorsMiddleware(BaseHTTPMiddleware):
+    """只对 ``/api/music/*`` 放开跨域。
+
+    为什么要开这个口子：离线单文件版（``file://`` 打开）也可以连回本机网关当客户端用，
+    而 ``file://`` 的 Origin 是字面量 ``null``，不加头浏览器会拦掉 fetch。
+
+    边界：只覆盖音乐路径；鉴权仍是 ``?token=``（43 位随机串，存在 0600 的 data/api_token），
+    不带 Cookie，所以按 Origin 回显即可，不开 ``allow_credentials``。
+    也就是说：本机别的网页即使能发请求，没有令牌照样读不到你的曲库。
+    """
+
+    async def dispatch(self, request: Request, call_next):
+        if not request.url.path.startswith("/api/music"):
+            return await call_next(request)
+        if request.method == "OPTIONS":
+            response: Response = Response(status_code=204)
+        else:
+            response = await call_next(request)
+        origin = request.headers.get("origin")
+        if origin:
+            response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Vary"] = "Origin"
+            response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
+            response.headers["Access-Control-Allow-Headers"] = "*"
+            response.headers["Access-Control-Max-Age"] = "600"
+        return response
 
 
 def _ok(payload: dict | None = None) -> JSONResponse:
