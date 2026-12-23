@@ -88,3 +88,8 @@ butler/data/butler_memory/
 # 全新 Web UI（用户要求不上传，本地保留）
 butler/web/
 butler/data/system_data/topic_sessions.json
+
+# Runtime artifacts (2026-12-24: 误提交过一次，永久忽略)
+/data/
+/.butler/
+verification/temp_test_*/
