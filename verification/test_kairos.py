@@ -3,6 +3,10 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
+pytest.importorskip("psutil")
+
 # Add project root to sys.path
 project_root = Path(__file__).resolve().parent
 if str(project_root) not in sys.path:

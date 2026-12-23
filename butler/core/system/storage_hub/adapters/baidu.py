@@ -55,8 +55,8 @@ class BaiduAdapter(BaseDriveAdapter):
             if stored:
                 data = json.loads(stored)
                 return data.get("access_token", "")
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("读取缓存百度 token 失败: %s", e)
 
         auth_file = os.path.expanduser("~/.bypy/bypy.json")
         if os.path.exists(auth_file):
@@ -64,8 +64,8 @@ class BaiduAdapter(BaseDriveAdapter):
                 with open(auth_file, encoding="utf-8") as f:
                     data = json.load(f)
                     return data.get("access_token", "")
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning("读取 ~/.bypy/bypy.json 失败: %s", e)
         return ""
 
     def login_auth(self) -> bool:

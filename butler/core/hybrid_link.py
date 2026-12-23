@@ -1,4 +1,3 @@
-import contextlib
 import json
 import logging
 import os
@@ -79,13 +78,17 @@ class HybridLinkClient:
             self._running = False
             try:
                 # Try graceful exit if possible
-                with contextlib.suppress(BaseException):
+                try:
                     self.call("exit", {}, wait=False, timeout=0.1)
+                except Exception as exc:
+                    self.logger.debug(f"Graceful exit call failed: {exc}")
 
                 time.sleep(0.1)
                 if self.process.stdin:
-                    with contextlib.suppress(BaseException):
+                    try:
                         self.process.stdin.close()
+                    except Exception as exc:
+                        self.logger.debug(f"Closing child stdin failed: {exc}")
 
                 self.process.terminate()
                 try:
@@ -95,8 +98,10 @@ class HybridLinkClient:
             except Exception as e:
                 self.logger.error(f"Error while stopping process: {e}")
                 if self.process:
-                    with contextlib.suppress(BaseException):
+                    try:
                         self.process.kill()
+                    except Exception as exc:
+                        self.logger.debug(f"Killing child process failed: {exc}")
             finally:
                 self.process = None
 

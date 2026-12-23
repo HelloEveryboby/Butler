@@ -962,8 +962,8 @@ class PersistentShell:
         try:
             if self._env_file.exists():
                 self._env_file.unlink()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("清理临时 env 文件失败 %s: %s", self._env_file, e)
 
 
 # 全局持久 Shell 实例（每个 workspace 一个）

@@ -45,6 +45,8 @@ dependencies = [
     "pypdf",
     "pdfplumber",
     "cryptography>=42",
+    "pydantic",
+    "pandas",
     "ebooklib",
     "rtf-converter",
     "reportlab",
@@ -72,11 +74,19 @@ core = [
     "beautifulsoup4",
     "markdownify",
     "lxml",
-    "defusedxml"
+    "defusedxml",
+    "pydantic"
+]
+api = [
+    "fastapi",
+    "uvicorn",
+    "httpx"
 ]
 audio = [
     "pyttsx3",
     "pydub",
+    # Python 3.13 移除了标准库 audioop，由 audioop-lts 补齐
+    "audioop-lts; python_version >= '3.13'",
     "pyaudio",
     "sounddevice",
     "pvrecorder",
@@ -100,6 +110,7 @@ office = [
     "pypdf",
     "pdfplumber",
     "cryptography>=42",
+    "pandas",
     "ebooklib",
     "rtf-converter",
     "reportlab"
@@ -117,7 +128,7 @@ crawler = [
     "scrapy",
     "selenium",
     "webdriver-manager",
-    "twisted>=24.7.0rc1",
+    "twisted>=24.7.0",
     "requests-toolbelt"
 ]
 ml = [
@@ -158,6 +169,7 @@ all = [
     "defusedxml",
     "pyttsx3",
     "pydub",
+    "audioop-lts; python_version >= '3.13'",
     "pyaudio",
     "sounddevice",
     "pvrecorder",
@@ -172,6 +184,8 @@ all = [
     "pypdf",
     "pdfplumber",
     "cryptography>=42",
+    "pydantic",
+    "pandas",
     "ebooklib",
     "rtf-converter",
     "reportlab",
@@ -182,7 +196,7 @@ all = [
     "scrapy",
     "selenium",
     "webdriver-manager",
-    "twisted>=24.7.0rc1",
+    "twisted>=24.7.0",
     "requests-toolbelt",
     "scikit-learn",
     "scipy",
@@ -194,6 +208,9 @@ all = [
     "paramiko",
     "websockets",
     "pycryptodome",
+    "fastapi",
+    "uvicorn",
+    "httpx",
     "edge-tts>=6.1"
 ]
 
@@ -287,11 +304,12 @@ ignore_missing_imports = true
 minversion = "7.0"
 testpaths = ["tests", "verification"]
 addopts = "-ra --tb=short"
-# 第三方库自己的弃用告警不该让整个测试收集失败（anyio 的 BlockingPortal 别名即属此类）。
-# 只放行这一条，项目自身代码的 DeprecationWarning 仍然按错误处理。
+asyncio_default_fixture_loop_scope = "function"
+# 只把项目自身的弃用告警升级为错误；pytest-asyncio 等第三方插件告警
+# 不应在配置阶段阻断整轮测试。
 filterwarnings = [
-    "error::DeprecationWarning",
-    "ignore:The anyio.abc.BlockingPortal alias is deprecated:DeprecationWarning",
+    "error::DeprecationWarning:butler.*",
+    "error::DeprecationWarning:package.*",
 ]
 
 [tool.coverage.run]

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from butler.core.capabilities import capability_registry
 
 
@@ -70,6 +72,8 @@ def test_documents_convert(tmp_path):
 
 
 def test_documents_markdown(tmp_path):
+    pytest.importorskip("pandas", reason="documents.markdown 依赖可选依赖 pandas")
+
     source = tmp_path / "note.txt"
     source.write_text("hello butler", encoding="utf-8")
 

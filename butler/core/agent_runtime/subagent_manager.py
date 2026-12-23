@@ -385,8 +385,8 @@ class SubagentManager:
                     name = str(payload.get("name") or name)
                     if payload.get("enabled") is False:
                         continue
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("读取子代理标记文件失败 %s: %s", marker, exc)
             found.append((agents_dir, name))
         return found
 

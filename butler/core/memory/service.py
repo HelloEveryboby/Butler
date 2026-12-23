@@ -727,7 +727,7 @@ class MemoryService:
                     age = max((now - datetime.strptime(day, "%Y-%m-%d")).days, 0)
                     score += max(0.0, 1.0 - age / 30.0)
                 except ValueError:
-                    pass
+                    logger.debug("无效的记忆日期 %s，跳过时间衰减", day)
             hits.append(
                 MemoryHit(
                     content=content.strip(),

@@ -291,8 +291,8 @@ class ToolRegistry:
                 source="ai",
                 success=bool(getattr(result, "success", False)),
             )
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("记录工具调用统计失败: %s", e)
         return result
 
     def get_read_only_tools(self) -> list[str]:

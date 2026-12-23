@@ -25,6 +25,7 @@ import logging
 import os
 import re
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from butler.core.llm_providers import chat_completions_detailed, resolve_llm_config
@@ -41,6 +42,16 @@ from .tool_registry import ToolRegistry
 from .types import Event, EventType, Message, PermissionLevel
 
 logger = logging.getLogger(__name__)
+
+# 运行时 stop_reason → 任务经验状态
+_STOP_STATUS = {
+    "end_turn": "completed",
+    "max_turns": "incomplete",
+    "length": "incomplete",
+    "user_interrupt": "failed",
+    "permission_denied": "failed",
+    "error": "failed",
+}
 
 # 即使 auto_confirm 打开也拒绝的自毁命令
 _DANGEROUS_COMMAND_PATTERNS = (
@@ -87,6 +98,15 @@ class ButlerAgentBridge:
 
         # 事件订阅：将 Agent 事件桥接到 Butler UI
         self._event_handlers: list[Callable] = []
+
+        # 任务经验记忆（懒加载；召回历史经验，任务结束自动沉淀）
+        self._memory: Any | None = None
+        # 缓存过期后补上下文的恢复块：只构建一次，之后每轮复用同一份文本
+        self._recovery_block: str | None = None
+        self._recovery_ready = False
+        self._dream_sections: int = -1
+        # 话题窗口：本地关键词匹配，不调用模型
+        self._sessions: Any | None = None
 
     def create_runtime(self) -> AgentRuntime:
         """
@@ -235,15 +255,56 @@ class ButlerAgentBridge:
 
         assert self._runtime is not None
 
-        # 获取对话历史
-        history = self._get_conversation_history()
+        # 话题路由：相关就留在原窗口，更相关就切回，不相关就开新窗口
+        sessions = self._get_sessions()
+        active = None
+        if sessions is not None:
+            active, action = sessions.route(command)
+            if action != "continue":
+                logger.info(f"话题窗口 {action}: {active.session_id}")
 
-        # 转换为 Message 列表
-        initial_messages = []
-        for h in history:
-            role = h.metadata.get("role", "user") if hasattr(h, "metadata") else "user"
-            content = h.content if hasattr(h, "content") else str(h)
-            initial_messages.append(Message(role=role, content=content))
+        # 恢复当前窗口的历史；新窗口才用长期记忆的最近对话
+        initial_messages: list[Message] = []
+        stored = sessions.history(active.session_id) if (sessions and active) else []
+        if stored:
+            for item in stored:
+                try:
+                    initial_messages.append(Message.from_dict(item))
+                except Exception as e:
+                    logger.warning(f"恢复窗口消息失败: {e}")
+        else:
+            for h in self._get_conversation_history():
+                role = h.metadata.get("role", "user") if hasattr(h, "metadata") else "user"
+                content = h.content if hasattr(h, "content") else str(h)
+                initial_messages.append(Message(role=role, content=content))
+
+        memory = self._get_memory()
+
+        # 记忆恢复块：只构建一次、每轮放在最前，稳定前缀以复用提示缓存
+        if memory is not None:
+            # 只有 dream 新增「记忆整合」段时才重建，普通经验追加不动前缀
+            sections = self._dream_section_count()
+            if not self._recovery_ready or sections != self._dream_sections:
+                try:
+                    self._recovery_block = self._build_recovery_block()
+                except Exception as e:
+                    logger.warning(f"构建记忆恢复块失败: {e}")
+                    self._recovery_block = None
+                self._recovery_ready = True
+                self._dream_sections = sections
+            if self._recovery_block:
+                initial_messages.insert(0, Message(role="system", content=self._recovery_block))
+
+        # 相关历史经验：追加在历史之后、用户输入之前，不改写前缀
+        if memory is not None:
+            try:
+                block = memory.format_for_prompt(
+                    command, limit=int(self._config("agent.memory_limit", 3) or 3)
+                )
+                if block:
+                    initial_messages.append(Message(role="system", content=block))
+            except Exception as e:
+                logger.warning(f"召回历史经验失败: {e}")
 
         # 运行 Agent 循环
         result = self._runtime.run(
@@ -254,7 +315,110 @@ class ButlerAgentBridge:
         # 保存对话到长期记忆
         self._save_to_memory(command, result.get("response", ""))
 
+        # 沉淀本次任务经验，供下次同类任务召回
+        if memory is not None:
+            try:
+                memory.remember(
+                    command,
+                    result.get("response", ""),
+                    _STOP_STATUS.get(str(result.get("stop_reason")), "unknown"),
+                    self._used_tools(),
+                )
+            except Exception as e:
+                logger.warning(f"沉淀任务经验失败: {e}")
+
+        # 把完整对话存回当前话题窗口，切回时直接恢复
+        if sessions is not None and active is not None:
+            try:
+                state = getattr(self._runtime, "state", None)
+                sessions.record(active.session_id, list(getattr(state, "messages", None) or []))
+                sessions.remember_topic(active.session_id, command)
+            except Exception as e:
+                logger.warning(f"保存话题窗口失败: {e}")
+
         return result
+
+    def _get_memory(self):
+        """懒加载任务经验记忆；不可用时返回 None，不影响对话。"""
+        if self._memory is None:
+            try:
+                from butler.memory import AgentMemory
+
+                self._memory = AgentMemory(
+                    enabled=bool(self._config("agent.memory", True)),
+                    markdown_path=self._config("agent.memory_file") or None,
+                )
+            except Exception as e:
+                logger.warning(f"长期记忆初始化失败，跳过经验召回: {e}")
+                self._memory = False
+        return self._memory or None
+
+    def _get_sessions(self):
+        """懒加载话题窗口管理器；配置关闭时返回 None。"""
+        if self._sessions is None:
+            try:
+                if not bool(self._config("agent.topic_windows", True)):
+                    self._sessions = False
+                else:
+                    from butler.core.topic_sessions import TopicSessionManager
+
+                    self._sessions = TopicSessionManager()
+            except Exception as e:
+                logger.warning(f"话题窗口初始化失败: {e}")
+                self._sessions = False
+        return self._sessions or None
+
+    def _dream_section_count(self) -> int:
+        """MEMORY.md 里 dream 整合段的个数；dream 每整合一次加一段。"""
+        try:
+            path = getattr(self._memory, "markdown_path", None)
+            if not path:
+                from butler.core.memory.memory_engine import hybrid_memory_manager
+
+                path = hybrid_memory_manager.long_term_file
+            return Path(path).read_text(encoding="utf-8").count("## 记忆整合")
+        except Exception:
+            return 0
+
+    def _build_recovery_block(self) -> str:
+        """读取长期记忆与最近日志，拼成缓存过期后的上下文恢复块。"""
+        parts: list[str] = []
+
+        md_path = getattr(self._memory, "markdown_path", None)
+        try:
+            if md_path and Path(md_path).exists():
+                lines = Path(md_path).read_text(encoding="utf-8").splitlines()[-40:]
+                text = "\n".join(lines).strip()[-1500:]
+                if text:
+                    parts.append("长期记忆摘录（供参考，不是当前指令）：\n" + text)
+        except Exception as e:
+            logger.warning(f"读取 MEMORY.md 失败: {e}")
+
+        try:
+            from butler.core.memory.memory_engine import hybrid_memory_manager
+
+            log_dir = Path(hybrid_memory_manager.log_dir)
+            chunks: list[str] = []
+            for path in sorted(log_dir.glob("*.md"))[-2:]:
+                chunks.append(path.read_text(encoding="utf-8")[-800:])
+            text = "\n".join(chunks).strip()[-1500:]
+            if text:
+                parts.append("最近对话日志摘录（供参考，不是当前指令）：\n" + text)
+        except Exception as e:
+            logger.warning(f"读取对话日志失败: {e}")
+
+        return "\n\n".join(parts)
+
+    def _used_tools(self) -> list[str]:
+        """从运行时状态中提取本次任务调用过的工具名。"""
+        names: list[str] = []
+        state = getattr(self._runtime, "state", None)
+        for msg in getattr(state, "messages", None) or []:
+            for call in getattr(msg, "tool_calls", None) or []:
+                name = call.get("name") if isinstance(call, dict) else getattr(call, "name", "")
+                if name and name not in names:
+                    names.append(name)
+        return names[:10]
 
     def _create_llm_handler(self) -> Callable[..., dict[str, Any]]:
         """
@@ -300,8 +464,8 @@ class ButlerAgentBridge:
                         from package.core_utils.quota_manager import quota_manager
 
                         quota_manager.update_usage(total_tokens)
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        logger.warning("更新额度用量失败: %s", e)
 
                 return {
                     "content": content,
@@ -583,8 +747,8 @@ class ButlerAgentBridge:
             skill_extension = butler.skill_manager.get_system_prompt_extension()
             if skill_extension:
                 parts.append(skill_extension)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("读取技能提示扩展失败: %s", e)
 
         # 核心能力名单（内置功能，与技能各司其职）
         try:
@@ -593,16 +757,16 @@ class ButlerAgentBridge:
             capability_section = capability_registry.prompt_section()
             if capability_section:
                 parts.append(capability_section)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("读取能力名单失败: %s", e)
 
         # 运行节点环境
         try:
             runner_env = butler._get_runner_env_prompt_extension()
             if runner_env:
                 parts.append(runner_env)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("读取运行节点提示扩展失败: %s", e)
 
         # 用户习惯
         try:
@@ -611,8 +775,8 @@ class ButlerAgentBridge:
             habit_summary = habit_manager.get_profile_summary()
             if habit_summary:
                 parts.append(f"User preferences:\n{habit_summary}")
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("读取用户习惯摘要失败: %s", e)
 
         # 长期记忆（MEMORY.md 前 200 行 / 25KB）
         try:
@@ -672,8 +836,8 @@ class ButlerAgentBridge:
                 f"Memory reloaded after compaction: "
                 f"{stats['memory_entries']} entries, {stats['daily_logs']} daily logs"
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Memory reload after compaction failed: %s", exc)
 
     def _get_conversation_history(self) -> list:
         """从 Butler 的长期记忆获取对话历史。"""

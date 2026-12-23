@@ -144,12 +144,16 @@ async def test_hub_manager_real_transfer_failure():
 
 
 @pytest.mark.asyncio
-async def test_baidu_adapter_flow():
-    from butler.core.secret_vault import secret_vault
+async def test_baidu_adapter_flow(tmp_path, monkeypatch):
+    pytest.importorskip("bypy")
+    import butler.core.secret_vault as secret_vault_module
+    import butler.core.system.storage_hub.adapters.baidu as baidu_module
+    from butler.core.secret_vault import SecretVault
 
-    # Initialize SecretVault for testing
-    secret_vault.initialize("test_master_password_123")
-
+    vault = SecretVault(str(tmp_path / "secrets.db"))
+    vault.initialize("test_master_password_123")
+    monkeypatch.setattr(secret_vault_module, "secret_vault", vault)
+    monkeypatch.setattr(baidu_module, "secret_vault", vault)
     from butler.core.system.storage_hub.adapters.baidu import BaiduAdapter
 
     # Mock bypy's ByPy class
@@ -200,8 +204,8 @@ async def test_baidu_adapter_flow():
 
 
 @pytest.mark.asyncio
-async def test_global_search_and_duplicates():
-    manager = HubManager()
+async def test_global_search_and_duplicates(tmp_path):
+    manager = HubManager(cache_path=tmp_path / "meta_cache.db")
 
     # Register adapters with overlapping files for duplicate testing
     src_drv = MockDriveAdapter("src_mock")

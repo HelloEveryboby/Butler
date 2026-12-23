@@ -221,8 +221,8 @@ class WebDAVAdapter(BaseDriveAdapter):
                     if used is not None:
                         total = (available + used) if available is not None else -1
                         return {"total": total, "used": used}
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("获取 WebDAV 配额失败: %s", e)
         return {"total": -1, "used": -1}
 
     def get_upload_params(self, remote_path: str) -> dict[str, Any]:

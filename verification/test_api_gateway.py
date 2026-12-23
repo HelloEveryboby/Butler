@@ -5,16 +5,19 @@ from fastapi.testclient import TestClient
 
 import butler.core.api as api_module
 from butler.core.api import app
-from butler.core.secret_vault import secret_vault
+from butler.core.secret_vault import SecretVault
 
 client = TestClient(app)
 
-
-# Ensure the secret vault is always initialized for all tests
 @pytest.fixture(autouse=True)
-def setup_vault():
-    if not secret_vault._master_key:
-        secret_vault.initialize("testmasterpassword")
+def setup_vault(tmp_path, monkeypatch):
+    import butler.core.secret_vault as secret_vault_module
+
+    vault = SecretVault(str(tmp_path / "secrets.db"))
+    vault.initialize("testmasterpassword")
+    monkeypatch.setattr(secret_vault_module, "secret_vault", vault)
+    monkeypatch.setattr(api_module, "secret_vault", vault)
+    return vault
 
 
 def test_health_endpoint():
@@ -37,10 +40,9 @@ def test_sensor_data_invalid_token():
     )
     assert response.status_code == 401
 
-
-def test_sensor_data_authorized(monkeypatch):
+def test_sensor_data_authorized(monkeypatch, setup_vault):
     # Get the token generated in vault
-    token = secret_vault.get_secret("rest_api_bearer_token")
+    token = setup_vault.get_secret("rest_api_bearer_token")
     assert token is not None
 
     # Mock SensingAPI and initialize

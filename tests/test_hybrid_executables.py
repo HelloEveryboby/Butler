@@ -1,13 +1,55 @@
+import json
+import shlex
+import shutil
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 from butler.code_execution_manager import CodeExecutionManager
 
 
 class TestHybridExecutablesIntegration(unittest.TestCase):
+    """使用临时 programs 目录做隔离测试，不编译仓库里的重型原生项目。"""
+
     @classmethod
     def setUpClass(cls):
-        cls.manager = CodeExecutionManager()
+        cls.tmpdir = tempfile.mkdtemp(prefix="butler-programs-")
+        root = Path(cls.tmpdir)
+
+        active_dir = root / "echo_proj"
+        active_dir.mkdir()
+        (active_dir / "main.py").write_text(
+            "import sys\nprint('echo:' + ' '.join(sys.argv[1:]))\n", encoding="utf-8"
+        )
+        (active_dir / "manifest.json").write_text(json.dumps({
+            "name": "echo_proj",
+            "language": "python",
+            "description": "hermetic echo test program",
+            "entry": {"source": "main.py", "executable": "main.py"},
+            "run": f"{shlex.quote(sys.executable)} main.py {{args}}",
+        }), encoding="utf-8")
+
+        degraded_dir = root / "missing_tool"
+        degraded_dir.mkdir()
+        (degraded_dir / "main.c").write_text("int main(void){return 0;}\n", encoding="utf-8")
+        (degraded_dir / "manifest.json").write_text(json.dumps({
+            "name": "missing_tool",
+            "language": "c",
+            "description": "degraded test program",
+            "entry": {"source": "main.c", "executable": "missing_bin"},
+            "build": {
+                "command": "definitely_missing_compiler_xyz {source} -o {output}",
+                "auto_build": True,
+            },
+        }), encoding="utf-8")
+
+        cls.manager = CodeExecutionManager(programs_dir=cls.tmpdir)
         cls.registered = cls.manager.scan_and_register()
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmpdir, ignore_errors=True)
 
     def test_scan_and_register_returns_dict(self):
         self.assertIsInstance(self.registered, dict)
@@ -30,47 +72,21 @@ class TestHybridExecutablesIntegration(unittest.TestCase):
         self.assertEqual(norm["executable_name"], "test_bin")
         self.assertEqual(norm["build_command"], "g++ main.cpp -o test_bin")
 
-    def test_active_executables_invocation(self):
-        """
-        Tests invocation of active programs registered in CodeExecutionManager.
-        """
-        active_programs = {
-            name: info for name, info in self.registered.items() if info.get("status") == "ACTIVE"
-        }
-        self.assertGreater(len(active_programs), 0, "At least one hybrid program should be ACTIVE")
-
-        # Test trial execution of active programs
-        for name, _info in active_programs.items():
-            with self.subTest(program=name):
-                if name == "word_counter":
-                    success, output = self.manager.execute_program(name, ["sample.txt"])
-                    self.assertTrue(success, f"Failed executing {name}: {output}")
-                    self.assertIn("sample.txt", output)
-                elif name == "hybrid_compute":
-                    success, output = self.manager.execute_program(name, ["1000000007"])
-                    self.assertTrue(success, f"Failed executing {name}: {output}")
-                elif name == "hybrid_sysutil":
-                    success, output = self.manager.execute_program(name, [])
-                    self.assertTrue(success, f"Failed executing {name}: {output}")
-                elif name == "hybrid_crypto":
-                    success, output = self.manager.execute_program(name, ["hash", "hello"])
-                    self.assertTrue(success, f"Failed executing {name}: {output}")
-                elif name == "hybrid_net":
-                    success, output = self.manager.execute_program(name, ["ping", "127.0.0.1"])
-                    self.assertTrue(success, f"Failed executing {name}: {output}")
+    def test_active_executable_invocation(self):
+        info = self.registered.get("echo_proj")
+        self.assertIsNotNone(info)
+        self.assertEqual(info.get('status'), 'ACTIVE')
+        success, output = self.manager.execute_program("echo_proj", ['sample.txt'])
+        self.assertTrue(success, f"Failed executing echo_proj: {output}")
+        self.assertIn("sample.txt", output)
 
     def test_degraded_program_handling(self):
-        """
-        Tests that degraded programs return false with informative status messages when executed.
-        """
-        degraded_programs = {
-            name: info for name, info in self.registered.items() if info.get("status") == "DEGRADED"
-        }
-        for name in degraded_programs:
-            with self.subTest(degraded_program=name):
-                success, output = self.manager.execute_program(name, [])
-                self.assertFalse(success)
-                self.assertIn("unavailable", output)
+        info = self.registered.get("missing_tool")
+        self.assertIsNotNone(info)
+        self.assertEqual(info.get('status'), 'DEGRADED')
+        success, output = self.manager.execute_program("missing_tool", [])
+        self.assertFalse(success)
+        self.assertIn("unavailable", output)
 
     def test_unknown_program_execution(self):
         success, output = self.manager.execute_program("non_existent_program_xyz", [])

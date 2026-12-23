@@ -15,11 +15,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 PACK_DIRNAME = ".butler"
 PACK_FILENAME = "context_pack.md"
@@ -152,8 +155,8 @@ def _command_section(root: Path) -> str:
                     target = line.split(":", 1)[0].strip()
                     if target and not target.startswith("."):
                         commands.append(f"make {target}")
-        except OSError:
-            pass
+        except OSError as exc:
+            logger.debug("读取 Makefile 失败，跳过构建命令: %s", exc)
     pyproject = root / "pyproject.toml"
     if pyproject.exists():
         try:
@@ -162,8 +165,8 @@ def _command_section(root: Path) -> str:
                 low = line.strip().lower()
                 if low.startswith(("pytest", "ruff", "black", "mypy")) and "=" in low:
                     commands.append(line.strip())
-        except OSError:
-            pass
+        except OSError as exc:
+            logger.debug("读取 pyproject.toml 失败，跳过构建命令: %s", exc)
     deduped = list(dict.fromkeys(commands))[:14]
     return "\n".join(f"- `{c}`" for c in deduped)
 
@@ -256,8 +259,8 @@ def load(
             ),
             encoding="utf-8",
         )
-    except OSError:
-        pass
+    except OSError as exc:
+        logger.debug("写入仓库上下文缓存元数据失败: %s", exc)
     return text[:max_chars], PackState(pack_path, True, current, len(text))
 
 

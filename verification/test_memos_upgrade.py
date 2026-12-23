@@ -3,6 +3,13 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
+import pytest
+
+pytest.skip(
+    "legacy skills.memos was removed; the ai_memory skill supersedes it",
+    allow_module_level=True,
+)
+
 # Add project root to sys.path
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:

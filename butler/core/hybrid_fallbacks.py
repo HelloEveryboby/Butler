@@ -7,10 +7,12 @@ import hashlib
 import math
 import socket
 import time
-from typing import Any
+import logging
+from typing import Dict, Any, List
 
+logger = logging.getLogger("HybridFallbacks")
 
-def factorize(number: int) -> dict[str, Any]:
+def factorize(number: int) -> Dict[str, Any]:
     """Python implementation of Prime Factorization."""
     n = number
     factors = []
@@ -138,7 +140,8 @@ def benchmark(url: str, count: int, concurrency: int) -> dict[str, Any]:
             start = time.time()
             requests.get(url, timeout=10)
             return int((time.time() - start) * 1000)
-        except Exception:
+        except requests.RequestException as exc:
+            logger.debug(f"HTTP probe failed for {url}: {exc}")
             return -1
 
     with ThreadPoolExecutor(max_workers=concurrency) as executor:
@@ -181,10 +184,9 @@ def batch_ping(hosts: list[str]) -> list[dict[str, Any]]:
         try:
             start = time.time()
             socket.create_connection((h, 80), timeout=2).close()
-            results.append(
-                {"host": h, "alive": True, "latency_ms": int((time.time() - start) * 1000)}
-            )
-        except Exception:
+            results.append({"host": h, "alive": True, "latency_ms": int((time.time() - start) * 1000)})
+        except OSError as exc:
+            logger.debug(f"TCP probe failed for {h}: {exc}")
             results.append({"host": h, "alive": False})
     return results
 
@@ -273,7 +275,8 @@ def log_scan(directory: str, regex_str: str) -> dict[str, list[str]]:
     results = {}
     try:
         pattern = re.compile(regex_str)
-    except Exception:
+    except re.error as exc:
+        logger.debug(f"Invalid regex {regex_str!r}: {exc}")
         return {}
 
     for root, _, files in os.walk(directory):
@@ -288,7 +291,8 @@ def log_scan(directory: str, regex_str: str) -> dict[str, list[str]]:
                                 matches.append(line.strip())
                     if matches:
                         results[path] = matches
-                except Exception:
+                except (OSError, UnicodeDecodeError) as exc:
+                    logger.debug(f"Skipping unreadable file {path}: {exc}")
                     continue
     return results
 

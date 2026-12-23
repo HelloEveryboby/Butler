@@ -218,8 +218,8 @@ def load_server_configs(config_get: Any = None) -> list[dict[str, Any]]:
         configured = config_get("mcp.servers")
         if isinstance(configured, list):
             servers.extend(item for item in configured if isinstance(item, dict))
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("读取 mcp.servers 配置失败: %s", e)
 
     user_file = Path.home() / ".butler" / "mcp.json"
     if user_file.exists():

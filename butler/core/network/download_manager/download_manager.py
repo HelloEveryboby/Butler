@@ -5,6 +5,7 @@
 import os
 import threading
 import time
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -16,6 +17,8 @@ from .aria2_manager import (
     stop_aria2,
 )
 from .rpc_client import Aria2RPC
+
+logger = logging.getLogger("DownloadManager")
 
 
 class DownloadManager:
@@ -92,14 +95,16 @@ class DownloadManager:
         try:
             self.rpc.pause(gid)
             return True
-        except:
+        except Exception as exc:
+            logger.debug(f"pause {gid} failed: {exc}")
             return False
 
     def resume(self, gid: str) -> bool:
         try:
             self.rpc.resume(gid)
             return True
-        except:
+        except Exception as exc:
+            logger.debug(f"resume {gid} failed: {exc}")
             return False
 
     def remove(self, gid: str, force: bool = False) -> bool:
@@ -109,21 +114,24 @@ class DownloadManager:
             else:
                 self.rpc.remove(gid)
             return True
-        except:
+        except Exception as exc:
+            logger.debug(f"remove {gid} failed: {exc}")
             return False
 
     def pause_all(self) -> bool:
         try:
             self.rpc.pause_all()
             return True
-        except:
+        except Exception as exc:
+            logger.debug(f"pause_all failed: {exc}")
             return False
 
     def resume_all(self) -> bool:
         try:
             self.rpc.resume_all()
             return True
-        except:
+        except Exception as exc:
+            logger.debug(f"resume_all failed: {exc}")
             return False
 
     # ---------- 状态查询 ----------
@@ -131,7 +139,8 @@ class DownloadManager:
         try:
             raw = self.rpc.get_status(gid)
             return self._format_task(raw)
-        except:
+        except Exception as exc:
+            logger.debug(f"get_task {gid} failed: {exc}")
             return None
 
     def get_all_tasks(self) -> dict[str, list[dict[str, Any]]]:
@@ -142,20 +151,16 @@ class DownloadManager:
                 "waiting": [self._format_task(t) for t in raw.get("waiting", [])],
                 "stopped": [self._format_task(t) for t in raw.get("stopped", [])],
             }
-        except:
+        except Exception as exc:
+            logger.debug(f"get_all_tasks failed: {exc}")
             return {"active": [], "waiting": [], "stopped": []}
 
     def get_speed(self) -> dict[str, int]:
         try:
             return self.rpc.get_speed()
-        except:
-            return {
-                "download_speed": 0,
-                "upload_speed": 0,
-                "num_active": 0,
-                "num_waiting": 0,
-                "num_stopped": 0,
-            }
+        except Exception as exc:
+            logger.debug(f"get_speed failed: {exc}")
+            return {"download_speed": 0, "upload_speed": 0, "num_active": 0, "num_waiting": 0, "num_stopped": 0}
 
     # ---------- 限速 ----------
     def set_speed_limit(self, download: str = "0", upload: str = "0") -> None:
@@ -224,8 +229,8 @@ class DownloadManager:
                         self._on_complete(task)
                     elif task.get("error_code") and self._on_error:
                         self._on_error(task)
-            except:
-                pass
+            except Exception as exc:
+                logger.debug(f"Download monitor tick failed: {exc}")
             time.sleep(1)
 
     # ---------- 回调设置 ----------

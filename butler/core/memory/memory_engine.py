@@ -113,23 +113,22 @@ class SQLiteLongMemory(AbstractLongMemory):
     内置 FTS5 强力搜索支持，具备自动同步触发器和 RLock 线程安全。
     """
 
-    def __init__(self, collection_name: str = "long_memory_collection", cache_size: int = 100):
+    def __init__(self, collection_name: str = "long_memory_collection", cache_size: int = 100,
+                 db_path: str = None):
         self._logger = LogManager.get_logger(__name__)
         self._conn, self._collection_name = None, collection_name
         self._cache, self._cache_size = {}, cache_size
         self._lock = threading.RLock()
+        from butler.memory.paths import MEMORY_DB_PATH
+        self.db_path = os.fspath(db_path) if db_path else os.fspath(MEMORY_DB_PATH)
 
         # 安全性：严格限制集合名称格式
         if not collection_name.replace("_", "").isalnum():
             raise ValueError(f"Security Error: Invalid collection name '{collection_name}'.")
 
     def init(self, logger=None):
-        if logger:
-            self._logger = logger
-        # 唯一权威根目录（与 MEMORY.md / 每日日志同处一处，避免"同名两库"）
-        from butler.core.constants import MEMORY_DB
-
-        db_path = str(MEMORY_DB)
+        if logger: self._logger = logger
+        db_path = self.db_path
         try:
             os.makedirs(os.path.dirname(db_path), exist_ok=True)
             self._init_or_recover_db(db_path)
@@ -151,8 +150,10 @@ class SQLiteLongMemory(AbstractLongMemory):
                 f"检测到 SQLite 数据库损坏或不可用: {e}。启动自动备份与灾后自愈机制。"
             )
             if self._conn:
-                with contextlib.suppress(Exception):
+                try:
                     self._conn.close()
+                except Exception as e:
+                    self._logger.warning("关闭数据库连接失败: %s", e)
             if os.path.exists(db_path):
                 import shutil
 
@@ -162,8 +163,10 @@ class SQLiteLongMemory(AbstractLongMemory):
                     self._logger.warning(f"损坏的数据库文件已自动备份至: {corrupt_backup}")
                 except Exception as backup_err:
                     self._logger.error(f"数据库备份失败: {backup_err}")
-                    with contextlib.suppress(Exception):
+                    try:
                         os.remove(db_path)
+                    except Exception as e:
+                        self._logger.warning("删除损坏数据库失败 %s: %s", db_path, e)
             self._conn = sqlite3.connect(db_path, check_same_thread=False)
             self._create_table()
 
@@ -257,8 +260,8 @@ class SQLiteLongMemory(AbstractLongMemory):
                     )
                     for r in rows
                 ]
-        except Exception:
-            pass
+        except Exception as e:
+            self._logger.debug("FTS5 查询失败，降级 LIKE 搜索: %s", e)
 
         if not items:
             # 降级检索：中文按二元组切分后 OR 匹配，避免整句当成一个 token
@@ -448,10 +451,9 @@ class ZvecLongMemory(AbstractLongMemory):
             collection_name,
             (api_key is None),
         )
-        os.path.dirname(os.path.abspath(__file__))
-        from butler.core.constants import BUTLER_MEMORY_DIR
+        from butler.memory.paths import ZVEC_MEMORY_DIR
 
-        self._data_path = str(BUTLER_MEMORY_DIR / "zvec_memory" / collection_name)
+        self._data_path = os.path.join(str(ZVEC_MEMORY_DIR), collection_name)
         self.collection = None
 
     def init(self, logger=None):
@@ -588,10 +590,10 @@ class HybridMemoryManager:
 
     def __init__(self, root=None):
         self._logger = LogManager.get_logger(__name__)
-        from butler.core.constants import DATA_DIR, PROJECT_ROOT
-
+        from butler.core.constants import PROJECT_ROOT
+        from butler.memory.paths import MEMORY_ROOT
         p_root = str(PROJECT_ROOT)
-        self.root = os.path.abspath(root or os.path.join(str(DATA_DIR), "butler_memory"))
+        self.root = os.path.abspath(root or os.fspath(MEMORY_ROOT))
         self.log_dir = os.path.join(self.root, "memory")
         self.long_term_file = os.path.join(self.root, "MEMORY.md")
         os.makedirs(self.log_dir, exist_ok=True)
@@ -637,7 +639,7 @@ class HybridMemoryManager:
 
     def get_file_content(self, path, start=1, num=-1):
         full_path = os.path.abspath(os.path.join(self.root, path))
-        if not full_path.startswith(self.root):
+        if not (full_path == self.root or full_path.startswith(self.root + os.sep)):
             return "Security Violation: Access Denied."
         if not os.path.exists(full_path):
             return ""
@@ -729,10 +731,17 @@ class UnifiedMemoryEngine:
         combined = []
         for r in f_res:
             combined.append(
-                {"src": "fact_db", "content": r.content, "score": r.distance, "meta": r.metadata}
+                {
+                    "src": "fact_db",
+                    "content": r.content,
+                    "score": r.distance if r.distance is not None else 0.0,
+                    "meta": r.metadata,
+                }
             )
 
         for r in l_res:
+            if isinstance(r, dict) and r.get("error"):
+                continue
             c = r.get("content", "") if isinstance(r, dict) else str(r)
             combined.append(
                 {
@@ -744,7 +753,7 @@ class UnifiedMemoryEngine:
             )
 
         # 降序排序，得分越高越靠前
-        return sorted(combined, key=lambda x: x["score"], reverse=True)
+        return sorted(combined, key=lambda x: x["score"] or 0.0, reverse=True)
 
     def search(self, text, n, filter=None):
         try:

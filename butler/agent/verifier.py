@@ -13,8 +13,11 @@ class Verifier:
         """
         验证单个步骤的执行产出是否合法且状态无异常。
         """
+        if not isinstance(result, dict):
+            logger.warning(f"结果校验失败: 步骤 '{step.get('action')}' 返回了非字典结果。")
+            return False
         status = result.get("status")
-        if status == "failed":
+        if status in ("failed", "FAILED") or result.get("ok") is False:
             logger.warning(f"结果校验失败: 步骤 '{step.get('action')}' 返回了失败状态。")
             return False
 
@@ -31,4 +34,9 @@ class Verifier:
         """
         if not results:
             return False
-        return all(r.get("status") == "success" for r in results.values())
+        return all(
+            isinstance(r, dict)
+            and r.get("status") == "success"
+            and r.get("result") is not None
+            for r in results.values()
+        )

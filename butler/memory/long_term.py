@@ -2,8 +2,10 @@ import json
 import sqlite3
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Dict
 
+
+from butler.memory.paths import MEMORY_DB_PATH
 
 class LongTermMemory:
     """
@@ -12,12 +14,25 @@ class LongTermMemory:
 
     def __init__(self, db_path: str = None):
         if db_path is None:
-            current_dir = Path(__file__).resolve().parent
-            self.db_path = current_dir.parent / "data" / "system_data" / "long_memory.db"
+            self.db_path = MEMORY_DB_PATH
         else:
             self.db_path = Path(db_path)
 
-    def store(self, type_str: str, content: str, metadata: dict[str, Any] = None) -> str:
+    def _ensure_schema(self, conn: sqlite3.Connection):
+        """独立调用（未跑 CLI 迁移）时也能直接写入记忆表。"""
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS memory (
+                id TEXT PRIMARY KEY,
+                type TEXT,
+                content TEXT,
+                metadata TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+
+    def store(self, type_str: str, content: str, metadata: Dict[str, Any] = None) -> str:
         """
         在 SQLite 长期事实表中持久化存储一条记录。
         """
@@ -27,6 +42,7 @@ class LongTermMemory:
             self.db_path.parent.mkdir(parents=True, exist_ok=True)
             conn = sqlite3.connect(str(self.db_path))
             with conn:
+                self._ensure_schema(conn)
                 conn.execute(
                     "INSERT INTO memory (id, type, content, metadata) VALUES (?, ?, ?, ?)",
                     (mem_id, type_str, content, meta_json),

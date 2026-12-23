@@ -30,17 +30,13 @@ class ArchiveManager:
 
         # Resolve native 7zz path based on platform
         self.bin_path = None
-        if platform.system() == "Linux":
-            local_7zz = os.path.join(
-                os.path.dirname(os.path.abspath(__file__)), "backend", "linux", "7zz"
-            )
-            if os.path.exists(local_7zz):
+        if platform.system() == 'Linux':
+            local_7zz = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backend", "linux", "7zz")
+            if self._is_usable_binary(local_7zz):
                 self.bin_path = local_7zz
-        elif platform.system() == "Windows":
-            local_7z = os.path.join(
-                os.path.dirname(os.path.abspath(__file__)), "backend", "win32", "7zz.exe"
-            )
-            if os.path.exists(local_7z):
+        elif platform.system() == 'Windows':
+            local_7z = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backend", "win32", "7zz.exe")
+            if self._is_usable_binary(local_7z):
                 self.bin_path = local_7z
 
         if self.bin_path:
@@ -49,6 +45,34 @@ class ArchiveManager:
             logger.warning(
                 "ArchiveManager: Native 7-Zip engine not found. Falling back to pure Python libraries."
             )
+
+    @staticmethod
+    def _is_usable_binary(path: str) -> bool:
+        """Return True only when the bundled 7zz can execute on this host.
+
+        The repository ships an x86-64 Linux 7zz; on ARM hosts (or without the
+        executable bit) spawning it raises OSError instead of falling back.
+        """
+        if not os.path.isfile(path) or not os.access(path, os.X_OK):
+            return False
+        if platform.system() != 'Linux':
+            return True
+        try:
+            with open(path, 'rb') as f:
+                header = f.read(20)
+        except OSError:
+            return False
+        if len(header) < 20 or header[:4] != b'\x7fELF' or header[5] != 1:
+            return True  # Not a little-endian ELF; leave validation to the OS.
+        expected = {
+            'x86_64': 62, 'amd64': 62,
+            'aarch64': 183, 'arm64': 183,
+            'i386': 3, 'i686': 3,
+            'armv7l': 40,
+        }.get(platform.machine().lower())
+        if expected is None:
+            return True
+        return int.from_bytes(header[18:20], 'little') == expected
 
     def _get_file_hash(self, filepath: str) -> str:
         hasher = hashlib.md5()
@@ -59,7 +83,8 @@ class ArchiveManager:
                 for chunk in iter(lambda: f.read(4096), b""):
                     hasher.update(chunk)
             return hasher.hexdigest()
-        except:
+        except OSError as exc:
+            logger.debug(f"Failed to hash {filepath}: {exc}")
             return ""
 
     def _run_7z_command(self, args: list[str]) -> tuple[int, str, str]:
