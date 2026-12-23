@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>设置 · Butler</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-page="me">
+  <div class="stage">
+    <div class="device">
+      <div class="screen">
+        <div class="statusbar" aria-hidden="true">
+          <span>9:41</span>
+          <span class="statusbar-right">
+            <i data-icon="signal"></i>
+            <i data-icon="wifi"></i>
+            <i data-icon="battery-full"></i>
+          </span>
+        </div>
+        <header class="appbar">
+          <a class="brand" href="index.html" aria-label="Butler 首页">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span class="brand-name">Butler</span>
+            <span class="brand-tag">本地</span>
+          </a>
+          <div class="appbar-actions">
+            <button class="icon-btn" type="button" data-sheet="notices" aria-label="消息">
+              <i data-icon="bell"></i>
+              <span class="dot-badge" aria-hidden="true"></span>
+            </button>
+            <a class="icon-btn" href="settings.html" aria-label="设置">
+              <i data-icon="settings-2"></i>
+            </a>
+          </div>
+        </header>
+        <main class="page">
+          <div class="page-body">
+            <div class="page-head">
+              <a class="back" href="me.html"><i data-icon="chevron-left"></i>我的</a>
+              <p class="eyebrow">连接 · 偏好 · 数据</p>
+              <h1 class="title">设置</h1>
+              <p class="sub">所有开关即时保存到本机，不上传</p>
+            </div>
+
+            <div class="sec-head"><h2 class="sec-title">连接</h2><span class="sec-more mono">本地</span></div>
+            <div class="card">
+              <div class="card-line">
+                <p class="card-title">Butler 网关</p>
+                <span class="badge ok">已连接 · 8ms</span>
+              </div>
+              <div class="field mt-14">
+                <label class="field-label" for="gateway">网关地址</label>
+                <input class="input mono" id="gateway" type="text" value="http://127.0.0.1:8787" />
+              </div>
+              <div class="field mt-10">
+                <label class="field-label" for="token">访问令牌</label>
+                <input class="input mono" id="token" type="password" value="btlr_5f2c9a71d3" />
+              </div>
+              <button class="btn btn-block mt-14" type="button" data-save>保存并测试连接</button>
+            </div>
+
+            <div class="sec-head"><h2 class="sec-title">偏好</h2></div>
+            <div class="list">
+              <div class="row">
+                <span class="row-ico accent"><i data-icon="bell"></i></span>
+                <span class="row-main">
+                  <span class="row-title">通知推送</span>
+                  <span class="row-sub">日程提醒与待确认事项</span>
+                </span>
+                <button class="switch is-on" type="button" data-setting="notify" aria-label="通知推送" aria-pressed="true"></button>
+              </div>
+              <div class="row">
+                <span class="row-ico"><i data-icon="mic"></i></span>
+                <span class="row-main">
+                  <span class="row-title">语音播报</span>
+                  <span class="row-sub">回复时同时朗读关键结论</span>
+                </span>
+                <button class="switch" type="button" data-setting="voice" aria-label="语音播报" aria-pressed="false"></button>
+              </div>
+              <div class="row">
+                <span class="row-ico"><i data-icon="zap"></i></span>
+                <span class="row-main">
+                  <span class="row-title">触感反馈</span>
+                  <span class="row-sub">确认、打卡、切换时轻微震动</span>
+                </span>
+                <button class="switch is-on" type="button" data-setting="haptics" aria-label="触感反馈" aria-pressed="true"></button>
+              </div>
+              <div class="row">
+                <span class="row-ico"><i data-icon="database"></i></span>
+                <span class="row-main">
+                  <span class="row-title">离线优先</span>
+                  <span class="row-sub">断网时用本地模型，联网后补同步</span>
+                </span>
+                <button class="switch is-on" type="button" data-setting="offlineFirst" aria-label="离线优先" aria-pressed="true"></button>
+              </div>
+            </div>
+
+            <div class="sec-head"><h2 class="sec-title">数据</h2></div>
+            <div class="list">
+              <button class="row" type="button" data-demo="导出本地数据">
+                <span class="row-ico"><i data-icon="receipt"></i></span>
+                <span class="row-main">
+                  <span class="row-title">导出本地数据</span>
+                  <span class="row-sub">记忆、账本与任务，打包为 zip</span>
+                </span>
+                <span class="row-end"><i data-icon="chevron-right"></i></span>
+              </button>
+              <button class="row" type="button" data-demo="清理缓存">
+                <span class="row-ico"><i data-icon="refresh-cw"></i></span>
+                <span class="row-main">
+                  <span class="row-title">清理缓存</span>
+                  <span class="row-sub">当前占用 128 MB</span>
+                </span>
+                <span class="row-end"><i data-icon="chevron-right"></i></span>
+              </button>
+              <button class="row" type="button" id="reset">
+                <span class="row-ico"><i data-icon="power"></i></span>
+                <span class="row-main">
+                  <span class="row-title">重置原型数据</span>
+                  <span class="row-sub">清空本页演示开关与草稿</span>
+                </span>
+                <span class="row-end"><i data-icon="chevron-right"></i></span>
+              </button>
+            </div>
+
+            <div class="sec-head"><h2 class="sec-title">关于</h2></div>
+            <div class="list">
+              <div class="row">
+                <span class="row-main"><span class="row-title">版本</span></span>
+                <span class="row-end"><span class="mono">0.9.0-dev</span></span>
+              </div>
+              <div class="row">
+                <span class="row-main"><span class="row-title">构建</span></span>
+                <span class="row-end"><span class="mono">2026.12.23 · mobile-frame</span></span>
+              </div>
+              <a class="row" href="me.html">
+                <span class="row-main"><span class="row-title">开源许可</span></span>
+                <span class="row-end"><span class="mono">MIT</span><i data-icon="chevron-right"></i></span>
+              </a>
+            </div>
+
+            <div class="sec-head"><h2 class="sec-title">下一版</h2></div>
+            <div class="ph">
+              <span class="ph-tag">v2</span>
+              <div>
+                <strong>账号与多设备</strong>
+                <p>在本地优先前提下加入可选账号、端到端加密同步与设备配对（<code>POST /api/devices/pair</code>）。</p>
+              </div>
+            </div>
+          </div>
+        </main>
+        <nav class="tabbar" aria-label="主导航">
+          <a class="tab" data-nav="today" href="index.html"><i data-icon="house"></i><span>今日</span></a>
+          <a class="tab" data-nav="chat" href="chat.html"><i data-icon="message-circle"></i><span>对话</span></a>
+          <a class="tab" data-nav="skills" href="skills.html"><i data-icon="layout-grid"></i><span>技能</span></a>
+          <a class="tab" data-nav="tasks" href="tasks.html"><i data-icon="list-checks"></i><span>任务</span></a>
+          <a class="tab" data-nav="me" href="me.html"><i data-icon="user-round"></i><span>我的</span></a>
+        </nav>
+        <div class="layer" id="layer"></div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="frame-meta">Butler Mobile · 框架版 v0.1 · 390 × 844</p>
+  </div>
+  <script src="assets/icons.js"></script>
+  <script src="assets/mock.js"></script>
+  <script src="assets/api.js"></script>
+  <script src="assets/app.js"></script>
+  <script>
+    (function () {
+      const saveBtn = document.querySelector("[data-save]");
+      saveBtn.addEventListener("click", async function () {
+        saveBtn.disabled = true;
+        saveBtn.textContent = "正在测试…";
+        await window.API.saveSettings({
+          gateway: document.getElementById("gateway").value,
+          token: document.getElementById("token").value,
+        });
+        saveBtn.disabled = false;
+        saveBtn.textContent = "保存并测试连接";
+        App.toast("连接正常 · 延迟 8ms");
+      });
+
+      document.querySelectorAll("[data-demo]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          App.toast(btn.dataset.demo + "将在 v2 接入");
+        });
+      });
+
+      document.getElementById("reset").addEventListener("click", function () {
+        localStorage.removeItem("butler.mobile.settings");
+        App.toast("原型数据已重置，刷新后生效");
+      });
+    })();
+  </script>
+</body>
+</html>

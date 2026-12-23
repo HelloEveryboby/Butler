@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>任务 · Butler</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-page="tasks">
+  <div class="stage">
+    <div class="device">
+      <div class="screen">
+        <div class="statusbar" aria-hidden="true">
+          <span>9:41</span>
+          <span class="statusbar-right">
+            <i data-icon="signal"></i>
+            <i data-icon="wifi"></i>
+            <i data-icon="battery-full"></i>
+          </span>
+        </div>
+        <header class="appbar">
+          <a class="brand" href="index.html" aria-label="Butler 首页">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span class="brand-name">Butler</span>
+            <span class="brand-tag">本地</span>
+          </a>
+          <div class="appbar-actions">
+            <button class="icon-btn" type="button" data-sheet="notices" aria-label="消息">
+              <i data-icon="bell"></i>
+              <span class="dot-badge" aria-hidden="true"></span>
+            </button>
+            <a class="icon-btn" href="settings.html" aria-label="设置">
+              <i data-icon="settings-2"></i>
+            </a>
+          </div>
+        </header>
+        <main class="page">
+          <div class="page-body">
+            <div class="page-head">
+              <p class="eyebrow">4 个安排 · 4 条待办 · 4 个定时任务</p>
+              <h1 class="title">任务</h1>
+              <p class="sub">日程、待办与 cron 一处管理，外部动作会先问你</p>
+            </div>
+
+            <div class="segmented" id="task-tabs">
+              <button class="is-active" type="button" data-tab="today">今日</button>
+              <button type="button" data-tab="todo">待办</button>
+              <button type="button" data-tab="cron">定时</button>
+            </div>
+
+            <section data-panel="today">
+              <div class="card card-line mt-14">
+                <div class="row-main">
+                  <p class="badge warn">待你确认 · 2</p>
+                  <p class="small muted mt-6">发送周报邮件、写入长期记忆</p>
+                </div>
+                <a class="btn btn-sm" href="index.html">去确认</a>
+              </div>
+
+              <div class="sec-head">
+                <h2 class="sec-title">今日日程<small>12 月 23 日</small></h2>
+                <span class="sec-more mono">09:18</span>
+              </div>
+              <div class="tl">
+                <article class="tl-item">
+                  <span class="tl-time">09:30</span>
+                  <span class="tl-dot now" aria-hidden="true"></span>
+                  <div class="tl-card current">
+                    <h3>产品周会 · 移动端原型评审</h3>
+                    <div class="tl-meta">
+                      <span class="badge live">工作</span>
+                      <span>腾讯会议</span>
+                      <span class="mono">还有 12 分钟</span>
+                    </div>
+                  </div>
+                </article>
+                <article class="tl-item">
+                  <span class="tl-time">11:00</span>
+                  <span class="tl-dot" aria-hidden="true"></span>
+                  <div class="tl-card">
+                    <h3>牙科复查</h3>
+                    <div class="tl-meta">
+                      <span class="badge line">个人</span>
+                      <span>和睦家 3F</span>
+                      <span>通勤约 40 分钟</span>
+                    </div>
+                  </div>
+                </article>
+                <article class="tl-item">
+                  <span class="tl-time">14:00</span>
+                  <span class="tl-dot" aria-hidden="true"></span>
+                  <div class="tl-card">
+                    <h3>与测试对齐验收标准</h3>
+                    <div class="tl-meta">
+                      <span class="badge line">工作</span>
+                      <span>工位</span>
+                      <span>建议顺延至 14:30</span>
+                    </div>
+                  </div>
+                </article>
+                <article class="tl-item">
+                  <span class="tl-time">19:30</span>
+                  <span class="tl-dot" aria-hidden="true"></span>
+                  <div class="tl-card">
+                    <h3>健身 · 上肢</h3>
+                    <div class="tl-meta">
+                      <span class="badge line">习惯</span>
+                      <span>乐刻</span>
+                      <span>本周第 2 次</span>
+                    </div>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <section data-panel="todo" hidden>
+              <div class="sec-head">
+                <h2 class="sec-title">待办<small id="todo-progress">—</small></h2>
+                <button class="sec-more" type="button" data-demo="新建待办">新建<i data-icon="plus"></i></button>
+              </div>
+              <div class="list" id="todo-list"></div>
+            </section>
+
+            <section data-panel="cron" hidden>
+              <div class="sec-head">
+                <h2 class="sec-title">定时任务<small>cron</small></h2>
+                <span class="sec-more mono">4 条</span>
+              </div>
+              <div class="list" id="cron-list"></div>
+              <p class="small muted mt-10">定时任务由调度器在本地触发；涉及对外发送的动作会先进入「待你确认」。</p>
+            </section>
+
+            <div class="sec-head"><h2 class="sec-title">下一版</h2></div>
+            <div class="ph">
+              <span class="ph-tag">v2</span>
+              <div>
+                <strong>日历视图与任务详情</strong>
+                <p>月/周日历、拖拽改期，以及单条任务详情页（<code>GET /api/tasks/:id</code>）。</p>
+              </div>
+            </div>
+          </div>
+        </main>
+        <nav class="tabbar" aria-label="主导航">
+          <a class="tab" data-nav="today" href="index.html"><i data-icon="house"></i><span>今日</span></a>
+          <a class="tab" data-nav="chat" href="chat.html"><i data-icon="message-circle"></i><span>对话</span></a>
+          <a class="tab" data-nav="skills" href="skills.html"><i data-icon="layout-grid"></i><span>技能</span></a>
+          <a class="tab" data-nav="tasks" href="tasks.html"><i data-icon="list-checks"></i><span>任务</span></a>
+          <a class="tab" data-nav="me" href="me.html"><i data-icon="user-round"></i><span>我的</span></a>
+        </nav>
+        <div class="layer" id="layer"></div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="frame-meta">Butler Mobile · 框架版 v0.1 · 390 × 844</p>
+  </div>
+  <script src="assets/icons.js"></script>
+  <script src="assets/mock.js"></script>
+  <script src="assets/api.js"></script>
+  <script src="assets/app.js"></script>
+  <script>
+    (function () {
+      const LEVEL = { 高: "warn", 中: "line", 低: "idle" };
+
+      /* 分段切换 */
+      document.querySelectorAll("[data-tab]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll("[data-tab]").forEach(function (b) { b.classList.remove("is-active"); });
+          btn.classList.add("is-active");
+          document.querySelectorAll("[data-panel]").forEach(function (p) {
+            p.hidden = p.dataset.panel !== btn.dataset.tab;
+          });
+        });
+      });
+
+      /* 待办 */
+      const todoList = document.getElementById("todo-list");
+      const progress = document.getElementById("todo-progress");
+
+      function paintTodos() {
+        const list = window.DB.todos;
+        todoList.innerHTML = list
+          .map(function (t) {
+            return (
+              '<button class="row ' + (t.done ? "done" : "") + '" type="button" data-todo="' + t.id + '">' +
+              '<span class="check ' + (t.done ? "is-done" : "") + '"><i data-icon="check"></i></span>' +
+              '<span class="row-main"><span class="row-title">' + t.title + "</span>" +
+              '<span class="row-sub">' + t.due + " · 优先级 <span class=\"badge mini " + (LEVEL[t.level] || "line") + "\">" + t.level + "</span></span></span>" +
+              "</button>"
+            );
+          })
+          .join("");
+        App.hydrate(todoList);
+        const done = list.filter(function (t) { return t.done; }).length;
+        progress.textContent = "已完成 " + done + " / " + list.length;
+      }
+
+      todoList.addEventListener("click", async function (e) {
+        const row = e.target.closest("[data-todo]");
+        if (!row) return;
+        const todo = window.DB.todos.find(function (t) { return t.id === row.dataset.todo; });
+        if (!todo) return;
+        await window.API.toggleTodo(todo.id, !todo.done);
+        paintTodos();
+        App.toast(todo.done ? "已完成：" + todo.title : "已恢复：" + todo.title);
+      });
+
+      /* 定时任务 */
+      const cronList = document.getElementById("cron-list");
+
+      function paintCrons() {
+        cronList.innerHTML = window.DB.crons
+          .map(function (c) {
+            return (
+              '<div class="row">' +
+              '<span class="row-ico ' + (c.on ? "accent" : "") + '"><i data-icon="clock"></i></span>' +
+              '<span class="row-main"><span class="row-title">' + c.title + "</span>" +
+              '<span class="row-sub">' + c.expr + " · " + c.desc + "</span>" +
+              '<span class="row-sub mono" data-next="' + c.id + '">下次 ' + c.next + "</span></span>" +
+              '<button class="switch ' + (c.on ? "is-on" : "") + '" type="button" data-cron="' + c.id +
+              '" aria-label="开关 ' + c.title + '" aria-pressed="' + c.on + '"></button>' +
+              "</div>"
+            );
+          })
+          .join("");
+        App.hydrate(cronList);
+      }
+
+      cronList.addEventListener("click", async function (e) {
+        const sw = e.target.closest("[data-cron]");
+        if (!sw) return;
+        const cron = window.DB.crons.find(function (c) { return c.id === sw.dataset.cron; });
+        if (!cron) return;
+        await window.API.toggleCron(cron.id, !cron.on);
+        const next = cronList.querySelector('[data-next="' + cron.id + '"]');
+        if (next) next.textContent = "下次 " + cron.next;
+        App.toast((cron.on ? "已启用：" : "已关闭：") + cron.title);
+      });
+
+      document.querySelectorAll("[data-demo]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          App.toast(btn.dataset.demo + "将在 v2 接入");
+        });
+      });
+
+      paintTodos();
+      paintCrons();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>记忆 · Butler</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-page="me">
+  <div class="stage">
+    <div class="device">
+      <div class="screen">
+        <div class="statusbar" aria-hidden="true">
+          <span>9:41</span>
+          <span class="statusbar-right">
+            <i data-icon="signal"></i>
+            <i data-icon="wifi"></i>
+            <i data-icon="battery-full"></i>
+          </span>
+        </div>
+        <header class="appbar">
+          <a class="brand" href="index.html" aria-label="Butler 首页">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span class="brand-name">Butler</span>
+            <span class="brand-tag">本地</span>
+          </a>
+          <div class="appbar-actions">
+            <button class="icon-btn" type="button" data-sheet="notices" aria-label="消息">
+              <i data-icon="bell"></i>
+              <span class="dot-badge" aria-hidden="true"></span>
+            </button>
+            <a class="icon-btn" href="settings.html" aria-label="设置">
+              <i data-icon="settings-2"></i>
+            </a>
+          </div>
+        </header>
+        <main class="page">
+          <div class="page-body">
+            <div class="page-head">
+              <a class="back" href="me.html"><i data-icon="chevron-left"></i>我的</a>
+              <p class="eyebrow">128 条 · 12 月新增 9 条</p>
+              <h1 class="title">记忆</h1>
+              <p class="sub">同类只留一条，冲突时问你；文件存在本机 .butler-memory/</p>
+            </div>
+
+            <div class="search">
+              <i data-icon="search"></i>
+              <input class="input" id="memory-q" type="search" placeholder="搜索记忆内容或标签" aria-label="搜索记忆" />
+            </div>
+
+            <div class="chips" id="memory-cats">
+              <button class="chip is-active" type="button" data-cat="全部">全部</button>
+              <button class="chip" type="button" data-cat="偏好">偏好</button>
+              <button class="chip" type="button" data-cat="事实">事实</button>
+              <button class="chip" type="button" data-cat="项目">项目</button>
+              <button class="chip" type="button" data-cat="人物">人物</button>
+            </div>
+
+            <div class="sec-head">
+              <h2 class="sec-title">记忆条目<small id="memory-count">—</small></h2>
+              <button class="sec-more" type="button" data-demo="新增记忆">新增<i data-icon="plus"></i></button>
+            </div>
+
+            <div class="stack-10" id="memory-list"></div>
+
+            <div class="sec-head"><h2 class="sec-title">下一版</h2></div>
+            <div class="ph">
+              <span class="ph-tag">v2</span>
+              <div>
+                <strong>语义检索与记忆整理</strong>
+                <p>按语义召回相关记忆（<code>GET /api/memories/search</code>），以及合并 / 冻结 / 遗忘的操作面板。</p>
+              </div>
+            </div>
+          </div>
+        </main>
+        <nav class="tabbar" aria-label="主导航">
+          <a class="tab" data-nav="today" href="index.html"><i data-icon="house"></i><span>今日</span></a>
+          <a class="tab" data-nav="chat" href="chat.html"><i data-icon="message-circle"></i><span>对话</span></a>
+          <a class="tab" data-nav="skills" href="skills.html"><i data-icon="layout-grid"></i><span>技能</span></a>
+          <a class="tab" data-nav="tasks" href="tasks.html"><i data-icon="list-checks"></i><span>任务</span></a>
+          <a class="tab" data-nav="me" href="me.html"><i data-icon="user-round"></i><span>我的</span></a>
+        </nav>
+        <div class="layer" id="layer"></div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="frame-meta">Butler Mobile · 框架版 v0.1 · 390 × 844</p>
+  </div>
+  <script src="assets/icons.js"></script>
+  <script src="assets/mock.js"></script>
+  <script src="assets/api.js"></script>
+  <script src="assets/app.js"></script>
+  <script>
+    (function () {
+      const list = document.getElementById("memory-list");
+      const count = document.getElementById("memory-count");
+      const input = document.getElementById("memory-q");
+      let cat = "全部";
+
+      function card(m) {
+        return (
+          '<article class="card memory">' +
+          '<div class="card-line"><span class="badge line">' + m.type + "</span>" +
+          '<span class="mono muted xs">' + m.time + " · 置信 " + m.score + "</span></div>" +
+          '<p class="memory-title">' + m.title + "</p>" +
+          '<p class="small muted">' + m.body + "</p>" +
+          "</article>"
+        );
+      }
+
+      function render() {
+        const kw = input.value.trim().toLowerCase();
+        const list0 = window.DB.memories.filter(function (m) {
+          const byCat = cat === "全部" || m.type === cat;
+          const byKw = !kw || (m.title + m.body + m.type).toLowerCase().indexOf(kw) >= 0;
+          return byCat && byKw;
+        });
+        count.textContent = list0.length;
+        list.innerHTML = list0.length
+          ? list0.map(card).join("")
+          : '<div class="empty"><i data-icon="search"></i><p class="empty-title">没有匹配的记忆</p>' +
+            '<p class="small muted">换个关键词，或切换分类</p></div>';
+        App.hydrate(list);
+      }
+
+      input.addEventListener("input", render);
+
+      document.querySelectorAll("[data-cat]").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          document.querySelectorAll("[data-cat]").forEach(function (c) { c.classList.remove("is-active"); });
+          chip.classList.add("is-active");
+          cat = chip.dataset.cat;
+          render();
+        });
+      });
+
+      document.querySelectorAll("[data-demo]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          App.toast(btn.dataset.demo + "将在 v2 接入");
+        });
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

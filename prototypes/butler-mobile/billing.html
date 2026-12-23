@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>用量与账单 · Butler</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-page="me">
+  <div class="stage">
+    <div class="device">
+      <div class="screen">
+        <div class="statusbar" aria-hidden="true">
+          <span>9:41</span>
+          <span class="statusbar-right">
+            <i data-icon="signal"></i>
+            <i data-icon="wifi"></i>
+            <i data-icon="battery-full"></i>
+          </span>
+        </div>
+        <header class="appbar">
+          <a class="brand" href="index.html" aria-label="Butler 首页">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span class="brand-name">Butler</span>
+            <span class="brand-tag">本地</span>
+          </a>
+          <div class="appbar-actions">
+            <button class="icon-btn" type="button" data-sheet="notices" aria-label="消息">
+              <i data-icon="bell"></i>
+              <span class="dot-badge" aria-hidden="true"></span>
+            </button>
+            <a class="icon-btn" href="settings.html" aria-label="设置">
+              <i data-icon="settings-2"></i>
+            </a>
+          </div>
+        </header>
+        <main class="page">
+          <div class="page-body">
+            <div class="page-head">
+              <a class="back" href="me.html"><i data-icon="chevron-left"></i>我的</a>
+              <p class="eyebrow">12 月 1 日 — 12 月 23 日</p>
+              <h1 class="title">用量与账单</h1>
+              <p class="sub">只统计模型调用；本地推理不产生费用</p>
+            </div>
+
+            <div id="usage-root">
+              <div class="empty"><p class="empty-title">正在汇总用量…</p></div>
+            </div>
+
+            <div class="sec-head"><h2 class="sec-title">下一版</h2></div>
+            <div class="ph">
+              <span class="ph-tag">v2</span>
+              <div>
+                <strong>导出与预算提醒</strong>
+                <p>按月导出 CSV（<code>GET /api/usage/export</code>），并在接近预算时推送提醒。</p>
+              </div>
+            </div>
+          </div>
+        </main>
+        <nav class="tabbar" aria-label="主导航">
+          <a class="tab" data-nav="today" href="index.html"><i data-icon="house"></i><span>今日</span></a>
+          <a class="tab" data-nav="chat" href="chat.html"><i data-icon="message-circle"></i><span>对话</span></a>
+          <a class="tab" data-nav="skills" href="skills.html"><i data-icon="layout-grid"></i><span>技能</span></a>
+          <a class="tab" data-nav="tasks" href="tasks.html"><i data-icon="list-checks"></i><span>任务</span></a>
+          <a class="tab" data-nav="me" href="me.html"><i data-icon="user-round"></i><span>我的</span></a>
+        </nav>
+        <div class="layer" id="layer"></div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="frame-meta">Butler Mobile · 框架版 v0.1 · 390 × 844</p>
+  </div>
+  <script src="assets/icons.js"></script>
+  <script src="assets/mock.js"></script>
+  <script src="assets/api.js"></script>
+  <script src="assets/app.js"></script>
+  <script>
+    (function () {
+      const root = document.getElementById("usage-root");
+
+      async function render() {
+        const res = await window.API.getUsage();
+        const u = res.data;
+        const pct = Math.min(100, Math.round((u.cost / u.budget) * 100));
+
+        const providers = u.providers
+          .map(function (p) {
+            return (
+              '<div class="bar-row"><span class="bar-label">' + p.name + "</span>" +
+              '<span class="bar ' + p.tone + '"><i style="width:' + p.pct + '%"></i></span>' +
+              '<span class="bar-val mono">' + p.pct + "%</span></div>"
+            );
+          })
+          .join("");
+
+        const details = u.details
+          .map(function (d) {
+            return (
+              '<div class="row"><span class="row-main">' +
+              '<span class="row-title">' + d.source + "</span>" +
+              '<span class="row-sub mono">' + d.time + "</span></span>" +
+              '<span class="row-end"><span class="mono">' + d.tokens + " · ¥" + d.cost + "</span></span></div>"
+            );
+          })
+          .join("");
+
+        root.innerHTML =
+          '<div class="card">' +
+          '<div class="card-line"><div><p class="small muted">' + u.month + "花费</p>" +
+          '<p class="big-num">¥' + u.cost + "</p></div>" +
+          '<span class="badge ok">预算内</span></div>' +
+          '<div class="bar mt-14"><i style="width:' + pct + '%"></i></div>' +
+          '<p class="small muted mt-6">预算 ¥' + u.budget + " · 已用 " + pct + "% · 按当前速度月底约 ¥58</p>" +
+          "</div>" +
+          '<div class="stats mt-10">' +
+          '<div class="stat"><b>' + u.tokens + "</b><span>tokens</span></div>" +
+          '<div class="stat"><b>' + u.requests + "</b><span>请求数</span></div>" +
+          '<div class="stat"><b>¥0.05</b><span>单次均摊</span></div>' +
+          "</div>" +
+          '<div class="sec-head"><h2 class="sec-title">供应商</h2><span class="sec-more mono">按 token 占比</span></div>' +
+          '<div class="card">' + providers + "</div>" +
+          '<div class="sec-head"><h2 class="sec-title">明细</h2><span class="sec-more mono">最近 5 条</span></div>' +
+          '<div class="list">' + details + "</div>";
+
+        App.hydrate(root);
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>

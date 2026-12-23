@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>我的 · Butler</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-page="me">
+  <div class="stage">
+    <div class="device">
+      <div class="screen">
+        <div class="statusbar" aria-hidden="true">
+          <span>9:41</span>
+          <span class="statusbar-right">
+            <i data-icon="signal"></i>
+            <i data-icon="wifi"></i>
+            <i data-icon="battery-full"></i>
+          </span>
+        </div>
+        <header class="appbar">
+          <a class="brand" href="index.html" aria-label="Butler 首页">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span class="brand-name">Butler</span>
+            <span class="brand-tag">本地</span>
+          </a>
+          <div class="appbar-actions">
+            <button class="icon-btn" type="button" data-sheet="notices" aria-label="消息">
+              <i data-icon="bell"></i>
+              <span class="dot-badge" aria-hidden="true"></span>
+            </button>
+            <a class="icon-btn" href="settings.html" aria-label="设置">
+              <i data-icon="settings-2"></i>
+            </a>
+          </div>
+        </header>
+        <main class="page">
+          <div class="page-body">
+            <div class="page-head">
+              <p class="eyebrow">本地版 · 2024 年 11 月加入</p>
+              <h1 class="title">我的</h1>
+              <p class="sub">数据留在你自己的设备上，管家只在本机读写</p>
+            </div>
+
+            <div class="card profile">
+              <span class="avatar lg">李</span>
+              <div class="row-main">
+                <p class="profile-name">李明</p>
+                <p class="small muted">产品负责人 · Mac mini</p>
+              </div>
+              <span class="badge live">本地版</span>
+            </div>
+
+            <div class="stats mt-10">
+              <div class="stat"><b>128</b><span>记忆条目</span></div>
+              <div class="stat"><b>17</b><span>已安装技能</span></div>
+              <div class="stat"><b>42.6k</b><span>今日 tokens</span></div>
+            </div>
+
+            <div class="sec-head"><h2 class="sec-title">管家资产</h2></div>
+            <div class="list">
+              <a class="row" href="memory.html">
+                <span class="row-ico accent"><i data-icon="brain"></i></span>
+                <span class="row-main">
+                  <span class="row-title">记忆库</span>
+                  <span class="row-sub">偏好、事实、项目与人物的长期记忆</span>
+                </span>
+                <span class="row-end"><span class="mono">128</span><i data-icon="chevron-right"></i></span>
+              </a>
+              <a class="row" href="billing.html">
+                <span class="row-ico accent"><i data-icon="wallet"></i></span>
+                <span class="row-main">
+                  <span class="row-title">用量与账单</span>
+                  <span class="row-sub">12 月已用 ¥42.8 · 预算 ¥80</span>
+                </span>
+                <span class="row-end"><i data-icon="chevron-right"></i></span>
+              </a>
+              <button class="row" type="button" data-sheet="devices">
+                <span class="row-ico"><i data-icon="cpu"></i></span>
+                <span class="row-main">
+                  <span class="row-title">设备与节点</span>
+                  <span class="row-sub">3 台设备 · 2 台在线</span>
+                </span>
+                <span class="row-end"><i data-icon="chevron-right"></i></span>
+              </button>
+              <button class="row" type="button" data-sheet="security">
+                <span class="row-ico"><i data-icon="shield-check"></i></span>
+                <span class="row-main">
+                  <span class="row-title">安全与授权</span>
+                  <span class="row-sub">外部动作需确认 · 本地加密</span>
+                </span>
+                <span class="row-end"><i data-icon="chevron-right"></i></span>
+              </button>
+            </div>
+
+            <div class="sec-head"><h2 class="sec-title">偏好</h2></div>
+            <div class="list">
+              <a class="row" href="settings.html">
+                <span class="row-ico"><i data-icon="settings-2"></i></span>
+                <span class="row-main">
+                  <span class="row-title">设置</span>
+                  <span class="row-sub">连接、通知、语音与外观</span>
+                </span>
+                <span class="row-end"><i data-icon="chevron-right"></i></span>
+              </a>
+              <button class="row" type="button" data-demo="帮助与反馈">
+                <span class="row-ico"><i data-icon="book-open"></i></span>
+                <span class="row-main">
+                  <span class="row-title">帮助与反馈</span>
+                  <span class="row-sub">快捷键、技能开发与问题上报</span>
+                </span>
+                <span class="row-end"><i data-icon="chevron-right"></i></span>
+              </button>
+              <button class="row" type="button" data-demo="关于 Butler">
+                <span class="row-ico"><i data-icon="bot"></i></span>
+                <span class="row-main">
+                  <span class="row-title">关于 Butler</span>
+                  <span class="row-sub mono">v0.9.0-dev · 框架版原型</span>
+                </span>
+                <span class="row-end"><i data-icon="chevron-right"></i></span>
+              </button>
+            </div>
+
+            <div class="sec-head"><h2 class="sec-title">下一版</h2></div>
+            <div class="ph">
+              <span class="ph-tag">v2</span>
+              <div>
+                <strong>多设备同步与账号</strong>
+                <p>本地优先下的加密同步、设备配对与冲突合并，对应 <code>POST /api/devices/pair</code>。</p>
+              </div>
+            </div>
+
+            <p class="small muted mt-14 center">Butler · 本地优先 · 数据不出设备</p>
+
+            <template data-sheet-content="devices">
+              <div class="sheet">
+                <div class="sheet-grip"></div>
+                <h2>设备与节点</h2>
+                <p class="sheet-sub">本地优先：每台设备都能独立运行，联网时才互相同步</p>
+                <div class="list">
+                  <div class="row">
+                    <span class="row-ico accent"><i data-icon="cpu"></i></span>
+                    <span class="row-main">
+                      <span class="row-title">Mac mini</span>
+                      <span class="row-sub mono">192.168.1.12 · 主节点</span>
+                    </span>
+                    <span class="row-end"><span class="badge ok">在线</span></span>
+                  </div>
+                  <div class="row">
+                    <span class="row-ico"><i data-icon="wifi"></i></span>
+                    <span class="row-main">
+                      <span class="row-title">iPhone 15</span>
+                      <span class="row-sub mono">5G · 配对设备</span>
+                    </span>
+                    <span class="row-end"><span class="badge ok">在线</span></span>
+                  </div>
+                  <div class="row">
+                    <span class="row-ico"><i data-icon="database"></i></span>
+                    <span class="row-main">
+                      <span class="row-title">树莓派 · 家庭网关</span>
+                      <span class="row-sub mono">离线 2 小时</span>
+                    </span>
+                    <span class="row-end"><span class="badge idle">离线</span></span>
+                  </div>
+                </div>
+                <div class="sheet-actions">
+                  <button class="btn btn-primary btn-block" type="button" data-demo="添加设备"><i data-icon="plus"></i>添加设备</button>
+                </div>
+              </div>
+            </template>
+
+            <template data-sheet-content="security">
+              <div class="sheet">
+                <div class="sheet-grip"></div>
+                <h2>安全与授权</h2>
+                <p class="sheet-sub">对外发送、写文件等动作默认都要你点头</p>
+                <div class="list">
+                  <div class="row">
+                    <span class="row-main">
+                      <span class="row-title">外部动作需确认</span>
+                      <span class="row-sub">发送邮件、调用第三方接口</span>
+                    </span>
+                    <button class="switch is-on" type="button" data-setting="confirmExternal" aria-label="外部动作需确认" aria-pressed="true"></button>
+                  </div>
+                  <div class="row">
+                    <span class="row-main">
+                      <span class="row-title">禁止外部模型读取记忆</span>
+                      <span class="row-sub">记忆检索只在本地模型执行</span>
+                    </span>
+                    <button class="switch is-on" type="button" data-setting="localMemoryOnly" aria-label="记忆仅本地" aria-pressed="true"></button>
+                  </div>
+                  <div class="row">
+                    <span class="row-main">
+                      <span class="row-title">自动锁屏</span>
+                      <span class="row-sub">离开 5 分钟后需要重新验证</span>
+                    </span>
+                    <button class="switch" type="button" data-setting="autoLock" aria-label="自动锁屏" aria-pressed="false"></button>
+                  </div>
+                </div>
+                <div class="sheet-actions">
+                  <button class="btn btn-block" type="button" data-close>完成</button>
+                </div>
+              </div>
+            </template>
+          </div>
+        </main>
+        <nav class="tabbar" aria-label="主导航">
+          <a class="tab" data-nav="today" href="index.html"><i data-icon="house"></i><span>今日</span></a>
+          <a class="tab" data-nav="chat" href="chat.html"><i data-icon="message-circle"></i><span>对话</span></a>
+          <a class="tab" data-nav="skills" href="skills.html"><i data-icon="layout-grid"></i><span>技能</span></a>
+          <a class="tab" data-nav="tasks" href="tasks.html"><i data-icon="list-checks"></i><span>任务</span></a>
+          <a class="tab" data-nav="me" href="me.html"><i data-icon="user-round"></i><span>我的</span></a>
+        </nav>
+        <div class="layer" id="layer"></div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="frame-meta">Butler Mobile · 框架版 v0.1 · 390 × 844</p>
+  </div>
+  <script src="assets/icons.js"></script>
+  <script src="assets/mock.js"></script>
+  <script src="assets/api.js"></script>
+  <script src="assets/app.js"></script>
+  <script>
+    (function () {
+      document.querySelectorAll("[data-demo]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          App.toast(btn.dataset.demo + "将在 v2 接入");
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

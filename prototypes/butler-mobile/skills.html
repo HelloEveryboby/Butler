@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>技能 · Butler</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-page="skills">
+  <div class="stage">
+    <div class="device">
+      <div class="screen">
+        <div class="statusbar" aria-hidden="true">
+          <span>9:41</span>
+          <span class="statusbar-right">
+            <i data-icon="signal"></i>
+            <i data-icon="wifi"></i>
+            <i data-icon="battery-full"></i>
+          </span>
+        </div>
+        <header class="appbar">
+          <a class="brand" href="index.html" aria-label="Butler 首页">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span class="brand-name">Butler</span>
+            <span class="brand-tag">本地</span>
+          </a>
+          <div class="appbar-actions">
+            <button class="icon-btn" type="button" data-sheet="notices" aria-label="消息">
+              <i data-icon="bell"></i>
+              <span class="dot-badge" aria-hidden="true"></span>
+            </button>
+            <a class="icon-btn" href="settings.html" aria-label="设置">
+              <i data-icon="settings-2"></i>
+            </a>
+          </div>
+        </header>
+        <main class="page">
+          <div class="page-body">
+            <div class="page-head">
+              <p class="eyebrow">17 个已安装 · 5 个在运行</p>
+              <h1 class="title">技能</h1>
+              <p class="sub">一个文件夹 = 一个技能，随时热插拔</p>
+            </div>
+
+            <div class="search">
+              <i data-icon="search"></i>
+              <input class="input" id="skill-q" type="search" placeholder="搜索技能名、能力或 ID" aria-label="搜索技能" />
+            </div>
+
+            <div class="chips" id="skill-cats">
+              <button class="chip is-active" type="button" data-cat="全部">全部</button>
+              <button class="chip" type="button" data-cat="效率">效率</button>
+              <button class="chip" type="button" data-cat="生活">生活</button>
+              <button class="chip" type="button" data-cat="办公">办公</button>
+              <button class="chip" type="button" data-cat="系统">系统</button>
+              <button class="chip" type="button" data-cat="工具">工具</button>
+            </div>
+
+            <div class="sec-head">
+              <h2 class="sec-title">技能库<small id="skill-count">—</small></h2>
+              <a class="sec-more" href="skill-detail.html?skill=expense_tracker">示例详情<i data-icon="chevron-right"></i></a>
+            </div>
+
+            <div class="grid-2" id="skill-grid"></div>
+
+            <div class="sec-head"><h2 class="sec-title">下一版</h2></div>
+            <div class="ph">
+              <span class="ph-tag">v2</span>
+              <div>
+                <strong>技能工坊</strong>
+                <p>安装 / 卸载 / 更新与权限审批，对应 <code>POST /api/skills/install</code> 与 <code>DELETE /api/skills/:id</code>。</p>
+              </div>
+            </div>
+          </div>
+        </main>
+        <nav class="tabbar" aria-label="主导航">
+          <a class="tab" data-nav="today" href="index.html"><i data-icon="house"></i><span>今日</span></a>
+          <a class="tab" data-nav="chat" href="chat.html"><i data-icon="message-circle"></i><span>对话</span></a>
+          <a class="tab" data-nav="skills" href="skills.html"><i data-icon="layout-grid"></i><span>技能</span></a>
+          <a class="tab" data-nav="tasks" href="tasks.html"><i data-icon="list-checks"></i><span>任务</span></a>
+          <a class="tab" data-nav="me" href="me.html"><i data-icon="user-round"></i><span>我的</span></a>
+        </nav>
+        <div class="layer" id="layer"></div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="frame-meta">Butler Mobile · 框架版 v0.1 · 390 × 844</p>
+  </div>
+  <script src="assets/icons.js"></script>
+  <script src="assets/mock.js"></script>
+  <script src="assets/api.js"></script>
+  <script src="assets/app.js"></script>
+  <script>
+    (function () {
+      const grid = document.getElementById("skill-grid");
+      const count = document.getElementById("skill-count");
+      const input = document.getElementById("skill-q");
+      let cat = "全部";
+      let seq = 0;
+
+      const STATE = {
+        running: { cls: "live", text: "运行中" },
+        installed: { cls: "idle", text: "已安装" },
+        idle: { cls: "idle", text: "未启用" },
+      };
+
+      function card(s) {
+        const st = STATE[s.state] || STATE.installed;
+        return (
+          '<a class="skill" href="skill-detail.html?skill=' + s.id + '">' +
+          '<div class="skill-top"><span class="skill-ico"><i data-icon="' + s.icon + '"></i></span>' +
+          '<span class="badge ' + st.cls + '">' + st.text + "</span></div>" +
+          "<div><p class=\"skill-name\">" + s.name + "</p>" +
+          '<p class="skill-desc">' + s.desc + "</p></div>" +
+          '<div class="skill-foot"><span>v' + s.version + "</span><span>" + s.runs + " 次运行</span></div>" +
+          "</a>"
+        );
+      }
+
+      async function render() {
+        const mine = ++seq;
+        grid.innerHTML = '<div class="empty span-2"><p class="empty-title">正在读取本地技能…</p></div>';
+        const res = await window.API.listSkills({ q: input.value, cat: cat });
+        if (mine !== seq) return;
+        const list = res.data;
+        count.textContent = list.length;
+        if (!list.length) {
+          grid.innerHTML =
+            '<div class="empty span-2"><i data-icon="search"></i>' +
+            '<p class="empty-title">没有匹配的技能</p>' +
+            '<p class="small muted">换个关键词，或切回「全部」</p></div>';
+        } else {
+          grid.innerHTML = list.map(card).join("");
+        }
+        App.hydrate(grid);
+      }
+
+      let timer = 0;
+      input.addEventListener("input", function () {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(render, 180);
+      });
+
+      document.querySelectorAll("[data-cat]").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          document.querySelectorAll("[data-cat]").forEach(function (c) { c.classList.remove("is-active"); });
+          chip.classList.add("is-active");
+          cat = chip.dataset.cat;
+          render();
+        });
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

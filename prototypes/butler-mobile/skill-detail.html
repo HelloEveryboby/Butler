@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>技能详情 · Butler</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-page="skills">
+  <div class="stage">
+    <div class="device">
+      <div class="screen">
+        <div class="statusbar" aria-hidden="true">
+          <span>9:41</span>
+          <span class="statusbar-right">
+            <i data-icon="signal"></i>
+            <i data-icon="wifi"></i>
+            <i data-icon="battery-full"></i>
+          </span>
+        </div>
+        <header class="appbar">
+          <a class="brand" href="index.html" aria-label="Butler 首页">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span class="brand-name">Butler</span>
+            <span class="brand-tag">本地</span>
+          </a>
+          <div class="appbar-actions">
+            <button class="icon-btn" type="button" data-sheet="notices" aria-label="消息">
+              <i data-icon="bell"></i>
+              <span class="dot-badge" aria-hidden="true"></span>
+            </button>
+            <a class="icon-btn" href="settings.html" aria-label="设置">
+              <i data-icon="settings-2"></i>
+            </a>
+          </div>
+        </header>
+        <main class="page">
+          <div class="page-body">
+            <div class="page-head">
+              <a class="back" href="skills.html"><i data-icon="chevron-left"></i>技能库</a>
+              <p class="eyebrow">技能详情</p>
+            </div>
+            <div id="skill-root">
+              <div class="empty"><p class="empty-title">正在读取技能…</p></div>
+            </div>
+          </div>
+        </main>
+        <nav class="tabbar" aria-label="主导航">
+          <a class="tab" data-nav="today" href="index.html"><i data-icon="house"></i><span>今日</span></a>
+          <a class="tab" data-nav="chat" href="chat.html"><i data-icon="message-circle"></i><span>对话</span></a>
+          <a class="tab" data-nav="skills" href="skills.html"><i data-icon="layout-grid"></i><span>技能</span></a>
+          <a class="tab" data-nav="tasks" href="tasks.html"><i data-icon="list-checks"></i><span>任务</span></a>
+          <a class="tab" data-nav="me" href="me.html"><i data-icon="user-round"></i><span>我的</span></a>
+        </nav>
+        <div class="layer" id="layer"></div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="frame-meta">Butler Mobile · 框架版 v0.1 · 390 × 844</p>
+  </div>
+  <script src="assets/icons.js"></script>
+  <script src="assets/mock.js"></script>
+  <script src="assets/api.js"></script>
+  <script src="assets/app.js"></script>
+  <script>
+    (function () {
+      const root = document.getElementById("skill-root");
+      const id = new URLSearchParams(location.search).get("skill") || "expense_tracker";
+
+      const STATE = {
+        running: { cls: "live", text: "运行中" },
+        installed: { cls: "idle", text: "已安装" },
+        idle: { cls: "idle", text: "未启用" },
+      };
+
+      function rows(items, icon, cls) {
+        return (
+          '<div class="list">' +
+          items
+            .map(function (text) {
+              return (
+                '<div class="row">' +
+                '<span class="row-ico ' + (cls || "") + '"><i data-icon="' + icon + '"></i></span>' +
+                '<span class="row-main"><span class="row-title">' + text + "</span></span>" +
+                "</div>"
+              );
+            })
+            .join("") +
+          "</div>"
+        );
+      }
+
+      async function render() {
+        const res = await window.API.getSkill(id);
+        if (res.code !== 0) {
+          root.innerHTML =
+            '<div class="empty"><i data-icon="circle-alert"></i>' +
+            '<p class="empty-title">' + res.message + "</p>" +
+            '<p class="small muted">ID：<span class="mono">' + id + "</span></p>" +
+            '<p class="mt-10"><a class="btn btn-sm" href="skills.html">返回技能库</a></p></div>';
+          App.hydrate(root);
+          return;
+        }
+        const s = res.data;
+        const st = STATE[s.state] || STATE.installed;
+        document.title = s.name + " · Butler";
+        root.innerHTML =
+          '<div class="detail-head">' +
+          '<span class="skill-ico"><i data-icon="' + s.icon + '"></i></span>' +
+          '<div class="row-main">' +
+          '<p class="detail-title">' + s.name + "</p>" +
+          '<p class="detail-meta">' + s.id + " · v" + s.version + " · " + s.author + "</p>" +
+          '<div class="badge-row mt-6"><span class="badge ' + st.cls + '">' + st.text + "</span>" +
+          '<span class="badge line">' + s.cat + "</span></div>" +
+          "</div></div>" +
+          '<p class="body-text mt-14">' + s.desc + "</p>" +
+          '<div class="stats mt-14">' +
+          '<div class="stat"><b>' + s.runs + "</b><span>累计运行</span></div>" +
+          '<div class="stat"><b class="sm">' + s.lastRun + "</b><span>最近一次</span></div>" +
+          '<div class="stat"><b>' + s.perms.length + "</b><span>权限项</span></div>" +
+          "</div>" +
+          '<div class="sec-head"><h2 class="sec-title">能力清单</h2></div>' +
+          rows(s.caps, "check", "accent") +
+          '<div class="sec-head"><h2 class="sec-title">权限</h2></div>' +
+          rows(s.perms, "lock") +
+          '<div class="detail-actions mt-14">' +
+          '<button class="btn btn-primary grow" type="button" data-run>运行技能</button>' +
+          '<button class="btn" type="button" data-uninstall>卸载</button>' +
+          "</div>" +
+          '<div class="ph mt-14"><span class="ph-tag">v2</span><div>' +
+          "<strong>技能参数与运行日志</strong>" +
+          "<p>在详情里配置参数、查看每次运行的输入输出（<code>GET /api/skills/:id/runs</code>）。</p>" +
+          "</div></div>";
+        App.hydrate(root);
+
+        root.querySelector("[data-run]").addEventListener("click", function () {
+          App.toast("已交给管家：「用" + s.name + "处理当前上下文」");
+        });
+        root.querySelector("[data-uninstall]").addEventListener("click", function () {
+          App.toast("卸载确认将在 v2 接入");
+        });
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>

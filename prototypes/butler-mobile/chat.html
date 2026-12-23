@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#faf8f4" />
+  <title>对话 · Butler</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body data-page="chat">
+  <div class="stage">
+    <div class="device">
+      <div class="screen">
+        <div class="statusbar" aria-hidden="true">
+          <span>9:41</span>
+          <span class="statusbar-right">
+            <i data-icon="signal"></i>
+            <i data-icon="wifi"></i>
+            <i data-icon="battery-full"></i>
+          </span>
+        </div>
+        <header class="appbar">
+          <a class="brand" href="index.html" aria-label="Butler 首页">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span class="brand-name">Butler</span>
+            <span class="brand-tag">本地</span>
+          </a>
+          <div class="appbar-actions">
+            <button class="icon-btn" type="button" data-sheet="notices" aria-label="消息">
+              <i data-icon="bell"></i>
+              <span class="dot-badge" aria-hidden="true"></span>
+            </button>
+            <a class="icon-btn" href="settings.html" aria-label="设置">
+              <i data-icon="settings-2"></i>
+            </a>
+          </div>
+        </header>
+        <main class="page">
+          <div class="page-body">
+            <div class="page-head">
+              <div class="page-head-row">
+                <div>
+                  <p class="eyebrow">进行中 · 记账与月度复盘</p>
+                  <h1 class="title">和管家说说</h1>
+                </div>
+                <button class="icon-btn" type="button" data-sheet="sessions" aria-label="会话列表">
+                  <i data-icon="plus"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="card card-line">
+              <div class="row-main">
+                <p class="small">已带入上下文 · 3 条相关记忆</p>
+                <p class="mono muted xs mt-4">交通消费 · 月度复盘 · 默认分类</p>
+              </div>
+              <a class="badge line" href="memory.html">查看</a>
+            </div>
+
+            <div class="sec-head"><h2 class="sec-title">今天</h2></div>
+
+            <div class="msg msg-me">
+              <span class="avatar">李</span>
+              <div>
+                <div class="bubble">帮我把昨天的打车费 38 块记到交通里</div>
+                <div class="msg-time">09:02</div>
+              </div>
+            </div>
+
+            <div class="msg msg-ai">
+              <span class="avatar ai"><i data-icon="bot"></i></span>
+              <div>
+                <div class="bubble">
+                  记好了，已经写进本地账本。
+                  <div class="tool">
+                    <div class="tool-head">
+                      <i data-icon="receipt"></i>
+                      <span>expense_tracker · add_expense</span>
+                      <span class="badge ok">成功</span>
+                    </div>
+                    <div class="tool-body">{
+  "金额": "¥38.00",
+  "分类": "交通",
+  "账户": "微信",
+  "日期": "2026-12-22"
+}</div>
+                  </div>
+                </div>
+                <div class="msg-time">09:02</div>
+              </div>
+            </div>
+
+            <div class="msg msg-ai">
+              <span class="avatar ai"><i data-icon="bot"></i></span>
+              <div>
+                <div class="bubble">另外提醒一句：这个月交通类已经 ¥412，比上月多 23%。要不要月底提醒你做一次复盘？</div>
+                <div class="msg-time">09:03</div>
+              </div>
+            </div>
+
+            <div class="msg msg-me">
+              <span class="avatar">李</span>
+              <div>
+                <div class="bubble">好，月底提醒我</div>
+                <div class="msg-time">09:03</div>
+              </div>
+            </div>
+
+            <div class="msg msg-ai">
+              <span class="avatar ai"><i data-icon="bot"></i></span>
+              <div>
+                <div class="bubble">已经排进日程：12 月 31 日 20:00 · 月度消费复盘。到时会推一条提醒给你。</div>
+                <div class="msg-time">09:03</div>
+              </div>
+            </div>
+
+            <div class="ph">
+              <span class="ph-tag">v2</span>
+              <div>
+                <strong>流式输出 · 语音 · 附件</strong>
+                <p>这一版固定返回演示文本；接入 <code>POST /api/chat/messages</code> 的流式响应后，再补语音输入与文件附件。</p>
+              </div>
+            </div>
+
+            <template data-sheet-content="sessions">
+              <div class="sheet">
+                <div class="sheet-grip"></div>
+                <h2>会话</h2>
+                <p class="sheet-sub">最近 7 天 · 点击切换（v2 接入）</p>
+                <div class="list">
+                  <button class="row" type="button" data-session="记账与月度复盘">
+                    <span class="row-ico accent"><i data-icon="message-circle"></i></span>
+                    <span class="row-main">
+                      <span class="row-title">记账与月度复盘</span>
+                      <span class="row-sub">今天 · 11 条</span>
+                    </span>
+                    <span class="row-end"><span class="badge live">当前</span></span>
+                  </button>
+                  <button class="row" type="button" data-session="周报草稿思路">
+                    <span class="row-ico"><i data-icon="file-text"></i></span>
+                    <span class="row-main">
+                      <span class="row-title">周报草稿思路</span>
+                      <span class="row-sub">昨天 · 24 条</span>
+                    </span>
+                    <span class="row-end"><i data-icon="chevron-right"></i></span>
+                  </button>
+                  <button class="row" type="button" data-session="装修预算估算">
+                    <span class="row-ico"><i data-icon="calculator"></i></span>
+                    <span class="row-main">
+                      <span class="row-title">装修预算估算</span>
+                      <span class="row-sub">12 月 21 日 · 8 条</span>
+                    </span>
+                    <span class="row-end"><i data-icon="chevron-right"></i></span>
+                  </button>
+                  <button class="row" type="button" data-session="牙科复查提醒">
+                    <span class="row-ico"><i data-icon="clock"></i></span>
+                    <span class="row-main">
+                      <span class="row-title">牙科复查提醒</span>
+                      <span class="row-sub">12 月 19 日 · 4 条</span>
+                    </span>
+                    <span class="row-end"><i data-icon="chevron-right"></i></span>
+                  </button>
+                </div>
+                <div class="sheet-actions">
+                  <button class="btn btn-primary btn-block" type="button" data-close><i data-icon="plus"></i>新建对话</button>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <div class="composer">
+            <div class="suggest">
+              <button class="chip" type="button" data-fill="今天的日程有什么风险？">日程有什么风险？</button>
+              <button class="chip" type="button" data-fill="整理这周的会议纪要">整理会议纪要</button>
+              <button class="chip" type="button" data-fill="本月还剩多少预算？">本月还剩多少预算？</button>
+            </div>
+            <div class="composer-box">
+              <button class="icon-btn" type="button" aria-label="附件" data-demo="附件">
+                <i data-icon="paperclip"></i>
+              </button>
+              <textarea id="composer-input" rows="1" placeholder="说点什么，或让我去做…" aria-label="输入消息"></textarea>
+              <button class="icon-btn" type="button" aria-label="语音输入" data-demo="语音输入">
+                <i data-icon="mic"></i>
+              </button>
+              <button class="send" id="send" type="button" aria-label="发送" disabled>
+                <i data-icon="arrow-up"></i>
+              </button>
+            </div>
+          </div>
+        </main>
+        <nav class="tabbar" aria-label="主导航">
+          <a class="tab" data-nav="today" href="index.html"><i data-icon="house"></i><span>今日</span></a>
+          <a class="tab" data-nav="chat" href="chat.html"><i data-icon="message-circle"></i><span>对话</span></a>
+          <a class="tab" data-nav="skills" href="skills.html"><i data-icon="layout-grid"></i><span>技能</span></a>
+          <a class="tab" data-nav="tasks" href="tasks.html"><i data-icon="list-checks"></i><span>任务</span></a>
+          <a class="tab" data-nav="me" href="me.html"><i data-icon="user-round"></i><span>我的</span></a>
+        </nav>
+        <div class="layer" id="layer"></div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="frame-meta">Butler Mobile · 框架版 v0.1 · 390 × 844</p>
+  </div>
+  <script src="assets/icons.js"></script>
+  <script src="assets/mock.js"></script>
+  <script src="assets/api.js"></script>
+  <script src="assets/app.js"></script>
+  <script>
+    (function () {
+      const body = document.querySelector(".page-body");
+      const input = document.getElementById("composer-input");
+      const sendBtn = document.getElementById("send");
+
+      function scrollBottom() {
+        requestAnimationFrame(function () { body.scrollTop = body.scrollHeight; });
+      }
+
+      function el(html) {
+        const tpl = document.createElement("template");
+        tpl.innerHTML = html.trim();
+        return tpl.content.firstElementChild;
+      }
+
+      function addMessage(text, from) {
+        const node = el(
+          '<div class="msg ' + (from === "me" ? "msg-me" : "msg-ai") + '">' +
+          '<span class="avatar' + (from === "me" ? "" : " ai") + '">' +
+          (from === "me" ? "李" : '<i data-icon="bot"></i>') +
+          "</span><div><div class=\"bubble\"></div>" +
+          '<div class="msg-time">' + nowHM() + "</div></div></div>"
+        );
+        node.querySelector(".bubble").textContent = text;
+        body.appendChild(node);
+        App.hydrate(node);
+        scrollBottom();
+        return node;
+      }
+
+      function nowHM() {
+        const d = new Date();
+        return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      }
+
+      function addTyping() {
+        const node = el(
+          '<div class="msg msg-ai" id="typing"><span class="avatar ai"><i data-icon="bot"></i></span>' +
+          '<div><div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div></div></div>'
+        );
+        body.appendChild(node);
+        App.hydrate(node);
+        scrollBottom();
+        return node;
+      }
+
+      function autosize() {
+        input.style.height = "auto";
+        input.style.height = Math.min(input.scrollHeight, 92) + "px";
+        sendBtn.disabled = !input.value.trim();
+      }
+
+      async function send() {
+        const text = input.value.trim();
+        if (!text) return;
+        addMessage(text, "me");
+        input.value = "";
+        autosize();
+        const typing = addTyping();
+        const res = await window.API.sendMessage({ text: text });
+        typing.remove();
+        addMessage(res.data.text, "ai");
+      }
+
+      input.addEventListener("input", autosize);
+      input.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          send();
+        }
+      });
+      sendBtn.addEventListener("click", send);
+
+      document.querySelectorAll("[data-fill]").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          input.value = chip.dataset.fill;
+          autosize();
+          input.focus();
+        });
+      });
+
+      document.querySelectorAll("[data-demo]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          App.toast(btn.dataset.demo + "将在 v2 接入");
+        });
+      });
+
+      document.querySelectorAll("[data-session]").forEach(function (row) {
+        row.addEventListener("click", function () {
+          App.closeSheet();
+          App.toast("已选择会话：" + row.dataset.session + "（v2 接入切换）");
+        });
+      });
+
+      scrollBottom();
+    })();
+  </script>
+</body>
+</html>
