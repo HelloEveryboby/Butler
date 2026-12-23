@@ -556,4 +556,108 @@ window.DB = {
     { title: "今日日程有 2 处冲突", desc: "11:00 与 14:00 之间通勤不足", time: "08:40", tone: "warn" },
     { title: "记忆整理完成", desc: "合并 3 条重复偏好", time: "昨天 22:30", tone: "ok" },
   ],
+
+  /* ══════════ 初始化 / 安装配置链路 ══════════ */
+  /* GET /api/setup/checks */
+  checks: [
+    {
+      id: "os",
+      icon: "cpu",
+      title: "操作系统与运行时",
+      detail: "macOS 14.2 · Python 3.11.6",
+      state: "ok",
+    },
+    {
+      id: "gateway",
+      icon: "zap",
+      title: "本地网关",
+      detail: "127.0.0.1:8787 尚未启动",
+      state: "fix",
+      action: "自动修复",
+    },
+    {
+      id: "disk",
+      icon: "database",
+      title: "磁盘空间",
+      detail: "可用 42.6 GB · 本流程需要 1.2 GB",
+      state: "ok",
+    },
+    {
+      id: "runtime",
+      icon: "boxes",
+      title: "模型运行时",
+      detail: "未检测到 llama.cpp · 安装时自动下载",
+      state: "warn",
+    },
+    {
+      id: "network",
+      icon: "wifi",
+      title: "网络与镜像源",
+      detail: "清华镜像 · 12 ms",
+      state: "ok",
+    },
+    {
+      id: "perm",
+      icon: "bell",
+      title: "通知与文件权限",
+      detail: "通知尚未授权 · 可稍后开启",
+      state: "warn",
+    },
+  ],
+
+  /* GET /api/setup/plans */
+  plans: [
+    {
+      id: "lite",
+      name: "轻量",
+      size: "480 MB",
+      desc: "只装对话与记忆，最小依赖",
+      items: ["Python 运行时", "本地网关", "对话模块", "记忆模块"],
+      badge: "",
+    },
+    {
+      id: "standard",
+      name: "标准",
+      size: "1.2 GB",
+      desc: "含 17 个技能包与本地模型，推荐大多数人",
+      items: ["Python 运行时", "本地网关", "qwen2.5-7b 量化模型", "17 个技能包", "文档解析组件"],
+      badge: "推荐",
+    },
+    {
+      id: "full",
+      name: "完整",
+      size: "2.8 GB",
+      desc: "加上开发工具链与示例知识库",
+      items: ["标准版全部内容", "C/C++ 工具链", "示例知识库 820 MB", "语音识别组件"],
+      badge: "",
+    },
+  ],
+
+  /* GET /api/setup/queue?plan=standard */
+  queue: [
+    { name: "Python 运行时", detail: "3.11.6 · arm64", size: "86 MB" },
+    { name: "本地网关", detail: "127.0.0.1:8787", size: "12 MB" },
+    { name: "qwen2.5-7b-instruct · Q4_K_M", detail: "模型权重 · 需校验 SHA256", size: "640 MB" },
+    { name: "17 个技能包", detail: "skills/ · 含记账、打卡、记忆服务", size: "180 MB" },
+    { name: "文档解析组件", detail: "PDF / DOCX / Markdown", size: "98 MB" },
+    { name: "语音识别组件", detail: "whisper-small · 可选", size: "64 MB" },
+  ],
+
+  /* GET /api/env */
+  env: {
+    health: "6 / 6",
+    lastCheck: "今天 08:40",
+    storageUsed: "1.24 GB",
+    storageFree: "42.6 GB",
+    gateway: "127.0.0.1:8787",
+    model: "qwen2.5-7b-instruct · Q4_K_M",
+    components: [
+      { name: "Python 运行时", version: "3.11.6", size: "86 MB", state: "ok", note: "系统级安装" },
+      { name: "本地网关", version: "0.9.0", size: "12 MB", state: "ok", note: "开机自启" },
+      { name: "qwen2.5-7b-instruct", version: "Q4_K_M", size: "640 MB", state: "ok", note: "本地推理" },
+      { name: "技能包", version: "17 个", size: "180 MB", state: "ok", note: "3 个可更新" },
+      { name: "文档解析组件", version: "1.2.0", size: "98 MB", state: "ok", note: "PDF / DOCX" },
+      { name: "语音识别组件", version: "whisper-small", size: "64 MB", state: "idle", note: "未启用" },
+    ],
+  },
 };

@@ -34,7 +34,19 @@
     });
   }
 
-  /* 3. 底部抽屉 */
+  /* 3. 初始化流程的步骤条：仅 setup 页面有 data-step */
+  function markStep() {
+    const n = Number(document.body.dataset.step || 0);
+    if (!n) return;
+    const label = $("[data-step-label]");
+    if (label) label.textContent = n + " / 5";
+    $$("[data-steps] i").forEach(function (dot, i) {
+      dot.classList.toggle("is-done", i + 1 < n);
+      dot.classList.toggle("is-now", i + 1 === n);
+    });
+  }
+
+  /* 4. 底部抽屉 */
   function openSheet(name) {
     const layer = $("#layer");
     if (!layer) return;
@@ -120,6 +132,12 @@
   }
 
   document.addEventListener("click", function (event) {
+    const back = event.target.closest("[data-back]");
+    if (back) {
+      event.preventDefault();
+      window.location.href = back.dataset.back;
+      return;
+    }
     const trigger = event.target.closest("[data-sheet]");
     if (trigger) {
       event.preventDefault();
@@ -152,6 +170,7 @@
 
   hydrate(document);
   markNav();
+  markStep();
   applySettings();
 
   window.App = {

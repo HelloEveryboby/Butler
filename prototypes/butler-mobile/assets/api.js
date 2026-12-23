@@ -91,6 +91,72 @@ const API = {
     // TODO: replace with fetch("/api/settings", { method: "PUT" })
     return { code: 0, data: saved };
   },
+
+  /* ══════════ 初始化 / 安装配置链路 ══════════ */
+
+  /* GET /api/setup/checks → { code: 0, data: Check[] } */
+  async runChecks() {
+    await delay(1200);
+    // TODO: replace with GET /api/setup/checks（真实环境探测）
+    return { code: 0, data: window.DB.checks.map((c) => ({ ...c })) };
+  },
+
+  /* POST /api/setup/checks/:id/fix → { code: 0, data: Check } */
+  async fixCheck(id) {
+    await delay(900);
+    const check = window.DB.checks.find((c) => c.id === id);
+    if (check) {
+      check.state = "ok";
+      check.detail = "127.0.0.1:8787 · 已启动并监听";
+      check.action = "";
+    }
+    // TODO: replace with POST /api/setup/checks/:id/fix
+    return { code: 0, data: check };
+  },
+
+  /* GET /api/setup/queue?plan=standard → { code: 0, data: QueueItem[] } */
+  async getQueue(plan) {
+    await delay(300);
+    const base = window.DB.queue;
+    const data = plan === "lite" ? base.slice(0, 4) : plan === "full" ? base : base.slice(0, 5);
+    // TODO: replace with GET /api/setup/queue?plan=
+    return { code: 0, data: data.map((item) => ({ ...item })) };
+  },
+
+  /* POST /api/setup/install { plan, name } → { code: 0, data: { name, ms } } */
+  async installComponent({ name }) {
+    await delay(520 + Math.round(Math.random() * 620));
+    // TODO: replace with a real SSE/WebSocket progress channel
+    return { code: 0, data: { name } };
+  },
+
+  /* POST /api/setup/config/validate { provider, key } → { code: 0, data: { ok, message } } */
+  async validateKey({ provider, key }) {
+    await delay(650);
+    const ok = provider === "local" || key.trim().length >= 8;
+    // TODO: replace with POST /api/setup/config/validate
+    return {
+      code: 0,
+      data: {
+        ok,
+        message: ok ? "密钥格式正确，连通性测试通过" : "密钥至少 8 位，且需以 sk- 开头",
+      },
+    };
+  },
+
+  /* POST /api/setup/finish { config } → { code: 0 } */
+  async finishSetup(config) {
+    await delay(800);
+    localStorage.setItem("butler.mobile.setup", JSON.stringify({ done: true, ...config }));
+    // TODO: replace with POST /api/setup/finish（写入 config.yaml 与服务注册）
+    return { code: 0, data: { done: true } };
+  },
+
+  /* GET /api/env → { code: 0, data: Env } */
+  async getEnv() {
+    await delay(280);
+    return { code: 0, data: window.DB.env };
+  },
 };
 
 function readSettings() {
