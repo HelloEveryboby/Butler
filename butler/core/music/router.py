@@ -19,7 +19,12 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from butler.core.music import music_service
 from butler.core.music.stream import RangeNotSatisfiable, iter_file, parse_range
-from butler.core.music.tags import PROTECTED_HINT, file_status, guess_mime
+from butler.core.music.tags import (
+    PROTECTED_HINT,
+    UNKNOWN_HINT,
+    file_status,
+    guess_mime,
+)
 from butler.core.music.transcode import FfmpegMissing, TranscodeError, ensure_playable
 
 logger = logging.getLogger("MusicAPI")
@@ -181,6 +186,8 @@ def music_stream(track_id: int, request: Request) -> Response:
     if status == "protected":
         # 415 而不是 404：文件在、只是加密。告诉用户该去哪儿导，别让他以为文件坏了
         raise HTTPException(status_code=415, detail=PROTECTED_HINT)
+    if status == "unknown":
+        raise HTTPException(status_code=415, detail=UNKNOWN_HINT)
     if status == "transcode":
         try:
             path = ensure_playable(path)

@@ -364,3 +364,37 @@ def test_status_exposes_ui_path(client):
     """面板 iframe 的挂载路径由后端给：两处各拼一份 URL，改一处必漏另一处。"""
     data = client.get("/api/music/status?token=secret").json()
     assert data["status"]["ui_path"] == "/ui/music/"
+
+
+def test_stream_refuses_encrypted_file_masquerading_as_flac(monkeypatch, tmp_path):
+    """真实案例：酷狗 .kgg 被改成 .flac。内容不是音频头 → 415 + 说清原因。
+
+    以前只看后缀，这类文件会被判成「能播」，然后播放器静默失败，
+    用户以为播放器坏了。415 的意义是「文件在，但里面不是音频」。
+    """
+    folder = tmp_path / "songs"
+    folder.mkdir()
+    fake_flac = folder / "星河追梦.kgg.flac"
+    fake_flac.write_bytes(bytes.fromhex("7cd532eb86027f4b") + b"\x5a" * 8192)
+
+    lib = MusicLibrary(tmp_path / "lib")
+    lib.set_folders([str(folder)])
+    lib.scan()
+
+    track = lib.tracks()[0]
+    assert track["status"] == "unknown"
+
+    fake = types.SimpleNamespace(
+        library=lib, start_scan=lambda **kwargs: True, status=lambda: lib.status()
+    )
+    monkeypatch.setattr(music_router, "music_service", fake)
+    monkeypatch.setattr(music_router, "_expected_token", lambda: "secret")
+
+    app = FastAPI()
+    app.include_router(music_router.router)
+
+    with TestClient(app) as client:
+        resp = client.get(f"/api/music/stream/{track['id']}?token=secret")
+        assert resp.status_code == 415
+        detail = resp.json()["detail"]
+        assert "扩展名" in detail and "下载" in detail

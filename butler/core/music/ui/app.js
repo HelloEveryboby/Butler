@@ -491,6 +491,10 @@
     if (track.status === "protected") {
       node.classList.add("blocked");
       box.append(el("span", "tag warn", "加密文件"));
+    } else if (track.status === "unknown") {
+      // 后缀写着 .flac、内容却是密文：这类改名文件最坑，单独标出来
+      node.classList.add("blocked");
+      box.append(el("span", "tag warn", "疑似改名"));
     } else if (track.status === "transcode") {
       box.append(el("span", "tag", "需转码"));
     }
@@ -507,6 +511,10 @@
     node.addEventListener("click", () => {
       if (track.status === "protected") {
         toast("这是平台的加密文件（ncm / qmc / kgm），要在客户端里导出成 mp3 或 flac 才能播");
+        return;
+      }
+      if (track.status === "unknown") {
+        toast("这个文件只是名字像 flac，里面不是音频头——多半是加密文件改了后缀，回客户端导出即可");
         return;
       }
       const queue = currentItems();

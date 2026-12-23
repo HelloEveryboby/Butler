@@ -69,6 +69,14 @@ SCAN_EXTENSIONS = AUDIO_EXTENSIONS + TRANSCODE_EXTENSIONS + PROTECTED_EXTENSIONS
 
 PROTECTED_HINT = "这是平台加密文件（如网易云 ncm / QQ 音乐 qmc），需在客户端内导出为通用格式"
 
+# 后缀说能播、文件头却不认识：最常见的两种情况是「加密文件被手动改了扩展名」和「下载没下完」。
+# 这两句提示的价值在于把用户从「去装解码器」这条错路上拽回来。
+UNKNOWN_HINT = (
+    "这个文件的扩展名不代表它的真实格式（读文件头没认出音频）："
+    "多半是加密文件被改了后缀，也可能是下载不完整。"
+    "前者请回原客户端内导出为通用格式，后者重新下载即可。"
+)
+
 MIME_BY_EXT = {
     ".mp3": "audio/mpeg",
     ".flac": "audio/flac",
@@ -527,14 +535,90 @@ def _read_wav(fh, result: dict) -> None:
         result["duration"] = round(data_size / byte_rate, 2)
 
 
-def file_status(path: str | os.PathLike[str]) -> str:
-    """``playable`` 直出 / ``transcode`` 需转码 / ``protected`` 加密文件。
+_MAGIC_BYTES = (
+    (b"fLaC", "flac"),
+    (b"OggS", "ogg"),
+    (b"MAC ", "ape"),
+    (b"DSD ", "dsf"),
+    (b"FRM8", "dff"),
+    (b"ID3", "mp3"),
+    (b"\x30\x26\xb2\x75\x8e\x66\xcf\x11", "wma"),
+    (b"CTENFDAM", "ncm"),
+)
 
-    三种状态对应三种完全不同的处置，混成一个「不支持」会让用户去装解码器。
+_KIND_STATUS = {
+    "flac": "playable",
+    "mp3": "playable",
+    "ogg": "playable",
+    "wav": "playable",
+    "mp4": "playable",
+    "ape": "transcode",
+    "dsf": "transcode",
+    "dff": "transcode",
+    "aiff": "transcode",
+    "wma": "transcode",
+    "ncm": "protected",
+}
+
+
+def sniff_container(path: str | os.PathLike[str]) -> str | None:
+    """只认文件头，不认后缀。认不出返回 None（可能是加密文件改了名）。
+
+    为什么必须看内容：酷狗/网易云下载的加密文件常被人手动改成 ``.flac``，
+    光看后缀会判成「能播」，然后播放器一声不响地失败——比直接说「加密的」更糟。
     """
-    ext = Path(path).suffix.lower()
+    with open(path, "rb") as fh:
+        head = fh.read(12)
+    if len(head) < 4:
+        return None
+    for magic, kind in _MAGIC_BYTES:
+        if head.startswith(magic):
+            return kind
+    if head[0] == 0xFF and (head[1] & 0xE0) == 0xE0:
+        return "mp3"
+    if head[:4] == b"RIFF" and head[8:12] == b"WAVE":
+        return "wav"
+    if head[4:8] == b"ftyp":
+        return "mp4"
+    if head[:4] == b"FORM" and head[8:12] in (b"AIFF", b"AIFC"):
+        return "aiff"
+    return None
+
+
+def _status_by_ext(ext: str) -> str:
     if ext in PROTECTED_EXTENSIONS:
         return "protected"
     if ext in TRANSCODE_EXTENSIONS:
         return "transcode"
     return "playable"
+
+
+def renamed_from_protected(path: str | os.PathLike[str]) -> str:
+    """``歌曲.kgg.flac`` 这种双后缀，返回被改名前的那层后缀（``.kgg``），否则空串。
+
+    用来把提示说得更准：「这个文件原来叫 .kgg」比「格式损坏」有用得多。
+    """
+    suffixes = Path(path).suffixes
+    for suffix in suffixes[:-1]:
+        if suffix.lower() in PROTECTED_EXTENSIONS:
+            return suffix.lower()
+    return ""
+
+
+def file_status(path: str | os.PathLike[str]) -> str:
+    """``playable`` 直出 / ``transcode`` 需转码 / ``protected`` 加密 / ``unknown`` 认不出。
+
+    四种状态对应四种完全不同的处置，混成一个「不支持」会让用户去装解码器。
+    后缀先给一个初判，再用文件头确认：后缀能撒谎，文件头不能。
+    """
+    ext = Path(path).suffix.lower()
+    if ext in PROTECTED_EXTENSIONS:
+        return "protected"
+    try:
+        kind = sniff_container(path)
+    except OSError:
+        # 文件不在（或没权限）时只能信后缀，调用方自己会处理缺失
+        return _status_by_ext(ext)
+    if kind is None:
+        return "unknown"
+    return _KIND_STATUS.get(kind, "unknown")

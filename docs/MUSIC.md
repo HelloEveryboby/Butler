@@ -139,22 +139,41 @@ app.add_middleware(MusicCorsMiddleware)
 - 增量判断只看 `path + mtime + size`，没变就跳过解析——一万首重扫是秒级；
 - 文件消失时把 `missing` 置 1，**不删行**：歌放回来还能认出来；
 - 封面按内容 SHA-1 存 `data/music/covers/`，同一张专辑只存一份；
-- 每个文件入库时记一个 `status`，三态分开（见下节），**不合并成「不支持」**。
+- 每个文件入库时记一个 `status`，四态分开（见下节），**不合并成「不支持」**。
 
-## 4.1 三种格式，三种处置
+## 4.1 四种格式，四种处置
 
 把「播不了」当成一种状态是最容易犯的错：用户会去装解码器，而真正该做的是回平台导文件。
-所以扫描时就分成三类，各自有明确出路。
+所以扫描时就分成四类，各自有明确出路。
 
-| status | 扩展名 | 处置 |
+| status | 怎么判出来 | 处置 |
 | :--- | :--- | :--- |
-| `playable` | mp3 / flac / m4a / aac / ogg / opus / wav | 直接走 Range 流，bit-perfect |
-| `transcode` | ape / wma / aiff / wv / tak / tta / mpc / dsf / dff | ffmpeg 按需转，转完缓存 |
-| `protected` | ncm / qmc* / mflac / mgg / kgm / kwm / xm … | 加密容器，任何转码器都解不了 |
+| `playable` | 文件头命中 flac/mp3/ogg/wav/mp4 | 直接走 Range 流，bit-perfect |
+| `transcode` | 文件头命中 ape/dsf/dff/aiff/wma | ffmpeg 按需转，转完缓存 |
+| `protected` | 后缀是 ncm / qmc* / mflac / mgg / kgm / kwm / xm … | 加密容器，任何转码器都解不了 |
+| `unknown` | 后缀自称能播，文件头却认不出任何容器 | 多半是加密文件被改名，或下载不完整 |
 
 第三类必须单独存在。它们是平台的加密壳，里面可能是 FLAC 也可能是 MP3，
 **不是编码问题**：装多少解码器都没用，只能在客户端内重新导出成通用格式。
 界面上标成灰色徽标「加密文件」，点下去弹一句该去哪儿导，而不是静默失败。
+
+第四类是真实用户教会我们加的：有人把酷狗下下来的 `.kgg` 手动改成 `.kgg.flac`，
+只看后缀的写法会判成「能播」，然后播放器一声不响地失败——比直接说「加密的」更糟。
+所以 `file_status()` **先看后缀，再用文件头确认**（`sniff_container()` 只读前 12 字节，
+开销可以忽略）：后缀能撒谎，文件头不能。
+`renamed_from_protected()` 还能从 `歌.kgg.flac` 这种双后缀里认出原本的 `.kgg`，
+把提示说得更具体。这类文件照样扫进曲库、标灰、标「疑似改名」，不让它凭空消失。
+
+实测样本（酷狗 KGG，50MB，前 200KB 里 256 种字节均匀分布、找不到 `fLaC` 魔数）：
+
+| 检查 | 结果 |
+| :--- | :--- |
+| `ffprobe -show_streams` | 报 `codec_name=flac`，但 `sample_rate=0`、`channels=0`、`duration=N/A` |
+| `ffmpeg -i … -t 5 -f null -` | 退出码 1，`Output file #0 does not contain any stream` |
+| `sniff_container()` | `None` → `status=unknown` → 流端点 **415** |
+
+`ffprobe` 那行 `codec_name=flac` 是它的猜测（它也会参考扩展名），别被它骗了：
+`sample_rate=0` 已经说明 streaminfo 是密文。判定能不能播，要看能不能真解出一帧。
 
 ## 4.2 转码：按需、缓存、不动原文件
 
@@ -170,7 +189,7 @@ app.add_middleware(MusicCorsMiddleware)
 默认预算 5GB，超了按最久未用删。
 
 没有 ffmpeg 时**不假装支持**：`/api/music/status` 里 `transcode.available` 为 false，
-流端点返回 503 并附一句安装提示；加密文件返回 415 + `protected.hint`。
+流端点返回 503 并附一句安装提示；加密文件与认不出文件头的文件都返回 415 + 对应 `hint`。
 
 ```bash
 # 首次转码 vs 二次命中

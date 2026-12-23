@@ -232,8 +232,8 @@ class MusicLibrary:
         ):
             return "skipped"
         status = file_status(path)
-        if status == "protected":
-            # 加密文件读不出标签，也没必要尝试；用文件名占位，让它在列表里可见
+        if status in ("protected", "unknown"):
+            # 加密/认不出的文件读不出标签，也没必要尝试；用文件名占位，让它在列表里可见
             tags = {
                 "title": "",
                 "artist": "",
