@@ -77,36 +77,46 @@ def _register_sleep_tool(
 
 
 def test_concurrency_safe_tools_run_in_parallel_and_keep_order():
-    registry = ToolRegistry()
-    _register_sleep_tool(registry, "read_a", 0.2, safe=True)
-    _register_sleep_tool(registry, "read_b", 0.2, safe=True)
-    _register_sleep_tool(registry, "read_c", 0.2, safe=True)
+    """并行要真的省时间，而且结果顺序不能乱。
 
-    calls = {"n": 0}
+    断言用「同一台机器的串行基线 - 并行耗时」，不写死绝对阈值：机器慢、
+    或者权限审计要写盘，两条基线一起慢，差值仍然成立。写死 0.5s 的版本
+    在带 data/ 状态的本机会误报（实测并行 0.72s、串行 1.4s）。
+    """
 
-    def handler(messages, tools, **kwargs):
-        calls["n"] += 1
-        if calls["n"] == 1:
-            return {
-                "content": "",
-                "stop_reason": "tool_calls",
-                "tool_calls": [
-                    _tool_call("read_a", {}, "c1"),
-                    _tool_call("read_b", {}, "c2"),
-                    _tool_call("read_c", {}, "c3"),
-                ],
-            }
-        return {"content": "done", "stop_reason": "end_turn", "tool_calls": []}
+    def run(max_parallel_tools: int):
+        registry = ToolRegistry()
+        _register_sleep_tool(registry, "read_a", 0.2, safe=True)
+        _register_sleep_tool(registry, "read_b", 0.2, safe=True)
+        _register_sleep_tool(registry, "read_c", 0.2, safe=True)
 
-    runtime = _runtime(registry, handler, max_parallel_tools=3)
+        calls = {"n": 0}
 
-    start = time.monotonic()
-    result = runtime.run("read all")
-    elapsed = time.monotonic() - start
+        def handler(messages, tools, **kwargs):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return {
+                    "content": "",
+                    "stop_reason": "tool_calls",
+                    "tool_calls": [
+                        _tool_call("read_a", {}, "c1"),
+                        _tool_call("read_b", {}, "c2"),
+                        _tool_call("read_c", {}, "c3"),
+                    ],
+                }
+            return {"content": "done", "stop_reason": "end_turn", "tool_calls": []}
+
+        runtime = _runtime(registry, handler, max_parallel_tools=max_parallel_tools)
+        started = time.monotonic()
+        outcome = runtime.run("read all")
+        return outcome, time.monotonic() - started
+
+    _, serial = run(1)
+    result, elapsed = run(3)
 
     assert result["stop_reason"] == "end_turn"
-    # 串行至少 0.6s；并行应接近 0.2s，留足余量避免 CI 抖动。
-    assert elapsed < 0.5
+    # 串行至少 0.6s；并行真生效就至少省下一个 0.2s 的等待（留 0.25s 余量）
+    assert elapsed < serial - 0.25, f"并行没生效：serial={serial:.2f}s parallel={elapsed:.2f}s"
 
     tool_events = [e for e in result["events"] if e.type.value == "tool_result"]
     assert [e.data["tool_call_id"] for e in tool_events] == ["c1", "c2", "c3"]
