@@ -378,11 +378,21 @@ export async function callModule<T>(
   }
 
   const text = await response.text();
+  const contentType = response.headers.get("content-type") ?? "";
   let body: unknown = null;
   if (text) {
     try {
       body = JSON.parse(text);
     } catch {
+      // 界面被单独托管到静态站点时没有 /api 接口，请求会落到站点的 HTML 404 页
+      if (contentType.includes("text/html")) {
+        throw new ApiError(
+          base
+            ? "网关地址没指到 Butler：返回的是 HTML 页面而不是接口数据，检查「连接设置」里的地址。"
+            : "还没连上 Butler 网关。点右上角 ⌘ 填写网关地址（例如 https://127.0.0.1:5001）后重试。",
+          "bad_response",
+        );
+      }
       throw new ApiError(`响应不是 JSON（HTTP ${response.status}）`, "bad_response");
     }
   }
