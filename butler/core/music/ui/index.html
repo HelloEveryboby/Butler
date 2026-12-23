@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>AURA · Butler 音乐</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dot" id="brand-dot"></span>
+          <span class="brand-name">AURA</span>
+          <span class="brand-sub" id="brand-sub">本地音乐</span>
+        </div>
+        <div class="top-actions">
+          <span class="stat" id="stat"></span>
+          <button class="ghost" id="btn-folder" type="button">音乐目录</button>
+          <button class="ghost" id="btn-scan" type="button">扫描</button>
+          <button class="ghost icon" id="btn-keys" type="button" title="快捷键">?</button>
+        </div>
+      </header>
+
+      <main class="stage">
+        <section class="deck">
+          <div class="cover-wrap">
+            <div class="cover" id="cover">
+              <img id="cover-img" alt="" hidden />
+              <div class="cover-fallback" id="cover-fallback"><span id="cover-initial">♪</span></div>
+              <div class="cover-sheen"></div>
+            </div>
+            <canvas class="spectrum" id="spectrum" height="52"></canvas>
+          </div>
+
+          <h1 class="now-title" id="now-title">还没有开始</h1>
+          <p class="now-meta" id="now-meta">把音乐放进目录，点右上「扫描」</p>
+
+          <div class="scrub" id="scrub">
+            <span class="time" id="t-cur">0:00</span>
+            <div class="track" id="track">
+              <div class="track-fill" id="track-fill"><i class="knob"></i></div>
+            </div>
+            <span class="time" id="t-all">0:00</span>
+          </div>
+
+          <div class="controls">
+            <button class="ctl" id="btn-shuffle" type="button" title="随机播放">⤨</button>
+            <button class="ctl" id="btn-prev" type="button" title="上一首">⏮</button>
+            <button class="ctl play" id="btn-play" type="button" title="播放 / 暂停">▶</button>
+            <button class="ctl" id="btn-next" type="button" title="下一首">⏭</button>
+            <button class="ctl" id="btn-repeat" type="button" title="循环模式：关">⟳</button>
+          </div>
+
+          <div class="vol-row">
+            <button class="mini" id="btn-mute" type="button" title="静音">◍</button>
+            <input class="vol" id="vol" type="range" min="0" max="100" value="80" aria-label="音量" />
+            <button class="mini" id="btn-lyrics" type="button" title="歌词 (L)">词</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div class="tabs" id="tabs">
+              <button class="tab active" data-tab="library" type="button">曲库 <b id="cnt-library">0</b></button>
+              <button class="tab" data-tab="recent" type="button">最近</button>
+              <button class="tab" data-tab="playlists" type="button">歌单</button>
+            </div>
+            <label class="search-wrap">
+              <input class="search" id="q" type="search" placeholder="搜歌名 / 歌手 / 专辑" autocomplete="off" />
+            </label>
+          </div>
+          <div class="list" id="list" role="list"></div>
+          <div class="lyrics" id="lyrics" hidden>
+            <div class="lyrics-head">
+              <span>歌词</span>
+              <button class="mini" id="lyrics-close" type="button">收起</button>
+            </div>
+            <div class="lyrics-body" id="lyrics-body"></div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="statusbar" id="statusbar">正在连接 Butler…</footer>
+    </div>
+
+    <audio id="audio" preload="metadata"></audio>
+    <div class="toast" id="toast" hidden></div>
+    <script src="app.js"></script>
+  </body>
+</html>

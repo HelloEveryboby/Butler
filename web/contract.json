@@ -22,6 +22,102 @@
     },
     {
       "method": "GET",
+      "path": "/api/music/albums",
+      "operationId": "music_albums_api_music_albums_get",
+      "summary": "Music Albums"
+    },
+    {
+      "method": "GET",
+      "path": "/api/music/cover/{track_id}",
+      "operationId": "music_cover_api_music_cover__track_id__get",
+      "summary": "Music Cover"
+    },
+    {
+      "method": "POST",
+      "path": "/api/music/folders",
+      "operationId": "music_folders_api_music_folders_post",
+      "summary": "Music Folders"
+    },
+    {
+      "method": "GET",
+      "path": "/api/music/lyrics/{track_id}",
+      "operationId": "music_lyrics_api_music_lyrics__track_id__get",
+      "summary": "Music Lyrics"
+    },
+    {
+      "method": "POST",
+      "path": "/api/music/play",
+      "operationId": "music_play_api_music_play_post",
+      "summary": "Music Play"
+    },
+    {
+      "method": "GET",
+      "path": "/api/music/playlists",
+      "operationId": "playlists_api_music_playlists_get",
+      "summary": "Playlists"
+    },
+    {
+      "method": "POST",
+      "path": "/api/music/playlists",
+      "operationId": "playlist_create_api_music_playlists_post",
+      "summary": "Playlist Create"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/music/playlists/{playlist_id}",
+      "operationId": "playlist_delete_api_music_playlists__playlist_id__delete",
+      "summary": "Playlist Delete"
+    },
+    {
+      "method": "GET",
+      "path": "/api/music/playlists/{playlist_id}/tracks",
+      "operationId": "playlist_tracks_api_music_playlists__playlist_id__tracks_get",
+      "summary": "Playlist Tracks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/music/playlists/{playlist_id}/tracks",
+      "operationId": "playlist_add_api_music_playlists__playlist_id__tracks_post",
+      "summary": "Playlist Add"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/music/playlists/{playlist_id}/tracks/{track_id}",
+      "operationId": "playlist_remove_api_music_playlists__playlist_id__tracks__track_id__delete",
+      "summary": "Playlist Remove"
+    },
+    {
+      "method": "GET",
+      "path": "/api/music/recent",
+      "operationId": "music_recent_api_music_recent_get",
+      "summary": "Music Recent"
+    },
+    {
+      "method": "POST",
+      "path": "/api/music/scan",
+      "operationId": "music_scan_api_music_scan_post",
+      "summary": "Music Scan"
+    },
+    {
+      "method": "GET",
+      "path": "/api/music/status",
+      "operationId": "music_status_api_music_status_get",
+      "summary": "Music Status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/music/stream/{track_id}",
+      "operationId": "music_stream_api_music_stream__track_id__get",
+      "summary": "Music Stream"
+    },
+    {
+      "method": "GET",
+      "path": "/api/music/tracks",
+      "operationId": "music_tracks_api_music_tracks_get",
+      "summary": "Music Tracks"
+    },
+    {
+      "method": "GET",
       "path": "/health",
       "operationId": "health_check_health_get",
       "summary": "Health Check"

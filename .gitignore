@@ -100,3 +100,6 @@ skills/expense_tracker/expenses.json
 !frontend/translate/dist/**
 data/api_token
 data/quarantine/
+
+# 音乐曲库是运行时状态（SQLite 索引 + 封面缓存），不进仓库
+data/music/

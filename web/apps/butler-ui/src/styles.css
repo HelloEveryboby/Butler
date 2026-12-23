@@ -1486,3 +1486,43 @@ progress.bar::-moz-progress-bar {
   cursor: not-allowed;
   background: var(--surface-sunken, #faf8f4);
 }
+
+/* ── 音乐（第七屏） ─────────────────────────
+ * 播放器本体在 /ui/music/，这一屏只是个容器：令牌递进去，高度撑满。
+ * 两处共用一份界面，才不会出现「面板修了、桌面没修」。 */
+.music-section {
+  margin: -16px -16px 0;
+}
+
+.music-frame {
+  display: block;
+  width: 100%;
+  height: calc(100dvh - 150px);
+  min-height: 520px;
+  border: 0;
+  border-radius: 18px;
+  background: #08080a;
+  box-shadow: 0 18px 50px -30px rgba(0, 0, 0, 0.6);
+}
+
+.music-section .muted {
+  padding: 8px 4px 0;
+}
+
+@media (max-width: 919px) {
+  .music-section {
+    margin: -22px -26px 0;
+  }
+
+  .music-frame {
+    height: calc(100dvh - 104px);
+    min-height: 460px;
+    border-radius: 0;
+  }
+}
+
+/* 音乐屏要横向空间：三列曲库在 760px 里会挤成手机版。
+ * 只对含播放器的那一屏放开宽度，其它屏的阅读宽度不变。 */
+.view:has(.music-section) {
+  max-width: none;
+}

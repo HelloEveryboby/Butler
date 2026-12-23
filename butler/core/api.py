@@ -132,8 +132,18 @@ app.add_middleware(
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         response: Response = await call_next(request)
-        response.headers["Content-Security-Policy"] = "default-src 'self'"
-        response.headers["X-Frame-Options"] = "DENY"
+        path = request.url.path
+        if path.startswith("/ui/music"):
+            # 音乐播放器要被面板第七屏用 iframe 嵌进来，所以这里只允许同源框架；
+            # 其余页面仍然 DENY。用 frame-ancestors 明确写死，不靠 X-Frame-Options 兜底。
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
+                "style-src 'self'; script-src 'self'; frame-ancestors 'self'"
+            )
+            response.headers["X-Frame-Options"] = "SAMEORIGIN"
+        else:
+            response.headers["Content-Security-Policy"] = "default-src 'self'"
+            response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         return response
@@ -167,6 +177,21 @@ if UI_APP_DIR.is_dir():
         return RedirectResponse(url="/ui/app/")
 else:  # pragma: no cover
     logger.warning(f"面板静态目录不存在：{UI_APP_DIR}")
+
+# 音乐播放器：面板第七屏与桌面窗口加载的是同一份 ui/，不各写一套
+MUSIC_UI_DIR = Path(__file__).resolve().parent / "music" / "ui"
+if MUSIC_UI_DIR.is_dir():
+    app.mount("/ui/music", StaticFiles(directory=str(MUSIC_UI_DIR), html=True), name="music-ui")
+else:  # pragma: no cover
+    logger.warning(f"音乐界面目录不存在：{MUSIC_UI_DIR}")
+
+# 音乐内核的 REST 路由（/api/music/*）。单独 try：音乐不可用不能拖垮整个网关
+try:
+    from butler.core.music.router import router as _music_router
+
+    app.include_router(_music_router)
+except Exception as _music_exc:  # noqa: BLE001 - 只在裁剪包里出现
+    logger.warning(f"音乐路由未启用：{_music_exc}")
 
 
 class BodySizeLimitMiddleware(BaseHTTPMiddleware):

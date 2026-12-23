@@ -188,10 +188,21 @@ def main():
     tui_parser.add_argument("--headless", action="store_true", help="无头模式 (仅 API 服务)")
 
     # 15b. 打开面板 (open)：一条命令拿到带令牌的地址
-    open_parser = subparsers.add_parser("open", help="打开网页面板（今日 / 对话 / 活动 / 记忆 / 账单 / 软件）")
+    open_parser = subparsers.add_parser("open", help="打开网页面板（今日 / 对话 / 活动 / 记忆 / 账单 / 软件 / 音乐）")
     open_parser.add_argument("--print", action="store_true", help="只打印地址，不自动打开浏览器")
     open_parser.add_argument("--path", default="/ui/app/", help="面板路径，默认 /ui/app/")
     open_parser.add_argument("--new-token", action="store_true", help="重新生成访问令牌")
+
+    # 15b2. 本地音乐：曲库扫描 / 浏览器 / 独立窗口（与面板第七屏共用一套内核）
+    music_parser = subparsers.add_parser(
+        "music", help="本地音乐播放器：扫描曲库 / --open 浏览器 / --desktop 独立窗口"
+    )
+    music_parser.add_argument("path", nargs="?", default=None, help="要加入并扫描的音乐目录")
+    music_parser.add_argument("--folders", nargs="*", default=[], help="一次加入多个目录")
+    music_parser.add_argument("--scan", action="store_true", help="扫描（不传目录就扫已配置的）")
+    music_parser.add_argument("--open", action="store_true", help="用浏览器打开播放器")
+    music_parser.add_argument("--desktop", action="store_true", help="打开独立桌面窗口（pywebview）")
+    music_parser.add_argument("--tray", action="store_true", help="桌面窗口带托盘（需要 pystray + pillow）")
 
     # 15c. 软件盘点与深度卸载（先出计划，再按勾选移入隔离区）
     app_parser = subparsers.add_parser("app", help="软件盘点与深度卸载 (list/plan/remove/quarantine)")
@@ -491,6 +502,11 @@ def main():
             from butler.core.system.geek_uninstaller.cli import main as app_main
 
             return app_main(getattr(args, "app_args", []) or [])
+
+        elif args.command == "music":
+            from butler.cli.music_cmd import run_music
+
+            return run_music(args)
 
         elif args.command == "upgrade":
             from butler.cli.upgrade_cmd import run_upgrade
