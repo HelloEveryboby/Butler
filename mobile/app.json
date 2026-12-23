@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "Butler",
+    "slug": "butler",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "butler",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#faf8f4"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.butler.mobile"
+    },
+    "android": {
+      "package": "com.butler.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#faf8f4",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-splash-screen",
+      "expo-notifications",
+      "./plugins/withChaquopy",
+      "expo-font"
+    ]
+  }
+}
