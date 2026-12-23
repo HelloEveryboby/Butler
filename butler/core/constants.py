@@ -54,7 +54,7 @@ for _dir in [
         _dir.mkdir(parents=True, exist_ok=True)
         logging.getLogger(__name__).info(f"[Constants] Ensured directory exists: {_dir}")
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
 
 def resolve_path(relative_path: str) -> Path:

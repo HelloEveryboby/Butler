@@ -147,7 +147,7 @@ class WindowsSandbox:
             if _IS_WINDOWS:
                 return bool(ctypes.windll.shell32.IsUserAnAdmin())
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         return False
 
     @property
@@ -390,7 +390,7 @@ try {{
                 else:
                     os.kill(session.process_id, 9)
             except (OSError, subprocess.TimeoutExpired):
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         logger.info(f"沙箱会话已停止: {session_id}")
         return True

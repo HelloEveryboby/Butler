@@ -1,3 +1,4 @@
+import logging
 import sys
 
 from .core_utils.log_manager import LogManager
@@ -24,4 +25,4 @@ for old_mod, new_mod in mapping.items():
             __import__(new_mod)
             sys.modules[old_mod] = sys.modules[new_mod]
         except ImportError:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)

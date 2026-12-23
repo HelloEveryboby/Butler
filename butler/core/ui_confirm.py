@@ -271,7 +271,7 @@ def _finalize_if_pending(action_id: str, approved: bool, note: str) -> None:
         finally:
             conn.close()
     except Exception:  # noqa: BLE001
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
 
 def list_open(*, max_age_s: float = 900.0, limit: int = 20) -> list[dict[str, Any]]:

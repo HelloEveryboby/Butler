@@ -319,7 +319,7 @@ def detect_callable_type(skill_id: str, skill_path: Path, meta: dict) -> str:
             if m.get("type") == "agent":
                 return "agent"
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     config_path = skill_path / "config.yaml"
     if config_path.exists():
@@ -336,7 +336,7 @@ def detect_callable_type(skill_id: str, skill_path: Path, meta: dict) -> str:
                 if c.get("type") == "agent":
                     return "agent"
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     entry_file = meta.get("entry_file")
     if not entry_file:
@@ -354,9 +354,9 @@ def detect_callable_type(skill_id: str, skill_path: Path, meta: dict) -> str:
                 ):
                     return "user"
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     return "agent"
 

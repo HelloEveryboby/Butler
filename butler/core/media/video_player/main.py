@@ -351,7 +351,7 @@ class StandalonePlayer:
                         print(f"  无效编号: {cmd}")
                     continue
                 except ValueError:
-                    pass
+                    logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
                 # 尝试作为文件路径
                 if os.path.isfile(os.path.expanduser(cmd)):
@@ -520,7 +520,7 @@ def main():
                         continue
                     break
         except KeyboardInterrupt:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         player.shutdown()
     else:

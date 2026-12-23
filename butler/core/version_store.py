@@ -213,7 +213,7 @@ class VersionStore:
                 with Image.open(path) as img:
                     meta.update({"width": img.width, "height": img.height, "mode": img.mode})
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         return {
             "target": str(path),
             "kind": kind,

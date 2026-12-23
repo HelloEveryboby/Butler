@@ -2,6 +2,7 @@
 Validator for tracked changes in Word documents.
 """
 
+import logging
 import subprocess
 import tempfile
 import zipfile
@@ -51,7 +52,7 @@ class RedliningValidator:
                 return True
 
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir)
@@ -184,7 +185,7 @@ class RedliningValidator:
                     return "\n".join(content_lines)
 
         except (subprocess.CalledProcessError, FileNotFoundError, Exception):
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         return None
 

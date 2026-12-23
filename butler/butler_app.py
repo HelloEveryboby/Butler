@@ -444,7 +444,7 @@ class Butler:
                 "ui_event", {"message": message, "tag": tag, "response_id": response_id}
             )
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         if tag == "ai_response_start":
             tag = "ai_response"
@@ -931,7 +931,7 @@ class Butler:
                 self.speak(str(ext_result))
             return
         except ValueError:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         self._execute_with_llm_interpreter(legacy_command)
 
     def panel_command_handler(self, command_type, payload):
@@ -1091,7 +1091,7 @@ class Butler:
             )
             self.long_memory.save([item])
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     def _handle_manual_habit_learning(self, command: str):
         content = command.split("：", 1)[-1].split(":", 1)[-1].strip()
@@ -1162,7 +1162,7 @@ class Butler:
 
             AutonomousSwitch().start(background=True)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         self.speak("Butler 已启动并就绪")
         threading.Thread(target=self._update_ui_loop, daemon=True).start()
 
@@ -1183,7 +1183,7 @@ class Butler:
                 )
                 self.display_mode = "host"
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         threading.Thread(target=launch, daemon=True).start()
 
@@ -1198,7 +1198,7 @@ class Butler:
                         status["devices"][0] if status["devices"] else "",
                     )
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
             # KAIROS Nap: 根据电池状态动态调整 UI 刷新频率
             nap_time = 5 * battery_manager.get_sleep_multiplier()
@@ -1245,7 +1245,7 @@ class Butler:
                         + "，请运行 `butler doctor`"
                     )
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
             return
 
         def _install_in_background():
@@ -1255,7 +1255,7 @@ class Butler:
                 if "成功" in dependency_manager.run(command="install_all"):
                     (project_root / ".env_ready").touch()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         threading.Thread(target=_install_in_background, name="butler-deps", daemon=True).start()
 
@@ -1270,13 +1270,13 @@ class Butler:
                     else:
                         shutil.rmtree(path)
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         try:
             from package import data_recycler
 
             data_recycler.run()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     def _autonomous_agent_loop(self, command: str):
         """Autonomous agent loop with tool use and persistence."""
@@ -1320,7 +1320,7 @@ class Butler:
             if capability_section:
                 messages.append({"role": "system", "content": capability_section})
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         # Inject Go-runner active environments dynamically
         runner_env_extension = self._get_runner_env_prompt_extension()

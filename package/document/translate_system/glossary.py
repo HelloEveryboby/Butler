@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import threading
 from pathlib import Path
@@ -102,7 +103,7 @@ class Glossary:
             with self.glossary_file.open("w", encoding="utf-8") as f:
                 json.dump(self._terms, f, ensure_ascii=False, indent=2)
         except OSError:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     def add(self, source: str, target: str) -> None:
         with self._lock:

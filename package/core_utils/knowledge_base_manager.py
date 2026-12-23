@@ -3,6 +3,7 @@
 支持联网 (DeepSeek) 和完全离线模式。
 """
 
+import logging
 import os
 import sys
 import time
@@ -22,7 +23,7 @@ try:
     import numpy as np  # noqa: F401 - 探测向量检索依赖是否齐全
     from markitdown.markitdown_app import convert as md_convert
 except ImportError:
-    pass
+    logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
 logger = LogManager.get_logger(__name__)
 API_KEY = config_loader.get("api.deepseek.key")

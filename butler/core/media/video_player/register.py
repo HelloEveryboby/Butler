@@ -117,7 +117,7 @@ def register_windows():
                 winreg.SetValueEx(key, prog_id, 0, winreg.REG_SZ, "")
                 winreg.CloseKey(key)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
             # HKCU\Software\Classes\<prog_id>
             key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{prog_id}")
@@ -146,7 +146,7 @@ def register_windows():
             winreg.SetValueEx(key, "", 0, winreg.REG_SZ, command)
             winreg.CloseKey(key)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         logger.info(f"✅ Windows 文件关联注册成功（{len(VIDEO_EXTENSIONS)} 个扩展名）")
         logger.info(f"   命令: {command}")
@@ -180,7 +180,7 @@ def unregister_windows():
                 winreg.DeleteValue(key, prog_id)
                 winreg.CloseKey(key)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
             # 删除 ProgID
             try:
@@ -197,10 +197,10 @@ def unregister_windows():
                             winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{prog_id}\\DefaultIcon"
                         )
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
                 winreg.DeleteKey(winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{prog_id}")
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         logger.info("✅ Windows 文件关联已取消")
         return True
@@ -305,7 +305,7 @@ export PYTHONPATH="{Path(main_py).resolve().parent.parent.parent.parent}"
             timeout=10,
         )
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     logger.info("✅ macOS 文件关联注册成功")
     logger.info(f"   App 路径: {app_dir}")
@@ -386,7 +386,7 @@ StartupNotify=true
             timeout=10,
         )
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     # 更新桌面数据库
     try:
@@ -396,7 +396,7 @@ StartupNotify=true
             timeout=10,
         )
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     logger.info("✅ Linux 文件关联注册成功")
     logger.info(f"   .desktop 文件: {desktop_file}")
@@ -420,7 +420,7 @@ def unregister_linux():
                 timeout=10,
             )
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     return True
 

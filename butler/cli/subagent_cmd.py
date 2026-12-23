@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
 from pathlib import Path
 from typing import Any
@@ -52,7 +53,7 @@ def _load_dotenv() -> None:
 
         load_dotenv()
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
 
 def _llm_handler() -> Any:

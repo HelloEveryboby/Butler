@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any
 
@@ -80,7 +81,7 @@ def _configured_style() -> str:
             if val in (STYLE_CASUAL, STYLE_PRECISE, STYLE_AUTO):
                 return val
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     return STYLE_AUTO
 
 

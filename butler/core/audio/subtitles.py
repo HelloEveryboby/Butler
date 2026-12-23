@@ -131,7 +131,7 @@ def handle_request(action: str, **kwargs):
 
                 window_registry.register_window("win:ai_subtitles", "AI 字幕悬浮窗", pid=proc.pid)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
             return {"status": "success", "message": "AI 字幕悬浮窗已成功启动"}
         except Exception as e:
             return {"status": "error", "message": f"启动字幕悬浮窗失败: {e}"}

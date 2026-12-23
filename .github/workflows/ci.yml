@@ -7,6 +7,28 @@ on:
     branches: ["**"]
 
 jobs:
+  deps:
+    name: Dependency Contract
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Dependency Contract Check
+        run: |
+          python3 scripts/check_dependency_contract.py
+          python3 scripts/check_pass_except.py
+
+      - name: Lockfile Consistency (uv.lock)
+        run: |
+          pip install uv
+          uv lock --check
+
   lint:
     name: Code Quality Gates
     runs-on: ubuntu-latest
@@ -81,6 +103,27 @@ jobs:
       - name: Run Verification Tests
         run: |
           PYTHONPATH=. pytest verification/ -v --tb=short
+
+  install-matrix:
+    name: Install Matrix (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install & Smoke Matrix
+        run: |
+          chmod +x scripts/verify_install_matrix.sh
+          PYTHONS="current" EXTRAS="default api office audio" scripts/verify_install_matrix.sh
 
   docker:
     name: Docker Build Verification

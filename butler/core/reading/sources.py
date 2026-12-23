@@ -101,7 +101,7 @@ def _read_text_file(path: Path) -> str:
         if detected:
             return raw.decode(detected, errors="ignore")
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     return raw.decode("utf-8", errors="ignore")
 
 

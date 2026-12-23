@@ -4,6 +4,7 @@
 支持控制指令、状态查询和报警。
 """
 
+import logging
 import threading
 import time
 from collections.abc import Callable
@@ -45,7 +46,7 @@ class HardwareManager:
 
             event_bus.subscribe("NOTIFIER_PRE_ALERT_VOLUME_SYNC", self._update_adaptive_volume)
         except ImportError:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         # Audio Adaptive State
         self.volume_mode = "manual"  # "manual" or "auto"
@@ -113,7 +114,7 @@ class HardwareManager:
                             # 校验逻辑...
                             self._handle_response(rest)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
             time.sleep(0.1)
 
     def _handle_response(self, packet_rest: bytes):

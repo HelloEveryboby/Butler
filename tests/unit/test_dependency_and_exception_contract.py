@@ -19,7 +19,12 @@ CORE_EXCEPTION_PATHS = (
 
 
 def test_audioop_lts_declared_for_python_313():
-    """Python 3.13 移除 audioop，audio/all 与 requirements 需显式补齐。"""
+    """Python 3.13 移除 audioop，audio/all extras 需显式补齐（3.13 marker）。
+
+    注：第 11 轮依赖收口后 requirements.txt 只镜像默认依赖，
+    audioop-lts 属可选 audio 能力，不再出现在 requirements.txt；
+    requirements 与默认依赖的一致性由 tests/unit/test_dependency_contract.py 守护。
+    """
     pyproject_text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     tomllib = pytest.importorskip("tomllib")
     data = tomllib.loads(pyproject_text)
@@ -27,11 +32,6 @@ def test_audioop_lts_declared_for_python_313():
     for extra in ("audio", "all"):
         deps = optional[extra]
         assert any(dep.startswith("audioop-lts") and "3.13" in dep for dep in deps), extra
-    requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8")
-    assert any(
-        line.startswith("audioop-lts") and "3.13" in line
-        for line in requirements.splitlines()
-    )
 
 
 def test_core_paths_have_no_silent_or_bare_exception_handler():

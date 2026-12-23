@@ -1,87 +1,44 @@
-ebooklib
-fastapi
-uvicorn[standard]
-Flask
-fastapi
-uvicorn
-httpx
-Pillow
-Pygments
+# Butler 默认安装清单（镜像 pyproject.toml [project].dependencies）
+# ============================================================
+# 本文件由依赖契约测试守护（tests/unit/test_dependency_contract.py），
+# 请勿手工增删条目：核心运行依赖以 pyproject.toml 默认依赖为准，
+# 可选功能依赖以 pyproject.toml [project.optional-dependencies] 为准。
+#
+# 可选功能安装：
+#   pip install -e ".[api]" | ".[office]" | ".[audio]" | ".[all]" ...
+# 依赖收口说明见 docs/HEALTH.md 第 11 轮记录。
+
 anthropic
 beautifulsoup4
-bypy
 chardet
+cryptography>=42
 deepseek
-instructor
+defusedxml
+ebooklib
+fastapi
+Flask
+lxml
 markdownify
-mss
-nltk
-numpy
 openai
-opencv-python
 openpyxl
 pandas
-lxml
-defusedxml
-paramiko
 pdfplumber
-pypdf
-python-docx
-python-pptx
-prompt_toolkit
 psutil
-baidu-aip
-pvrecorder
-pyautogui
-pycryptodome
-cryptography>=42  # API / Runner 应用层端到端加密
-pydantic  # 配置模型 (butler/core/config_model.py) 必需
-pygame
-pypinyin
-pytesseract
+pydantic
+pygments
+pypdf
 python-dateutil
+python-docx
 python-dotenv
-pyttsx3
-edge-tts>=6.1  # 小说朗读：微软神经音色（免费，无 API Key）
-pyaudio
-pydub
-audioop-lts; python_version >= "3.13"  # Python 3.13 移除 audioop，pydub 兼容补齐
-sounddevice
-redis
-redisvl
+python-pptx
+PyYAML
+reportlab
 requests>=2.32.0
-requests-toolbelt
+rich
 rtf-converter
 schedule
-selenium
-scikit-learn
-scipy
-scrapy
 tabulate
-tkinterdnd2
-tqdm
-twisted>=24.7.0
-watchdog
-webdriver-manager
-zvec
-websockets
-reportlab
-PyYAML
-rich
 textual
-
-# ---- 待复核区（TECH_DEBT.md #4：全库零 import 引用的僵尸依赖）----
-# 已移出主安装清单；确认动态加载场景不存在后彻底删除
-# scrapy
-# nltk
-# baidu-aip
-# pvrecorder
-# rtf-converter
-# instructor
-# openai
-# paramiko
-# webdriver-manager
-
-# ---- Butler 翻译系统双语导出（package/document/translate_system/doc_export.py） ----
-# 双语 EPUB 导出：ebooklib（见上文）；HTML/EPUB 解析：beautifulsoup4（见上文）
-pymupdf  # 双语 PDF 导出（可选依赖，未安装时仅 PDF 导出不可用，模块导入不受影响）
+tqdm
+uvicorn[standard]
+watchdog

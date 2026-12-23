@@ -6,6 +6,7 @@
 """
 
 import hashlib
+import logging
 import os
 import sys
 import zlib
@@ -201,7 +202,7 @@ class DualLayerEncryptor:
                 f.write(obfuscated)
             os.remove(file_path)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
 
 def run(file_path: str | None = None):

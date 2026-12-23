@@ -11,6 +11,7 @@ Tool CLI — Linux 风格的辅助工具命令行。
 
 import argparse
 import json
+import logging
 import os
 import sys
 from typing import Any
@@ -246,11 +247,11 @@ def _auto_convert(val: str) -> Any:
     try:
         return int(val)
     except ValueError:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     try:
         return float(val)
     except ValueError:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     return val
 
 

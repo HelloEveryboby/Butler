@@ -1,4 +1,5 @@
 import contextlib
+import logging
 import os
 import shlex
 import subprocess
@@ -48,7 +49,7 @@ class TerminalTab(tk.Frame):
                 self.command_input.drop_target_register(DND_FILES)
                 self.command_input.dnd_bind("<<Drop>>", self.on_file_drop)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         # 创建运行按钮
         self.run_button = tk.Button(self, text="Run", command=self.run_command)

@@ -36,6 +36,7 @@
 
 import argparse
 import json
+import logging
 import math
 import sys
 from datetime import datetime, timezone
@@ -144,7 +145,7 @@ def load_run_results(benchmark_dir: Path) -> dict:
                         result["time_seconds"] = timing_data.get("total_duration_seconds", 0.0)
                         result["tokens"] = timing_data.get("total_tokens", 0)
                     except json.JSONDecodeError:
-                        pass
+                        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
                 # 提取执行指标（如果可用）
                 metrics = grading.get("execution_metrics", {})

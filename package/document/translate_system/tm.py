@@ -20,6 +20,7 @@ import contextlib
 import difflib
 import hashlib
 import json
+import logging
 import math
 import sqlite3
 import struct
@@ -91,7 +92,7 @@ def get_text_embedding(text: str, api_key: str | None = None) -> list[float]:
         if emb is not None:
             return [float(x) for x in emb]
     except Exception:  # noqa: BLE001
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     return _local_embedding(text)
 
 

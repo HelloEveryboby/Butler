@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import logging
 import sys
 import time
 from dataclasses import dataclass, field
@@ -215,7 +216,7 @@ class JunkCleaner:
                 if st.st_mtime < threshold:
                     files.append({"path": str(entry), "size": st.st_size})
         except (OSError, PermissionError):
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         return files
 
     def clean(self, items: list[JunkItem], dry_run: bool = True) -> CleanReport:

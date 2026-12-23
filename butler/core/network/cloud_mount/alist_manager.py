@@ -4,6 +4,7 @@ AList 是一个开源的网盘聚合网关，支持 30+ 网盘服务
 """
 
 import json
+import logging
 import os
 import platform
 import subprocess
@@ -120,7 +121,7 @@ def get_admin_password() -> str | None:
             if row:
                 return row[0]
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     return None
 
 

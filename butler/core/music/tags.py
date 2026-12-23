@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import struct
 from pathlib import Path
@@ -124,7 +125,7 @@ def read_tags(path: str | os.PathLike[str]) -> dict:
             if suffix == ".mp3" and not result["duration"]:
                 result["duration"] = _mp3_duration(fh, p.stat().st_size)
     except (OSError, struct.error, ValueError, IndexError):
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     if not result["title"]:
         result["title"] = _title_from_filename(p)
     return result

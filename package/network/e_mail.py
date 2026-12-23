@@ -13,6 +13,7 @@ import datetime
 import email
 import imaplib
 import json
+import logging
 import os
 import re
 import smtplib
@@ -86,7 +87,7 @@ class EmailAssistant:
                 with open("blacklist.json", encoding="utf-8") as f:
                     return json.load(f).get(self.email, [])
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         return []
 
     def save_blacklist(self):
@@ -278,7 +279,7 @@ class EmailAssistant:
                 conn.close()
                 conn.logout()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     def display_emails(self, emails):
         """显示邮件列表"""

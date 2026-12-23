@@ -16,6 +16,7 @@ import argparse
 import base64
 import contextlib
 import json
+import logging
 import mimetypes
 import os
 import re
@@ -120,7 +121,7 @@ def build_run(root: Path, run_dir: Path) -> dict | None:
                 prompt = metadata.get("prompt", "")
                 eval_id = metadata.get("eval_id")
             except (json.JSONDecodeError, OSError):
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
             if prompt:
                 break
 
@@ -134,7 +135,7 @@ def build_run(root: Path, run_dir: Path) -> dict | None:
                     if match:
                         prompt = match.group(1).strip()
                 except OSError:
-                    pass
+                    logging.getLogger(__name__).debug("exception ignored", exc_info=True)
                 if prompt:
                     break
 
@@ -252,7 +253,7 @@ def load_previous_iteration(workspace: Path) -> dict[str, dict]:
                 if r.get("feedback", "").strip()
             }
         except (json.JSONDecodeError, OSError, KeyError):
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     # 加载运行记录（以获取输出）
     prev_runs = find_runs(workspace)
@@ -325,7 +326,7 @@ def _kill_port(port: int) -> None:
         if result.stdout.strip():
             time.sleep(0.5)
     except subprocess.TimeoutExpired:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     except FileNotFoundError:
         print("注意: 未找到 lsof，无法检查端口是否被占用", file=sys.stderr)
 

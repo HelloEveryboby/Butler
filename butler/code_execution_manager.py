@@ -409,7 +409,7 @@ class CodeExecutionManager:
                         command = shlex.split(command)
                         is_shell_command = False
                     except ValueError:
-                        pass
+                        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
             result = subprocess.run(
                 command,

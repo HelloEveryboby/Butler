@@ -270,7 +270,7 @@ class SkillManager:
                 last_size = current_size
             except OSError:
                 # 文件仍被独占锁死，继续等待
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
             time.sleep(delay)
         return False
 

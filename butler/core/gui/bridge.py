@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -64,4 +65,4 @@ class UIBridge:
                     cb(*args, **kwargs)
                 except Exception:
                     # 只在回调边界吞异常：渲染失败不该影响主流程
-                    pass
+                    logging.getLogger(__name__).debug("exception ignored", exc_info=True)

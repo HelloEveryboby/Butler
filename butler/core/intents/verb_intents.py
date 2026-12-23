@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import logging
 import shutil
 import time
 from pathlib import Path
@@ -36,14 +37,14 @@ def _capture_screen(scope: str = "fullscreen") -> Path:
             mss.tools.to_png(shot.rgb, shot.size, output=str(out))
         return out
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     try:
         from PIL import ImageGrab
 
         ImageGrab.grab().save(str(out))
         return out
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     try:
         import pyautogui
 

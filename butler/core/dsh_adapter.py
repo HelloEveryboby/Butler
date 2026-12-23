@@ -60,7 +60,7 @@ def search_market(
             MARKET_CACHE.parent.mkdir(parents=True, exist_ok=True)
             MARKET_CACHE.write_text(json.dumps(entries, ensure_ascii=False), encoding="utf-8")
         except OSError:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     else:
         try:
             entries = json.loads(MARKET_CACHE.read_text(encoding="utf-8"))
@@ -149,7 +149,7 @@ def install(source: str, name: str | None = None, force: bool = False) -> dict[s
 
         auto = bool(config_loader.get("dsh.auto_register_commands", True))
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     if auto:
         register_commands(marker)
     return marker

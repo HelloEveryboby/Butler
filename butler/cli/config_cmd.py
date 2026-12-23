@@ -5,6 +5,7 @@
 """
 
 import getpass
+import logging
 import os
 from pathlib import Path
 
@@ -68,7 +69,7 @@ def _pick_provider() -> str:
             if 1 <= idx <= len(items):
                 return items[idx - 1][0]
         except ValueError:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         print(f"{_YE}无效输入，请重试。{_NC}")
 
 

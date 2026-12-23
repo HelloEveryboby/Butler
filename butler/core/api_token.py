@@ -81,5 +81,5 @@ def ensure_api_token(refresh: bool = False) -> str:
 
         secret_vault.set_secret(_KEY, token)
     except Exception:  # noqa: BLE001 - vault 未初始化就算了，文件已经够用
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     return token

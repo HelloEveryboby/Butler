@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 from collections import OrderedDict
 from pathlib import Path
@@ -83,7 +84,7 @@ class TranslationCache:
             with self.cache_file.open("w", encoding="utf-8") as f:
                 json.dump(dict(self._data), f, ensure_ascii=False)
         except OSError:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     def _load(self) -> None:
         try:
@@ -94,4 +95,4 @@ class TranslationCache:
                     for k, v in data.items():
                         self._data[k] = v
         except (OSError, json.JSONDecodeError):
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)

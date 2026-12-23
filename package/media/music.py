@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -19,7 +20,7 @@ def playsound(path):
             ps3(path)
             return
         except ImportError:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     # 2. 平台特定内置/原生播放逻辑 (不依赖任何外部编译包)
     try:
@@ -51,7 +52,7 @@ def playsound(path):
                     time.sleep(0.1)
                 return
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
             # 尝试各种常见系统播放命令
             for cmd in ["paplay", "aplay", "play", "mpg123", "xdg-open"]:

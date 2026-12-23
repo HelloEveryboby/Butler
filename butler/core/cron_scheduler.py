@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import random
 import threading
@@ -90,7 +91,7 @@ class CronScheduler:
                             else:
                                 return False
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         try:
             with open(self.lock_file, "w") as f:
@@ -115,7 +116,7 @@ class CronScheduler:
                     if f.read().strip() == str(os.getpid()):
                         self.lock_file.unlink()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     def _run_loop(self):
         while self.running:

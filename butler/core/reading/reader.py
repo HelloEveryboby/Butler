@@ -226,7 +226,7 @@ class ReadingService:
             if pygame.mixer.get_init():
                 pygame.mixer.music.stop()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     def play_blocking(
         self,
@@ -361,7 +361,7 @@ class ReadingService:
 
             event_bus.emit("reading.position", payload)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     # ── 状态 ────────────────────────────────────────────────
 

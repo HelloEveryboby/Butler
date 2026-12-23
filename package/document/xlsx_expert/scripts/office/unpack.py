@@ -14,6 +14,7 @@ Examples:
 """
 
 import argparse
+import logging
 import sys
 import zipfile
 from pathlib import Path
@@ -84,7 +85,7 @@ def _pretty_print_xml(xml_file: Path) -> None:
         dom = defusedxml.minidom.parseString(content)
         xml_file.write_bytes(dom.toprettyxml(indent="  ", encoding="utf-8"))
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
 
 def _escape_smart_quotes(xml_file: Path) -> None:
@@ -94,7 +95,7 @@ def _escape_smart_quotes(xml_file: Path) -> None:
             content = content.replace(char, entity)
         xml_file.write_text(content, encoding="utf-8")
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
 
 if __name__ == "__main__":

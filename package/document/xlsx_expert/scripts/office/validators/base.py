@@ -2,6 +2,7 @@
 Base validator with common validation logic for document files.
 """
 
+import logging
 import re
 from pathlib import Path
 
@@ -133,7 +134,7 @@ class BaseSchemaValidator:
                     xml_file.write_bytes(dom.toxml(encoding="UTF-8"))
 
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         return repairs
 

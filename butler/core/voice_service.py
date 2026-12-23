@@ -10,6 +10,7 @@ Butler 语音服务 — 多引擎架构（原生设备 + 厂商 API + 本地模�
 """
 
 import io
+import logging
 import os
 import platform
 import struct
@@ -79,7 +80,7 @@ class AudioRecorder:
                         {"index": i, "name": d["name"], "channels": d["max_input_channels"]}
                     )
         except ImportError:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         if not devices:
             try:
                 import pyaudio
@@ -93,7 +94,7 @@ class AudioRecorder:
                         )
                 p.terminate()
             except ImportError:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         return devices
 
     @staticmethod
@@ -776,7 +777,7 @@ class VoiceService:
                 sd.query_devices()
                 speaker_ok = True
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         if not mic_ok or not speaker_ok or self.mode == "text":
             self.voice_available = False

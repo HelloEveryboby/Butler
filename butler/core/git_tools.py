@@ -232,7 +232,7 @@ class GitTools:
                 status.is_clean = True
 
         except RuntimeError:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         try:
             ahead_result = self._run_git(
@@ -240,7 +240,7 @@ class GitTools:
             )
             status.ahead = int(ahead_result.stdout.strip() or "0")
         except (RuntimeError, ValueError):
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         try:
             behind_result = self._run_git(
@@ -248,7 +248,7 @@ class GitTools:
             )
             status.behind = int(behind_result.stdout.strip() or "0")
         except (RuntimeError, ValueError):
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         return status
 
@@ -534,7 +534,7 @@ class GitTools:
                 logger.info(f"PR 已创建: {pr_url}")
                 return {"success": True, "pr_url": pr_url, "method": "gh_cli"}
         except (FileNotFoundError, subprocess.TimeoutExpired):
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         pr_url = self._construct_pr_url(target, base_branch, head, title)
         logger.info(f"已生成 PR URL: {pr_url}")
@@ -616,7 +616,7 @@ class GitTools:
                 )
 
         except RuntimeError:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         return worktrees
 

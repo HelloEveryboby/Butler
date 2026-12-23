@@ -19,6 +19,7 @@
 """
 
 import contextlib
+import logging
 import sys
 
 
@@ -318,7 +319,7 @@ def _track_cli(name: str, argv: list, code: int) -> None:
 
         command_recorder.track(name, argv, source="cli", success=code == 0)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
 
 def _launch_read(rest: list):

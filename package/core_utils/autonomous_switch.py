@@ -13,6 +13,7 @@ Butler 自动交换机 (Autonomous Switchboard V2.0 - 完整版)
 - 手动启动: `python -m package.core_utils.autonomous_switch`
 """
 
+import logging
 import os
 import threading
 import time
@@ -216,7 +217,7 @@ class AutonomousSwitch:
 
             logger.info(f"已成功关闭进程 {pid}。原因: {reason}")
         except psutil.NoSuchProcess:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         except Exception as e:
             logger.error(f"关闭进程 {pid} 失败: {e}")
 

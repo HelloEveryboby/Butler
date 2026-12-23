@@ -85,7 +85,7 @@ def _read_env_file() -> dict[str, str]:
                     key, _, value = line.partition("=")
                     values[key.strip()] = value.strip().strip('"').strip("'")
         except Exception:  # noqa: BLE001
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         return values
 
 
@@ -238,14 +238,14 @@ def checklist() -> list[dict[str, Any]]:
 
         ran_something = bool((usage_ledger.summary(days=30) or {}).get("calls"))
     except Exception:  # noqa: BLE001
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     if not ran_something:
         try:
             from butler.core.agent_runtime.checkpoints import get_checkpoint_store
 
             ran_something = bool(get_checkpoint_store().turns(limit=1))
         except Exception:  # noqa: BLE001
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     scheduled = False
     try:
@@ -253,7 +253,7 @@ def checklist() -> list[dict[str, Any]]:
 
         scheduled = bool(get_store().list_tasks())
     except Exception:  # noqa: BLE001
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     return [
         {

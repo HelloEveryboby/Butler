@@ -230,3 +230,117 @@ python3 -m venv /tmp/butler-probe
 
 - `requirements.txt` 补齐 `rich`、`textual`，与 `pyproject.toml` 默认依赖一致。
 - 新增 `test_requirements_covers_declared_default_dependencies`，防止两套安装清单再次漂移。
+
+## 15. 第十一轮：依赖收口（2026-12-24）
+
+问题：
+
+- 无锁文件，安装结果不可复现；`requirements.txt` 与 `pyproject.toml` 各自漂移：
+  重复条目 `fastapi`/`uvicorn`，36 个条目只存在于 requirements（含 extras 族与僵尸依赖），
+  `instructor` 等零引用依赖仍在主安装路径。
+- `extras.all` 是手工复制清单，与「默认 ∪ 其余 extras」已不一致。
+
+改动：
+
+- `requirements.txt` 重写为 `[project].dependencies` 的精确镜像（34 条），
+  头部注明"请勿手工增删"；可选功能一律走 extras。
+- 36 个非默认依赖按功能归入 extras：`audio += pygame`、`ml += zvec`、
+  `office += pymupdf`、新增 `desktop = [pyautogui, tkinterdnd2]`；
+  `nltk`、`prompt-toolkit` 全库（含 importlib/字符串）零引用，按 TECH_DEBT 结论删除；
+  `instructor` 零引用，从默认依赖移除（保留在 `llm` extra）。
+- `python-dateutil`（`package/network/e_mail.py` 静态引用）补进默认依赖。
+- `extras.all` 重写为默认 ∪ 其余 extras 的并集（71 条）。
+- 新增静态护栏 `scripts/check_dependency_contract.py`（requirements/默认依赖/
+  extras/锁文件四者一致 + 僵尸依赖守门）与薄包装
+  `tests/unit/test_dependency_contract.py`。
+- CI 新增 `deps` job：依赖契约 + 静默异常护栏 + `uv lock --check`。
+
+验证：
+
+- `python3 scripts/check_dependency_contract.py` → [OK] 依赖契约一致。
+- `PYTHONPATH=. .venv/bin/python -m pytest -q`（全量 tests + verification）→
+  **1299 passed / 10 skipped / 0 failed**（Python 3.12，`.[api]` + pytest 环境）。
+
+剩余：`uv.lock` 已生成并提交（`uv lock --check` 绿）；CI 中 `uv lock --check` 随锁文件生效。
+
+## 16. 第十二轮：异常可观测（2026-12-24）
+
+问题：
+
+- 裸 `except:` 已清零，但 `butler/` + `package/` 仍有 124 处 pass-only except，
+  隐藏初始化/配置/插件加载/清理失败（高发：`butler_app.py` 11、
+  `video_player/register.py` 9、`skill_cmd.py` 5、`git_tools.py` 5 等）。
+
+改动：
+
+- 124 处 pass-only except 全部补
+  `logging.getLogger(__name__).debug("exception ignored", exc_info=True)`，
+  模块缺 `import logging` 的自动补齐（67 个文件）；行为不变、失败上下文进入日志。
+- 新增静态护栏 `scripts/check_pass_except.py`：
+  - pass-only except → 违规（白名单 `PASS_EXCEPT_ALLOWLIST` 只减不增、必须注明原因）；
+  - 循环体内吞掉 `KeyboardInterrupt`/`SystemExit` 且无
+    raise/return/break/continue/exit() → 违规（顶层 CLI 优雅退出不在此列）。
+- 薄包装 `tests/unit/test_no_silent_except.py` 三个用例。
+
+验证：
+
+- `python3 scripts/check_pass_except.py` → [OK] 无静默异常，无被吞掉的中断异常（582 个文件）。
+- 改动涉及的 67 个 .py 全部通过 AST 语法校验。
+
+## 17. 第十三轮：测试收敛与安装矩阵（2026-12-24）
+
+问题：
+
+- `tests/`（96 个测试文件）与 `verification/`（13 个）职责、skip 约定无文档；
+  已废弃的 `verification/test_memos_upgrade.py`（`skills.memos` 已移除）
+  以 module-level skip 常驻，制造"看起来有覆盖"的假象。
+- 安装形态（默认/`[api]`/`[office]`/`[audio]`/`[all]` × Python 3.11/3.12/3.13）
+  无一键复现脚本，CI 未覆盖。
+
+改动：
+
+- 新增 `tests/README.md`、`verification/README.md`：目录职责表、统一入口、
+  skip 策略（必须带 reason，禁止静默 ImportError、禁止废弃测试常驻 skip）。
+- 删除 `verification/test_memos_upgrade.py`（已废弃，见 git 历史）。
+- 新增 `scripts/verify_install_matrix.sh`：干净 venv × 安装形态 × Python 版本
+  的安装 + CLI 冒烟（`butler --help`/`doctor`/`config check`/`python -m butler --help`）。
+- CI 新增 `install-matrix` job（3.11/3.12/3.13 × default/api/office/audio）；
+  保留 unit / integration / verification 三个显式步骤，与
+  `pyproject.toml` `testpaths` 一致。
+
+验证：全量测试 **1299 passed / 10 skipped / 0 failed**；skip 均带明确 reason
+（文档扫描缺 opencv、pymupdf、Chromium、Windows 注册表、go/rustc 工具链等）。
+另修复旧契约测试 `test_audioop_lts_declared_for_python_313` 与新分组的冲突：
+audioop-lts 属 audio/all extras，不再出现在 requirements.txt。
+
+剩余：verification/ 中纯单元断言向 tests/unit 的迁移仍在进行（按用例逐个搬）。
+
+## 18. 第十四轮：远端同步收尾（2026-12-24）
+
+问题：
+
+- 84 个整改文件此前只存在于本地；`.github/workflows/ci.yml` 因 token 缺
+  `workflow` scope 一度无法推送。
+
+改动：
+
+- 分支 `butler-changes-20261224`（基于远端 `main` = `318cdb1`）已完整推送，
+  含 `.github/workflows/ci.yml`；未覆盖远端任何历史（无 force push）。
+- 本轮（11-13 轮）的整改代码同分支续推。
+
+验证：`git ls-remote --heads origin butler-changes-20261224` 与本地一致。
+
+剩余：合并进 `main`（PR：<https://github.com/HelloEveryboby/Butler/pull/new/butler-changes-20261224>）；
+已在聊天中暴露的 PAT 由持有者撤销轮换（不在本仓留任何凭据）。
+
+## 已知债务（不在本轮范围，按 P1/P2 清单推进）
+
+- CI lint job（`ruff check`/`ruff format --check`）为存量红：全仓 36 个 lint 错误、
+  31 个格式不合规文件，非本轮引入（本轮改动 ruff 错误 6→5、格式违规数不变），
+  由 P2-3「质量门禁扩展」统一收口。
+
+- 未声明但被静态导入的可选依赖（`sqlalchemy`、`markitdown`、`py7zr`、`mcp`、
+  `keyring`、`jwt` 等）：多数有 try/except 降级，但未进 extras 声明，
+  待 P2「重复实现与门禁」统一梳理。
+- P2-1 巨石拆分（`tui/main.py`、`butler_app.py` 等）与 P2-2 重复实现收编未启动。
+- `package/` 内第三方/工具脚本的具体异常类型收窄（本轮仅补日志）。

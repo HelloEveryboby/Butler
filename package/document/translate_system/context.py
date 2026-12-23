@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import time
 from collections.abc import Callable
@@ -121,7 +122,7 @@ class ContextCache:
             with self.cache_file.open("w", encoding="utf-8") as f:
                 json.dump(self._data, f, ensure_ascii=False)
         except OSError:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     @staticmethod
     def _key(content_hash: str, target_lang: str) -> str:

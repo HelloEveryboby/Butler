@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import contextlib
+import logging
 import posixpath
 import re
 from collections.abc import Callable
@@ -77,7 +78,7 @@ def _import_pymupdf():
 
         return fitz
     except ImportError:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     try:
         import fitz  # 旧版包名
 

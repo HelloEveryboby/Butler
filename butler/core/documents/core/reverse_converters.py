@@ -33,7 +33,7 @@ def _try_markitdown(file_path_or_bytes, suffix=".docx"):
             result = mid.convert(file_path)
             return result.text_content
         except ImportError:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         # Strategy B: Butler's custom integrated markitdown_app replica
         try:

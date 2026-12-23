@@ -1,6 +1,7 @@
 import concurrent.futures
 import contextlib
 import json
+import logging
 import threading
 import time
 import uuid
@@ -182,7 +183,7 @@ class TaskManager:
                                     encoding="utf-8",
                                 )
                         except Exception:
-                            pass
+                            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
                 if status == "deleted":
                     (self.tasks_dir / f"task_{tid}.json").unlink(missing_ok=True)
                     return {"id": tid, "status": "deleted"}

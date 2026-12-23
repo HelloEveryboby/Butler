@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import platform
 import time
@@ -224,7 +225,7 @@ class SystemMonitor:
                     break
                 time.sleep(interval)
         except KeyboardInterrupt:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
 
 def uptime_text(seconds: float) -> str:

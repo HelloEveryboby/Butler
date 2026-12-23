@@ -6,6 +6,7 @@ Supports validation for:
 - Picovoice
 """
 
+import logging
 from typing import Any
 
 import requests
@@ -223,7 +224,7 @@ class APIValidator:
                         m.get("id") for m in data if isinstance(m, dict) and m.get("id")
                     ]
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         # Perform chat completion ping
         try:
@@ -275,7 +276,7 @@ class APIValidator:
                         else:
                             err_msg = str(r_json["error"])
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("exception ignored", exc_info=True)
                 return {
                     "valid": False,
                     "latency_ms": elapsed_ms,

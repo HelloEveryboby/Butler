@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 from pathlib import Path
@@ -61,7 +62,7 @@ class TranslationHistory:
             with self.history_file.open("w", encoding="utf-8") as f:
                 json.dump([e.to_dict() for e in self._entries], f, ensure_ascii=False, indent=2)
         except OSError:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     def record(
         self,

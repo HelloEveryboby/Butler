@@ -635,7 +635,7 @@ def cmd_install(args) -> int:
                 skill_version = frontmatter.get("version", "1.0.0")
                 skill_desc = frontmatter.get("description", "")
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     # 从 URL 推断名称
     if not skill_name and source_url:
@@ -791,7 +791,7 @@ def _read_installed_version(skill_dir: Path) -> str:
                     if ver:
                         return str(ver)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     # 2. 尝试 manifest.json
     manifest_file = skill_dir / "manifest.json"
@@ -802,7 +802,7 @@ def _read_installed_version(skill_dir: Path) -> str:
             if ver:
                 return str(ver)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     return "0.0.0"
 
@@ -979,7 +979,7 @@ def _try_run_direct(
                 tools_ctx = create_skill_tools_context(meta)
                 kwargs["tools"] = tools_ctx
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         if hasattr(module, "handle_request"):
             return module.handle_request(action, **kwargs)
@@ -1066,7 +1066,7 @@ def _try_run_isolated(
                             print(_c(f"📢 {pld.get('text', '')}", C.DIM))
                         continue
                 except (json.JSONDecodeError, ValueError):
-                    pass
+                    logging.getLogger(__name__).debug("exception ignored", exc_info=True)
                 stdout_lines.append(line)
 
         stderr = proc.stderr.read()

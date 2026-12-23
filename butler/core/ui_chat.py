@@ -269,7 +269,7 @@ def _subscribe(runtime: Any, job: ChatJob) -> None:
                 if content:
                     job.add_step("say", "它说", content)
         except Exception:  # noqa: BLE001 - 记录步骤不能打断执行
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     try:
         runtime.events.subscribe_all(on_event)

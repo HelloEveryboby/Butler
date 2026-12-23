@@ -96,7 +96,7 @@ def _load_catalog_entries() -> list:
 
         return list(COMMANDS)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     import importlib.util
     import sys

@@ -3371,7 +3371,7 @@ class ButlerTUI(App):
                         expand=False,
                     )
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         if not list(tree.root.children):
             tree.root.add("(暂无数字员工角色，请先安装 agent 类型的包)")
@@ -3593,7 +3593,7 @@ class ButlerTUI(App):
                     elif msg_type == "status":
                         self._update_status(str(payload))
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     def enqueue_message(self, msg_type: str, payload: dict):
         with self._queue_lock:

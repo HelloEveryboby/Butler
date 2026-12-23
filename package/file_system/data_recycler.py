@@ -3,6 +3,7 @@
 支持清理 __pycache__、.pyc 文件、build/dist 目录和旧日志。
 """
 
+import logging
 import os
 import pathlib
 import shutil
@@ -133,7 +134,7 @@ class DataRecycler:
                 if p.is_file():
                     total += p.stat().st_size
             except FileNotFoundError:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         return total
 
 

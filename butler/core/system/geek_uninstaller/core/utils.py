@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 from pathlib import Path
@@ -37,9 +38,9 @@ def dir_size(path: str | Path) -> int:
                 try:
                     total += entry.stat().st_size
                 except (OSError, PermissionError):
-                    pass
+                    logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     except (OSError, PermissionError):
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     return total
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 from typing import Any
 
 from butler.core.dream import butler_adapter
@@ -47,7 +48,7 @@ def _parse_value(raw: str):
     try:
         return int(raw)
     except ValueError:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     try:
         return float(raw)
     except ValueError:

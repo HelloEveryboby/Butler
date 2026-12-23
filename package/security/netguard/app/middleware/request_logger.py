@@ -1,5 +1,6 @@
 """请求日志中间件"""
 
+import logging
 import time
 from datetime import datetime, timezone
 
@@ -38,6 +39,6 @@ class RequestLoggerMiddleware(BaseHTTPMiddleware):
                     )
                     await db.commit()
             except Exception:
-                pass  # 日志写入失败不影响正常请求
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         return response

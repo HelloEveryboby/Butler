@@ -1,6 +1,7 @@
 import contextlib
 import importlib.util
 import json
+import logging
 import shutil
 import sys
 from pathlib import Path
@@ -112,9 +113,9 @@ def run(input_data=None, **kwargs):
                                     # 自动注册为激活状态
                                     self.registry.register(name, version, "active")
                         except Exception:
-                            pass
+                            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     def install(self, source_path: str) -> bool:
         """

@@ -4,11 +4,11 @@ This module provides pure Python versions of tasks normally handled by C++, Go, 
 """
 
 import hashlib
+import logging
 import math
 import socket
 import time
-import logging
-from typing import Dict, Any, List
+from typing import Any, Dict, List
 
 logger = logging.getLogger("HybridFallbacks")
 
@@ -311,9 +311,9 @@ def discover_nodes() -> list[str]:
             data, addr = s.recvfrom(1024)
             nodes.append(f"{addr[0]}:{addr[1]} -> {data.decode()}")
     except TimeoutError:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("exception ignored", exc_info=True)
     return nodes
 
 

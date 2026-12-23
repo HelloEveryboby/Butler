@@ -166,7 +166,7 @@ class MpvAdapter(PlayerAdapter):
                 self._player.stop()
                 self._player.terminate()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
             self._player = None
         self._state = PlayerState.IDLE
 

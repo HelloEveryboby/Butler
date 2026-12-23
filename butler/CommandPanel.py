@@ -22,6 +22,7 @@ CommandPanel — TUI 界面（基于 Textual 8.x）
 from __future__ import annotations
 
 import base64
+import logging
 import os
 import re
 import sys
@@ -517,7 +518,7 @@ class CommandPanel(App):
                 log.write(syn)
                 return
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         # 降级：用灰色等宽输出
         safe = code.replace("[", r"\[").replace("]", r"\]")
         log.write(f"[#888][dim]``` {language}[/dim][/#888]")

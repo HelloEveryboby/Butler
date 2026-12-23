@@ -2,6 +2,7 @@
 Validator for Word document XML files against XSD schemas.
 """
 
+import logging
 import random
 import re
 import tempfile
@@ -272,7 +273,7 @@ class DOCXSchemaValidator(BaseSchemaValidator):
                                     f"durableId={val} >= 0x7FFFFFFF"
                                 )
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         if errors:
             print(f"FAILED - {len(errors)} ID constraint violations:")
@@ -407,7 +408,7 @@ class DOCXSchemaValidator(BaseSchemaValidator):
                     xml_file.write_bytes(dom.toxml(encoding="UTF-8"))
 
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
         return repairs
 

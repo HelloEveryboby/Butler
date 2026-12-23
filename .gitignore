@@ -1,6 +1,12 @@
 # Ignore release artifacts (Butler executable moved to release/)
 /release/*
 
+# 构建/本地工具产物（构建输出与安装矩阵临时 venv，不入库）
+/build/
+/.venv-matrix/
+# Butler 运行期本地状态目录
+/.butler/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]

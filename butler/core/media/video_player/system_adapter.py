@@ -59,14 +59,14 @@ class SystemAdapter(PlayerAdapter):
                 try:
                     cb(PlayerState.PLAYING)
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("exception ignored", exc_info=True)
         except Exception as e:
             logger.error(f"系统播放器打开失败: {e}")
             for cb in self._callbacks["error"]:
                 try:
                     cb(str(e))
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug("exception ignored", exc_info=True)
 
     # ── 播放控制 ──
 
