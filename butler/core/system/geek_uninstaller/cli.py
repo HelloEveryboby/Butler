@@ -63,7 +63,7 @@ def _report_lookup_failure(data: dict, name: str) -> int:
     hints = _suggest(name)
     if hints:
         print("你是不是想找：" + "、".join(hints))
-        print(f"换名字再试，例如：butler app plan \"{hints[0]}\"")
+        print(f'换名字再试，例如：butler app plan "{hints[0]}"')
     return 1
 
 
@@ -110,9 +110,13 @@ def cmd_remove(args) -> int:
         return 0
 
     if not getattr(args, "yes", False):
-        answer = input(
-            f"将把 {len(files)} 个目录/文件和 {len(reg)} 个注册表项移入隔离区（可还原）。确认？[y/N] "
-        ).strip().lower()
+        answer = (
+            input(
+                f"将把 {len(files)} 个目录/文件和 {len(reg)} 个注册表项移入隔离区（可还原）。确认？[y/N] "
+            )
+            .strip()
+            .lower()
+        )
         if answer not in {"y", "yes"}:
             print("已取消，什么都没做")
             return 1

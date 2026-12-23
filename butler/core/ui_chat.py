@@ -207,7 +207,9 @@ def _run(job: ChatJob, confirm_timeout_s: float) -> None:
         job.result = str(raw.get("report") or raw.get("response") or "").strip()
         job.stop_reason = str(raw.get("stop_reason") or "")
         try:
-            job.usage = runtime.usage.to_dict(runtime.current_price(), runtime.config.max_total_tokens)
+            job.usage = runtime.usage.to_dict(
+                runtime.current_price(), runtime.config.max_total_tokens
+            )
         except Exception:  # noqa: BLE001
             job.usage = {}
         job.add_step("done", "这一轮结束", job.result[:400])

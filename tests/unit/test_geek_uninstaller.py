@@ -202,7 +202,9 @@ def test_apply_rejects_path_outside_plan(app, tmp_path):
 
 def test_apply_dry_run_changes_nothing(app):
     sw, cfg = app
-    result = Uninstaller().apply(sw, files=[str(cfg)], dry_run=True, quarantine=Quarantine(cfg.parent / "q"))
+    result = Uninstaller().apply(
+        sw, files=[str(cfg)], dry_run=True, quarantine=Quarantine(cfg.parent / "q")
+    )
     assert result.cleaned == 0
     assert cfg.exists()
     assert "预演" in result.message
@@ -220,7 +222,7 @@ def test_apply_moves_into_quarantine(app):
 
 
 def test_msi_command_only_rewrites_flag():
-    command = "msiexec /I \"C:\\Program Files\\Intel\\x86 Setup\\app.msi\" /qb"
+    command = 'msiexec /I "C:\\Program Files\\Intel\\x86 Setup\\app.msi" /qb'
     out = _msi_to_uninstall(command)
     assert out.startswith("msiexec /X ")
     assert "x86 Setup" in out

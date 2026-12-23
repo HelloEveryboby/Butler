@@ -282,16 +282,49 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * 令牌只放在 sessionStorage：关掉标签页就没了。
+ *
+ * 之前存在 localStorage，等于同一台机器上任何脚本都能在半年后读到它；
+ * 面板是本地工具，没必要为「下次免输」付这个代价。旧值会在第一次读取时迁走并删除。
+ */
+let memoryToken = "";
+
 export function getToken(): string {
+  if (memoryToken) return memoryToken;
   try {
-    return localStorage.getItem(TOKEN_KEY) ?? "";
+    const legacy = localStorage.getItem(TOKEN_KEY);
+    if (legacy) {
+      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.setItem(TOKEN_KEY, legacy);
+      memoryToken = legacy;
+      return legacy;
+    }
+    memoryToken = sessionStorage.getItem(TOKEN_KEY) ?? "";
+    return memoryToken;
   } catch {
-    return "";
+    return memoryToken;
   }
 }
 
 export function setToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token.trim());
+  memoryToken = token.trim();
+  try {
+    sessionStorage.setItem(TOKEN_KEY, memoryToken);
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // 隐私模式下 sessionStorage 也可能不可用，退化成只存在内存里
+  }
+}
+
+export function clearToken(): void {
+  memoryToken = "";
+  try {
+    sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // 忽略
+  }
 }
 
 export function getBase(): string {

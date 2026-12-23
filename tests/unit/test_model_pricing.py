@@ -102,7 +102,9 @@ class TestComputeCost:
         assert money["total"] == pytest.approx(1000 * 4.0 / 1e6)
 
     def test_cached_never_exceeds_prompt(self) -> None:
-        money = compute_cost(100, 0, ModelPrice(1.0, 0.0), cached_tokens=999, cache_write_tokens=999)
+        money = compute_cost(
+            100, 0, ModelPrice(1.0, 0.0), cached_tokens=999, cache_write_tokens=999
+        )
         assert money["tokens"]["input"] == 0
         assert money["tokens"]["cached_input"] == 100
         assert money["tokens"]["cache_write"] == 0
@@ -217,15 +219,11 @@ class TestOfficialFormulas:
 
     def test_anthropic_two_cache_write_rates(self) -> None:
         price = resolve_price("claude-sonnet-4.6")
-        money = compute_cost(
-            2_000, 0, price, cache_write_tokens=1_500, cache_write_1h_tokens=500
-        )
+        money = compute_cost(2_000, 0, price, cache_write_tokens=1_500, cache_write_1h_tokens=500)
         assert money["tokens"]["cache_write"] == 1_000
         assert money["tokens"]["cache_write_1h"] == 500
         assert money["tokens"]["input"] == 500
-        assert money["total"] == pytest.approx(
-            (500 * 3.00 + 1000 * 3.75 + 500 * 6.00) / 1e6
-        )
+        assert money["total"] == pytest.approx((500 * 3.00 + 1000 * 3.75 + 500 * 6.00) / 1e6)
 
     def test_cache_creation_object_split(self) -> None:
         detail = detailed_usage_from_response(

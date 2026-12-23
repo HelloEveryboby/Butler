@@ -130,7 +130,9 @@
    ```
    > 其余可选项（其他 AI 服务商 / 语音 / MQTT 等）请参考 **[完整环境变量参考](./docs/start/env-reference.md)**。
 
-5. **打开面板（一个入口，六个屏幕）：**
+5. **升级与回滚：** `butler upgrade status` → `butler upgrade check` → `butler upgrade apply --from-zip <包> --manifest manifest.json`。
+   升级前备份、逐文件校验 SHA-256、失败自动回滚，细节见 [docs/SELF_UPGRADE.md](./docs/SELF_UPGRADE.md)。
+6. **打开面板（一个入口，六个屏幕）：**
    ```bash
    butler tui        # 起网关
    butler open       # 另一个终端：打印带令牌的地址并打开浏览器

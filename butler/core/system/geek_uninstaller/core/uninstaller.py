@@ -598,7 +598,9 @@ class Uninstaller:
         if dry_run:
             result.message = "预演：未做任何改动"
             result.leftovers = self.scan_leftovers(sw.name)
-            result.quarantined = [{"origin": item["path"], "dry_run": True} for item in chosen_files]
+            result.quarantined = [
+                {"origin": item["path"], "dry_run": True} for item in chosen_files
+            ]
             result.registry = [{"key": item["full"], "dry_run": True} for item in chosen_reg]
             return result
 

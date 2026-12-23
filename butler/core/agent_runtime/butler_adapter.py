@@ -276,9 +276,11 @@ class ButlerAgentBridge:
                 cfg = resolve_llm_config(butler.config.get)
 
                 if not cfg.is_usable:
+                    from butler.core.llm_errors import no_provider_message
+
                     logger.warning("No usable LLM provider configured")
                     return {
-                        "content": "AI service unavailable: API key not configured.",
+                        "content": no_provider_message(),
                         "tool_calls": [],
                         "stop_reason": "end_turn",
                     }

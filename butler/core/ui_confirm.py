@@ -91,7 +91,18 @@ _WRITE_TOOLS = {"write", "edit", "multi_edit", "create_file", "append_file", "pa
 _DELETE_TOOLS = {"delete", "remove", "rm", "move", "rename"}
 _EXEC_TOOLS = {"bash", "shell", "cmd", "powershell", "terminal", "run_command", "python"}
 _NET_TOOLS = {"http_request", "http_get", "http_post", "browse", "open_url", "browser", "web_fetch"}
-_SPEND_WORDS = ("支付", "付款", "下单", "购买", "充值", "续费", "pay", "purchase", "checkout", "buy")
+_SPEND_WORDS = (
+    "支付",
+    "付款",
+    "下单",
+    "购买",
+    "充值",
+    "续费",
+    "pay",
+    "purchase",
+    "checkout",
+    "buy",
+)
 
 
 def risk_of(tool: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -104,18 +115,28 @@ def risk_of(tool: str, arguments: dict[str, Any] | None = None) -> dict[str, Any
     args = arguments or {}
     command = str(args.get("command") or args.get("cmd") or "")
     haystack = (
-        name + " " + " ".join(str(value) for value in args.values() if isinstance(value, (str, int, float)))
+        name
+        + " "
+        + " ".join(str(value) for value in args.values() if isinstance(value, (str, int, float)))
     ).lower()
 
     if name in _EXEC_TOOLS:
-        danger = any(word in command for word in ("rm ", "rm -", "sudo", "> /dev/", "curl | sh", "mkfs", "dd if="))
+        danger = any(
+            word in command
+            for word in ("rm ", "rm -", "sudo", "> /dev/", "curl | sh", "mkfs", "dd if=")
+        )
         return {
             "risk": "exec",
             "risk_label": "会执行本机命令",
-            "why": "命令在本机实际运行，可能改动系统。" + ("这条命令包含高危写法，建议先看全文。" if danger else ""),
+            "why": "命令在本机实际运行，可能改动系统。"
+            + ("这条命令包含高危写法，建议先看全文。" if danger else ""),
         }
     if name in _DELETE_TOOLS:
-        return {"risk": "delete", "risk_label": "会删除或移动文件", "why": "文件可能找不回来；有检查点时可以从「活动」里撤回。"}
+        return {
+            "risk": "delete",
+            "risk_label": "会删除或移动文件",
+            "why": "文件可能找不回来；有检查点时可以从「活动」里撤回。",
+        }
     if name in _WRITE_TOOLS:
         path = str(args.get("path") or args.get("file_path") or "")
         return {
@@ -124,11 +145,19 @@ def risk_of(tool: str, arguments: dict[str, Any] | None = None) -> dict[str, Any
             "why": f"目标：{path}。" if path else "会写入磁盘；改动会进检查点，能撤回。",
         }
     if name in _NET_TOOLS or args.get("url"):
-        return {"risk": "network", "risk_label": "会联网", "why": "会向外部地址发出请求，内容可能离开这台机器。"}
+        return {
+            "risk": "network",
+            "risk_label": "会联网",
+            "why": "会向外部地址发出请求，内容可能离开这台机器。",
+        }
     if name in _READ_TOOLS:
         return {"risk": "read", "risk_label": "只读", "why": "只是读取，不改动任何东西。"}
     if any(word in haystack.lower() for word in _SPEND_WORDS):
-        return {"risk": "spend", "risk_label": "涉及花钱", "why": "这一步可能产生实际费用，确认金额后再放行。"}
+        return {
+            "risk": "spend",
+            "risk_label": "涉及花钱",
+            "why": "这一步可能产生实际费用，确认金额后再放行。",
+        }
     return {"risk": "other", "risk_label": "会调用工具", "why": f"调用 {tool}，参数见下方。"}
 
 
@@ -211,8 +240,7 @@ def _update(action_id: str, status: str, note: str) -> dict[str, Any] | None:
         conn = _connect()
         try:
             cursor = conn.execute(
-                "UPDATE pending_actions SET status=?, decided_at=?, note=? "
-                "WHERE id=? AND status=?",
+                "UPDATE pending_actions SET status=?, decided_at=?, note=? WHERE id=? AND status=?",
                 (status, time.time(), note[:400], action_id, _STATUS_PENDING),
             )
             conn.commit()
@@ -236,8 +264,7 @@ def _finalize_if_pending(action_id: str, approved: bool, note: str) -> None:
         conn = _connect()
         try:
             conn.execute(
-                "UPDATE pending_actions SET status=?, decided_at=?, note=? "
-                "WHERE id=? AND status=?",
+                "UPDATE pending_actions SET status=?, decided_at=?, note=? WHERE id=? AND status=?",
                 (status, time.time(), note[:400], action_id, _STATUS_PENDING),
             )
             conn.commit()

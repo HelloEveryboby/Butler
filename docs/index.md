@@ -36,6 +36,7 @@
 | :--- | :--- | :--- |
 | [UI_V1.md](./UI_V1.md) | 面板 V1：一个入口多个屏幕（今日/对话/活动/记忆/账单/软件）、令牌与权限 | 现行 |
 | [UI_V2.md](./UI_V2.md) | 面板 V2：上手清单、面板内配模型、定时任务 CRUD、改动闭环、确认风险分级 | 现行 |
+| [SELF_UPGRADE.md](./SELF_UPGRADE.md) | 自升级：VERSION、发布清单 SHA-256、锁、备份只留 3 份、健康检查与回滚 | 现行 |
 | [SOFTWARE_UNINSTALL.md](./SOFTWARE_UNINSTALL.md) | 软件清理：残留扫描、勾选确认、隔离区还原、注册表导出后删除（对标 Geek Uninstaller） | 现行 |
 | [UI_DESIGN_SYSTEM.md](./UI_DESIGN_SYSTEM.md) | 视觉规范「安静的管家」：设计 token、去 AI 感原则 | 现行 |
 | [SCHEDULER.md](./SCHEDULER.md) | 定时任务：五段 Cron、错过补跑、执行策略、固定步骤重放、运行证据 | 现行 |

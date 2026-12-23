@@ -52,7 +52,9 @@ class Planner:
 
         cfg = resolve_llm_config(self._config_get)
         if not cfg.is_usable:
-            raise RuntimeError("没有可用的 LLM 提供商")
+            from butler.core.llm_errors import no_provider_message
+
+            raise RuntimeError(no_provider_message())
 
         tool_names = sorted(
             {t.get("function", {}).get("name") for t in tools if t.get("function", {}).get("name")}

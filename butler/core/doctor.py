@@ -127,6 +127,9 @@ def run_doctor():
             "数据库异常: 备份 butler/data/system_data/ 后运行 butler doctor --fix 或删除受损的 .db 文件（首次启动会自动重建）"
         )
 
+    from butler.core.code_sandbox import SECURITY_NOTE
+
+    print(f"ℹ 代码沙箱：{SECURITY_NOTE}")
     print("========================================")
     print("🔧 下一步建议:")
     if suggestions:

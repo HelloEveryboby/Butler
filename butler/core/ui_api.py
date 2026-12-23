@@ -91,8 +91,6 @@ _EXAMPLES: list[dict[str, str]] = [
 # ── 小工具 ──────────────────────────────────────────────────────────
 
 
-
-
 def _tz(name: str | None = None) -> ZoneInfo:
     try:
         return ZoneInfo(name or str(_config_get("ui.timezone", DEFAULT_TZ)))
@@ -334,7 +332,9 @@ def _activity(payload: dict[str, Any]) -> dict[str, Any]:
     snapshot = _schedule_snapshot(since, limit=limit)
     runs = [_run_item(run) for run in (snapshot.get("runs") or [])]
     jobs = [
-        _job_item(job) for job in ui_chat.recent(limit) if float(job.get("started_at") or 0) >= since
+        _job_item(job)
+        for job in ui_chat.recent(limit)
+        if float(job.get("started_at") or 0) >= since
     ]
     approvals = [_approval_item(item) for item in ui_confirm.recent(limit)]
 
@@ -698,7 +698,9 @@ def _software_apply(payload: dict[str, Any]) -> dict[str, Any]:
         "apply",
         name=name,
         files=list(files) if isinstance(files, list) else [str(files)],
-        registry=list(registry_items) if isinstance(registry_items, list) else [str(registry_items)],
+        registry=list(registry_items)
+        if isinstance(registry_items, list)
+        else [str(registry_items)],
         run_uninstaller=bool(payload.get("run_uninstaller", False)),
         dry_run=dry_run,
     )

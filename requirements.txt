@@ -1,4 +1,6 @@
 ebooklib
+fastapi
+uvicorn[standard]
 Flask
 Pillow
 Pygments

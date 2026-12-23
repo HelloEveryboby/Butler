@@ -21,7 +21,6 @@ def clean_env(monkeypatch, tmp_path):
     monkeypatch.delenv("AI_PROVIDER", raising=False)
     monkeypatch.delenv("MODEL_NAME", raising=False)
 
-
     env_file = tmp_path / ".env"
     monkeypatch.setenv("BUTLER_ENV_FILE", str(env_file))
     return env_file
@@ -52,7 +51,9 @@ def test_save_llm_writes_env_masks_key(clean_env):
 def test_save_llm_rejects_unknown_provider_and_short_key(clean_env):
     from butler.core import ui_api
 
-    bad = ui_api.handle_ui_feature("settings/llm/save", {"provider": "nope", "key": "sk-1234567890"})
+    bad = ui_api.handle_ui_feature(
+        "settings/llm/save", {"provider": "nope", "key": "sk-1234567890"}
+    )
     assert bad["success"] is False and bad["code"] == "bad_provider"
 
     short = ui_api.handle_ui_feature("settings/llm/save", {"provider": "deepseek", "key": "sk-1"})
@@ -63,7 +64,9 @@ def test_save_llm_rejects_unknown_provider_and_short_key(clean_env):
 def test_clear_llm_removes_key(clean_env):
     from butler.core import ui_api
 
-    ui_api.handle_ui_feature("settings/llm/save", {"provider": "deepseek", "key": "sk-test-1234567890"})
+    ui_api.handle_ui_feature(
+        "settings/llm/save", {"provider": "deepseek", "key": "sk-test-1234567890"}
+    )
     cleared = ui_api.handle_ui_feature("settings/llm/clear", {"provider": "deepseek"})
     assert cleared["success"] is True
     assert cleared["status"]["configured"] is False
@@ -77,7 +80,13 @@ def test_bootstrap_and_onboarding_share_checklist(clean_env):
     onboarding = boot["onboarding"]
     assert onboarding["total"] == len(onboarding["items"]) == 5
     assert onboarding["complete"] is False
-    assert {item["id"] for item in onboarding["items"]} >= {"llm", "confirm", "budget", "first", "schedule"}
+    assert {item["id"] for item in onboarding["items"]} >= {
+        "llm",
+        "confirm",
+        "budget",
+        "first",
+        "schedule",
+    }
 
     again = ui_api.handle_ui_feature("onboarding", {})
     assert again["done"] == onboarding["done"]
@@ -172,7 +181,13 @@ def test_chat_poll_reports_session_turns(monkeypatch):
         def turns(self, session_id=None, limit=20):
             assert session_id == "web-demo"
             return [
-                {"turn": 1, "files": 2, "edits": 2, "paths": ["/tmp/a", "/tmp/b"], "at": "10:00:00"},
+                {
+                    "turn": 1,
+                    "files": 2,
+                    "edits": 2,
+                    "paths": ["/tmp/a", "/tmp/b"],
+                    "at": "10:00:00",
+                },
                 {"turn": 2, "files": 1, "edits": 1, "paths": ["/tmp/c"], "at": "10:01:00"},
             ]
 

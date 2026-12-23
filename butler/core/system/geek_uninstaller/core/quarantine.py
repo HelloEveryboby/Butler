@@ -130,7 +130,9 @@ class Quarantine:
             origin = Path(entry["origin"])
             stored = Path(entry["stored"]) if entry.get("stored") else None
             if entry.get("kind") == "registry" or stored is None:
-                skipped.append({"origin": str(origin), "reason": "注册表导出不能自动还原，请手动导入 .reg"})
+                skipped.append(
+                    {"origin": str(origin), "reason": "注册表导出不能自动还原，请手动导入 .reg"}
+                )
                 continue
             if origin.exists():
                 skipped.append({"origin": str(origin), "reason": "原位已有同名文件，没覆盖"})

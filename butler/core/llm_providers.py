@@ -187,9 +187,25 @@ def chat_completions_detailed(
     if cfg.api_key:
         headers["Authorization"] = f"Bearer {cfg.api_key}"
 
-    resp = requests.post(cfg.chat_completions_url, json=payload, headers=headers, timeout=timeout)
-    resp.raise_for_status()
-    data = resp.json()
+    from butler.core.llm_errors import LLMRequestError, explain, explain_http
+
+    try:
+        resp = requests.post(
+            cfg.chat_completions_url, json=payload, headers=headers, timeout=timeout
+        )
+    except Exception as exc:  # noqa: BLE001 - 统一翻译成可读提示
+        raise LLMRequestError(explain(exc, model=cfg.model)) from exc
+
+    status = int(getattr(resp, "status_code", 200) or 0)
+    if status >= 400:
+        body = getattr(resp, "text", "") or ""
+        raise LLMRequestError(explain_http(status, body, model=cfg.model), status=status)
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        raise LLMRequestError(
+            "服务端返回的不是 JSON：base_url 可能指到了网页而不是 /v1 接口"
+        ) from exc
 
     choice = data.get("choices", [{}])[0]
     message = choice.get("message", {})

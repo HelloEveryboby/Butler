@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "Butler"
-version = "2.0.0"
+version = "2.1.0"
 description = "一种基于Python的高级智能助手系统"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -24,6 +24,8 @@ classifiers = [
 dependencies = [
     # default install includes core + office + llm
     "Flask",
+    "fastapi",
+    "uvicorn[standard]",
     "requests>=2.32.0",
     "python-dotenv",
     "PyYAML",

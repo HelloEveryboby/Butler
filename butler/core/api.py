@@ -381,7 +381,9 @@ def e2e_exec(module: str, action: str, envelope: dict, token: str = Depends(veri
 
 
 @app.post("/api/features/{module}/{action:path}")
-def features_api(module: str, action: str, payload: dict = None, token: str = Depends(verify_api_token)):
+def features_api(
+    module: str, action: str, payload: dict = None, token: str = Depends(verify_api_token)
+):
     """
     功能中心统一 API 端点（明文 HTTP；需要端到端加密请用 /api/e2e/exec/...）。
 

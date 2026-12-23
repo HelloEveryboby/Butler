@@ -8,6 +8,11 @@ Butler 代码沙箱 (CodeSandbox)。
 - 内存限制：通过 resource.setrlimit 限制进程内存
 - CPU 时间限制：通过 resource.setrlimit 限制 CPU 秒数
 - 子进程隔离：可选在独立进程中执行，主进程不受影响
+
+**边界（不要误解）**：这里是「降低误伤 + 资源限制」，不是安全边界。
+AST 检查能被绕过（``getattr`` / ``eval`` / 构造字符串导入），子进程仍然以当前用户身份、
+能读写当前用户能读写的一切。要跑真正不可信的代码，请用容器 / 虚拟机 / 独立低权限账号，
+别把这里当作沙箱保证。
 """
 
 from __future__ import annotations
@@ -26,6 +31,11 @@ from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger(__name__)
+
+# 给 UI / CLI / 文档复用的统一口径，避免各处自吹「安全沙箱」
+SECURITY_NOTE = (
+    "代码沙箱只做静态检查与资源限制，不是安全边界；运行不可信代码请用容器或独立低权限账号。"
+)
 
 # 资源限制常量（仅 Unix 有效，Windows 下自动降级）
 _DEFAULT_MEMORY_LIMIT = 256 * 1024 * 1024  # 256 MB

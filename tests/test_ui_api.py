@@ -170,7 +170,9 @@ def test_memory_list_and_forget(monkeypatch, tmp_path, isolated):
     )
     monkeypatch.setattr(ui_api, "_memory", lambda: (memory, tmp_path))
 
-    memory.remember("整理下载文件夹", "把 12 个文件按类型分好，删了 3 个重复", "completed", ["read", "write"])
+    memory.remember(
+        "整理下载文件夹", "把 12 个文件按类型分好，删了 3 个重复", "completed", ["read", "write"]
+    )
 
     listed = ui_api.handle_ui_feature("memory/list")
     assert listed["success"] is True
@@ -289,7 +291,9 @@ def test_open_base_url_rewrites_wildcard_host():
     from butler.cli.open_cmd import _base_url
 
     assert _base_url({"host": "0.0.0.0", "port": 5001, "use_ssl": False}) == "http://127.0.0.1:5001"
-    assert _base_url({"host": "127.0.0.1", "port": 8443, "use_ssl": True}) == "https://127.0.0.1:8443"
+    assert (
+        _base_url({"host": "127.0.0.1", "port": 8443, "use_ssl": True}) == "https://127.0.0.1:8443"
+    )
 
 
 def test_root_redirects_to_panel_and_static_assets_served():

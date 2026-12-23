@@ -188,7 +188,7 @@ def main():
     tui_parser.add_argument("--headless", action="store_true", help="无头模式 (仅 API 服务)")
 
     # 15b. 打开面板 (open)：一条命令拿到带令牌的地址
-    open_parser = subparsers.add_parser("open", help="打开网页面板（今日 / 对话 / 活动 / 记忆 / 账单）")
+    open_parser = subparsers.add_parser("open", help="打开网页面板（今日 / 对话 / 活动 / 记忆 / 账单 / 软件）")
     open_parser.add_argument("--print", action="store_true", help="只打印地址，不自动打开浏览器")
     open_parser.add_argument("--path", default="/ui/app/", help="面板路径，默认 /ui/app/")
     open_parser.add_argument("--new-token", action="store_true", help="重新生成访问令牌")
@@ -198,6 +198,24 @@ def main():
     app_parser.add_argument(
         "app_args", nargs=argparse.REMAINDER, help="子命令 (list/plan/remove/quarantine/restore/purge)"
     )
+
+    # 15d. 自升级（先看版本 → 校验清单 → 备份 → 落地 → 失败回滚）
+    upgrade_parser = subparsers.add_parser(
+        "upgrade", help="自升级：status / check / apply / rollback / backups"
+    )
+    upgrade_parser.add_argument(
+        "sub",
+        nargs="?",
+        default="status",
+        choices=["status", "check", "apply", "rollback", "backups"],
+        help="默认 status",
+    )
+    upgrade_parser.add_argument("--from-zip", dest="from_zip", help="本地发布包 .zip")
+    upgrade_parser.add_argument("--manifest", help="发布清单 manifest.json（逐文件 SHA-256）")
+    upgrade_parser.add_argument("--allow-downgrade", action="store_true", help="允许降级（默认拒绝）")
+    upgrade_parser.add_argument("--dry-run", action="store_true", help="只预演，不写任何文件")
+    upgrade_parser.add_argument("--yes", action="store_true", help="跳过确认")
+    upgrade_parser.add_argument("--id", help="回滚到指定备份")
 
     # 16. 技能独立运行器 (Skill Runner) - Linux 风格
     skill_parser = subparsers.add_parser("skill", help="技能独立运行器 (One Folder = One Skill)")
@@ -347,7 +365,7 @@ def main():
             from package.document.file_converter import run as conv_run
 
             try:
-                conv_run(input_file=args.input, output_file=args.output)
+                conv_run(input_file=args.input, output_file=args.output, output_folder="")
             except FileNotFoundError as exc:
                 print(f"❌ 找不到文件：{exc.filename or args.input}")
             except RuntimeError as exc:  # 缺 pandoc / 缺可选依赖，只报原因不抛栈
@@ -473,6 +491,11 @@ def main():
             from butler.core.system.geek_uninstaller.cli import main as app_main
 
             return app_main(getattr(args, "app_args", []) or [])
+
+        elif args.command == "upgrade":
+            from butler.cli.upgrade_cmd import run_upgrade
+
+            return run_upgrade(args)
 
         elif args.command == "skill":
             from butler.cli.skill_cmd import build_parser

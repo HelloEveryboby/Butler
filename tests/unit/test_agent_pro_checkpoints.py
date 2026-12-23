@@ -167,9 +167,7 @@ class TestBuiltinToolsWriteCheckpoint:
 
 
 class TestDryRunPreview:
-    def test_edit_dry_run_does_not_touch_file(
-        self, registry: ToolRegistry, tmp_path: Path
-    ) -> None:
+    def test_edit_dry_run_does_not_touch_file(self, registry: ToolRegistry, tmp_path: Path) -> None:
         ws = tmp_path / "ws"
         ws.mkdir(exist_ok=True)
         target = ws / "preview.py"

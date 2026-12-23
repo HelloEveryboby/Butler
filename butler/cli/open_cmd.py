@@ -60,7 +60,9 @@ def run_open(print_only: bool = False, path: str = "/ui/app/", refresh_token: bo
     print(f"  令牌：{TOKEN_FILE}（0600，仅本机可读）")
     if not _alive(base):
         print()
-        print("  ⚠ 网关还没起来。先在另一个终端跑 `butler tui`（或 `butler tui --headless`），再回来执行本命令。")
+        print(
+            "  ⚠ 网关还没起来。先在另一个终端跑 `butler tui`（或 `butler tui --headless`），再回来执行本命令。"
+        )
     print()
     print("  完整链接（含令牌，请勿截图外发）：")
     print(f"  {url}")

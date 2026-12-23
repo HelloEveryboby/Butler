@@ -23,7 +23,9 @@ def analyze_characters(text: str, max_chars: int = 6000) -> tuple[dict[str, str]
 
     cfg = resolve_llm_config()
     if not cfg.is_usable:
-        raise RuntimeError("LLM 未配置，无法使用 --ai 分析")
+        from butler.core.llm_errors import no_provider_message
+
+        raise RuntimeError(no_provider_message())
 
     content, _, _, tokens = chat_completions(
         cfg,

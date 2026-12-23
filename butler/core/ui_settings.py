@@ -113,7 +113,11 @@ def llm_status() -> dict[str, Any]:
     api_cfg = config_get("api", {}) or {}
     if isinstance(api_cfg, dict):
         for name, value in api_cfg.items():
-            if str(name).endswith("_key") and str(value or "").strip() and name not in configured_names:
+            if (
+                str(name).endswith("_key")
+                and str(value or "").strip()
+                and name not in configured_names
+            ):
                 configured_names.append(str(name))
 
     return {
@@ -123,7 +127,12 @@ def llm_status() -> dict[str, Any]:
         "key_hint": _masked(env_value),
         "configured": bool(configured_names),
         "sources": sorted(set(configured_names))[:8],
-        "model": str(os.getenv("MODEL_NAME") or file_values.get("MODEL_NAME") or config_get("agent.model", "") or ""),
+        "model": str(
+            os.getenv("MODEL_NAME")
+            or file_values.get("MODEL_NAME")
+            or config_get("agent.model", "")
+            or ""
+        ),
         "base_url": str(defaults.get("base_url") or ""),
         "env_file": str(env_path()),
         "env_exists": env_path().exists(),
@@ -133,7 +142,10 @@ def llm_status() -> dict[str, Any]:
                 "label": str(spec.get("display_name") or key),
                 "key_env": str(spec.get("key_env") or ""),
                 "model": str(spec.get("model_name") or ""),
-                "configured": bool(os.getenv(str(spec.get("key_env") or "")) or file_values.get(str(spec.get("key_env") or ""))),
+                "configured": bool(
+                    os.getenv(str(spec.get("key_env") or ""))
+                    or file_values.get(str(spec.get("key_env") or ""))
+                ),
             }
             for key, spec in providers.items()
         ],
@@ -157,7 +169,11 @@ def save_llm(payload: dict[str, Any]) -> dict[str, Any]:
     if not api_key:
         return {"success": False, "code": "empty_key", "error": "Key 不能为空"}
     if len(api_key) < 8:
-        return {"success": False, "code": "short_key", "error": "Key 看起来太短了，检查一下是不是复制少了"}
+        return {
+            "success": False,
+            "code": "short_key",
+            "error": "Key 看起来太短了，检查一下是不是复制少了",
+        }
 
     defaults = providers[provider]
     key_env = str(defaults.get("key_env") or "DEEPSEEK_API_KEY")

@@ -60,9 +60,7 @@ def _details(usage: dict[str, Any]) -> dict[str, int]:
         write_total = _int(usage.get("cache_creation_input_tokens"))
     if not write_total:
         write_total = _int(usage.get("cache_write_tokens"))
-    reasoning = _int(
-        completion_details.get("reasoning_tokens") or usage.get("reasoning_tokens")
-    )
+    reasoning = _int(completion_details.get("reasoning_tokens") or usage.get("reasoning_tokens"))
     return {
         "cached": cached,
         "cache_write": write_total,
@@ -317,9 +315,7 @@ class TokenUsage:
             cache_write_1h_tokens=self.cache_write_1h_tokens,
             reasoning_tokens=self.reasoning_tokens,
         )
-        money["by_currency"] = (
-            {money["currency"]: money["total"]} if money["priced"] else {}
-        )
+        money["by_currency"] = {money["currency"]: money["total"]} if money["priced"] else {}
         money["priced_calls"] = 0
         money["unpriced_calls"] = self.calls
         return money

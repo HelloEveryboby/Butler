@@ -254,11 +254,12 @@ def convert_file(input_file_path, output_file_path, output_folder):
             f"[*] Intercepted: Routing to Butler High-Fidelity Converter Engine ({from_fmt} -> {to_fmt})"
         )
         # Save path construction
-        target_path = (
-            os.path.join(output_folder, os.path.basename(output_file_path))
-            if output_folder
-            else output_file_path
-        )
+        if output_folder:
+            # 以前这里直接拼 ./downloaded/xxx，目录不存在就整个转换失败
+            os.makedirs(output_folder, exist_ok=True)
+            target_path = os.path.join(output_folder, os.path.basename(output_file_path))
+        else:
+            target_path = output_file_path
         from butler.core.documents.format_convert import handle_request
 
         kwargs = {"input": input_file_path, "from": from_fmt, "to": to_fmt, "save_to": target_path}
@@ -364,13 +365,21 @@ def convert_structured(input_file_path, output_file_path):
 
 
 def convert_with_pandoc(input_file_path, output_file_path):
+    import shutil
+
     try:
         import pypandoc
     except ImportError as exc:
         raise RuntimeError(
-            "这条格式组合需要 pandoc：请先安装 pandoc 并 pip install pypandoc，"
-            "或改用支持的转换路线（MD/HTML/DOCX/PDF/图片互转、JSON↔YAML）"
+            "这条格式组合需要 pypandoc：pip install pypandoc（pandoc 本体见下）"
         ) from exc
+
+    if shutil.which("pandoc") is None:
+        raise RuntimeError(
+            "本机没有 pandoc 可执行文件：Ubuntu/Debian 用 apt install pandoc，"
+            "macOS 用 brew install pandoc，Windows 用 choco install pandoc；"
+            "或者改用内置路线（MD/HTML/DOCX/PDF/图片互转、JSON↔YAML）"
+        )
 
     pypandoc.convert_file(
         input_file_path, os.path.splitext(output_file_path)[1][1:], outputfile=output_file_path

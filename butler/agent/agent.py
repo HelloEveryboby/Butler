@@ -270,10 +270,9 @@ class Agent:
 
         cfg = resolve_llm_config(_config_get)
         if not cfg.is_usable:
-            raise RuntimeError(
-                "没有可用的 LLM 提供商。请设置 DEEPSEEK_API_KEY（或 OPENAI_API_KEY 等），"
-                "或用 AI_PROVIDER=ollama 指向本地模型。"
-            )
+            from butler.core.llm_errors import no_provider_message
+
+            raise RuntimeError(no_provider_message())
 
         content, tool_calls, stop_reason, usage = chat_completions_detailed(
             cfg,
@@ -310,9 +309,7 @@ class Agent:
                 enable_self_healing=True,
                 max_total_tokens=_as_int(_config_get("agent.max_tokens", 0), 0),
                 max_cost=float(_config_get("agent.max_cost", 0) or 0),
-                input_price_per_million=float(
-                    _config_get("agent.price.input_per_million", 0) or 0
-                ),
+                input_price_per_million=float(_config_get("agent.price.input_per_million", 0) or 0),
                 output_price_per_million=float(
                     _config_get("agent.price.output_per_million", 0) or 0
                 ),
@@ -426,9 +423,7 @@ class Agent:
             except Exception as exc:
                 logger.warning("沉淀任务经验失败: %s", exc)
         logger.info("[%s] 任务 %s 结束: %s (%d 轮)", self.role, task_id, status, turns)
-        return self._result(
-            task_id, status, plan, results, report, stop_reason, turns, usage=usage
-        )
+        return self._result(task_id, status, plan, results, report, stop_reason, turns, usage=usage)
 
     def _extract_trace(self, runtime) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         """从最终对话状态里提取「计划 = 工具调用序列」和「工具结果」。"""
