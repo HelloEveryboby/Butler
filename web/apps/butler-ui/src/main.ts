@@ -42,9 +42,13 @@ const tabbar = document.getElementById("tabbar") as HTMLElement;
 let bootstrap: Bootstrap | null = null;
 let cleanup: (() => void) | null = null;
 let current: string = "today";
+let mountSeq = 0;
+/** 用户是不是已经自己点过导航了——启动慢的时候别把他选的那屏再顶掉 */
+let navigated = false;
 
 function navigate(id: string): void {
   if (!SCREENS.some((screen) => screen.id === id)) return;
+  navigated = true;
   if (window.location.hash === `#/${id}`) {
     void mount(id);
     return;
@@ -79,6 +83,7 @@ function paintNav(): void {
 
 async function mount(id: string): Promise<void> {
   const screen = SCREENS.find((item) => item.id === id) ?? SCREENS[0];
+  const seq = ++mountSeq;
   current = screen.id;
   if (cleanup) cleanup();
   cleanup = null;
@@ -86,9 +91,19 @@ async function mount(id: string): Promise<void> {
   setSub("");
   paintNav();
   window.scrollTo({ top: 0 });
+  // 每次挂载换一个宿主节点：上一屏还在等接口时晚到的渲染，不会把内容塞进这一屏
+  const host = document.createElement("div");
+  host.className = "screen";
+  view.replaceChildren(host);
   try {
-    cleanup = await screen.render(view, ctx);
+    const dispose = await screen.render(host, ctx);
+    if (seq !== mountSeq) {
+      dispose?.();
+      return;
+    }
+    cleanup = dispose;
   } catch (error) {
+    if (seq !== mountSeq) return;
     renderError(error as Error);
   }
 }
@@ -181,6 +196,8 @@ async function boot(): Promise<void> {
     renderError(error as Error);
     return;
   }
+  // bootstrap 慢的时候用户可能已经点了别的屏，别用默认屏把他顶回去
+  if (navigated) return;
   const hash = window.location.hash.replace(/^#\/?/, "");
   await mount(SCREENS.some((screen) => screen.id === hash) ? hash : "today");
 }

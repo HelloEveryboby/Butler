@@ -5,9 +5,12 @@
   "description": "Butler Web 前端：契约生成 + TypeScript 客户端 + 定时任务控制台",
   "scripts": {
     "gen": "node scripts/gen-types.mjs",
-    "typecheck": "tsc -p packages/butler-client/tsconfig.json && tsc -p apps/dashboard/tsconfig.json && tsc -p apps/butler-ui/tsconfig.json",
+    "typecheck": "tsc -p packages/butler-client/tsconfig.json && tsc -p apps/dashboard/tsconfig.json && tsc -p apps/butler-ui/tsconfig.json && tsc -p apps/music-player/tsconfig.json",
     "build": "bun run scripts/build.mjs",
-    "all": "pnpm gen && pnpm typecheck && pnpm build"
+    "all": "pnpm gen && pnpm typecheck && pnpm build",
+    "build:music": "bun build apps/music-player/src/main.ts --outfile=../butler/core/music/ui/app.js --target=browser --format=iife",
+    "test:music": "bun test apps/music-player",
+    "music": "bun run build:music && bun run test:music"
   },
   "devDependencies": {
     "typescript": "^5.9.3"

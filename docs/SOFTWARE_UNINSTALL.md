@@ -67,8 +67,8 @@ butler/core/system/geek_uninstaller/
 ### 3. 两阶段：先出计划，再按勾选执行
 
 ```python
-plan = Uninstaller().plan(sw)          # 不删任何东西，只列候选
-Uninstaller().apply(sw, files=[...], registry_items=[...])   # 只删计划里且勾选的
+plan = Uninstaller().plan(sw)  # 不删任何东西，只列候选
+Uninstaller().apply(sw, files=[...], registry_items=[...])  # 只删计划里且勾选的
 ```
 
 `apply` 会再校验一遍:「不在计划内」和「守卫说不行」都直接拒绝,即使调用方硬塞 `/etc/passwd` 也删不掉。

@@ -78,7 +78,9 @@ class FakeProvider:
         return [fake_translation(t) if t.strip() else t for t in texts]
 
     def chat(self, system_prompt, user_prompt):
-        return json.dumps({"summary": "测试文档", "terms": [{"source": "Butler", "target": "巴特勒"}]})
+        return json.dumps(
+            {"summary": "测试文档", "terms": [{"source": "Butler", "target": "巴特勒"}]}
+        )
 
     def set_prompt_extras(self, extras):
         self.extras = extras
@@ -137,7 +139,11 @@ async def check_protocol(ws_url: str) -> dict:
             json.dumps(
                 {
                     "action": "translate.batch",
-                    "payload": {"id": "b1", "texts": ["Hello world", "", "Read docs"], "to": "zh-CN"},
+                    "payload": {
+                        "id": "b1",
+                        "texts": ["Hello world", "", "Read docs"],
+                        "to": "zh-CN",
+                    },
                 },
                 ensure_ascii=False,
             )
@@ -304,9 +310,7 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider) -> dict:
             if shot_dir:
                 page.mouse.move(2, 2)  # 鼠标挪开，别把「偷看原文」拍进去
                 time.sleep(0.3)
-                page.screenshot(
-                    path=str(Path(shot_dir) / "translated-only.png"), full_page=True
-                )
+                page.screenshot(path=str(Path(shot_dir) / "translated-only.png"), full_page=True)
 
             # 关闭：译文整体隐藏，但不丢 DOM
             worker.evaluate("() => chrome.storage.sync.set({mode: 'off'})")

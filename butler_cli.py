@@ -188,7 +188,9 @@ def main():
     tui_parser.add_argument("--headless", action="store_true", help="无头模式 (仅 API 服务)")
 
     # 15b. 打开面板 (open)：一条命令拿到带令牌的地址
-    open_parser = subparsers.add_parser("open", help="打开网页面板（今日 / 对话 / 活动 / 记忆 / 账单 / 软件 / 音乐）")
+    open_parser = subparsers.add_parser(
+        "open", help="打开网页面板（今日 / 对话 / 活动 / 记忆 / 账单 / 软件 / 音乐）"
+    )
     open_parser.add_argument("--print", action="store_true", help="只打印地址，不自动打开浏览器")
     open_parser.add_argument("--path", default="/ui/app/", help="面板路径，默认 /ui/app/")
     open_parser.add_argument("--new-token", action="store_true", help="重新生成访问令牌")
@@ -201,13 +203,21 @@ def main():
     music_parser.add_argument("--folders", nargs="*", default=[], help="一次加入多个目录")
     music_parser.add_argument("--scan", action="store_true", help="扫描（不传目录就扫已配置的）")
     music_parser.add_argument("--open", action="store_true", help="用浏览器打开播放器")
-    music_parser.add_argument("--desktop", action="store_true", help="打开独立桌面窗口（pywebview）")
-    music_parser.add_argument("--tray", action="store_true", help="桌面窗口带托盘（需要 pystray + pillow）")
+    music_parser.add_argument(
+        "--desktop", action="store_true", help="打开独立桌面窗口（pywebview）"
+    )
+    music_parser.add_argument(
+        "--tray", action="store_true", help="桌面窗口带托盘（需要 pystray + pillow）"
+    )
 
     # 15c. 软件盘点与深度卸载（先出计划，再按勾选移入隔离区）
-    app_parser = subparsers.add_parser("app", help="软件盘点与深度卸载 (list/plan/remove/quarantine)")
+    app_parser = subparsers.add_parser(
+        "app", help="软件盘点与深度卸载 (list/plan/remove/quarantine)"
+    )
     app_parser.add_argument(
-        "app_args", nargs=argparse.REMAINDER, help="子命令 (list/plan/remove/quarantine/restore/purge)"
+        "app_args",
+        nargs=argparse.REMAINDER,
+        help="子命令 (list/plan/remove/quarantine/restore/purge)",
     )
 
     # 15d. 自升级（先看版本 → 校验清单 → 备份 → 落地 → 失败回滚）
@@ -223,7 +233,9 @@ def main():
     )
     upgrade_parser.add_argument("--from-zip", dest="from_zip", help="本地发布包 .zip")
     upgrade_parser.add_argument("--manifest", help="发布清单 manifest.json（逐文件 SHA-256）")
-    upgrade_parser.add_argument("--allow-downgrade", action="store_true", help="允许降级（默认拒绝）")
+    upgrade_parser.add_argument(
+        "--allow-downgrade", action="store_true", help="允许降级（默认拒绝）"
+    )
     upgrade_parser.add_argument("--dry-run", action="store_true", help="只预演，不写任何文件")
     upgrade_parser.add_argument("--yes", action="store_true", help="跳过确认")
     upgrade_parser.add_argument("--id", help="回滚到指定备份")

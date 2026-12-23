@@ -170,6 +170,11 @@ a {
 }
 
 /* ── 主区域 ─────────────────────────────── */
+/* 每次挂载的宿主，用 display: contents 让它不参与布局，只负责划清「这一屏」的边界 */
+.screen {
+  display: contents;
+}
+
 .view {
   flex: 1;
   padding: 16px 16px 84px;

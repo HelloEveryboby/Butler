@@ -37,6 +37,7 @@ python scripts/build_music_standalone.py 音乐播放器.html
               └──────────┬──────────────┘
                      /ui/music/  （同一份 index.html + app.css + app.js）
                          │  HTTP，Range 分段
+前端      web/apps/music-player/src/*.ts  ── bun build ──▶  app.js（单文件 IIFE）
 内核层            butler/core/music/
    library.py   SQLite 曲库、增量扫描、歌单、播放记录
    tags.py      纯 Python 读 ID3v2 / FLAC / MP4 / WAV 标签与封面（不引入新依赖）
@@ -47,6 +48,46 @@ python scripts/build_music_standalone.py 音乐播放器.html
 
 写第二个播放器是最容易走的一条歪路：改了一处的歌词同步，另一处忘了。
 所以这里把「能力」全部放在内核和一份 UI 里，外壳只负责装进去。
+
+---
+
+## 2.1 前端是 TypeScript，产物还是三个静态文件
+
+源码在 `web/apps/music-player/src/`，十一个模块，边界按「谁改谁」划：
+
+| 模块 | 负责 | 不负责 |
+| :--- | :--- | :--- |
+| `player.ts` | 队列、播放/暂停、上下首、进度、音量、随机循环 | 任何 DOM 外观 |
+| `deck.ts` | 唱机面板：封面、曲名、进度条、五个键、音量 | 自己记播放状态 |
+| `list.ts` | 曲库/最近/歌单的行渲染与空态 | 发请求 |
+| `lyrics.ts` | `.lrc` 解析结果的展示与滚动高亮 | 自己算时间 |
+| `spectrum.ts` | Canvas 频谱（真分析器，拿不到就时间波形） | 音频播放 |
+| `accent.ts` | 封面取色、兜底哈希配色 | 布局 |
+| `api.ts` | `/api/music/*` 的类型化封装，令牌注入 | 业务判断 |
+| `state.ts` | 全局状态与「当前可见列表」 | 副作用 |
+| `format.ts` | 纯函数：`m:ss`、LRC 解析、搜索过滤、循环三态 | 碰 DOM |
+| `dom.ts` | 取节点、造节点、提示条、弹层 | 业务 |
+| `main.ts` | 接线：目录、扫描、歌单、快捷键、媒体键、启动 | — |
+
+三条约定：
+
+1. **界面不记播放状态**。`Player` 是唯一真相，`deck / list / lyrics / spectrum`
+   订阅 `track / playing / time / volume / mode` 事件后自己重画；
+2. **`format.ts` 里只放纯函数**，所以能被 `bun test` 直接跑，不用起浏览器；
+3. **产物仍然是一个 `app.js`**。不引运行时依赖：面板的 CSP 是 `default-src 'self'`，
+   离线单文件版还要能双击打开，`node_modules` 在浏览器里没有意义。
+
+```bash
+cd web
+bun run typecheck            # 含 apps/music-player（strict + noUnusedLocals）
+bun run test:music           # 16 项纯函数单测
+bun run build:music          # src/*.ts → butler/core/music/ui/app.js
+
+cd ..
+python3 scripts/build_music_standalone.py 音乐播放器.html   # 三件套内联成单文件
+```
+
+改完前端一定要重跑这两条命令的最后一步，否则单文件版还是旧的。
 
 ---
 
@@ -120,6 +161,21 @@ Tauri 要 Rust 工具链与各平台签名，等真的要发安装包再上。
 
 ```bash
 pytest tests/unit/test_music_library.py -q     # 20 项：标签/增量/Range/歌单/API
+cd web && bun test apps/music-player            # 16 项纯函数：fmtTime / LRC / 过滤 / 配色
+cd web && bun run typecheck                     # 含播放器的 strict 类型检查
+```
+
+**交互验收**（截图证明不了「点了有反应」，这个用 CDP 发可信点击/按键）：
+
+```bash
+# 终端 A：网关   终端 B：headless Chromium（带调试端口）
+python3 -m uvicorn butler.core.api:app --port 5057
+chromium --headless=new --remote-debugging-port=9222 --autoplay-policy=no-user-gesture-required \
+         --no-sandbox --user-data-dir=/tmp/cdp-profile about:blank
+
+# 终端 C：跑验收（24 项，含音频真的在走、面板第七屏、离线单文件版）
+node scripts/e2e_music_player.mjs "$(cat /tmp/tok.txt)" /tmp
+# 单文件版不在仓库根时：BUTLER_STANDALONE=/path/音乐播放器.html node scripts/e2e_music_player.mjs ...
 ```
 
 真机验收清单（本次已跑过，样本见 `data/music`）：

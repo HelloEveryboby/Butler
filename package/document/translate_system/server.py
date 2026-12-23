@@ -114,8 +114,8 @@ class TranslationBHPServer:
         to_lang = payload.get("to", "zh-CN")
         try:
             translated = await asyncio.to_thread(
-                        self.system.translate, text, to=to_lang, from_lang=from_lang
-                    )
+                self.system.translate, text, to=to_lang, from_lang=from_lang
+            )
             await websocket.send(
                 json.dumps(
                     {
@@ -177,7 +177,9 @@ class TranslationBHPServer:
             else:
                 done = []
             queue = list(done)
-            translations = [text if blank else queue.pop(0) for text, blank in zip(texts, blanks, strict=True)]
+            translations = [
+                text if blank else queue.pop(0) for text, blank in zip(texts, blanks, strict=True)
+            ]
             await websocket.send(
                 json.dumps(
                     {
@@ -244,8 +246,8 @@ class TranslationBHPServer:
                 raise RuntimeError("OCR 未识别到文字")
 
             translated = await asyncio.to_thread(
-                        self.system.translate, text, to=to_lang, from_lang=from_lang
-                    )
+                self.system.translate, text, to=to_lang, from_lang=from_lang
+            )
             await websocket.send(
                 json.dumps(
                     {
