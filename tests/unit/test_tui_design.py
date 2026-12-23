@@ -90,13 +90,16 @@ def test_app_mounts_with_brand_and_status():
         app = ButlerTUI()
         async with app.run_test(size=(120, 36)) as pilot:
             await pilot.pause()
-            assert app.theme == "butler-mist"
+            assert app.theme == "butler-claude"
             assert app.query_one("BrandBar") is not None
+            # 侧栏收进 /view 命令：控件还在（内部导航状态要它），但不上屏
+            sidebar = app.query_one("#sidebar")
+            assert sidebar.styles.display == "none"
             app.stats.record(0.42)
             await pilot.pause()
             line = app.query_one("StatusLine").render().plain
             assert "⌘ 1" in line
-            assert "视图" in line
+            assert "对话" in line
 
     asyncio.run(scenario())
 
@@ -123,5 +126,63 @@ def test_shortcuts_panel_opens_and_closes():
             await pilot.press("question_mark")
             await pilot.pause()
             assert app.screen.__class__.__name__ == "ShortcutsScreen"
+
+    asyncio.run(scenario())
+
+
+def test_chat_messages_use_claude_prefixes():
+    """消息前缀是 > / ⏺ / ⎿，工具输出的续行要缩进，否则多行输出会顶到最左边。"""
+    import asyncio
+
+    from butler.tui.main import ButlerTUI
+
+    async def scenario():
+        app = ButlerTUI()
+        async with app.run_test(size=(110, 34)) as pilot:
+            await pilot.pause()
+            app._append_chat("/help 试试", "user")
+            app._append_chat("第一行\n第二行", "system")
+            await pilot.pause()
+            texts = [
+                child.render().plain
+                for child in app.query_one("#chat-output").children
+                if hasattr(child, "render")
+            ]
+            body = "\n".join(texts)
+            assert "> /help 试试" in body
+            assert "└ 第一行" in body
+            assert "  第二行" in body  # 续行缩进对齐
+
+    asyncio.run(scenario())
+
+
+def test_view_command_switches_and_escape_returns():
+    """没有侧栏了，13 个视图靠 /view 进；esc 必须能回对话。"""
+    import asyncio
+
+    from butler.tui.main import ButlerTUI
+
+    async def scenario():
+        app = ButlerTUI()
+        async with app.run_test(size=(110, 34)) as pilot:
+            await pilot.pause()
+            app._handle_slash_command("/view 记忆")
+            await pilot.pause()
+            assert app.current_view == "memory"
+            assert app.stats.view == "记忆"
+            assert "返回对话" in app.query_one("#hint-line").render().plain
+
+            await pilot.press("escape")
+            await pilot.pause()
+            assert app.current_view == "chat"
+
+            app._handle_slash_command("/view")
+            await pilot.pause()
+            body = "\n".join(
+                child.render().plain
+                for child in app.query_one("#chat-output").children
+                if hasattr(child, "render")
+            )
+            assert "仪表板" in body and "/view dashboard" in body
 
     asyncio.run(scenario())

@@ -1,18 +1,20 @@
-"""TUI 的视觉层：主题、品牌条、状态行、快捷键面板。
+"""TUI 的视觉层：主题、品牌条、状态行、快捷键面板、消息前缀。
 
 为什么单独一层：``main.py`` 是 3000 多行的业务，颜色和字体细节散在里面就会被
 各视图各写一套（亮青 ``#00ffff`` 配荧光绿那种）。这里只回答两个问题：
 
-1. 一套颜色怎么定义（深色为默认，浅色跟随终端）；
-2. 一行状态/一个进度条怎么画——纯函数，能单测，不依赖终端。
+1. 一套颜色怎么定义（深色为默认，浅色给浅底终端）；
+2. 一行状态/一条消息怎么画——纯函数，能单测，不依赖终端。
 
-参考的是 Claude Code 系 TUI 的口径：雾蓝只承担品牌、焦点与高亮，正文保持中性灰；
-状态用点与色阶，不用 emoji 堆叠。
+口径是 Claude Code 那一系：**单色强调 + 中性灰正文**，橙色只用在品牌标记
+（``✻``）、提示符（``>``）、助手消息圆点（``⏺``）和焦点上；工具输出用 ``⎿``
+缩进两列。没有第二套饱和色，没有 emoji 堆状态。
 """
 
 from __future__ import annotations
 
 import os
+import re
 import time
 from dataclasses import dataclass, field
 
@@ -24,41 +26,88 @@ from textual.screen import ModalScreen
 from textual.theme import Theme
 from textual.widgets import Static
 
-BRAND = "BUTLER"
+BRAND = "Butler"
 VERSION = "v2.0"
 TAGLINE = "本地优先 · 一个入口，全部工具"
 
-# 深色（默认）：近黑蓝底 + 雾蓝强调，正文是中性灰，不刺眼
-MIST_DARK = {
-    "background": "#0b0f14",
-    "panel": "#10161d",
-    "surface": "#151d26",
-    "primary": "#7aa2c8",
-    "secondary": "#5c7d9e",
-    "accent": "#8fb8de",
-    "foreground": "#c9d4de",
-    "muted": "#7d8a98",
-    "dim": "#55616d",
-    "success": "#6fb08a",
-    "warning": "#c9a86a",
-    "error": "#c4675f",
+# 消息前缀（Claude Code 的符号系统，见 docs/TUI.md）
+PREFIX = {
+    "user": ">",
+    "ai": "●",
+    "system": "└",
+    "error": "●",
+    "ok": "●",
 }
 
-# 浅色：给浅底终端用（OSC 11 查不到时仍走深色，宁可深也不刺眼）
-MIST_LIGHT = {
-    "background": "#f5f7fa",
-    "panel": "#eef2f7",
-    "surface": "#e7edf4",
-    "primary": "#3f6b91",
-    "secondary": "#5c7d9e",
-    "accent": "#2f5b80",
-    "foreground": "#2a333d",
-    "muted": "#63707d",
-    "dim": "#8b98a5",
-    "success": "#2f7d57",
-    "warning": "#8a6a1f",
-    "error": "#a8443c",
+# 深色（默认）：近黑暖底 + 陶土橙强调，正文是中性灰
+CLAUDE_DARK = {
+    "background": "#0b0a09",
+    "panel": "#14120f",
+    "surface": "#1b1815",
+    "primary": "#d97757",
+    "secondary": "#a8644c",
+    "accent": "#e8926f",
+    "foreground": "#e8e4de",
+    "muted": "#9a948b",
+    "dim": "#6b665f",
+    "success": "#7fae72",
+    "warning": "#d9b36a",
+    "error": "#d9695f",
 }
+
+# 浅色：给浅底终端用（查不到就仍走深色，宁可深也不刺眼）
+CLAUDE_LIGHT = {
+    "background": "#faf8f5",
+    "panel": "#f2eee8",
+    "surface": "#eae4dc",
+    "primary": "#b4553a",
+    "secondary": "#8e442f",
+    "accent": "#a34c33",
+    "foreground": "#2a2622",
+    "muted": "#6b6459",
+    "dim": "#8f887c",
+    "success": "#3e7a45",
+    "warning": "#8a6620",
+    "error": "#a8413a",
+}
+
+# 兼容旧名字：main.py 与测试都按 MIST_* 引用
+MIST_DARK = CLAUDE_DARK
+MIST_LIGHT = CLAUDE_LIGHT
+
+THEME_NAME = "butler-claude"
+
+
+# 命令目录、工具函数的标题里混着 emoji（📖 内容 / 🛠 系统）。终端里 emoji 是双宽且
+# 依赖字体，一屏里混几个就会把列对歪；这里在渲染前统一删掉。只删表情区，
+# ✔ ✖ ⚙ 这类「符号」保留——它们有语义，不是装饰。
+_EMOJI = re.compile("[\U0001f000-\U0001faff\U00002600-\U000026ff\U0000fe0f\U0000200d]")
+
+
+def strip_emoji(markup: str) -> str:
+    """去掉 emoji 与变体选择符，顺手清掉留下的双空格。"""
+    text = _EMOJI.sub("", markup)
+    return re.sub(r"^[ \t]+", "", text, flags=re.MULTILINE) if text != markup else text
+
+
+def clip_line(line: str, width: int) -> str:
+    """按显示列截断一行（中文占两列），超宽用省略号收尾。
+
+    工具会把 dict/json 直接 str 出来，一行几百列；不截断就是横向撑爆终端。
+    """
+    if width < 8:
+        width = 8
+    if cell_len(line) <= width:
+        return line
+    out: list[str] = []
+    used = 0
+    for char in line:
+        w = cell_len(char)
+        if used + w > width - 1:
+            break
+        out.append(char)
+        used += w
+    return "".join(out) + "…"
 
 
 def theme_markup(markup: str) -> str:
@@ -67,8 +116,8 @@ def theme_markup(markup: str) -> str:
     命令目录和各工具函数是分批写的，颜色各写一套，用户看到的就是「几个界面拼在一起」。
     在渲染前统一改色，比逐个改几十处字符串安全，也不会漏。
     """
-    c = MIST_DARK["primary"]
-    ok = MIST_DARK["success"]
+    c = CLAUDE_DARK["primary"]
+    ok = CLAUDE_DARK["success"]
     out = markup
     for old, new in (
         ("[bold cyan]", f"[bold {c}]"),
@@ -86,10 +135,10 @@ def theme_markup(markup: str) -> str:
 
 
 def palette(dark: bool = True) -> dict[str, str]:
-    return MIST_DARK if dark else MIST_LIGHT
+    return CLAUDE_DARK if dark else CLAUDE_LIGHT
 
 
-def build_theme(name: str = "butler-mist", dark: bool = True) -> Theme:
+def build_theme(name: str = THEME_NAME, dark: bool = True) -> Theme:
     """Textual 主题对象：把上面那套颜色翻译成 Textual 认识的变量。"""
     colors = palette(dark)
     return Theme(
@@ -109,6 +158,7 @@ def build_theme(name: str = "butler-mist", dark: bool = True) -> Theme:
             "muted": colors["muted"],
             "dim": colors["dim"],
             "block-cursor-background": colors["primary"],
+            "input-cursor-background": colors["primary"],
         },
     )
 
@@ -184,27 +234,68 @@ def heat(ratio: float) -> str:
     return "success"
 
 
-def splash_card(width: int = 46) -> Text:
-    """进入时的品牌卡：三行，按显示列对齐（中文占两列），右边框不会错位。"""
+def indent_block(text: str, columns: int = 2) -> str:
+    """多行内容续行缩进，让整个块挂在 ``⏺`` 下面的 ``⎿`` 后面。
+
+    不处理的话，``/help`` 这种十几行的输出会从第 2 行起顶到最左边，
+    读起来像两段不相干的内容。
+    """
+    if "\n" not in text:
+        return text
+    pad = " " * columns
+    return text.replace("\n", "\n" + pad)
+
+
+def message_prefix(tag: str) -> tuple[str, str]:
+    """按消息类型给（前缀字符, 语义色名）。颜色名而不是色值，方便主题切换。
+
+    Claude Code 用 ``⏺`` 与 ``⎿``；这两个码位在 DejaVu Sans Mono 一类常见等宽字体里
+    没有字形，会掉成方框，所以这里换成覆盖面更好的 ``●`` 与 ``└``，语义一样。
+    """
+    mark = PREFIX.get(tag, "●")
+    color = {
+        "user": "dim",
+        "ai": "primary",
+        "system": "dim",
+        "error": "error",
+        "ok": "success",
+        "normal": "primary",
+    }.get(tag, "primary")
+    return mark, color
+
+
+def welcome_block() -> Text:
+    """对话为空时的开场：三行信息 + 三条真能用上的入口。"""
     colors = palette()
-    inner = width - 2
     text = Text()
-    text.append("  ╭" + "─" * inner + "╮\n", style=colors["dim"])
-
-    text.append("  │  ", style=colors["dim"])
-    text.append(BRAND, style=f"bold {colors['accent']}")
+    text.append("✻ ", style=f"bold {colors['primary']}")
+    text.append("欢迎使用 Butler", style=f"bold {colors['foreground']}")
     text.append(f"  {VERSION}", style=colors["dim"])
-    text.append(" " * (inner - 2 - len(BRAND) - 2 - len(VERSION)), style=colors["dim"])
-    text.append("│\n", style=colors["dim"])
-
-    text.append("  │  ", style=colors["dim"])
-    text.append(TAGLINE, style=colors["muted"])
-    text.append(" " * max(inner - 2 - cell_len(TAGLINE), 0), style=colors["dim"])
-    text.append("│\n", style=colors["dim"])
-
-    text.append("  ╰" + "─" * inner + "╯\n", style=colors["dim"])
-    text.append("  /help 命令  ·  ? 快捷键  ·  ctrl+p 命令面板", style=colors["dim"])
+    text.append("\n\n")
+    text.append(f"  {TAGLINE}\n", style=colors["muted"])
+    text.append("  终端里直接干活：命令、技能、系统工具，都不过模型\n", style=colors["dim"])
+    text.append("\n")
+    for key, desc in (
+        ("/help", "命令总览"),
+        ("/view", "切换视图"),
+        ("/howto", "一句话找命令"),
+        ("?", "快捷键"),
+    ):
+        text.append(f"  {key}", style=colors["primary"])
+        text.append(f"  {desc}", style=colors["dim"])
+        text.append("\n")
+    text.append("\n")
+    text.append("  cwd  ", style=colors["dim"])
+    text.append(_short_path(shorten_home(os.getcwd())), style=colors["muted"])
     return text
+
+
+def _short_path(path: str, limit: int = 42) -> str:
+    """长路径中间省略：开头保留（能认出是哪台机器），结尾保留（能认出是哪个项目）。"""
+    if cell_len(path) <= limit:
+        return path
+    keep = (limit - 3) // 2
+    return path[:keep] + "…" + path[-keep:]
 
 
 # ------------------------------------------------------------------ 会话统计
@@ -239,16 +330,20 @@ class SessionStats:
 
 
 class BrandBar(Static):
-    """顶栏：左品牌，右环境。一秒刷一次时钟，别让用户以为界面卡了。"""
+    """顶栏一行：``✻ Butler  v2.0``，右侧服务商 / 目录 / 时钟。
+
+    Claude Code 把品牌放在欢迎块里；这里保留一行顶栏，是因为 Butler 有 13 个视图，
+    用户需要随时知道「我在哪、连的是哪个服务商」。
+    """
 
     can_focus = False
     DEFAULT_CSS = """
     BrandBar {
-        /* 两行内容 + 1 行下边框：写 2 会被边框吃掉一行，第二行环境信息永远看不见 */
-        height: 3;
-        padding: 0 1;
-        background: $panel;
-        border-bottom: solid $primary 30%;
+        /* 一行内容 + 一行细边框 */
+        height: 2;
+        padding: 0 2;
+        background: $background;
+        border-bottom: solid $panel;
     }
     """
 
@@ -256,43 +351,41 @@ class BrandBar(Static):
         self.set_interval(1.0, self.refresh)
 
     def render(self) -> Text:
-        colors = MIST_DARK
+        colors = CLAUDE_DARK
         provider = os.getenv("AI_PROVIDER", "deepseek") or "deepseek"
         cwd = shorten_home(os.getcwd())
-        if len(cwd) > 26:
-            # 深目录只留尾巴：状态栏是环境提示，不是路径浏览器
-            cwd = "…" + cwd[-25:]
+        if cell_len(cwd) > 26:
+            cwd = "…" + cwd[-24:]
         right = f"{provider}  ·  {cwd}  ·  {fmt_clock()}"
-        text = Text(no_wrap=True, overflow="ellipsis")
-        text.append("▌ ", style=colors["primary"])
-        text.append(BRAND, style=f"bold {colors['accent']}")
-        text.append(f"  {VERSION}", style=colors["dim"])
         width = self.size.width or (self.app.size.width if self.app else 0) or 100
-        # 全部按显示列算：中文占两列，用 len() 会让第二行溢出，右侧环境信息被 ellipsis 吃掉。
-        # 再留 4 列余量（左右 padding 各 1 + 两端呼吸），否则「刚好等于宽度」也会被裁。
-        pad = width - 4 - cell_len(TAGLINE) - cell_len(right)
-        text.append("\n")
-        text.append("  " + TAGLINE, style=colors["muted"])
-        # 第二行右侧放环境信息；宽度不够就只显示左侧，宁可缺信息也不要错位
-        if pad > 3:
-            text.append(" " * pad, style="")
+
+        text = Text(no_wrap=True, overflow="ellipsis")
+        text.append("✻ ", style=f"bold {colors['primary']}")
+        text.append(BRAND, style=f"bold {colors['foreground']}")
+        text.append(f"  {VERSION}", style=colors["dim"])
+        pad = width - 4 - cell_len(right) - cell_len("✻ Butler  v2.0")
+        text.append(" " * max(pad, 1), style="")
+        if pad > 8:
             text.append(right, style=colors["dim"])
         return text
 
 
-SPARK_WIDTH = 12
+SPARK_WIDTH = 8
 
 
 class StatusLine(Static):
-    """底部一行：状态点、命令数、最近耗时、耗时曲线、内存、快捷键提示。"""
+    """底部一行：``✻ 就绪 · ⌘ 3 · 123ms · mem 19% · 对话``。
+
+    只放能指到来源的数字（见 docs/TUI.md §3）。没有 token/TPS 就不写。
+    """
 
     can_focus = False
     DEFAULT_CSS = """
     StatusLine {
         dock: bottom;
         height: 1;
-        padding: 0 1;
-        background: $panel;
+        padding: 0 2;
+        background: $background;
         color: $text-muted;
     }
     """
@@ -305,36 +398,36 @@ class StatusLine(Static):
         self.set_interval(0.5, self.refresh)
 
     def render(self) -> Text:
-        colors = MIST_DARK
+        colors = CLAUDE_DARK
         busy = self.stats.status not in ("就绪", "")
-        dot_color = colors["warning"] if busy else colors["success"]
         text = Text(no_wrap=True, overflow="ellipsis")
-        text.append(" ● ", style=dot_color)
+        text.append("✻ " if busy else "· ", style=colors["primary"] if busy else colors["dim"])
         text.append(self.stats.status, style=colors["foreground"] if busy else colors["muted"])
-        text.append("   ", style="")
-        text.append(f"⌘ {self.stats.commands}", style=colors["muted"])
-        text.append("   ", style="")
-        text.append(f"⏱ {fmt_ms(self.stats.last)}", style=colors["muted"])
 
-        # 一两个样本画出来只是两个点，看着像乱码；够 4 个再当曲线用
+        text.append("  ·  ", style=colors["dim"])
+        text.append(f"⌘ {self.stats.commands}", style=colors["muted"])
+        if self.stats.last is not None:
+            # 还没跑过命令时不摆一个「—」占位，空着比假装有数好看
+            text.append("  ·  ", style=colors["dim"])
+            text.append(fmt_ms(self.stats.last), style=colors["muted"])
+
+        # 一两个样本画出来只是两个点；够 4 条再当曲线用
         line = (
             sparkline(self.stats.durations, width=SPARK_WIDTH) if self.stats.commands >= 4 else ""
         )
         if line:
-            # 样本不足 12 个时左补空格，右边的内存条才不会忽左忽右地跳
-            text.append("   " + " " * (SPARK_WIDTH - cell_len(line)), style="")
-            text.append(line, style=colors["primary"])
+            text.append("  ·  ", style=colors["dim"])
+            text.append(line, style=colors["secondary"])
 
         usage = memory_ratio()
         if usage is not None:
-            text.append("   ", style="")
-            text.append(segment_bar(usage, width=10), style=colors[heat(usage)])
+            text.append("  ·  ", style=colors["dim"])
+            text.append("mem ", style=colors["dim"])
+            text.append(segment_bar(usage, width=8), style=colors[heat(usage)])
             text.append(f" {usage * 100:.0f}%", style=colors["dim"])
 
-        text.append("   ", style="")
-        text.append(f"视图 {self.stats.view}", style=colors["dim"])
-        text.append("   ", style="")
-        text.append("? 快捷键", style=colors["dim"])
+        text.append("  ·  ", style=colors["dim"])
+        text.append(self.stats.view, style=colors["dim"])
         return text
 
 
@@ -362,14 +455,14 @@ class ShortcutsScreen(ModalScreen):
     DEFAULT_CSS = """
     ShortcutsScreen {
         align: center middle;
-        background: $background 60%;
+        background: $background 70%;
     }
     #shortcuts-card {
-        width: 68;
+        width: 66;
         height: auto;
         padding: 1 2;
         background: $panel;
-        border: round $primary;
+        border: round $primary 60%;
     }
     """
 
@@ -381,41 +474,48 @@ class ShortcutsScreen(ModalScreen):
                 ("enter", "发送 / 执行当前输入"),
                 ("↑ ↓", "在命令建议与列表间移动"),
                 ("tab", "补全选中的命令"),
-                ("esc", "关闭浮层 / 取消补全"),
+                ("ctrl+l", "清空对话"),
             ],
         ),
         (
             "全局",
             [
-                ("?", "这张表"),
-                ("f1", "这张表（备用键）"),
+                ("?", "打开这个面板"),
                 ("ctrl+p", "命令面板"),
                 ("ctrl+q", "退出 Butler"),
+                ("esc", "返回对话"),
             ],
         ),
         (
             "命令",
             [
                 ("/help", "命令分类总览"),
+                ("/view", "切换视图（13 个）"),
                 ("/howto", "用一句话找命令"),
             ],
         ),
     ]
 
     def compose(self) -> ComposeResult:
-        colors = MIST_DARK
+        colors = CLAUDE_DARK
         body = Text()
+        body.append("\n")
         for index, (group, rows) in enumerate(self.GROUPS):
             if index:
                 body.append("\n")
             body.append(f"  {group}\n", style=f"bold {colors['primary']}")
-            body.append("  " + "─" * 54 + "\n", style=colors["dim"])
+            body.append("  " + "─" * 58 + "\n", style=colors["dim"])
             for key, desc in rows:
-                # 键位用方括号包住、列宽固定：终端里成片底色会连成一条，反而看不清「一个个键」
-                cap = f"[{key}]"
                 body.append("  ")
-                body.append(cap, style=colors["dim"])
-                body.append(" " * max(1, CAP_WIDTH - cell_len(cap)), style="")
+                if key.startswith("/"):
+                    # 斜杠命令本身就是命令，不用再套方括号，否则看着像闭合标签
+                    body.append(key, style=colors["primary"])
+                    used = cell_len(key)
+                else:
+                    cap = f"[{key}]"
+                    body.append(cap, style=colors["foreground"])
+                    used = cell_len(cap)
+                body.append(" " * max(1, CAP_WIDTH - used), style="")
                 body.append(f"{desc}\n", style=colors["foreground"])
         with Vertical(id="shortcuts-card"):
             yield Static(_title("快捷键"), classes="card-title")
@@ -424,8 +524,8 @@ class ShortcutsScreen(ModalScreen):
 
 
 def _title(text: str) -> Text:
-    colors = MIST_DARK
+    colors = CLAUDE_DARK
     line = Text()
-    line.append("▌ ", style=colors["primary"])
-    line.append(text, style=f"bold {colors['accent']}")
+    line.append("✻ ", style=f"bold {colors['primary']}")
+    line.append(text, style=f"bold {colors['foreground']}")
     return line
