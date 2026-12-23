@@ -148,6 +148,12 @@ class ButlerTUI(App):
         border: none;
         background: transparent;
     }
+    /* 光标别用整块橙色盖住 placeholder 首字，改成下划线 */
+    #chat-input > .input--cursor {
+        background: transparent;
+        color: $primary;
+        text-style: underline;
+    }
     #hint-line {
         height: 1;
         padding: 0 3;

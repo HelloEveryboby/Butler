@@ -148,14 +148,48 @@ asyncio.run(main())
 PY
 ```
 
-导出的是 SVG，里面 `<text>` 带 `textLength`。用浏览器打开时，若系统缺等宽 CJK 字体，
-中文会按 fallback 字形压到英文上——给 `<text>` 补 `lengthAdjust="spacingAndGlyphs"` 即可对齐。
-这是**截图管线的坑，不是界面的坑**：真终端里字体由用户自己选。
+导出的是 SVG。**不要直接把 SVG 截图当验收图**，Textual 的导出里字体和字宽都是
+按 Fira Code 写死的（`@font-face` 还指向 cdnjs），本机没装 Fira Code 时中文会掉到
+非等宽后备字体上，宽度对不上 `textLength`，只能硬压或叠字。用仓库里的脚本转：
 
-## 10. 已知限制
+```bash
+python scripts/tui_shot.py /tmp/tui.svg -o /tmp/tui.png
+python scripts/tui_shot.py /tmp/tui.svg -o /tmp/tui.png --font "Noto Sans Mono CJK SC"
+```
+
+它做三件事：删掉 CDN 字体声明、换成系统里真实存在的等宽字体、
+把每段文字拆成逐字符并按**真实终端列宽**重新摆位（汉字 2 列、拉丁 1 列）。
+字号按每字符自己的格宽反推，并压到 `0.88 × 行高` 以内，避免盖住相邻行。
+
+两个只有截图才有的坑，别误判成界面 bug：
+
+- `Input.placeholder` 里的中文，Textual 8.2.8 按「每字 1 列」算宽度。真机看不出来
+  （它把整串丢给终端，终端自己按双宽绘制），但导出 SVG 时写成了 1 列宽，照着画会压扁。
+  脚本按真实列宽重排就是为了这个。
+- 输入框的块状光标会盖住 placeholder 第一个字。CSS 已把它改成下划线
+  （`#chat-input > .input--cursor`），否则截图上像有个橙色方块。
+
+## 10. 终端字体（用户侧）
+
+TUI 的字体由**你的终端**决定，程序改不了。中英混排要好看，选字体只认一个标准：
+**汉字宽度正好是拉丁字符的 2 倍**（终端按两列算汉字，不满足就会错列）。
+
+| 字体 | 说明 |
+| :-- | :-- |
+| Sarasa Mono SC（更纱黑体） | 首选。拉丁 0.5em、汉字 1.0em，天然 2:1 |
+| Noto Sans Mono CJK SC | 多数 Linux 自带，够用 |
+| JetBrains Mono / Fira Code | 拉丁好看但**不含汉字**，必须配一个等宽 CJK 后备 |
+| 系统默认等宽 | 中文常落到比例字体上，表格和状态行会歪 |
+
+终端设置里把字体设成上面的组合，关闭「中文等宽字体自动缩放」之类的选项更稳。
+
+## 11. 已知限制
+
 
 - 100 列以上验证过；80 列下输入框与消息会显得窄，没做窄屏折叠。
 - 没有流式输出：命令是同步执行的，执行期间界面不刷新（所以没有 `esc to interrupt`）。
   接上模型会话后可改为 worker + 中断。
 - 快捷键固定，不能自定义。
+- 截图管线靠 `scripts/tui_shot.py`，需要本机有 chromium；没有的话它会把改好的
+  SVG 留在旁边，自己用浏览器打开也一样。
 - 浅色主题已定义（`CLAUDE_LIGHT`）但未做「跟随系统」。
