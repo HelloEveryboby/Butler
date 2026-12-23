@@ -664,6 +664,28 @@ body::before {
   font-variant-numeric: tabular-nums;
 }
 
+/* 加密文件：灰掉但仍留在列表里，点下去给一句"去哪儿导"而不是静音失败 */
+.row.blocked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.row .tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  line-height: 15px;
+  color: var(--dim);
+  border: 1px solid currentColor;
+  vertical-align: 1px;
+}
+
+.row .tag.warn {
+  color: #d97757;
+}
+
 .row .add {
   appearance: none;
   border: 0;

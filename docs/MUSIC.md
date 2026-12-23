@@ -139,8 +139,46 @@ app.add_middleware(MusicCorsMiddleware)
 - 增量判断只看 `path + mtime + size`，没变就跳过解析——一万首重扫是秒级；
 - 文件消失时把 `missing` 置 1，**不删行**：歌放回来还能认出来；
 - 封面按内容 SHA-1 存 `data/music/covers/`，同一张专辑只存一份；
-- 支持 `mp3 / flac / m4a / aac / ogg / opus / wav`，**不做转码**；
-  系统 WebView 解不了的格式，界面会直说「这首播不了」，而不是假装在放。
+- 每个文件入库时记一个 `status`，三态分开（见下节），**不合并成「不支持」**。
+
+## 4.1 三种格式，三种处置
+
+把「播不了」当成一种状态是最容易犯的错：用户会去装解码器，而真正该做的是回平台导文件。
+所以扫描时就分成三类，各自有明确出路。
+
+| status | 扩展名 | 处置 |
+| :--- | :--- | :--- |
+| `playable` | mp3 / flac / m4a / aac / ogg / opus / wav | 直接走 Range 流，bit-perfect |
+| `transcode` | ape / wma / aiff / wv / tak / tta / mpc / dsf / dff | ffmpeg 按需转，转完缓存 |
+| `protected` | ncm / qmc* / mflac / mgg / kgm / kwm / xm … | 加密容器，任何转码器都解不了 |
+
+第三类必须单独存在。它们是平台的加密壳，里面可能是 FLAC 也可能是 MP3，
+**不是编码问题**：装多少解码器都没用，只能在客户端内重新导出成通用格式。
+界面上标成灰色徽标「加密文件」，点下去弹一句该去哪儿导，而不是静默失败。
+
+## 4.2 转码：按需、缓存、不动原文件
+
+`butler/core/music/transcode.py`。三条原则：
+
+1. **原文件只读**，产物一律落 `~/.cache/butler/music/`，删了随时重建；
+2. **无损源转无损**：APE / AIFF / WV / TAK / TTA → FLAC（不回退到有损）；
+   有损源（WMA / MPC）→ AAC 192k；
+3. **DSD 必须降采样**：`.dsf/.dff` 转 88.2kHz PCM。这是格式决定的，不是"不支持"，
+   代价是文件变大（约 1.4 倍），界面上会说明。
+
+缓存键是 `sha1(路径 + mtime + 大小 + 目标格式)`，源文件一改旧产物自动失效。
+默认预算 5GB，超了按最久未用删。
+
+没有 ffmpeg 时**不假装支持**：`/api/music/status` 里 `transcode.available` 为 false，
+流端点返回 503 并附一句安装提示；加密文件返回 415 + `protected.hint`。
+
+```bash
+# 首次转码 vs 二次命中
+ape → flac   0.14s → 0.002s（缓存）
+```
+
+这是**截图管线的坑之外，唯一需要外部二进制的地方**。分发时建议让用户自己
+`apt install ffmpeg`，而不是打包进去——GPL 构建会传染项目许可。
 
 ---
 

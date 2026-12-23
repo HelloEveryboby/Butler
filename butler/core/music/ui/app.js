@@ -486,6 +486,14 @@
     if (track.album)
       sub.push(track.album);
     box.append(el("div", "sub", sub.join(" · ")));
+    // 加密文件不是「格式不支持」：不用去装解码器，得回平台重新导出。
+    // 所以单独标出来并拦住播放，否则用户会以为播放器坏了。
+    if (track.status === "protected") {
+      node.classList.add("blocked");
+      box.append(el("span", "tag warn", "加密文件"));
+    } else if (track.status === "transcode") {
+      box.append(el("span", "tag", "需转码"));
+    }
     node.append(box);
     node.append(el("span", "dur", fmtTime(track.duration)));
     const add = el("button", "add", "+");
@@ -497,6 +505,10 @@
     });
     node.append(add);
     node.addEventListener("click", () => {
+      if (track.status === "protected") {
+        toast("这是平台的加密文件（ncm / qmc / kgm），要在客户端里导出成 mp3 或 flac 才能播");
+        return;
+      }
       const queue = currentItems();
       const at = queue.indexOf(track);
       ctx.actions.play(queue, state.tab, at >= 0 ? at : index);

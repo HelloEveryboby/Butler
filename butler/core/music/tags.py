@@ -16,7 +16,58 @@ import os
 import struct
 from pathlib import Path
 
+# 浏览器能直接播的
 AUDIO_EXTENSIONS = (".mp3", ".flac", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".wav")
+
+# 加密容器：不是编码问题，转码/解码器都解决不了。单列出来是为了把它们
+# 和「格式不支持」分开——前者要用户在平台里重新导出，后者只需要一个 ffmpeg。
+PROTECTED_EXTENSIONS = (
+    ".ncm",  # 网易云
+    ".qmc0",
+    ".qmc2",
+    ".qmc3",
+    ".qmcflac",
+    ".qmcogg",
+    ".tkm",  # QQ 音乐（旧）
+    ".mflac",
+    ".mflac0",
+    ".mflac1",
+    ".mgg",
+    ".mgg0",
+    ".mgg1",
+    ".mggl",  # QQ 音乐（新）
+    ".kgm",
+    ".kgma",
+    ".kgg",
+    ".vpr",  # 酷狗
+    ".kwm",  # 酷我
+    ".xm",  # 虾米
+    ".bkcmp3",
+    ".bkcflac",  # Moo
+    ".mg3d",  # 咪咕
+    ".x2m",
+    ".x3m",  # 喜马拉雅
+)
+
+# 明文但浏览器解不了，交给 ffmpeg 转（见 transcode.py）
+TRANSCODE_EXTENSIONS = (
+    ".ape",
+    ".wma",
+    ".aiff",
+    ".aif",
+    ".wv",
+    ".tak",
+    ".tta",
+    ".mpc",
+    ".dsf",
+    ".dff",
+)
+
+# 扫描时要收进来的全部后缀：三类都要收，否则用户拖进来的歌直接消失，
+# 那比"报个错"更让人困惑。
+SCAN_EXTENSIONS = AUDIO_EXTENSIONS + TRANSCODE_EXTENSIONS + PROTECTED_EXTENSIONS
+
+PROTECTED_HINT = "这是平台加密文件（如网易云 ncm / QQ 音乐 qmc），需在客户端内导出为通用格式"
 
 MIME_BY_EXT = {
     ".mp3": "audio/mpeg",
@@ -474,3 +525,16 @@ def _read_wav(fh, result: dict) -> None:
             data_size = end - start
     if byte_rate and data_size:
         result["duration"] = round(data_size / byte_rate, 2)
+
+
+def file_status(path: str | os.PathLike[str]) -> str:
+    """``playable`` 直出 / ``transcode`` 需转码 / ``protected`` 加密文件。
+
+    三种状态对应三种完全不同的处置，混成一个「不支持」会让用户去装解码器。
+    """
+    ext = Path(path).suffix.lower()
+    if ext in PROTECTED_EXTENSIONS:
+        return "protected"
+    if ext in TRANSCODE_EXTENSIONS:
+        return "transcode"
+    return "playable"

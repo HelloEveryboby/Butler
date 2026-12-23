@@ -22,7 +22,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from butler.core.music.tags import AUDIO_EXTENSIONS, read_tags
+from butler.core.music.tags import SCAN_EXTENSIONS, file_status, read_tags
 
 logger = logging.getLogger("MusicLibrary")
 
@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS tracks (
     ext TEXT NOT NULL DEFAULT '',
     cover_id TEXT NOT NULL DEFAULT '',
     added_at REAL NOT NULL DEFAULT 0,
-    missing INTEGER NOT NULL DEFAULT 0
+    missing INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'playable'
 );
 CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist);
 CREATE INDEX IF NOT EXISTS idx_tracks_album ON tracks(album);
@@ -97,9 +98,18 @@ class MusicLibrary:
         self._conn.row_factory = sqlite3.Row
         with self._lock:
             self._conn.executescript(_SCHEMA)
+            self._migrate()
             self._conn.commit()
         self._scanning = False
         self._last_scan: dict[str, Any] = {}
+
+    def _migrate(self) -> None:
+        """老库补列：status 是后加的，CREATE IF NOT EXISTS 不会给已有表加列。"""
+        cols = {row["name"] for row in self._conn.execute("PRAGMA table_info(tracks)")}
+        if "status" not in cols:
+            self._conn.execute(
+                "ALTER TABLE tracks ADD COLUMN status TEXT NOT NULL DEFAULT 'playable'"
+            )
 
     # ------------------------------------------------------------------ 配置
 
@@ -204,7 +214,7 @@ class MusicLibrary:
             for name in filenames:
                 if name.startswith("."):
                     continue
-                if Path(name).suffix.lower() in AUDIO_EXTENSIONS:
+                if Path(name).suffix.lower() in SCAN_EXTENSIONS:
                     yield Path(dirpath) / name
 
     def _index_file(self, path: Path, folder: str) -> str | None:
@@ -221,14 +231,28 @@ class MusicLibrary:
             and row["size"] == stat.st_size
         ):
             return "skipped"
-        tags = read_tags(path)
+        status = file_status(path)
+        if status == "protected":
+            # 加密文件读不出标签，也没必要尝试；用文件名占位，让它在列表里可见
+            tags = {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "track_no": 0,
+                "year": "",
+                "duration": 0.0,
+                "cover": b"",
+                "cover_mime": "",
+            }
+        else:
+            tags = read_tags(path)
         cover_id = self._store_cover(tags.get("cover") or b"", tags.get("cover_mime") or "")
         now = time.time()
         with self._lock:
             if row:
                 self._conn.execute(
                     "UPDATE tracks SET folder=?, title=?, artist=?, album=?, track_no=?, year=?, "
-                    "duration=?, size=?, mtime=?, ext=?, cover_id=?, missing=0 WHERE id=?",
+                    "duration=?, size=?, mtime=?, ext=?, cover_id=?, missing=0, status=? WHERE id=?",
                     (
                         folder,
                         tags["title"] or path.stem,
@@ -241,6 +265,7 @@ class MusicLibrary:
                         stat.st_mtime,
                         path.suffix.lower().lstrip("."),
                         cover_id,
+                        status,
                         row["id"],
                     ),
                 )
@@ -248,7 +273,8 @@ class MusicLibrary:
                 return "updated"
             self._conn.execute(
                 "INSERT INTO tracks(path, folder, title, artist, album, track_no, year, duration, "
-                "size, mtime, ext, cover_id, added_at, missing) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0)",
+                "size, mtime, ext, cover_id, added_at, missing, status) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)",
                 (
                     key,
                     folder,
@@ -263,6 +289,7 @@ class MusicLibrary:
                     path.suffix.lower().lstrip("."),
                     cover_id,
                     now,
+                    status,
                 ),
             )
             self._conn.commit()
@@ -364,6 +391,7 @@ class MusicLibrary:
             "size": row["size"],
             "path": row["path"],
             "has_cover": bool(row["cover_id"]),
+            "status": row["status"],
         }
 
     def albums(self) -> list[dict]:
