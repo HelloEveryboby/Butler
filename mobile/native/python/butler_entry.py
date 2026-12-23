@@ -76,6 +76,7 @@ def start(
 
         # Import after the environment is in place: config_loader is a module global.
         import uvicorn
+
         from butler.core.api import app
 
         config = uvicorn.Config(

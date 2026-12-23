@@ -20,6 +20,7 @@ if lib_path.exists():
 
 import contextlib
 
+from rich.text import Text
 from textual import on
 from textual.app import App
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -27,8 +28,6 @@ from textual.reactive import reactive
 from textual.widgets import (
     Button,
     DataTable,
-    Footer,
-    Header,
     Input,
     Label,
     ListItem,
@@ -43,6 +42,16 @@ from textual.widgets import (
 from butler.core.environment import run_preflight_check
 from butler.core.event_bus import event_bus
 from butler.tui.content_panels import ReaderPanel, ScanPanel
+from butler.tui.design import (
+    MIST_DARK,
+    BrandBar,
+    SessionStats,
+    ShortcutsScreen,
+    StatusLine,
+    build_theme,
+    splash_card,
+    theme_markup,
+)
 
 logging.basicConfig(level=logging.WARNING)
 logger = logging.getLogger("ButlerTUI")
@@ -65,6 +74,12 @@ class ButlerTUI(App):
         border-right: solid $primary 50%;
         padding: 1 0;
     }
+    #sidebar-hint {
+        dock: bottom;
+        height: 1;
+        padding: 0 1;
+        color: $text-disabled;
+    }
     #sidebar-label {
         height: 2;
         padding: 0 1;
@@ -76,6 +91,15 @@ class ButlerTUI(App):
         border: none;
         padding: 0 1;
     }
+    #nav-list > ListItem {
+        width: 1fr;
+        padding: 0 1;
+        color: $text-muted;
+    }
+    #nav-list > ListItem.--highlight {
+        color: $text;
+        background: $primary 22%;
+    }
     #main-area {
         width: 1fr;
     }
@@ -84,7 +108,15 @@ class ButlerTUI(App):
         padding: 0 1;
         border-bottom: solid $primary 50%;
     }
+    Scrollbar {
+        background: $surface;
+        color: $primary 30%;
+    }
+    Scrollbar:hover {
+        color: $primary 55%;
+    }
     #chat-output {
+        scrollbar-size-vertical: 1;
         height: 1fr;
         padding: 1;
         border: solid $primary 50%;
@@ -173,8 +205,14 @@ class ButlerTUI(App):
     current_view = reactive("chat")
     status_message = reactive("就绪")
 
+    BINDINGS = [
+        ("question_mark", "shortcuts", "快捷键"),
+        ("f1", "shortcuts", "快捷键"),
+    ]
+
     def __init__(self):
         super().__init__()
+        self.stats = SessionStats()
         self.butler = None
         self.command_callback = None
         self._msg_queue = []
@@ -184,28 +222,28 @@ class ButlerTUI(App):
         self._hint_results: list = []
         self._hint_index = -1
         self._nav_items = [
-            ("💬 对话", "chat"),
-            ("📊 仪表板", "dashboard"),
-            ("🔧 工具箱", "tools"),
-            ("🧠 记忆", "memory"),
-            ("📋 任务", "tasks"),
-            ("🛠️ 技能", "skills"),
-            ("🔧 辅助工具", "tools2"),
-            ("📦 包管理", "packages"),
-            ("🤖 员工", "agents"),
-            ("📖 朗读", "reader"),
-            ("🖨 扫描", "scan"),
-            ("⏰ 时光机", "timemachine"),
-            ("⚙️ 设置", "settings"),
+            ("对话", "chat"),
+            ("仪表板", "dashboard"),
+            ("工具箱", "tools"),
+            ("记忆", "memory"),
+            ("任务", "tasks"),
+            ("技能", "skills"),
+            ("辅助工具", "tools2"),
+            ("包管理", "packages"),
+            ("员工", "agents"),
+            ("朗读", "reader"),
+            ("扫描", "scan"),
+            ("时光机", "timemachine"),
+            ("设置", "settings"),
         ]
 
     def compose(self):
-        yield Header(show_clock=True)
+        yield BrandBar(id="brand-bar")
 
         with Horizontal():
             # Sidebar
             with Vertical(id="sidebar"):
-                yield Label("Butler v2.0", id="sidebar-label")
+                yield Label("导航", id="sidebar-label")
                 nav_items = []
                 for icon_name, key in self._nav_items:
                     li = ListItem(Label(icon_name, markup=False))
@@ -215,13 +253,15 @@ class ButlerTUI(App):
 
                 # Status mini-panel
                 yield Static("", id="status-mini")
+                # 侧栏底部：只放两个真能用上的提示，不做装饰
+                yield Label("? 快捷键   /help 命令", id="sidebar-hint")
 
             # Main area
             with Vertical(id="main-area"):
                 # Chat view (default)
                 with Vertical(id="view-chat"):
                     with Horizontal(id="chat-header"):
-                        yield Label("💬 Butler 对话", id="chat-title")
+                        yield Label("对话", id="chat-title")
                         yield Static("", id="chat-status")
 
                     yield VerticalScroll(id="chat-output")
@@ -231,10 +271,10 @@ class ButlerTUI(App):
 
                     with Horizontal(id="chat-input-bar"):
                         yield Input(
-                            placeholder="输入命令或对话... (/help 帮助, /howto 意图搜索, /commands 浏览)",
+                            placeholder="输入命令，/help 看全部",
                             id="chat-input",
                         )
-                        yield Button("发送", id="btn-send", variant="success")
+                        yield Button("发送", id="btn-send", variant="primary")
                         yield Button("清空", id="btn-clear", variant="default")
 
                 # Dashboard view
@@ -347,18 +387,18 @@ class ButlerTUI(App):
                         Tab("🎨 主题", id="tab-theme"),
                         Tab("🔑 API 配置", id="tab-api"),
                         Tab("🔊 语音", id="tab-voice"),
-                        Tab("💾 存储", id="tab-storage"),
+                        Tab("存储", id="tab-storage"),
                     )
                     yield VerticalScroll(id="settings-content")
 
-        # Status bar
-        with Horizontal(id="status-bar"):
-            yield Static("● 就绪", id="status-text")
-            yield Static("", id="status-right")
-
-        yield Footer()
+        # 底部状态行：状态点 / 命令数 / 最近耗时 / 耗时曲线 / 内存 / 快捷键
+        yield StatusLine(self.stats)
 
     def on_mount(self):
+        # 主题必须在挂载时注册：CSS 变量、$primary 之类都跟着它走
+        with contextlib.suppress(Exception):
+            self.register_theme(build_theme())
+            self.theme = "butler-mist"
         self.set_interval(0.05, self._drain_queue)
         self._update_status("初始化中...")
         self._set_view("chat")
@@ -378,14 +418,18 @@ class ButlerTUI(App):
         with contextlib.suppress(Exception):
             self.query_one("#chat-input").focus()
 
-        # 如果启动前已设置特殊状态（如演示模式），保留它
-        if self.status_message == "就绪":
-            self._update_status("Butler TUI 就绪")
+        # 收尾：初始化完成就该回到「就绪」，否则状态行永远停在「初始化中」
+        if self.status_message == "初始化中...":
+            self._update_status("就绪")
 
     # ------------------------ View Management ------------------------ #
 
     def _set_view(self, view_key: str):
         self.current_view = view_key
+        with contextlib.suppress(Exception):
+            self.stats.view = next(
+                (label for label, key in self._nav_items if key == view_key), view_key
+            )
         for view_id in [
             "view-chat",
             "view-dashboard",
@@ -431,8 +475,7 @@ class ButlerTUI(App):
     def _init_chat_output(self):
         output = self.query_one("#chat-output", VerticalScroll)
         if output:
-            output.mount(Label(""))
-        self._append_chat("🎯 Butler AI 助手 v2.0 已就绪", "system")
+            output.mount(Static(splash_card()))
         self._append_chat("命令帮助:", "system")
         self._append_chat("  /help          查看所有命令分类概览", "system")
         self._append_chat("  /help <命令>   查看某命令的详细用法 (支持模糊匹配)", "system")
@@ -442,31 +485,36 @@ class ButlerTUI(App):
 
     def _append_chat(self, text: str, tag: str = "normal"):
         color_map = {
-            "user": "#00ffff",
-            "ai": "#d4d4d4",
-            "system": "#888888",
-            "error": "#ff4444",
-            "ok": "#44ff44",
-            "normal": "#cccccc",
+            "user": MIST_DARK["accent"],
+            "ai": MIST_DARK["foreground"],
+            "system": MIST_DARK["muted"],
+            "error": MIST_DARK["error"],
+            "ok": MIST_DARK["success"],
+            "normal": MIST_DARK["foreground"],
         }
         color = color_map.get(tag, "#cccccc")
 
         output = self.query_one("#chat-output", VerticalScroll)
         if output:
+            accent = MIST_DARK["accent"]
             prefix = ""
             if tag == "user":
-                prefix = "[bold cyan]你:[/bold cyan] "
+                prefix = f"[bold {accent}]你[/bold {accent}] "
             elif tag == "ai":
-                prefix = "[bold yellow]Butler:[/bold yellow] "
+                prefix = f"[bold {accent}]Butler[/bold {accent}] "
             elif tag == "system":
-                prefix = "[dim]ⓘ [/dim]"
+                prefix = f"[{MIST_DARK['dim']}]ⓘ[/{MIST_DARK['dim']}] "
             elif tag == "error":
-                prefix = "[bold red]✖ [/bold red]"
+                prefix = f"[bold {MIST_DARK['error']}]✖[/bold {MIST_DARK['error']}] "
             elif tag == "ok":
-                prefix = "[bold green]✔ [/bold green]"
+                prefix = f"[bold {MIST_DARK['success']}]✔[/bold {MIST_DARK['success']}] "
 
             try:
-                label = Label(f"[{color}]{prefix}{text}[/{color}]")
+                body = Text.from_markup(theme_markup(text))
+                body.stylize(color)
+                line = Text.from_markup(prefix) if prefix else Text()
+                line.append_text(body)
+                label = Label(line)
                 output.mount(label)
             except Exception:
                 label = Label(f"{prefix}{text}")
@@ -485,6 +533,11 @@ class ButlerTUI(App):
     def _on_input_changed(self, event: Input.Changed):
         """实时命令建议 - 输入 / 时即时显示匹配的命令."""
         text = event.value
+        # 输入框有焦点时 ? 会被当成字符，所以单独一个 ? 就开快捷键面板
+        if text == "?":
+            event.input.value = ""
+            self.action_shortcuts()
+            return
         # 非命令输入，隐藏建议
         if not text.startswith("/"):
             self._hide_hints()
@@ -588,6 +641,16 @@ class ButlerTUI(App):
         self._append_chat("对话已清空", "system")
 
     def _handle_chat_input(self, text: str):
+        started = time.monotonic()
+        try:
+            self._handle_chat_input_inner(text)
+        finally:
+            # 真实耗时：命令跑多久就记多久，状态行的 sparkline 才有意义
+            self.stats.record(time.monotonic() - started)
+            with contextlib.suppress(Exception):
+                self.query_one("StatusLine").refresh()
+
+    def _handle_chat_input_inner(self, text: str):
         self._append_chat(text, "user")
 
         # Check if we have a pending tool waiting for input
@@ -602,15 +665,25 @@ class ButlerTUI(App):
             self._execute_tool(pending, params)
             return
 
-        # 尝试 Linux 风格命令 (无 / 前缀, 支持 -f --flag | >)
-        if self._try_linux_command(text):
+        # 「/」前缀先走命令目录：/help /status 这些元命令如果落到 Linux 解析器，
+        # 会被当成不存在的路径，回车只得到一句「未知工具: help」——界面提示和真实行为对不上。
+        if text.startswith("/"):
+            from butler.tui.command_catalog import _BY_NAME as _CATALOG
+
+            head = text[1:].split(None, 1)[0].lower() if text[1:].strip() else ""
+            if head in _CATALOG:
+                if self._try_tool_command(text):
+                    return
+                self._handle_slash_command(text)
+                return
+            # 不是目录里的命令，但确实是本机可执行文件/目录时才交给 Linux 解析
+            if head and Path(text.split(None, 1)[0]).exists() and self._try_linux_command(text):
+                return
+            self._handle_slash_command(text)
             return
 
-        # 兼容旧 / 前缀命令
-        if text.startswith("/"):
-            tool_handled = self._try_tool_command(text)
-            if not tool_handled:
-                self._handle_slash_command(text)
+        # 尝试 Linux 风格命令 (无 / 前缀, 支持 -f --flag | >)
+        if self._try_linux_command(text):
             return
 
         # Send to Butler if available
@@ -1539,7 +1612,7 @@ class ButlerTUI(App):
 
     _TOOL_FORM_TEXTS = {
         "tools-network": (
-            "[bold cyan]🌐 网络工具[/bold cyan]\n\n"
+            "[bold cyan]网络工具[/bold cyan]\n\n"
             "[bold]爬虫:[/bold]\n"
             "  URL输入爬取:  /crawl_url <url>\n"
             "  关键词搜索爬取:  /crawl_query <keyword>\n\n"
@@ -1589,7 +1662,7 @@ class ButlerTUI(App):
             "  查找技能:  /skills_find <keyword>\n"
         ),
         "tools-skills": (
-            "[bold cyan]🧰 技能工具箱 (Linux 风格, 无需 AI)[/bold cyan]\n\n"
+            "[bold cyan]技能工具箱 (Linux 风格, 无需 AI)[/bold cyan]\n\n"
             "[bold]文档处理:[/bold]\n"
             "  markitdown -i <文件> [-o <输出>]\n"
             "  docx_read -i <文件>\n"
@@ -1637,7 +1710,7 @@ class ButlerTUI(App):
             "  uninstaller | head 5\n\n"
             "[bold]帮助:[/bold]\n"
             "  任意命令 --help 或 -h 查看用法\n\n"
-            "[bold cyan]🖥️ OS 原生命令 (跨平台)[/bold cyan]\n\n"
+            "[bold cyan]OS 原生命令 (跨平台)[/bold cyan]\n\n"
             "[bold]文件操作:[/bold]  ls cat cp mv rm mkdir touch pwd ln chmod\n"
             "[bold]搜索:[/bold]      find grep locate which whereis rg\n"
             "[bold]进程:[/bold]      ps top kill killall tasklist taskkill\n"
@@ -3345,7 +3418,7 @@ class ButlerTUI(App):
                 "[bold]🔊 语音[/bold]",
                 "  模式: offline",
                 "  可选: offline, local, online\n",
-                "[bold]💾 存储[/bold]",
+                "[bold]存储[/bold]",
                 "  记忆后端: SQLite",
                 "  数据目录: data/butler_memory/\n",
             ]
@@ -3354,7 +3427,8 @@ class ButlerTUI(App):
 
     @on(Tabs.TabActivated, "#view-settings Tabs")
     def _on_settings_tab_changed(self, event):
-        self._update_status(f"设置分类: {event.tab.id if event.tab else ''}")
+        # Tab 只是切分类，不是「系统状态」；写进状态行会盖掉真正有意义的信息
+        _ = event  # 保留处理器是为了将来按分类懒加载，不做无意义的全局状态广播
 
     # ------------------------ Tools (CLI commands) ------------------------ #
 
@@ -3431,9 +3505,7 @@ class ButlerTUI(App):
 
     def _update_status(self, msg: str):
         self.status_message = msg
-        st = self.query_one("#status-text", Static)
-        if st:
-            st.update(f"● {msg}")
+        self.stats.status = msg
 
     def _drain_queue(self):
         with self._queue_lock:
@@ -3452,6 +3524,9 @@ class ButlerTUI(App):
     def enqueue_message(self, msg_type: str, payload: dict):
         with self._queue_lock:
             self._msg_queue.append((msg_type, payload))
+
+    def action_shortcuts(self) -> None:
+        self.push_screen(ShortcutsScreen())
 
     # ------------------------ Public API ------------------------ #
 
