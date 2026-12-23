@@ -1,11 +1,11 @@
 import base64
+import importlib.util
 import io
 import os
 import sys
 import tempfile
 import unittest
 import zipfile
-import importlib.util
 
 HAS_DOCX = importlib.util.find_spec("docx") is not None
 

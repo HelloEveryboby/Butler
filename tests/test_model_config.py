@@ -1,21 +1,19 @@
 import unittest
-import os
-import json
 from pathlib import Path
-from butler.core.config_manager import config_manager
+
 from butler.core.api_validator import APIValidator
 from butler.core.config_manager import config_manager
 
 
 class TestModelConfigCore(unittest.TestCase):
     def setUp(self):
-        self.original_provider = config_manager.get('api.provider', 'deepseek')
-        self.config_file = Path(__file__).resolve().parents[1] / 'config' / 'config.yaml'
-        self.original_config = self.config_file.read_text(encoding='utf-8')
+        self.original_provider = config_manager.get("api.provider", "deepseek")
+        self.config_file = Path(__file__).resolve().parents[1] / "config" / "config.yaml"
+        self.original_config = self.config_file.read_text(encoding="utf-8")
 
     def tearDown(self):
-        config_manager.set('api.provider', self.original_provider, persist=True)
-        self.config_file.write_text(self.original_config, encoding='utf-8')
+        config_manager.set("api.provider", self.original_provider, persist=True)
+        self.config_file.write_text(self.original_config, encoding="utf-8")
         config_manager.reload()
 
     def test_provider_defaults_and_persistence(self):

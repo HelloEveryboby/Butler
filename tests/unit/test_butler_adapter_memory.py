@@ -45,7 +45,15 @@ class _FakeRuntime:
         self.state = type(
             "State",
             (),
-            {"messages": [Message(role="assistant", content="", tool_calls=[ToolCall(id="c1", name="bash", arguments={})])]},
+            {
+                "messages": [
+                    Message(
+                        role="assistant",
+                        content="",
+                        tool_calls=[ToolCall(id="c1", name="bash", arguments={})],
+                    )
+                ]
+            },
         )()
 
     def run(self, user_input: str, initial_messages=None, **kwargs):

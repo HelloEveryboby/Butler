@@ -1,4 +1,5 @@
 """记忆子系统统一契约：唯一路径、兼容导出与双轨检索。"""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -7,12 +8,12 @@ from types import SimpleNamespace
 from butler.core.agent_memory import AgentMemory as LegacyAgentMemory
 from butler.core.memory import memory_engine
 from butler.memory import (
-    AgentMemory,
-    LongTermMemory,
     MEMORY_DB_PATH,
     MEMORY_LOG_DIR,
     MEMORY_MD_PATH,
     MEMORY_ROOT,
+    AgentMemory,
+    LongTermMemory,
     MemoryManager,
     SQLiteLongMemory,
     UnifiedMemoryEngine,

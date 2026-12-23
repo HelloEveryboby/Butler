@@ -1,4 +1,5 @@
 """Butler App 启动入口收敛的回归护栏。"""
+
 import pytest
 
 

@@ -2,8 +2,6 @@ ebooklib
 fastapi
 uvicorn[standard]
 Flask
-fastapi
-uvicorn
 httpx
 Pillow
 Pygments
@@ -15,7 +13,6 @@ deepseek
 instructor
 markdownify
 mss
-nltk
 numpy
 openai
 opencv-python
@@ -23,15 +20,12 @@ openpyxl
 pandas
 lxml
 defusedxml
-paramiko
 pdfplumber
 pypdf
 python-docx
 python-pptx
-prompt_toolkit
 psutil
 baidu-aip
-pvrecorder
 pyautogui
 pycryptodome
 cryptography>=42  # API / Runner 应用层端到端加密
@@ -56,7 +50,6 @@ schedule
 selenium
 scikit-learn
 scipy
-scrapy
 tabulate
 tkinterdnd2
 tqdm
@@ -70,17 +63,13 @@ PyYAML
 rich
 textual
 
-# ---- 待复核区（TECH_DEBT.md #4：全库零 import 引用的僵尸依赖）----
-# 已移出主安装清单；确认动态加载场景不存在后彻底删除
-# scrapy
-# nltk
-# baidu-aip
-# pvrecorder
-# rtf-converter
-# instructor
-# openai
-# paramiko
-# webdriver-manager
+# ---- 僵尸依赖清理（2026-12-24）----
+# 经 AST + grep 复核「全库 0 处 import」且不属于任何 extras，已从本文件删除：
+#   scrapy / nltk / paramiko / pvrecorder / prompt-toolkit
+# 其余可选依赖保留在正文，归属见 pyproject.toml 的 [project.optional-dependencies]：
+#   selenium / webdriver-manager / twisted / requests-toolbelt → crawler
+#   baidu-aip / bypy → cloud    paramiko 类网络 → network（当前无引用，包也不装）
+# 一致性校验：python3 scripts/check_requirements.py
 
 # ---- Butler 翻译系统双语导出（package/document/translate_system/doc_export.py） ----
 # 双语 EPUB 导出：ebooklib（见上文）；HTML/EPUB 解析：beautifulsoup4（见上文）

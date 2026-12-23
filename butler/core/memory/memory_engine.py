@@ -1,4 +1,3 @@
-import contextlib
 import datetime
 import json
 import logging
@@ -113,13 +112,18 @@ class SQLiteLongMemory(AbstractLongMemory):
     内置 FTS5 强力搜索支持，具备自动同步触发器和 RLock 线程安全。
     """
 
-    def __init__(self, collection_name: str = "long_memory_collection", cache_size: int = 100,
-                 db_path: str = None):
+    def __init__(
+        self,
+        collection_name: str = "long_memory_collection",
+        cache_size: int = 100,
+        db_path: str = None,
+    ):
         self._logger = LogManager.get_logger(__name__)
         self._conn, self._collection_name = None, collection_name
         self._cache, self._cache_size = {}, cache_size
         self._lock = threading.RLock()
         from butler.memory.paths import MEMORY_DB_PATH
+
         self.db_path = os.fspath(db_path) if db_path else os.fspath(MEMORY_DB_PATH)
 
         # 安全性：严格限制集合名称格式
@@ -127,7 +131,8 @@ class SQLiteLongMemory(AbstractLongMemory):
             raise ValueError(f"Security Error: Invalid collection name '{collection_name}'.")
 
     def init(self, logger=None):
-        if logger: self._logger = logger
+        if logger:
+            self._logger = logger
         db_path = self.db_path
         try:
             os.makedirs(os.path.dirname(db_path), exist_ok=True)
@@ -592,6 +597,7 @@ class HybridMemoryManager:
         self._logger = LogManager.get_logger(__name__)
         from butler.core.constants import PROJECT_ROOT
         from butler.memory.paths import MEMORY_ROOT
+
         p_root = str(PROJECT_ROOT)
         self.root = os.path.abspath(root or os.fspath(MEMORY_ROOT))
         self.log_dir = os.path.join(self.root, "memory")

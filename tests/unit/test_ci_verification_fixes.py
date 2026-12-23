@@ -15,13 +15,15 @@ class _Drive(BaseDriveAdapter):
         return True
 
     def list_files(self, remote_path="/"):
-        return [{
-            "name": "test_file.iso",
-            "id": f"{self.drive_id}_file",
-            "size": 5242880,
-            "is_dir": False,
-            "path": "/test_file.iso",
-        }]
+        return [
+            {
+                "name": "test_file.iso",
+                "id": f"{self.drive_id}_file",
+                "size": 5242880,
+                "is_dir": False,
+                "path": "/test_file.iso",
+            }
+        ]
 
     def get_download_link(self, file_id):
         return ""

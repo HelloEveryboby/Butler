@@ -27,7 +27,11 @@ class HubManager:
         self.config = {}
         self.skill_root = Path(__file__).parent
         self.config_path = self.skill_root / "config.yaml"
-        self.cache_path = Path(cache_path) if cache_path is not None else self.skill_root / "cache" / "meta_cache.db"
+        self.cache_path = (
+            Path(cache_path)
+            if cache_path is not None
+            else self.skill_root / "cache" / "meta_cache.db"
+        )
 
         # Ensure cache directory exists
         os.makedirs(self.cache_path.parent, exist_ok=True)
@@ -514,14 +518,17 @@ class HubManager:
                             for f in files:
                                 if query.lower() in f["name"].lower():
                                     searched_drives.add(drive_id)
-                                    results.append({
-                                        "drive": drive_id,
-                                        "name": f["name"],
-                                        "size": f["size"],
-                                        "is_dir": f.get("is_dir", False),
-                                        "id": f.get("id"),
-                                        "path": f.get("path") or f"{parent_path.rstrip('/')}/{f['name']}"
-                                    })
+                                    results.append(
+                                        {
+                                            "drive": drive_id,
+                                            "name": f["name"],
+                                            "size": f["size"],
+                                            "is_dir": f.get("is_dir", False),
+                                            "id": f.get("id"),
+                                            "path": f.get("path")
+                                            or f"{parent_path.rstrip('/')}/{f['name']}",
+                                        }
+                                    )
                         except Exception:
                             continue
             except Exception as e:
@@ -540,14 +547,16 @@ class HubManager:
                         files = []
                 for f in files:
                     if query.lower() in f["name"].lower():
-                        results.append({
-                            "drive": drive_id,
-                            "name": f["name"],
-                            "size": f["size"],
-                            "is_dir": f["is_dir"],
-                            "id": f["id"],
-                            "path": f["path"]
-                        })
+                        results.append(
+                            {
+                                "drive": drive_id,
+                                "name": f["name"],
+                                "size": f["size"],
+                                "is_dir": f["is_dir"],
+                                "id": f["id"],
+                                "path": f["path"],
+                            }
+                        )
             return {"status": "ok", "results": results}
 
         if action == "find_duplicates":

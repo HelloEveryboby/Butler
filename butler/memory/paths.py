@@ -4,9 +4,8 @@
 项目根 data/ 下的另一份副本，导致记忆读写在两处分裂。所有记忆实现都从
 这里取路径，兼容旧数据仍由 memory_migration 负责导入。
 """
-from __future__ import annotations
 
-from pathlib import Path
+from __future__ import annotations
 
 from butler.core.constants import PROJECT_ROOT
 

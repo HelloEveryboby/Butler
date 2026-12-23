@@ -50,8 +50,13 @@ class TestArchiveManager(unittest.TestCase):
         print("\n--- Testing 7-Zip Native Engine Detection ---")
         if manager.bin_path is None:
             self.skipTest("native 7zz unavailable for this host/architecture")
-        self.assertIsNotNone(manager.bin_path, "Error: Native 7zz binary was not found or is not executable!")
-        self.assertTrue(os.path.exists(manager.bin_path), f"Error: Binary path {manager.bin_path} does not exist!")
+        self.assertIsNotNone(
+            manager.bin_path, "Error: Native 7zz binary was not found or is not executable!"
+        )
+        self.assertTrue(
+            os.path.exists(manager.bin_path),
+            f"Error: Binary path {manager.bin_path} does not exist!",
+        )
         print(f"✅ Success: Native 7-Zip executable found at {manager.bin_path}")
 
     def test_02_zip_compression_extraction(self):

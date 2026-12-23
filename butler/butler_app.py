@@ -80,6 +80,7 @@ from package.device.standalone_manager import StandaloneManager
 
 logger = logging.getLogger(__name__)
 
+
 class Butler:
     def __init__(self, root=None, usb_screen=None, headless=False):
         self.root = root
@@ -1560,7 +1561,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--classic", "--admin", action="store_true", dest="classic")
-    parser.add_argument("--tui", action="store_true", dest="tui", help="使用终端 UI (Textual TUI) 替代桌面 GUI")
+    parser.add_argument(
+        "--tui", action="store_true", dest="tui", help="使用终端 UI (Textual TUI) 替代桌面 GUI"
+    )
     parser.add_argument("--skip-setup", action="store_true", help="跳过首次运行设置向导")
     parser.add_argument("command", nargs="?", help="Command to run, e.g., doctor")
     args = parser.parse_args()
@@ -1574,6 +1577,7 @@ def main():
     if not args.skip_setup:
         try:
             from butler.gui.startup_wizard import show_startup_wizard_if_needed
+
             show_startup_wizard_if_needed()
         except Exception as e:
             logger.warning("启动向导执行失败: %s", e)
@@ -1615,7 +1619,9 @@ def main():
     if not args.classic:
         try:
             from frontend.program import modern_app
-            modern_app.main(); return
+
+            modern_app.main()
+            return
         except Exception as e:
             logger.warning("现代模式启动失败，回退到经典模式: %s", e)
 

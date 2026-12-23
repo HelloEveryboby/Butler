@@ -6,12 +6,18 @@ import pytest
 # Load handle_request dynamically from the current module location
 path = (
     Path(__file__).resolve().parent.parent
-    / "butler" / "core" / "system" / "security" / "sdlc_security_orchestrator" / "main.py"
+    / "butler"
+    / "core"
+    / "system"
+    / "security"
+    / "sdlc_security_orchestrator"
+    / "main.py"
 )
 spec = importlib.util.spec_from_file_location("sdlc_security_orchestrator", str(path))
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 handle_request = module.handle_request
+
 
 @pytest.fixture(autouse=True)
 def isolated_audit_docs(tmp_path, monkeypatch):
@@ -20,6 +26,7 @@ def isolated_audit_docs(tmp_path, monkeypatch):
     docs_dir = tmp_path / "docs"
     docs_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(audit, "DOCS_DIR", docs_dir)
+
 
 def test_sdlc_run_self_audit():
     res = handle_request("run_self_audit")

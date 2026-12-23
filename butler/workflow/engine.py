@@ -1,11 +1,11 @@
 import logging
-from typing import Any, Optional
+from typing import Any
 
 from butler.agent.executor import Executor
+from butler.agent.verifier import Verifier
 from butler.package_runtime.loader import PackageLoader
 from butler.workflow.parser import WorkflowParser
 from butler.workflow.state import WorkflowState
-from butler.agent.verifier import Verifier
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +15,8 @@ class WorkflowEngine:
     负责依次解析、调用并运行轻量级 YAML 自动化工作流。
     工作流中声明的步骤可以直接匹配已安装的技能，或优雅降级到拟真 Mock。
     """
-    def __init__(self, loader: Optional[PackageLoader] = None, skill_manager: Any = None):
+
+    def __init__(self, loader: PackageLoader | None = None, skill_manager: Any = None):
         self.loader = loader or PackageLoader()
         # 工作流步骤允许直接写技能名；必须把 SkillManager 交给 Executor，
         # 否则技能步骤会落到工具注册表里并报「未知工具」。

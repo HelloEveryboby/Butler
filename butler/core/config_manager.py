@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import threading
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 from dotenv import load_dotenv, set_key
 
@@ -83,7 +83,7 @@ class ConfigManager:
         """重新加载配置（所有读取方共享同一对象，立即生效）。"""
         self._loader()._load()
 
-    def get_all(self) -> Dict[str, Any]:
+    def get_all(self) -> dict[str, Any]:
         return self._loader()._config.copy()
 
     def validate_required_keys(self) -> tuple[bool, list]:

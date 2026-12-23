@@ -1,6 +1,6 @@
 import json
 import os
-from typing import Any, Optional
+from typing import Any
 
 try:
     import yaml
@@ -15,13 +15,14 @@ try:
 except ImportError:
     load_dotenv = None
 
-from package.core_utils.log_manager import LogManager
 from pydantic import ValidationError
 
 from butler.core.config_model import (
-    ButlerConfig, LEGACY_CONFIG_ALIASES, SECRET_CONFIG_ENV,
+    LEGACY_CONFIG_ALIASES,
+    SECRET_CONFIG_ENV,
+    ButlerConfig,
 )
-from butler.core.constants import PROJECT_ROOT, SYSTEM_CONFIG_JSON, SYSTEM_CONFIG_YAML
+from butler.core.constants import SYSTEM_CONFIG_JSON, SYSTEM_CONFIG_YAML
 from package.core_utils.log_manager import LogManager
 
 logger = LogManager.get_logger(__name__)
@@ -53,7 +54,7 @@ class ConfigLoader:
     def _collect_secret_templates(data: dict) -> dict:
         """记录敏感字段在原始 YAML 中的 ${ENV} 占位符，保存时原样写回。"""
         templates = {}
-        for key, env_name in SECRET_CONFIG_ENV.items():
+        for key, _env_name in SECRET_CONFIG_ENV.items():
             value = data
             for part in key.split("."):
                 if not isinstance(value, dict) or part not in value:
@@ -86,7 +87,7 @@ class ConfigLoader:
         # 1. Try YAML
         if SYSTEM_CONFIG_YAML.exists() and yaml:
             try:
-                with open(SYSTEM_CONFIG_YAML, 'r', encoding='utf-8') as f:
+                with open(SYSTEM_CONFIG_YAML, encoding="utf-8") as f:
                     raw_content = f.read()
                 raw_data = yaml.safe_load(raw_content) or {}
                 self._secret_templates = self._collect_secret_templates(raw_data)
@@ -123,7 +124,7 @@ class ConfigLoader:
         Retrieves a configuration value using a dot-separated path.
         """
         resolved_path = LEGACY_CONFIG_ALIASES.get(key_path, key_path)
-        parts = resolved_path.split('.')
+        parts = resolved_path.split(".")
         value = self._config_obj.model_dump()
         for part in parts:
             if isinstance(value, dict) and part in value:
@@ -177,10 +178,10 @@ class ConfigLoader:
             output_data = self._apply_secret_templates(self._config_obj.model_dump())
             SYSTEM_CONFIG_YAML.parent.mkdir(parents=True, exist_ok=True)
             if yaml:
-                with open(SYSTEM_CONFIG_YAML, 'w', encoding='utf-8') as f:
+                with open(SYSTEM_CONFIG_YAML, "w", encoding="utf-8") as f:
                     yaml.dump(output_data, f, allow_unicode=True, sort_keys=False)
             else:
-                with open(SYSTEM_CONFIG_JSON, 'w', encoding='utf-8') as f:
+                with open(SYSTEM_CONFIG_JSON, "w", encoding="utf-8") as f:
                     json.dump(output_data, f, ensure_ascii=False, indent=2)
             return True
         except Exception as e:
@@ -189,7 +190,7 @@ class ConfigLoader:
 
     def set(self, key_path: str, value: Any, persist: bool = True) -> bool:
         """按点分路径更新配置；persist=False 时只改内存中的配置对象。"""
-        parts = key_path.split('.')
+        parts = key_path.split(".")
         update: dict = {}
         node = update
         for part in parts[:-1]:

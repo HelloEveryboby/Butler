@@ -2,10 +2,10 @@
 下载任务管理 — 任务队列、进度轮询、完成通知
 """
 
+import logging
 import os
 import threading
 import time
-import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -160,7 +160,13 @@ class DownloadManager:
             return self.rpc.get_speed()
         except Exception as exc:
             logger.debug(f"get_speed failed: {exc}")
-            return {"download_speed": 0, "upload_speed": 0, "num_active": 0, "num_waiting": 0, "num_stopped": 0}
+            return {
+                "download_speed": 0,
+                "upload_speed": 0,
+                "num_active": 0,
+                "num_waiting": 0,
+                "num_stopped": 0,
+            }
 
     # ---------- 限速 ----------
     def set_speed_limit(self, download: str = "0", upload: str = "0") -> None:

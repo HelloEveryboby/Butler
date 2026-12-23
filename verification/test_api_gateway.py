@@ -9,6 +9,7 @@ from butler.core.secret_vault import SecretVault
 
 client = TestClient(app)
 
+
 @pytest.fixture(autouse=True)
 def setup_vault(tmp_path, monkeypatch):
     import butler.core.secret_vault as secret_vault_module
@@ -39,6 +40,7 @@ def test_sensor_data_invalid_token():
         "/sensor/data", json={"sensor": "distance", "value": 30}, headers=headers
     )
     assert response.status_code == 401
+
 
 def test_sensor_data_authorized(monkeypatch, setup_vault):
     # Get the token generated in vault

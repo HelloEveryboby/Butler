@@ -1,4 +1,5 @@
 """依赖声明与核心链路异常处理的回归护栏。"""
+
 from __future__ import annotations
 
 import ast
@@ -29,8 +30,7 @@ def test_audioop_lts_declared_for_python_313():
         assert any(dep.startswith("audioop-lts") and "3.13" in dep for dep in deps), extra
     requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8")
     assert any(
-        line.startswith("audioop-lts") and "3.13" in line
-        for line in requirements.splitlines()
+        line.startswith("audioop-lts") and "3.13" in line for line in requirements.splitlines()
     )
 
 
@@ -90,7 +90,5 @@ def test_requirements_covers_declared_default_dependencies():
         for line in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     }
-    missing = [
-        dep for dep in data["project"]["dependencies"] if normalize(dep) not in requirements
-    ]
+    missing = [dep for dep in data["project"]["dependencies"] if normalize(dep) not in requirements]
     assert not missing, f"requirements.txt missing default deps: {missing}"

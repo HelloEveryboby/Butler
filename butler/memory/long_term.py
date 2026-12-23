@@ -2,10 +2,10 @@ import json
 import sqlite3
 import uuid
 from pathlib import Path
-from typing import Any, Dict
-
+from typing import Any
 
 from butler.memory.paths import MEMORY_DB_PATH
+
 
 class LongTermMemory:
     """
@@ -32,7 +32,7 @@ class LongTermMemory:
             """
         )
 
-    def store(self, type_str: str, content: str, metadata: Dict[str, Any] = None) -> str:
+    def store(self, type_str: str, content: str, metadata: dict[str, Any] = None) -> str:
         """
         在 SQLite 长期事实表中持久化存储一条记录。
         """

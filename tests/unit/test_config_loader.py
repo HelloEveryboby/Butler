@@ -37,9 +37,9 @@ def test_dream_update_source_and_agent_sections_are_loaded(tmp_path, monkeypatch
     loader, _ = _load(
         tmp_path,
         monkeypatch,
-        'agent:\n  topic_windows: false\n  enable_planning: true\n'
-        'persona:\n  speaking_style: calm\n'
-        'dream:\n  enabled: false\n  beta: 0.9\n  betas: [0.5, 0.9]\n'
+        "agent:\n  topic_windows: false\n  enable_planning: true\n"
+        "persona:\n  speaking_style: calm\n"
+        "dream:\n  enabled: false\n  beta: 0.9\n  betas: [0.5, 0.9]\n"
         'update_source:\n  assets_base_url: "https://example.invalid/assets/"\n',
     )
     assert loader.get("dream.enabled") is False
@@ -62,8 +62,8 @@ def test_legacy_nested_key_paths_resolve_to_current_fields(tmp_path, monkeypatch
         tmp_path,
         monkeypatch,
         'api:\n  provider: deepseek\n  base_url: "https://api.example/v1"\n'
-        '  model_name: custom-model\n  deepseek_key: sk-abc\n'
-        '  baidu_app_id: app-1\n  baidu_api_key: bd-key\n',
+        "  model_name: custom-model\n  deepseek_key: sk-abc\n"
+        "  baidu_app_id: app-1\n  baidu_api_key: bd-key\n",
     )
     assert loader.get("api.deepseek.key") == "sk-abc"
     assert loader.get("api.deepseek.endpoint") == "https://api.example/v1"
@@ -73,7 +73,7 @@ def test_legacy_nested_key_paths_resolve_to_current_fields(tmp_path, monkeypatch
 
 
 def test_set_persists_dotted_path_and_reloads(tmp_path, monkeypatch):
-    loader, cfg = _load(tmp_path, monkeypatch, 'display:\n  theme: google\n')
+    loader, cfg = _load(tmp_path, monkeypatch, "display:\n  theme: google\n")
     assert loader.set("display.theme", "dark") is True
     assert yaml.safe_load(cfg.read_text(encoding="utf-8"))["display"]["theme"] == "dark"
     fresh = loader_module.ConfigLoader.__new__(loader_module.ConfigLoader)

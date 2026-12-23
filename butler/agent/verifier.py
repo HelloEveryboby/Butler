@@ -35,8 +35,6 @@ class Verifier:
         if not results:
             return False
         return all(
-            isinstance(r, dict)
-            and r.get("status") == "success"
-            and r.get("result") is not None
+            isinstance(r, dict) and r.get("status") == "success" and r.get("result") is not None
             for r in results.values()
         )

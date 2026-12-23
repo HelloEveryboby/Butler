@@ -22,27 +22,37 @@ class TestHybridExecutablesIntegration(unittest.TestCase):
         (active_dir / "main.py").write_text(
             "import sys\nprint('echo:' + ' '.join(sys.argv[1:]))\n", encoding="utf-8"
         )
-        (active_dir / "manifest.json").write_text(json.dumps({
-            "name": "echo_proj",
-            "language": "python",
-            "description": "hermetic echo test program",
-            "entry": {"source": "main.py", "executable": "main.py"},
-            "run": f"{shlex.quote(sys.executable)} main.py {{args}}",
-        }), encoding="utf-8")
+        (active_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "name": "echo_proj",
+                    "language": "python",
+                    "description": "hermetic echo test program",
+                    "entry": {"source": "main.py", "executable": "main.py"},
+                    "run": f"{shlex.quote(sys.executable)} main.py {{args}}",
+                }
+            ),
+            encoding="utf-8",
+        )
 
         degraded_dir = root / "missing_tool"
         degraded_dir.mkdir()
         (degraded_dir / "main.c").write_text("int main(void){return 0;}\n", encoding="utf-8")
-        (degraded_dir / "manifest.json").write_text(json.dumps({
-            "name": "missing_tool",
-            "language": "c",
-            "description": "degraded test program",
-            "entry": {"source": "main.c", "executable": "missing_bin"},
-            "build": {
-                "command": "definitely_missing_compiler_xyz {source} -o {output}",
-                "auto_build": True,
-            },
-        }), encoding="utf-8")
+        (degraded_dir / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "name": "missing_tool",
+                    "language": "c",
+                    "description": "degraded test program",
+                    "entry": {"source": "main.c", "executable": "missing_bin"},
+                    "build": {
+                        "command": "definitely_missing_compiler_xyz {source} -o {output}",
+                        "auto_build": True,
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
 
         cls.manager = CodeExecutionManager(programs_dir=cls.tmpdir)
         cls.registered = cls.manager.scan_and_register()
@@ -75,15 +85,15 @@ class TestHybridExecutablesIntegration(unittest.TestCase):
     def test_active_executable_invocation(self):
         info = self.registered.get("echo_proj")
         self.assertIsNotNone(info)
-        self.assertEqual(info.get('status'), 'ACTIVE')
-        success, output = self.manager.execute_program("echo_proj", ['sample.txt'])
+        self.assertEqual(info.get("status"), "ACTIVE")
+        success, output = self.manager.execute_program("echo_proj", ["sample.txt"])
         self.assertTrue(success, f"Failed executing echo_proj: {output}")
         self.assertIn("sample.txt", output)
 
     def test_degraded_program_handling(self):
         info = self.registered.get("missing_tool")
         self.assertIsNotNone(info)
-        self.assertEqual(info.get('status'), 'DEGRADED')
+        self.assertEqual(info.get("status"), "DEGRADED")
         success, output = self.manager.execute_program("missing_tool", [])
         self.assertFalse(success)
         self.assertIn("unavailable", output)

@@ -1,0 +1,45 @@
+- [2026-12-22] (lesson) [failed] 列一下当前目录 → 运行失败: 没有可用的 LLM 提供商。请设置 DEEPSEEK_API_KEY（或 OPENAI_API_KEY 等），或用 AI_PROVIDER=ollama 指向本地模型。
+- [2026-12-22] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-22] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-22] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-22] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-22] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-22] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-22] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-22] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成
+- [2026-12-23] (lesson) [completed · bash] 用 shell 打印一句话 → 已执行 echo
+- [2026-12-23] (lesson) [completed · no_such_tool] 做点什么 → 改用其他方式完成

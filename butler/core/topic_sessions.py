@@ -61,7 +61,7 @@ class TopicSession:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "TopicSession":
+    def from_dict(cls, data: dict[str, Any]) -> TopicSession:
         return cls(
             session_id=data["session_id"],
             tokens=set(data.get("tokens") or ()),
@@ -82,11 +82,15 @@ class TopicSessionManager:
         max_sessions: int = 8,
         max_messages: int = 40,
     ) -> None:
-        self.path = Path(path) if path else (
-            Path(__file__).resolve().parent.parent
-            / "data"
-            / "system_data"
-            / "topic_sessions.json"
+        self.path = (
+            Path(path)
+            if path
+            else (
+                Path(__file__).resolve().parent.parent
+                / "data"
+                / "system_data"
+                / "topic_sessions.json"
+            )
         )
         self.continue_threshold = continue_threshold
         self.switch_threshold = switch_threshold
@@ -188,9 +192,7 @@ class TopicSessionManager:
                 "current_id": self.current_id,
                 "sessions": [s.to_dict() for s in self.sessions.values()],
             }
-            self.path.write_text(
-                json.dumps(payload, ensure_ascii=False), encoding="utf-8"
-            )
+            self.path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
         except Exception as exc:
             logger.warning(f"保存话题窗口失败: {exc}")
 

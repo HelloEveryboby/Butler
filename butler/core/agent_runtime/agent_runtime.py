@@ -303,9 +303,7 @@ class AgentRuntime:
             self._state = ConversationState()
             # 系统提示放最前，保证前缀稳定、利于提示缓存命中
             if self.config.system_prompt:
-                self._state.append(
-                    Message(role="system", content=self.config.system_prompt)
-                )
+                self._state.append(Message(role="system", content=self.config.system_prompt))
             for message in initial_messages or []:
                 self._state.append(message)
 

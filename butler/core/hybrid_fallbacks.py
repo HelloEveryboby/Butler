@@ -4,15 +4,16 @@ This module provides pure Python versions of tasks normally handled by C++, Go, 
 """
 
 import hashlib
+import logging
 import math
 import socket
 import time
-import logging
-from typing import Dict, Any, List
+from typing import Any
 
 logger = logging.getLogger("HybridFallbacks")
 
-def factorize(number: int) -> Dict[str, Any]:
+
+def factorize(number: int) -> dict[str, Any]:
     """Python implementation of Prime Factorization."""
     n = number
     factors = []
@@ -184,7 +185,9 @@ def batch_ping(hosts: list[str]) -> list[dict[str, Any]]:
         try:
             start = time.time()
             socket.create_connection((h, 80), timeout=2).close()
-            results.append({"host": h, "alive": True, "latency_ms": int((time.time() - start) * 1000)})
+            results.append(
+                {"host": h, "alive": True, "latency_ms": int((time.time() - start) * 1000)}
+            )
         except OSError as exc:
             logger.debug(f"TCP probe failed for {h}: {exc}")
             results.append({"host": h, "alive": False})

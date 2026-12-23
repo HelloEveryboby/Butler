@@ -7,6 +7,7 @@
 - UnifiedMemoryEngine / HybridMemoryManager：兼容旧调用的事实库与日志双轨，
   通过 __getattr__ 懒加载，避免包导入时启动外部 hybrid_memory 进程。
 """
+
 from __future__ import annotations
 
 from butler.memory.agent_memory import AgentMemory

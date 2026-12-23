@@ -13,10 +13,12 @@ FROM python:3.12-slim AS builder
 
 WORKDIR /app
 
-# 编译 OpenCV / 部分原生扩展所需工具链，仅存在于本阶段
+# 编译 OpenCV / pyaudio 等原生扩展所需工具链，仅存在于本阶段
+#   portaudio19-dev: pyaudio 的 C 扩展要 portaudio.h，缺了 pip wheel 直接失败
 RUN apt-get update && apt-get install -y --no-install-recommends \
         gcc g++ python3-dev \
         libglib2.0-0 libsm6 libxext6 libxrender-dev \
+        portaudio19-dev \
     && rm -rf /var/lib/apt/lists/*
 
 COPY pyproject.toml README.md requirements.txt ./
@@ -33,6 +35,7 @@ WORKDIR /app
 # 运行期最小系统依赖 + 非 root 用户
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libglib2.0-0 libsm6 libxext6 libxrender1 \
+        libportaudio2 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd -r butler && useradd -r -g butler butler
 

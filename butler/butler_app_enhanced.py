@@ -3,6 +3,7 @@
 历史上这里曾是一份独立的增强启动器；设置向导、配置校验、TUI/Web 回退
 现已合并到 ``butler.butler_app.main``，请勿在本文件新增启动逻辑。
 """
+
 from __future__ import annotations
 
 from butler.butler_app import Butler, CommandPanel, USBScreen, main

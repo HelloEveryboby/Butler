@@ -1,6 +1,8 @@
 import os
+
 import pytest
-from butler.core.memory.memory_engine import SQLiteLongMemory, LongMemoryItem
+
+from butler.core.memory.memory_engine import LongMemoryItem, SQLiteLongMemory
 
 
 @pytest.fixture
@@ -24,7 +26,6 @@ def test_memory_write(temp_db_dir):
     assert items[0].id == "test_1"
 
 
-
 def test_memory_read(temp_db_dir):
     db_path = str(temp_db_dir / "long_memory.db")
     memory = SQLiteLongMemory(collection_name="test_collection_read", db_path=db_path)
@@ -36,7 +37,6 @@ def test_memory_read(temp_db_dir):
     results = memory.search("world", 10)
     assert len(results) >= 1
     assert results[0].content == "Hello world"
-
 
 
 def test_memory_recovery(temp_db_dir):

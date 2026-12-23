@@ -346,12 +346,14 @@ class APIValidator:
                 error = f"HTTP 错误: {response.status_code}"
                 try:
                     resp_data = response.json()
-                    if 'error' in resp_data:
-                        error = f"{resp_data['error'].get('message', str(resp_data['error'])[:100])}"
+                    if "error" in resp_data:
+                        error = (
+                            f"{resp_data['error'].get('message', str(resp_data['error'])[:100])}"
+                        )
                 except (ValueError, TypeError, AttributeError) as exc:
                     logger.debug(f"Could not parse DeepSeek error payload: {exc}")
 
-            return {'valid': False, 'error': error, 'provider': 'DeepSeek'}
+            return {"valid": False, "error": error, "provider": "DeepSeek"}
 
         except requests.exceptions.Timeout:
             return {"valid": False, "error": "连接超时（网络似乎稍慢）", "provider": "DeepSeek"}

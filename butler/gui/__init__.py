@@ -5,8 +5,8 @@ import os
 
 def show_config_wizard_if_needed():
     """检查是否需要显示配置向导（V2版）"""
-    from butler.gui.config_wizard_enhanced_v2 import ConfigWizardV2
     from butler.core.config_manager import config_manager
+    from butler.gui.config_wizard_enhanced_v2 import ConfigWizardV2
 
     # 检查是否已配置了必需的 API 密钥
     deepseek_key = config_manager.get("api.deepseek_key") or os.getenv("DEEPSEEK_API_KEY", "")

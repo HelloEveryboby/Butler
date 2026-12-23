@@ -96,16 +96,17 @@ PROVIDER_KEY_PATHS = {
 # 需要以 ${ENV} 占位符形式回写配置文件的敏感路径。
 # 保存配置时绝不能把环境变量展开后的明文秘密写回磁盘。
 SECRET_CONFIG_ENV = {
-    cfg_path: env_name
-    for cfg_path, env_name, _field in PROVIDER_KEY_PATHS.values()
+    cfg_path: env_name for cfg_path, env_name, _field in PROVIDER_KEY_PATHS.values()
 }
-SECRET_CONFIG_ENV.update({
-    "api.baidu_app_id": "BAIDU_APP_ID",
-    "api.baidu_api_key": "BAIDU_API_KEY",
-    "api.baidu_secret_key": "BAIDU_SECRET_KEY",
-    "api.picovoice_access_key": "PICOVOICE_ACCESS_KEY",
-    "runner_server.token": "BUTLER_RUNNER_TOKEN",
-})
+SECRET_CONFIG_ENV.update(
+    {
+        "api.baidu_app_id": "BAIDU_APP_ID",
+        "api.baidu_api_key": "BAIDU_API_KEY",
+        "api.baidu_secret_key": "BAIDU_SECRET_KEY",
+        "api.picovoice_access_key": "PICOVOICE_ACCESS_KEY",
+        "runner_server.token": "BUTLER_RUNNER_TOKEN",
+    }
+)
 
 # 旧版配置路径 -> 当前配置路径的只读别名，兼容历史调用方。
 LEGACY_CONFIG_ALIASES = {
@@ -349,8 +350,8 @@ class AgentRuntimeConfig(BaseModel):
     memory: bool = True  # 任务经验自动沉淀 / 召回
     memory_limit: int = 3  # 每次召回的历史经验条数
     memory_file: str | None = None  # 经验落盘路径（默认 butler/data/butler_memory/MEMORY.md）
-    topic_windows: bool = True    # 话题窗口开关
-    enable_planning: bool = False # 复杂任务先拆解再执行
+    topic_windows: bool = True  # 话题窗口开关
+    enable_planning: bool = False  # 复杂任务先拆解再执行
     enable_reflection: bool = False  # 每轮执行后评估进展
     scheduler_autostart: bool = False  # Butler 启动时是否运行主动代理调度器
 
@@ -399,9 +400,7 @@ class UpdateSourceConfig(BaseModel):
     """自动资源下载与更新源配置（对应 config.yaml 的 update_source 段）。"""
 
     assets_base_url: str = "https://raw.githubusercontent.com/HelloEveryboby/Butler/main/"
-    api_latest_release: str = (
-        "https://api.github.com/repos/HelloEveryboby/Butler/releases/latest"
-    )
+    api_latest_release: str = "https://api.github.com/repos/HelloEveryboby/Butler/releases/latest"
     python_runtime_urls: dict[str, str] = Field(default_factory=dict)
 
 

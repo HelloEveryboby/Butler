@@ -4,6 +4,7 @@ from pathlib import Path
 
 from butler.core.db_migrations import DatabaseMigrationRunner
 
+
 def run_doctor(db_path=None):
     """
     对 Butler v2.0 Alpha 全新运行架构开展全面的健康度自检与预检（Doctor Mode）。

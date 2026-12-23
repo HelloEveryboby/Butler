@@ -45,9 +45,7 @@ def test_workflow_fails_when_skip_returns_none_or_raises():
     assert result["status"] == "FAILED"
     assert any("Verifier" in e for e in result["errors"])
 
-    result = WorkflowEngine(
-        skill_manager=_FakeSkillManager(error="boom")
-    ).execute_workflow(_WF)
+    result = WorkflowEngine(skill_manager=_FakeSkillManager(error="boom")).execute_workflow(_WF)
     assert result["status"] == "FAILED"
     assert any("boom" in e for e in result["errors"])
 

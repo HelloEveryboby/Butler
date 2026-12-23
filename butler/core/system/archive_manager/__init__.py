@@ -30,12 +30,16 @@ class ArchiveManager:
 
         # Resolve native 7zz path based on platform
         self.bin_path = None
-        if platform.system() == 'Linux':
-            local_7zz = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backend", "linux", "7zz")
+        if platform.system() == "Linux":
+            local_7zz = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), "backend", "linux", "7zz"
+            )
             if self._is_usable_binary(local_7zz):
                 self.bin_path = local_7zz
-        elif platform.system() == 'Windows':
-            local_7z = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backend", "win32", "7zz.exe")
+        elif platform.system() == "Windows":
+            local_7z = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), "backend", "win32", "7zz.exe"
+            )
             if self._is_usable_binary(local_7z):
                 self.bin_path = local_7z
 
@@ -55,24 +59,27 @@ class ArchiveManager:
         """
         if not os.path.isfile(path) or not os.access(path, os.X_OK):
             return False
-        if platform.system() != 'Linux':
+        if platform.system() != "Linux":
             return True
         try:
-            with open(path, 'rb') as f:
+            with open(path, "rb") as f:
                 header = f.read(20)
         except OSError:
             return False
-        if len(header) < 20 or header[:4] != b'\x7fELF' or header[5] != 1:
+        if len(header) < 20 or header[:4] != b"\x7fELF" or header[5] != 1:
             return True  # Not a little-endian ELF; leave validation to the OS.
         expected = {
-            'x86_64': 62, 'amd64': 62,
-            'aarch64': 183, 'arm64': 183,
-            'i386': 3, 'i686': 3,
-            'armv7l': 40,
+            "x86_64": 62,
+            "amd64": 62,
+            "aarch64": 183,
+            "arm64": 183,
+            "i386": 3,
+            "i686": 3,
+            "armv7l": 40,
         }.get(platform.machine().lower())
         if expected is None:
             return True
-        return int.from_bytes(header[18:20], 'little') == expected
+        return int.from_bytes(header[18:20], "little") == expected
 
     def _get_file_hash(self, filepath: str) -> str:
         hasher = hashlib.md5()
