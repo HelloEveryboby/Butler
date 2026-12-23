@@ -17,6 +17,8 @@ class TestArchiveManager(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.test_dir = os.path.join(os.path.dirname(__file__), "temp_test_archive_manager")
+        # 上一次运行若被中断，残留的分卷归档会让 7zz 报 E_NOTIMPL，先清干净再建
+        shutil.rmtree(cls.test_dir, ignore_errors=True)
         os.makedirs(cls.test_dir, exist_ok=True)
 
         # Create some test files
