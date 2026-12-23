@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>陈屿 · 前端工程师 & 产品设计师</title>
+  <meta name="description" content="陈屿的个人主页 —— 前端工程师与产品设计师，专注打造清晰、好用、有质感的产品体验。" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="glow glow-a" aria-hidden="true"></div>
+  <div class="glow glow-b" aria-hidden="true"></div>
+
+  <header class="nav" id="nav">
+    <a class="brand" href="#top">
+      <span class="brand-dot"></span>
+      <span>陈屿</span>
+    </a>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="#about">关于</a>
+      <a href="#work">作品</a>
+      <a href="#skills">能力</a>
+      <a href="#contact">联系</a>
+    </nav>
+    <a class="nav-cta" href="#contact">聊一聊</a>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <p class="eyebrow reveal">前端工程师 · 产品设计师 · 杭州</p>
+      <h1 class="reveal">
+        把复杂的想法，<br />
+        做成<span class="accent">清爽好用</span>的产品。
+      </h1>
+      <p class="lede reveal">
+        我是陈屿，一名关注细节的前端工程师。过去 6 年，我参与过从 0 到 1 的产品设计、
+        组件库搭建与性能优化，喜欢在「工程」与「设计」之间寻找平衡点。
+      </p>
+      <div class="hero-actions reveal">
+        <a class="btn btn-primary" href="#work">查看作品</a>
+        <a class="btn btn-ghost" href="#contact">联系我</a>
+      </div>
+      <dl class="stats reveal">
+        <div>
+          <dt>6+</dt>
+          <dd>年产品研发经验</dd>
+        </div>
+        <div>
+          <dt>20+</dt>
+          <dd>上线项目</dd>
+        </div>
+        <div>
+          <dt>40%</dt>
+          <dd>首屏性能平均提升</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section id="about" class="section">
+      <div class="section-head reveal">
+        <span class="section-index">01</span>
+        <h2>关于我</h2>
+      </div>
+      <div class="about-grid">
+        <div class="card reveal">
+          <h3>我在做什么</h3>
+          <p>
+            负责 Web 端产品的体验设计与前端实现，擅长把模糊的需求拆成可落地的交互方案，
+            并用可维护的代码交付。习惯写清楚的状态管理、可复用的组件与明确的边界。
+          </p>
+        </div>
+        <div class="card reveal">
+          <h3>我关注什么</h3>
+          <p>
+            可访问性、信息层级、动效节奏，以及真实的性能数字。相信「少即是多」，
+            界面上的每个元素都应该有存在的理由。
+          </p>
+        </div>
+        <div class="card reveal">
+          <h3>工作方式</h3>
+          <p>
+            从用户场景出发，先画清流程再动手；小步提交、持续验证；
+            与设计、后端保持高频同步，减少返工。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="work" class="section">
+      <div class="section-head reveal">
+        <span class="section-index">02</span>
+        <h2>精选作品</h2>
+      </div>
+      <div class="work-grid">
+        <article class="project reveal">
+          <div class="thumb thumb-a" aria-hidden="true">
+            <svg viewBox="0 0 120 80" role="presentation">
+              <rect x="10" y="12" width="100" height="56" rx="8" fill="rgba(255,255,255,.1)" />
+              <rect x="20" y="24" width="38" height="6" rx="3" fill="rgba(255,255,255,.55)" />
+              <rect x="20" y="36" width="60" height="4" rx="2" fill="rgba(255,255,255,.28)" />
+              <rect x="20" y="46" width="48" height="4" rx="2" fill="rgba(255,255,255,.28)" />
+              <circle cx="92" cy="42" r="12" fill="rgba(255,255,255,.22)" />
+            </svg>
+          </div>
+          <div class="project-body">
+            <p class="project-meta">数据可视化 · 2025</p>
+            <h3>经营看板 Console</h3>
+            <p>为运营团队打造的实时数据看板，支持自定义指标与多维度筛选，首屏加载从 4.2s 降到 1.1s。</p>
+            <ul class="tags">
+              <li>TypeScript</li>
+              <li>Canvas</li>
+              <li>性能优化</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="project reveal">
+          <div class="thumb thumb-b" aria-hidden="true">
+            <svg viewBox="0 0 120 80" role="presentation">
+              <rect x="16" y="14" width="26" height="52" rx="6" fill="rgba(255,255,255,.16)" />
+              <rect x="47" y="14" width="26" height="34" rx="6" fill="rgba(255,255,255,.28)" />
+              <rect x="78" y="14" width="26" height="44" rx="6" fill="rgba(255,255,255,.16)" />
+            </svg>
+          </div>
+          <div class="project-body">
+            <p class="project-meta">设计系统 · 2024</p>
+            <h3>Lumen 组件库</h3>
+            <p>统一 5 条产品线的视觉与交互，沉淀 60+ 组件与设计令牌，新页面开发成本降低约一半。</p>
+            <ul class="tags">
+              <li>Design Tokens</li>
+              <li>React</li>
+              <li>文档站</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="project reveal">
+          <div class="thumb thumb-c" aria-hidden="true">
+            <svg viewBox="0 0 120 80" role="presentation">
+              <circle cx="42" cy="40" r="20" fill="rgba(255,255,255,.18)" />
+              <circle cx="68" cy="40" r="20" fill="rgba(255,255,255,.32)" />
+              <rect x="24" y="62" width="72" height="4" rx="2" fill="rgba(255,255,255,.22)" />
+            </svg>
+          </div>
+          <div class="project-body">
+            <p class="project-meta">移动端 · 2024</p>
+            <h3>习惯打卡 App</h3>
+            <p>轻量的习惯养成工具，整合提醒、连续记录与可视化回顾，上线三个月留存提升 27%。</p>
+            <ul class="tags">
+              <li>移动端</li>
+              <li>交互设计</li>
+              <li>数据埋点</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="skills" class="section">
+      <div class="section-head reveal">
+        <span class="section-index">03</span>
+        <h2>能力清单</h2>
+      </div>
+      <div class="skills-grid">
+        <div class="skill-col reveal">
+          <h3>工程</h3>
+          <ul>
+            <li>HTML / CSS / JavaScript</li>
+            <li>TypeScript · React · Vue</li>
+            <li>构建工具与工程化</li>
+            <li>性能与可访问性优化</li>
+          </ul>
+        </div>
+        <div class="skill-col reveal">
+          <h3>设计</h3>
+          <ul>
+            <li>信息架构与流程梳理</li>
+            <li>交互原型与动效设计</li>
+            <li>设计系统与规范维护</li>
+            <li>可用性测试</li>
+          </ul>
+        </div>
+        <div class="skill-col reveal">
+          <h3>协作</h3>
+          <ul>
+            <li>需求拆解与排期</li>
+            <li>跨职能沟通</li>
+            <li>代码评审与技术分享</li>
+            <li>文档沉淀</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="contact" class="section contact">
+      <div class="contact-card reveal">
+        <p class="eyebrow">有项目想聊聊？</p>
+        <h2>一起把它做出来。</h2>
+        <p class="lede">
+          无论是产品设计、前端实现还是体验优化，都欢迎发邮件告诉我你的想法，
+          我通常在 24 小时内回复。
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="mailto:hello@example.com">hello@example.com</a>
+          <a class="btn btn-ghost" href="#top">回到顶部</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>© <span id="year">2025</span> 陈屿 · 用 HTML / CSS / JavaScript 手写</p>
+    <p class="footer-note">这是一份可自由修改的模板，替换文案与链接即可变成你的主页。</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
