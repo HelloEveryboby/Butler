@@ -131,6 +131,39 @@ async function click(cdp, selector, index = 0) {
   });
 }
 
+/** 在 iframe 内部点：同源可以算出坐标，但事件必须发给顶层页面才算可信输入 */
+async function clickInFrame(cdp, frameSelector, selector, index = 0) {
+  const box = await evaluate(
+    cdp,
+    `(() => {
+       const frame = document.querySelector(${JSON.stringify(frameSelector)});
+       if (!frame || !frame.contentDocument) return null;
+       const node = frame.contentDocument.querySelectorAll(${JSON.stringify(selector)})[${index}];
+       if (!node) return null;
+       node.scrollIntoView({ block: 'center' });
+       const r = node.getBoundingClientRect();
+       const f = frame.getBoundingClientRect();
+       return { x: Math.round(f.x + r.x + r.width / 2), y: Math.round(f.y + r.y + r.height / 2) };
+     })()`,
+  );
+  if (!box) throw new Error(`iframe 里找不到元素：${selector}[${index}]`);
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x, y: box.y });
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    x: box.x,
+    y: box.y,
+    button: "left",
+    clickCount: 1,
+  });
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    x: box.x,
+    y: box.y,
+    button: "left",
+    clickCount: 1,
+  });
+}
+
 const KEYS = {
   " ": { code: "Space", keyCode: 32, text: " " },
   m: { code: "KeyM", keyCode: 77, text: "m" },
@@ -348,6 +381,61 @@ const stale = await evaluate(
 );
 check("切屏后没有上一屏的残留内容", stale === "", stale);
 await shot(panel, "ts-04-panel");
+
+// 切屏保活：iframe 挂在 body 级舞台上，切走只隐藏，播放不应该断
+await clickInFrame(panel, ".music-frame", "#list .row", 0);
+await waitFor(
+  panel,
+  "document.querySelector('.music-frame').contentWindow.__aura.state().playing === true",
+  9000,
+  "面板内开始播放",
+);
+const beforeSwitch = await evaluate(
+  panel,
+  "document.querySelector('.music-frame').contentWindow.__aura.state()",
+);
+const chatIndex = await evaluate(
+  panel,
+  "[...document.querySelectorAll('.rail-item')].findIndex((n) => n.textContent.trim() === '对话')",
+);
+await evaluate(panel, `document.querySelectorAll('.rail-item')[${chatIndex}].click(); true`);
+await sleep(1800);
+const away = await evaluate(
+  panel,
+  `(() => {
+     const stage = document.querySelector('#music-stage');
+     const frame = document.querySelector('#music-stage .music-frame');
+     return {
+       hidden: stage ? getComputedStyle(stage).display === 'none' : null,
+       playing: frame ? frame.contentWindow.__aura.state().playing : null,
+     };
+   })()`,
+);
+check(
+  "切到别的屏，播放器只是藏起来（没有被拆掉）",
+  away.hidden === true && away.playing === true,
+  `hidden=${away.hidden} playing=${away.playing}`,
+);
+
+await evaluate(panel, `document.querySelectorAll('.rail-item')[${navIndex}].click(); true`);
+await sleep(1200);
+const afterSwitch = await evaluate(
+  panel,
+  `(() => {
+     const frames = document.querySelectorAll('#music-stage .music-frame');
+     const s = frames[0] ? frames[0].contentWindow.__aura.state() : null;
+     return { count: frames.length, playing: s ? s.playing : null, time: s ? s.time : null, track: s ? s.track : null };
+   })()`,
+);
+check(
+  "切回来还在放同一首（播放器被复用，不是重建）",
+  afterSwitch.count === 1 &&
+    afterSwitch.playing === true &&
+    afterSwitch.time > beforeSwitch.time &&
+    afterSwitch.track === beforeSwitch.track,
+  JSON.stringify({ before: beforeSwitch.time, after: afterSwitch }),
+);
+await shot(panel, "ts-08-panel-keepalive");
 
 /* ----------------------------------------------------------- 离线单文件 */
 

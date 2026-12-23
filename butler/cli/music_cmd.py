@@ -42,18 +42,20 @@ def _print_status() -> None:
     print(f"  数据库：{status['db']}")
     print(f"  支持格式：{status['supported']}")
     print()
-    print("  下一步：butler music --open     （浏览器打开）")
-    print("          butler music --desktop  （独立窗口，需要 pywebview）")
+    print("  下一步：butler music --open            浏览器打开（= butler open --path /ui/music/）")
+    print("          butler music --desktop --tray  独立窗口（需要 pywebview）")
+    print("          面板第七屏「音乐」              同一份播放器，切屏不停")
     print()
 
 
 def _open_url() -> str:
     from butler.cli.open_cmd import _base_url, _settings
     from butler.core.api_token import ensure_api_token
+    from butler.core.music.router import UI_PATH
 
     base = _base_url(_settings())
     token = ensure_api_token()
-    return f"{base}/ui/music/#t={token}"
+    return f"{base}{UI_PATH}#t={token}"
 
 
 def run_music(args: argparse.Namespace) -> int:

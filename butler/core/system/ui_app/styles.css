@@ -1493,41 +1493,56 @@ progress.bar::-moz-progress-bar {
 }
 
 /* ── 音乐（第七屏） ─────────────────────────
- * 播放器本体在 /ui/music/，这一屏只是个容器：令牌递进去，高度撑满。
- * 两处共用一份界面，才不会出现「面板修了、桌面没修」。 */
-.music-section {
-  margin: -16px -16px 0;
+ * 播放器本体在 /ui/music/，这一屏只是个容器：令牌递进去，尺寸跟着主区域同步。
+ * 两处共用一份界面，才不会出现「面板修了、桌面没修」。
+ *
+ * 舞台挂在 body 上（fixed），iframe 从不离开文档——切屏只隐藏，所以音乐不停。
+ * 见 screens/music.ts 的注释。 */
+#music-stage {
+  position: fixed;
+  z-index: 3;
+  display: none;
+  box-sizing: border-box;
+  padding: 0 16px 84px;
 }
 
-.music-frame {
+#music-stage .music-frame {
   display: block;
   width: 100%;
-  height: calc(100dvh - 150px);
-  min-height: 520px;
+  height: 100%;
   border: 0;
   border-radius: 18px;
   background: #08080a;
   box-shadow: 0 18px 50px -30px rgba(0, 0, 0, 0.6);
 }
 
-.music-section .muted {
-  padding: 8px 4px 0;
+/* 屏内只留占位：撑住滚动高度，也让下面的 :has 规则认出「这是音乐屏」 */
+.music-section {
+  margin: -16px -16px 0;
+}
+
+.music-slot {
+  height: calc(100dvh - 150px);
 }
 
 @media (max-width: 919px) {
+  #music-stage {
+    padding: 0 0 64px;
+  }
+
+  #music-stage .music-frame {
+    border-radius: 0;
+  }
+
   .music-section {
     margin: -22px -26px 0;
   }
 
-  .music-frame {
+  .music-slot {
     height: calc(100dvh - 104px);
-    min-height: 460px;
-    border-radius: 0;
   }
 }
 
-/* 音乐屏要横向空间：三列曲库在 760px 里会挤成手机版。
- * 只对含播放器的那一屏放开宽度，其它屏的阅读宽度不变。 */
 .view:has(.music-section) {
   max-width: none;
 }

@@ -23,6 +23,9 @@ from butler.core.music.tags import guess_mime
 
 logger = logging.getLogger("MusicAPI")
 
+# 播放器界面的挂载路径：CLI 拼地址、面板建 iframe 都从这里取，避免两处各写一遍
+UI_PATH = "/ui/music/"
+
 router = APIRouter(prefix="/api/music", tags=["music"])
 
 
@@ -88,7 +91,8 @@ def _ok(payload: dict | None = None) -> JSONResponse:
 
 @router.get("/status", dependencies=[Depends(require_token)])
 def music_status() -> JSONResponse:
-    return _ok({"status": music_service.status()})
+    # ui_path 给前端拼 iframe 用：挂载点只有一处真相，这里不含令牌
+    return _ok({"status": {**music_service.status(), "ui_path": UI_PATH}})
 
 
 @router.post("/folders", dependencies=[Depends(require_token)])

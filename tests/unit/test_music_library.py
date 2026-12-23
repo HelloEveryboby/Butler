@@ -358,3 +358,9 @@ def test_music_api_allows_offline_page_origin(monkeypatch):
         # 音乐以外的路径不加这层头，普通网页没法借机访问别的接口
         other = client.get("/nope", headers={"Origin": "null"})
         assert "access-control-allow-origin" not in other.headers
+
+
+def test_status_exposes_ui_path(client):
+    """面板 iframe 的挂载路径由后端给：两处各拼一份 URL，改一处必漏另一处。"""
+    data = client.get("/api/music/status?token=secret").json()
+    assert data["status"]["ui_path"] == "/ui/music/"

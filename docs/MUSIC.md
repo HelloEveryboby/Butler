@@ -155,6 +155,10 @@ app.add_middleware(MusicCorsMiddleware)
 | 面板那一屏用 iframe | 一份 UI 两个壳；令牌通过 `#t=` 递进去，片段不进服务端日志 |
 | 第七屏放开 760px 宽度 | 曲库两列在 760 里会挤成手机版，所以 `:has(.music-section)` 单独放开 |
 
+第七屏不是把播放器塞进 `#view`：`#view` 每次切屏都被 `replaceChildren` 清空，iframe 一离开文档就丢了 browsing context，音乐立刻断。所以 iframe 挂在 body 上的 `#music-stage`（fixed），尺寸跟着 `#view` 的 rect 同步，切屏只是把它藏起来——**切到「对话」再回来，还在放同一首**（e2e 有断言）。
+
+挂载路径也只有一处真相：`/api/music/status` 返回 `ui_path`，面板拿它拼 iframe、CLI 拿 `UI_PATH` 拼地址。
+
 快捷键：`空格` 播放 · `←/→` 前后 5 秒 · `↑/↓` 音量 · `N/P` 切歌 · `M` 静音 · `L` 歌词 · `/` 搜索。
 
 歌词：把 `歌名.lrc` 放在音频**同目录、同文件名**，重新扫描即可；点任意一句跳到那句。
@@ -179,7 +183,7 @@ Tauri 要 Rust 工具链与各平台签名，等真的要发安装包再上。
 ## 7. 测试与验收
 
 ```bash
-pytest tests/unit/test_music_library.py -q     # 21 项：标签/增量/Range/歌单/API/跨域
+pytest tests/unit/test_music_library.py -q     # 22 项：标签/增量/Range/歌单/API/跨域/挂载路径
 cd web && bun test apps/music-player            # 16 项纯函数：fmtTime / LRC / 过滤 / 配色
 cd web && bun run typecheck                     # 含播放器的 strict 类型检查
 ```
@@ -192,7 +196,7 @@ python3 -m uvicorn butler.core.api:app --port 5057
 chromium --headless=new --remote-debugging-port=9222 --autoplay-policy=no-user-gesture-required \
          --no-sandbox --user-data-dir=/tmp/cdp-profile about:blank
 
-# 终端 C：跑验收（27 项，含音频真的在走、面板第七屏、离线单文件版连回网关）
+# 终端 C：跑验收（29 项，含音频真的在走、面板第七屏切屏不停、离线单文件版连回网关）
 node scripts/e2e_music_player.mjs "$(cat /tmp/tok.txt)" /tmp
 # 单文件版不在仓库根时：BUTLER_STANDALONE=/path/音乐播放器.html node scripts/e2e_music_player.mjs ...
 ```
