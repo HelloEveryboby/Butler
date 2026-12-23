@@ -70,8 +70,8 @@ class FocusMode:
                 import subprocess
 
                 subprocess.run(["amixer", "set", "Master", "mute"], capture_output=True)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug(f"Unable to mute system audio: {exc}")
 
     def _unmute_system(self):
         try:
@@ -79,5 +79,5 @@ class FocusMode:
                 import subprocess
 
                 subprocess.run(["amixer", "set", "Master", "unmute"], capture_output=True)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug(f"Unable to unmute system audio: {exc}")

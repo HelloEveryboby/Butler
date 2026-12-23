@@ -75,7 +75,7 @@ class ActionBridge:
             response.raise_for_status()
             try:
                 result = response.json()
-            except Exception:
+            except (ValueError, TypeError):
                 result = {"text": response.text}
 
             return {"success": True, "data": result}

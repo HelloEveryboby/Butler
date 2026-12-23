@@ -70,7 +70,6 @@ from butler.core.task_manager import task_manager
 from butler.core.team_manager import TeamManager
 from butler.core.voice_service import VoiceService
 from butler.core.workflow_engine import WorkflowEngine
-from butler.gui.config_wizard import show_config_wizard_if_needed
 from butler.interpreter import interpreter
 from butler.resource_manager import PerformanceMode, ResourceManager
 from butler.usb_screen import USBScreen
@@ -79,6 +78,7 @@ from package.core_utils.log_manager import LogManager
 from package.core_utils.quota_manager import quota_manager
 from package.device.standalone_manager import StandaloneManager
 
+logger = logging.getLogger(__name__)
 
 class Butler:
     def __init__(self, root=None, usb_screen=None, headless=False):
@@ -1560,9 +1560,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--classic", "--admin", action="store_true", dest="classic")
-    parser.add_argument(
-        "--tui", action="store_true", dest="tui", help="使用终端 UI (Textual TUI) 替代桌面 GUI"
-    )
+    parser.add_argument("--tui", action="store_true", dest="tui", help="使用终端 UI (Textual TUI) 替代桌面 GUI")
+    parser.add_argument("--skip-setup", action="store_true", help="跳过首次运行设置向导")
     parser.add_argument("command", nargs="?", help="Command to run, e.g., doctor")
     args = parser.parse_args()
 
@@ -1571,6 +1570,13 @@ def main():
 
         run_doctor()
         return
+
+    if not args.skip_setup:
+        try:
+            from butler.gui.startup_wizard import show_startup_wizard_if_needed
+            show_startup_wizard_if_needed()
+        except Exception as e:
+            logger.warning("启动向导执行失败: %s", e)
 
     usb_screen = USBScreen(40, 8)
     if args.headless:
@@ -1581,6 +1587,8 @@ def main():
         return
 
     # Show config wizard if in GUI mode and keys are missing
+    from butler.gui.config_wizard import show_config_wizard_if_needed
+
     if show_config_wizard_if_needed():
         load_dotenv(override=True)
 
@@ -1607,11 +1615,9 @@ def main():
     if not args.classic:
         try:
             from frontend.program import modern_app
-
-            modern_app.main()
-            return
-        except Exception:
-            pass
+            modern_app.main(); return
+        except Exception as e:
+            logger.warning("现代模式启动失败，回退到经典模式: %s", e)
 
     if tk is None:
         print(

@@ -16,50 +16,13 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 
-# 属于 ``python -m butler`` (界面 / 服务 / 管理) 的命令
-MODE_COMMANDS = {
-    "",
-    "help",
-    "tui",
-    "gui",
-    "web",
-    "headless",
-    "start",
-    "api",
-    "agent",
-    "hybrid",
-    "package",
-    "config",
-    "doctor",
-    "dream",
-    # 这几个实现在 python -m butler 里（帮助文档的"内容与文档"一节），
-    # 漏登记会掉进 butler_cli.py 报 "invalid choice"
-    "read",
-    "scan",
-    "version",
-    "cmd",
-    "download",
-    "init",
-    # 兼容旧写法
-    "legacy",
-    "下载",
-}
-
 
 def main() -> None:
     argv = sys.argv[1:]
-    first = argv[0] if argv else ""
 
-    if first == "cli":
-        # 帮助里写的是 `butler cli calculator ...`，这里把 "cli" 这层壳剥掉，
-        # 让下面的功能型命令直接落到 butler_cli.py。
-        argv = argv[1:]
-        first = argv[0] if argv else ""
-
-    if first in MODE_COMMANDS or first.startswith("-"):
-        target = [sys.executable, "-m", "butler", *argv]
-    else:
-        target = [sys.executable, str(PROJECT_ROOT / "butler_cli.py"), *argv]
+    # 所有命令统一交给 `python -m butler`；功能型子命令由 __main__ 内部转交
+    # butler_cli，避免这里再维护一份命令白名单。
+    target = [sys.executable, "-m", "butler", *argv]
 
     # 保证 butler 包 / package 包可被导入
     import os

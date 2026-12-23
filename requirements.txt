@@ -2,6 +2,9 @@ ebooklib
 fastapi
 uvicorn[standard]
 Flask
+fastapi
+uvicorn
+httpx
 Pillow
 Pygments
 anthropic
@@ -42,6 +45,7 @@ pyttsx3
 edge-tts>=6.1  # 小说朗读：微软神经音色（免费，无 API Key）
 pyaudio
 pydub
+audioop-lts; python_version >= "3.13"  # Python 3.13 移除 audioop，pydub 兼容补齐
 sounddevice
 redis
 redisvl
@@ -63,6 +67,8 @@ zvec
 websockets
 reportlab
 PyYAML
+rich
+textual
 
 # ---- 待复核区（TECH_DEBT.md #4：全库零 import 引用的僵尸依赖）----
 # 已移出主安装清单；确认动态加载场景不存在后彻底删除

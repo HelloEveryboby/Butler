@@ -1,9 +1,6 @@
 import os
-import unittest.mock
-
 import pytest
-
-from butler.core.memory.memory_engine import LongMemoryItem, SQLiteLongMemory
+from butler.core.memory.memory_engine import SQLiteLongMemory, LongMemoryItem
 
 
 @pytest.fixture
@@ -15,36 +12,31 @@ def temp_db_dir(tmp_path):
 
 def test_memory_write(temp_db_dir):
     db_path = str(temp_db_dir / "long_memory.db")
-    memory = SQLiteLongMemory(collection_name="test_collection_write")
+    memory = SQLiteLongMemory(collection_name="test_collection_write", db_path=db_path)
+    memory.init()
+    item = LongMemoryItem.new(content="Hello Butler Memory", id="test_1", metadata={"ts": 123456})
+    memory.save([item])
 
-    with unittest.mock.patch("os.path.normpath", return_value=db_path):
-        memory.init()
-        item = LongMemoryItem.new(
-            content="Hello Butler Memory", id="test_1", metadata={"ts": 123456}
-        )
-        memory.save([item])
+    # Verify it exists in the isolated database
+    items = memory.get_recent_history(5)
+    assert len(items) == 1
+    assert items[0].content == "Hello Butler Memory"
+    assert items[0].id == "test_1"
 
-        # Verify it exists
-        items = memory.get_recent_history(5)
-        assert len(items) == 1
-        assert items[0].content == "Hello Butler Memory"
-        assert items[0].id == "test_1"
 
 
 def test_memory_read(temp_db_dir):
     db_path = str(temp_db_dir / "long_memory.db")
-    memory = SQLiteLongMemory(collection_name="test_collection_read")
+    memory = SQLiteLongMemory(collection_name="test_collection_read", db_path=db_path)
+    memory.init()
+    item = LongMemoryItem.new(content="Hello world", id="test_read_1", metadata={"ts": 123456})
+    memory.save([item])
 
-    with unittest.mock.patch("os.path.normpath", return_value=db_path):
-        memory.init()
-        # Save an item
-        item = LongMemoryItem.new(content="Hello world", id="test_read_1", metadata={"ts": 123456})
-        memory.save([item])
+    # Test searching memory
+    results = memory.search("world", 10)
+    assert len(results) >= 1
+    assert results[0].content == "Hello world"
 
-        # Test searching memory
-        results = memory.search("world", 10)
-        assert len(results) >= 1
-        assert results[0].content == "Hello world"
 
 
 def test_memory_recovery(temp_db_dir):
@@ -54,20 +46,19 @@ def test_memory_recovery(temp_db_dir):
     with open(db_path, "w") as f:
         f.write("Totally corrupted sqlite format gibberish")
 
-    memory = SQLiteLongMemory(collection_name="test_collection_rec")
+    memory = SQLiteLongMemory(collection_name="test_collection_rec", db_path=db_path)
 
-    with unittest.mock.patch("os.path.normpath", return_value=db_path):
-        # 2. Re-initialize memory engine (should auto-recover, backup corrupt and start fresh)
-        memory.init()
+    # 2. Re-initialize memory engine (should auto-recover, backup corrupt and start fresh)
+    memory.init()
 
-        # Verify that it initialized a clean working SQLite database instead of crashing
-        item = LongMemoryItem.new(content="Recovered content", id="test_rec_1", metadata={})
-        memory.save([item])
+    # Verify that it initialized a clean working SQLite database instead of crashing
+    item = LongMemoryItem.new(content="Recovered content", id="test_rec_1", metadata={})
+    memory.save([item])
 
-        results = memory.get_recent_history(5)
-        assert len(results) == 1
-        assert results[0].content == "Recovered content"
+    results = memory.get_recent_history(5)
+    assert len(results) == 1
+    assert results[0].content == "Recovered content"
 
-        # Check that corrupt backup exists
-        files = os.listdir(str(temp_db_dir))
-        assert any("corrupt" in f for f in files)
+    # Check that corrupt backup exists
+    files = os.listdir(str(temp_db_dir))
+    assert any("corrupt" in f for f in files)

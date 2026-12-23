@@ -6,7 +6,14 @@ import re
 import sys
 from pathlib import Path
 
+import re
+import importlib.util
+
 import pytest
+
+# 翻译引擎依赖 bs4；本机未安装可选依赖时跳过该目录，避免收集阶段直接报错。
+if importlib.util.find_spec("bs4") is None:
+    collect_ignore_glob = ["test_*.py"]
 
 # 确保项目根目录在 sys.path 中
 PROJECT_ROOT = Path(__file__).resolve().parents[2]

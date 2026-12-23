@@ -22,12 +22,12 @@ tasks_lock = threading.Lock()
 
 
 class HubManager:
-    def __init__(self):
+    def __init__(self, cache_path: str | os.PathLike | None = None):
         self.adapters: dict[str, BaseDriveAdapter] = {}
         self.config = {}
         self.skill_root = Path(__file__).parent
         self.config_path = self.skill_root / "config.yaml"
-        self.cache_path = self.skill_root / "cache" / "meta_cache.db"
+        self.cache_path = Path(cache_path) if cache_path is not None else self.skill_root / "cache" / "meta_cache.db"
 
         # Ensure cache directory exists
         os.makedirs(self.cache_path.parent, exist_ok=True)
@@ -497,6 +497,7 @@ class HubManager:
         if action == "search_all":
             query = kwargs.get("query", "")
             results = []
+            searched_drives = set()
 
             # Fetch all files from MetaCache database (deep search)
             try:
@@ -506,48 +507,47 @@ class HubManager:
                     cursor = conn.execute("SELECT drive_id, parent_path, file_data FROM file_cache")
                     rows = cursor.fetchall()
                     for drive_id, parent_path, file_data in rows:
+                        if drive_id not in self.adapters:
+                            continue
                         try:
                             files = json.loads(file_data)
                             for f in files:
                                 if query.lower() in f["name"].lower():
-                                    results.append(
-                                        {
-                                            "drive": drive_id,
-                                            "name": f["name"],
-                                            "size": f["size"],
-                                            "is_dir": f.get("is_dir", False),
-                                            "id": f.get("id"),
-                                            "path": f.get("path")
-                                            or f"{parent_path.rstrip('/')}/{f['name']}",
-                                        }
-                                    )
+                                    searched_drives.add(drive_id)
+                                    results.append({
+                                        "drive": drive_id,
+                                        "name": f["name"],
+                                        "size": f["size"],
+                                        "is_dir": f.get("is_dir", False),
+                                        "id": f.get("id"),
+                                        "path": f.get("path") or f"{parent_path.rstrip('/')}/{f['name']}"
+                                    })
                         except Exception:
                             continue
             except Exception as e:
                 logger.error(f"Failed to query cache for search_all: {e}")
 
-            # If nothing in cache or no matches, fallback to listing root of all adapters
-            if not results:
-                for drive_id, adapter in self.adapters.items():
-                    files = self.cache.get_files(drive_id, "/")
-                    if not files:
-                        try:
-                            files = adapter.list_files("/")
-                            self.cache.set_files(drive_id, "/", files)
-                        except Exception:
-                            files = []
-                    for f in files:
-                        if query.lower() in f["name"].lower():
-                            results.append(
-                                {
-                                    "drive": drive_id,
-                                    "name": f["name"],
-                                    "size": f["size"],
-                                    "is_dir": f["is_dir"],
-                                    "id": f["id"],
-                                    "path": f["path"],
-                                }
-                            )
+            # Per-adapter fallback: a cache hit for one drive must not hide others.
+            for drive_id, adapter in self.adapters.items():
+                if drive_id in searched_drives:
+                    continue
+                files = self.cache.get_files(drive_id, "/")
+                if not files:
+                    try:
+                        files = adapter.list_files("/")
+                        self.cache.set_files(drive_id, "/", files)
+                    except Exception:
+                        files = []
+                for f in files:
+                    if query.lower() in f["name"].lower():
+                        results.append({
+                            "drive": drive_id,
+                            "name": f["name"],
+                            "size": f["size"],
+                            "is_dir": f["is_dir"],
+                            "id": f["id"],
+                            "path": f["path"]
+                        })
             return {"status": "ok", "results": results}
 
         if action == "find_duplicates":

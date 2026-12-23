@@ -83,7 +83,7 @@ def _check_config():
     files = [
         (root / ".env", "密钥与服务商选择（唯一密钥源）"),
         (cfg_dir / "config.yaml", "行为配置（权威源）"),
-        (cfg_dir / "settings.yaml", "历史遗留配置（待合并，勿新增键）"),
+        (cfg_dir / "settings.yaml", "历史遗留说明（已废弃，勿新增键）"),
         (cfg_dir / "system_config.json", "系统内部配置"),
         (cfg_dir / "portable_config.json", "便携模式配置"),
     ]

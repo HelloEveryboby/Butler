@@ -2,8 +2,9 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from butler.core.db_migrations import DatabaseMigrationRunner
 
-def run_doctor():
+def run_doctor(db_path=None):
     """
     对 Butler v2.0 Alpha 全新运行架构开展全面的健康度自检与预检（Doctor Mode）。
     """
@@ -17,10 +18,20 @@ def run_doctor():
     print(f"[*] 当前 Python 版本: {sys.version}")
 
     # 2. 检查 SQLite 数据库联通度与表迁移结构
-    from butler.core.constants import MEMORY_DB
-
-    db_path = MEMORY_DB
+    if db_path is None:
+        db_path = Path(__file__).resolve().parent.parent / "data" / "system_data" / "long_memory.db"
+    else:
+        db_path = Path(db_path)
     print(f"[*] 检查数据库联结: {db_path}")
+
+    # doctor 是用户排查问题的第一站：先补跑迁移，避免把“尚未迁移”误报成损坏。
+    # 迁移失败时不吞掉原因，交给下面的只读检查继续暴露当前表结构。
+    try:
+        DatabaseMigrationRunner(str(db_path)).run_migrations()
+    except Exception as e:
+        print(f"  - [⚠️] 数据库迁移未能完成: {e}")
+        suggestions.append("数据库迁移失败: 检查 package/storage_hub/migrations/ 与数据库文件权限")
+
     if db_path.exists():
         try:
             conn = sqlite3.connect(str(db_path))

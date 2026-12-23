@@ -107,6 +107,10 @@ def main():
         _launch_dsh(rest)
     elif mode in ("download", "下载"):
         _launch_download(rest)
+    elif not first.startswith("-"):
+        # 功能型子命令（crawl/email/file/skills/skill/plugin/tool/动态技能等）
+        # 直接复用 butler_cli 的调度，保证安装后的 `butler` 命令与开发态入口一致。
+        _launch_old_cli(argv)
     else:
         print(f"未知参数: {first}\n")
         _print_help()
@@ -414,7 +418,9 @@ def _print_help():
   butler api [--port 5001] [--host 0.0.0.0]
                                 启动 FastAPI REST 网关 (别名: butler start)
   butler init [--skip-check]   首次配置向导 (服务商 + Key 校验 + 示例)
-  butler cli [...]    功能型 CLI (crawl/email/encrypt/translate...)
+  butler cli [...]    功能型 CLI (旧写法，等价于下面直接使用子命令)
+  butler crawl|email|encrypt|translate|file|skills|skill|plugin|tool ...
+                                直接使用功能型 CLI 子命令
   butler agent list   列出数字员工
   butler agent run <角色> <任务>
                                 委派任务给员工

@@ -112,6 +112,18 @@ def test_confirm_approve_unblocks_waiter(monkeypatch, tmp_path):
 def isolated(monkeypatch, tmp_path):
     monkeypatch.setenv("BUTLER_USAGE_DB", str(tmp_path / "ledger.db"))
     monkeypatch.setenv("BUTLER_UI_DB", str(tmp_path / "pending.db"))
+    # 不读取真实 data/checkpoints、内存作业或确认队列，测试保持完全隔离
+    from butler.core import ui_chat
+    from butler.core.agent_runtime import checkpoints
+
+    monkeypatch.setattr(ui_chat, "recent", lambda limit=10: [])
+    monkeypatch.setattr(ui_confirm, "recent", lambda limit=10: [])
+
+    class _EmptyStore:
+        def turns(self, limit=40):
+            return []
+
+    monkeypatch.setattr(checkpoints, "get_checkpoint_store", lambda: _EmptyStore())
     # 定时任务用桩，避免依赖真实 data/scheduled_tasks.db
     monkeypatch.setattr(
         ui_api,

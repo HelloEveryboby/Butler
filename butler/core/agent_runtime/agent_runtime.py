@@ -300,9 +300,14 @@ class AgentRuntime:
         resumed = bool(resume) and self._load_checkpoint(session_id)
 
         if self._state is None:
-            self._state = ConversationState(messages=initial_messages)
+            self._state = ConversationState()
+            # 系统提示放最前，保证前缀稳定、利于提示缓存命中
             if self.config.system_prompt:
-                self._state.append(Message(role="system", content=self.config.system_prompt))
+                self._state.append(
+                    Message(role="system", content=self.config.system_prompt)
+                )
+            for message in initial_messages or []:
+                self._state.append(message)
 
         # 续跑时只追加新输入，避免把历史用户消息重复塞一遍
         if not resumed or user_input:

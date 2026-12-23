@@ -25,7 +25,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import json
 import logging
 import threading
@@ -124,8 +123,10 @@ class EventStream:
         """取消订阅。"""
         with self._lock:
             if event_type in self._subscribers:
-                with contextlib.suppress(ValueError):
+                try:
                     self._subscribers[event_type].remove(callback)
+                except ValueError:
+                    logger.debug("取消订阅时回调不存在: %s", event_type)
 
     @property
     def events(self) -> list[Event]:

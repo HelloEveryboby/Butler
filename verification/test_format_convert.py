@@ -5,6 +5,9 @@ import sys
 import tempfile
 import unittest
 import zipfile
+import importlib.util
+
+HAS_DOCX = importlib.util.find_spec("docx") is not None
 
 # Ensure project root is in path
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -146,6 +149,7 @@ This is **important** text."""
         except ImportError:
             self.skipTest("Pillow not installed, skipping test_image_to_webp_local")
 
+    @unittest.skipUnless(HAS_DOCX, "python-docx is not installed")
     def test_markdown_to_docx_and_reverse(self):
         md_text = """# Project Title
 ## Subheading
@@ -220,6 +224,7 @@ This is some drawing text to fit standard wrapping.
         # Bullet list is also matched as standard bullet character
         self.assertTrue(any(x in md for x in ["- Bullet item A", "* Bullet item A"]))
 
+    @unittest.skipUnless(HAS_DOCX, "python-docx is not installed")
     def test_cross_conversion_html_to_docx(self):
         html_text = """<h1>Cross Conversion Header</h1>
 <p>This is a paragraph.</p>"""

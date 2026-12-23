@@ -47,8 +47,9 @@ class SocketDisplayServer:
         msg = json.dumps(data) + "\n"
         for client in self.clients[:]:
             try:
-                client.sendall(msg.encode("utf-8"))
-            except Exception:
+                client.sendall(msg.encode('utf-8'))
+            except OSError as exc:
+                logger.debug(f"Display client disconnected: {exc}")
                 self.clients.remove(client)
 
 

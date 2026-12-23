@@ -551,7 +551,8 @@ def _has_exif(img: Image.Image) -> bool:
     try:
         exif = img.getexif()
         return len(exif) > 0
-    except:
+    except Exception as exc:
+        logger.debug(f"EXIF inspection failed: {exc}")
         return False
 
 

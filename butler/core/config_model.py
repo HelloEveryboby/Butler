@@ -93,6 +93,32 @@ PROVIDER_KEY_PATHS = {
     "custom": ("api.custom_key", "CUSTOM_API_KEY", "custom_key"),
 }
 
+# 需要以 ${ENV} 占位符形式回写配置文件的敏感路径。
+# 保存配置时绝不能把环境变量展开后的明文秘密写回磁盘。
+SECRET_CONFIG_ENV = {
+    cfg_path: env_name
+    for cfg_path, env_name, _field in PROVIDER_KEY_PATHS.values()
+}
+SECRET_CONFIG_ENV.update({
+    "api.baidu_app_id": "BAIDU_APP_ID",
+    "api.baidu_api_key": "BAIDU_API_KEY",
+    "api.baidu_secret_key": "BAIDU_SECRET_KEY",
+    "api.picovoice_access_key": "PICOVOICE_ACCESS_KEY",
+    "runner_server.token": "BUTLER_RUNNER_TOKEN",
+})
+
+# 旧版配置路径 -> 当前配置路径的只读别名，兼容历史调用方。
+LEGACY_CONFIG_ALIASES = {
+    "ai.provider": "api.provider",
+    "api.baidu.app_id": "api.baidu_app_id",
+    "api.baidu.api_key": "api.baidu_api_key",
+    "api.baidu.secret_key": "api.baidu_secret_key",
+}
+for _provider in PROVIDER_DEFAULTS:
+    LEGACY_CONFIG_ALIASES[f"api.{_provider}.key"] = f"api.{_provider}_key"
+    LEGACY_CONFIG_ALIASES[f"api.{_provider}.endpoint"] = "api.base_url"
+    LEGACY_CONFIG_ALIASES[f"api.{_provider}.model"] = "api.model_name"
+
 
 class ApiConfig(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
@@ -101,6 +127,8 @@ class ApiConfig(BaseModel):
     provider: str = Field("deepseek", alias="AI_PROVIDER")
     base_url: str | None = Field(None, alias="API_BASE_URL")
     model_name: str | None = Field(None, alias="MODEL_NAME")
+    temperature: float = Field(0.7, alias="TEMPERATURE")
+    max_tokens: int = Field(4096, alias="MAX_TOKENS")
     # 自定义提供商名称（当 provider=custom 时用于区分多个自定义配置）
     provider_label: str | None = Field(None, alias="CUSTOM_PROVIDER_NAME")
 
@@ -321,6 +349,9 @@ class AgentRuntimeConfig(BaseModel):
     memory: bool = True  # 任务经验自动沉淀 / 召回
     memory_limit: int = 3  # 每次召回的历史经验条数
     memory_file: str | None = None  # 经验落盘路径（默认 butler/data/butler_memory/MEMORY.md）
+    topic_windows: bool = True    # 话题窗口开关
+    enable_planning: bool = False # 复杂任务先拆解再执行
+    enable_reflection: bool = False  # 每轮执行后评估进展
     scheduler_autostart: bool = False  # Butler 启动时是否运行主动代理调度器
 
 
@@ -335,6 +366,43 @@ class McpServerConfig(BaseModel):
 
 class McpConfig(BaseModel):
     servers: list[McpServerConfig] = Field(default_factory=list)
+
+
+class PersonaConfig(BaseModel):
+    """人格与表达风格配置。"""
+
+    emotional_mode: bool = True
+    speaking_style: str = "auto"
+
+
+class DreamConfig(BaseModel):
+    """Dream 自我改进配置（对应 config.yaml 的 dream 段）。"""
+
+    enabled: bool = True
+    data_dir: str = "data/dream"
+    K1: int = 10
+    W: int = 4
+    K2: int = 10
+    M: int = 3
+    beta1: float = 0.1
+    beta2: float = 0.1
+    beta: float = 0.6
+    betas: list[float] = Field(default_factory=lambda: [0.4, 0.6, 0.8])
+    lambda_parallel: float = 0.1
+    objective: str = "value"
+    max_workers: int = 0
+    dream_every: int = 1
+    seed: int = 0
+
+
+class UpdateSourceConfig(BaseModel):
+    """自动资源下载与更新源配置（对应 config.yaml 的 update_source 段）。"""
+
+    assets_base_url: str = "https://raw.githubusercontent.com/HelloEveryboby/Butler/main/"
+    api_latest_release: str = (
+        "https://api.github.com/repos/HelloEveryboby/Butler/releases/latest"
+    )
+    python_runtime_urls: dict[str, str] = Field(default_factory=dict)
 
 
 class ButlerConfig(BaseModel):
@@ -352,6 +420,9 @@ class ButlerConfig(BaseModel):
     versioning: VersioningConfig = Field(default_factory=VersioningConfig)
     dsh: DshConfig = Field(default_factory=DshConfig)
     commands: CommandsConfig = Field(default_factory=CommandsConfig)
+    persona: PersonaConfig = Field(default_factory=PersonaConfig)
+    dream: DreamConfig = Field(default_factory=DreamConfig)
+    update_source: UpdateSourceConfig = Field(default_factory=UpdateSourceConfig)
 
     model_config = ConfigDict(populate_by_name=True)
 

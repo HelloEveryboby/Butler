@@ -15,7 +15,6 @@ Docker Sandbox — 容器级隔离执行环境。
 from __future__ import annotations
 
 import atexit
-import contextlib
 import logging
 import os
 import subprocess
@@ -36,8 +35,8 @@ def _cleanup_all_sandboxes() -> None:
         try:
             if sandbox._container_name:
                 sandbox.stop()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("停止 Docker 沙箱失败: %s", e)
 
 
 atexit.register(_cleanup_all_sandboxes)
@@ -311,8 +310,10 @@ class DockerSandbox:
         result = self.execute(f"python {script_path}", timeout)
 
         # 清理临时文件
-        with contextlib.suppress(Exception):
+        try:
             Path(script_name).unlink()
+        except Exception as e:
+            logger.warning("清理临时脚本失败 %s: %s", script_name, e)
 
         return result
 

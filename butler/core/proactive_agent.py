@@ -79,7 +79,10 @@ class ProactiveAgent:
         if not self.butler:
             return
 
-        habit_summary = self.butler.habit_manager.get_profile_summary()
+        habit_manager = getattr(self.butler, "habit_manager", None)
+        if habit_manager is None:
+            return
+        habit_summary = habit_manager.get_profile_summary()
         prompt = (
             f"基于以下用户的习惯画像，请主动提供一条改进建议或一个自动化的新点子：\n"
             f"{habit_summary}\n\n"

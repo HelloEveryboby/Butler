@@ -1,6 +1,9 @@
 """文档扫描单测（合成图片）。"""
 
+import pytest
 from PIL import Image, ImageDraw
+
+pytest.importorskip("cv2", reason="文档扫描依赖可选依赖 opencv-python")
 
 from package.document.scanner import process_image, scan_images
 

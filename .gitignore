@@ -87,19 +87,4 @@ butler/data/butler_memory/
 
 # 全新 Web UI（用户要求不上传，本地保留）
 butler/web/
-
-# 仓库上下文预热包（本地缓存，可随时重建）
-.butler/
-data/butler_memory/
-
-# 编译产物与运行期状态
-programs/bcli/butler-c
-skills/expense_tracker/expenses.json
-# 扩展编译产物要入库（用户直接「加载已解压」就能用），单独放行
-!frontend/translate/dist/
-!frontend/translate/dist/**
-data/api_token
-data/quarantine/
-
-# 音乐曲库是运行时状态（SQLite 索引 + 封面缓存），不进仓库
-data/music/
+butler/data/system_data/topic_sessions.json

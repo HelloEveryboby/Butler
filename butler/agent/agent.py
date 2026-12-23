@@ -175,7 +175,7 @@ class Agent:
     def _load_memory(self):
         """长期记忆：自动沉淀任务经验，并在下次同类任务时召回。"""
         try:
-            from butler.core.agent_memory import AgentMemory
+            from butler.memory import AgentMemory
 
             enabled = bool(_config_get("agent.memory", True))
             return AgentMemory(

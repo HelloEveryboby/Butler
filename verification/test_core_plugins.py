@@ -1,6 +1,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
@@ -28,6 +30,7 @@ def test_core_plugins_auto_load():
 
 def test_system_monitor_execution():
     """Verify that system_monitor executes and generates visual meter cards."""
+    pytest.importorskip("psutil")
     sm = SkillManager()
     sm.load_skills()
 
@@ -40,6 +43,7 @@ def test_system_monitor_execution():
 
 def test_quick_launcher_operations():
     """Verify registry listing, mapping, and delete operations of quick_launcher."""
+    pytest.importorskip("psutil")
     sm = SkillManager()
     sm.load_skills()
 

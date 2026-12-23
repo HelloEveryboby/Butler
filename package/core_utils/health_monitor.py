@@ -62,8 +62,8 @@ class HealthMonitor:
         try:
             if os.path.exists(path):
                 return os.path.getsize(path)
-        except Exception:
-            pass
+        except OSError as e:
+            self.logger.warning("读取文件大小失败 %s: %s", path, e)
         return 0
 
     def get_directory_size(self, path: str) -> int:
@@ -75,8 +75,8 @@ class HealthMonitor:
                     fp = os.path.join(dirpath, f)
                     if not os.path.islink(fp):
                         total += os.path.getsize(fp)
-        except Exception:
-            pass
+        except OSError as e:
+            self.logger.warning("统计目录大小失败 %s: %s", path, e)
         return total
 
     def format_size(self, size_bytes: int) -> str:
@@ -141,7 +141,7 @@ class HealthMonitor:
                         or any(m["binary"] in cmd for m in self.bhl_mapping.values())
                     ):
                         butler_mem += proc.memory_info().rss
-                except Exception:
+                except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess, OSError):
                     continue
             res["butler_memory_usage"] = self.format_size(butler_mem)
 
