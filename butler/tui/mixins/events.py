@@ -17,6 +17,8 @@ import json
 from textual import on
 from textual.widgets import Button, DataTable, Input, Label, ListView, Tabs, Tree
 
+from butler.tui.mixins._wiring import install_textual_handlers
+
 
 class EventHandlersMixin:
     """按钮 / 列表 / 输入框 / 标签页的事件回调。"""
@@ -538,3 +540,6 @@ class EventHandlersMixin:
     def _on_settings_tab_changed(self, event):
         # Tab 只是切分类，不是「系统状态」；写进状态行会盖掉真正有意义的信息
         _ = event  # 保留处理器是为了将来按分类懒加载，不做无意义的全局状态广播
+
+
+install_textual_handlers(EventHandlersMixin)
