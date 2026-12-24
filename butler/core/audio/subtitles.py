@@ -130,8 +130,8 @@ def handle_request(action: str, **kwargs):
                 from butler.core.window_registry import window_registry
 
                 window_registry.register_window("win:ai_subtitles", "AI 字幕悬浮窗", pid=proc.pid)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("字幕窗口登记失败，无法在窗口列表里管理: %s", exc)
             return {"status": "success", "message": "AI 字幕悬浮窗已成功启动"}
         except Exception as e:
             return {"status": "error", "message": f"启动字幕悬浮窗失败: {e}"}

@@ -270,8 +270,8 @@ def _finalize_if_pending(action_id: str, approved: bool, note: str) -> None:
             conn.commit()
         finally:
             conn.close()
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("写入确认审计记录失败: %s", exc)
 
 
 def list_open(*, max_age_s: float = 900.0, limit: int = 20) -> list[dict[str, Any]]:

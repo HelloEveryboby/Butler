@@ -318,8 +318,8 @@ def detect_callable_type(skill_id: str, skill_path: Path, meta: dict) -> str:
                 return m["access_level"]
             if m.get("type") == "agent":
                 return "agent"
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("manifest 权限元数据解析失败，回退默认: %s", exc)
 
     config_path = skill_path / "config.yaml"
     if config_path.exists():
@@ -335,8 +335,8 @@ def detect_callable_type(skill_id: str, skill_path: Path, meta: dict) -> str:
                     return c["access_level"]
                 if c.get("type") == "agent":
                     return "agent"
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("component 权限配置解析失败，回退默认: %s", exc)
 
     entry_file = meta.get("entry_file")
     if not entry_file:
@@ -353,10 +353,10 @@ def detect_callable_type(skill_id: str, skill_path: Path, meta: dict) -> str:
                     hasattr(module, "main") and callable(module.main)
                 ):
                     return "user"
-            except Exception:
-                pass
-    except Exception:
-        pass
+            except Exception as exc:
+                logger.warning("技能模块加载失败，按 agent 模式降级运行: %s", exc)
+    except Exception as exc:
+        logger.warning("技能入口文件无法加载，按 agent 模式降级运行: %s", exc)
 
     return "agent"
 

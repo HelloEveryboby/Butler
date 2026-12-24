@@ -6,12 +6,15 @@
 
 from __future__ import annotations
 
+import logging
 import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from .utils import dir_size, expand_user, format_bytes, safe_remove
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -214,8 +217,8 @@ class JunkCleaner:
                     continue
                 if st.st_mtime < threshold:
                     files.append({"path": str(entry), "size": st.st_size})
-        except (OSError, PermissionError):
-            pass
+        except (OSError, PermissionError) as exc:
+            logger.debug("扫描残留日志目录失败: %s", exc)
         return files
 
     def clean(self, items: list[JunkItem], dry_run: bool = True) -> CleanReport:

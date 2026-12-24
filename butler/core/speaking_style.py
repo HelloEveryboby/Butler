@@ -27,8 +27,11 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 try:
     from package.core_utils.config_loader import config_loader
@@ -79,8 +82,8 @@ def _configured_style() -> str:
             val = str(config_loader.get("persona.speaking_style", STYLE_AUTO) or "").strip().lower()
             if val in (STYLE_CASUAL, STYLE_PRECISE, STYLE_AUTO):
                 return val
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("读取说话风格配置失败，回退自动: %s", exc)
     return STYLE_AUTO
 
 

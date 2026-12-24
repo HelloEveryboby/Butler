@@ -165,8 +165,8 @@ class MpvAdapter(PlayerAdapter):
             try:
                 self._player.stop()
                 self._player.terminate()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("停止 mpv 进程失败，进程可能已退出: %s", exc)
             self._player = None
         self._state = PlayerState.IDLE
 

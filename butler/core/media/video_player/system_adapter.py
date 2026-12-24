@@ -58,15 +58,15 @@ class SystemAdapter(PlayerAdapter):
             for cb in self._callbacks["state_change"]:
                 try:
                     cb(PlayerState.PLAYING)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("state_change 回调抛异常: %s", exc)
         except Exception as e:
             logger.error(f"系统播放器打开失败: {e}")
             for cb in self._callbacks["error"]:
                 try:
                     cb(str(e))
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("error 回调抛异常: %s", exc)
 
     # ── 播放控制 ──
 

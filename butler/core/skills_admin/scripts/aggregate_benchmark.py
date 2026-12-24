@@ -36,10 +36,13 @@
 
 import argparse
 import json
+import logging
 import math
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 def calculate_stats(values: list[float]) -> dict:
@@ -143,8 +146,8 @@ def load_run_results(benchmark_dir: Path) -> dict:
                             timing_data = json.load(tf)
                         result["time_seconds"] = timing_data.get("total_duration_seconds", 0.0)
                         result["tokens"] = timing_data.get("total_tokens", 0)
-                    except json.JSONDecodeError:
-                        pass
+                    except json.JSONDecodeError as exc:
+                        logger.debug("读取 timing.json 失败，跳过耗时字段: %s", exc)
 
                 # 提取执行指标（如果可用）
                 metrics = grading.get("execution_metrics", {})

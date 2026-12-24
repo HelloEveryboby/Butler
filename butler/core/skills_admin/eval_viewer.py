@@ -16,6 +16,7 @@ import argparse
 import base64
 import contextlib
 import json
+import logging
 import mimetypes
 import os
 import re
@@ -27,6 +28,8 @@ import webbrowser
 from functools import partial
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 # 从输出列表中排除的元数据文件
 METADATA_FILES = {"transcript.md", "user_notes.md", "metrics.json"}
@@ -119,8 +122,8 @@ def build_run(root: Path, run_dir: Path) -> dict | None:
                 metadata = json.loads(candidate.read_text(encoding="utf-8"))
                 prompt = metadata.get("prompt", "")
                 eval_id = metadata.get("eval_id")
-            except (json.JSONDecodeError, OSError):
-                pass
+            except (json.JSONDecodeError, OSError) as exc:
+                logger.debug("读取 eval metadata 失败，回退从 md 提取: %s", exc)
             if prompt:
                 break
 
@@ -133,8 +136,8 @@ def build_run(root: Path, run_dir: Path) -> dict | None:
                     match = re.search(r"## Eval Prompt\n\n([\s\S]*?)(?=\n##|$)", text)
                     if match:
                         prompt = match.group(1).strip()
-                except OSError:
-                    pass
+                except OSError as exc:
+                    logger.debug("从 eval md 提取 prompt 失败: %s", exc)
                 if prompt:
                     break
 
@@ -251,8 +254,8 @@ def load_previous_iteration(workspace: Path) -> dict[str, dict]:
                 for r in data.get("reviews", [])
                 if r.get("feedback", "").strip()
             }
-        except (json.JSONDecodeError, OSError, KeyError):
-            pass
+        except (json.JSONDecodeError, OSError, KeyError) as exc:
+            logger.debug("读取评审反馈失败: %s", exc)
 
     # 加载运行记录（以获取输出）
     prev_runs = find_runs(workspace)
@@ -324,8 +327,8 @@ def _kill_port(port: int) -> None:
                     os.kill(int(pid_str.strip()), signal.SIGTERM)
         if result.stdout.strip():
             time.sleep(0.5)
-    except subprocess.TimeoutExpired:
-        pass
+    except subprocess.TimeoutExpired as exc:
+        logger.debug("lsof 查询端口占用超时: %s", exc)
     except FileNotFoundError:
         print("注意: 未找到 lsof，无法检查端口是否被占用", file=sys.stderr)
 

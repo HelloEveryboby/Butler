@@ -231,24 +231,24 @@ class GitTools:
             if not result.stdout.strip():
                 status.is_clean = True
 
-        except RuntimeError:
-            pass
+        except RuntimeError as exc:
+            logger.debug("git status 解析失败，保持默认状态: %s", exc)
 
         try:
             ahead_result = self._run_git(
                 ["rev-list", "--count", "@{u}..HEAD"], cwd=target, check=False
             )
             status.ahead = int(ahead_result.stdout.strip() or "0")
-        except (RuntimeError, ValueError):
-            pass
+        except (RuntimeError, ValueError) as exc:
+            logger.debug("无法计算领先提交数（可能没有 upstream）: %s", exc)
 
         try:
             behind_result = self._run_git(
                 ["rev-list", "--count", "HEAD..@{u}"], cwd=target, check=False
             )
             status.behind = int(behind_result.stdout.strip() or "0")
-        except (RuntimeError, ValueError):
-            pass
+        except (RuntimeError, ValueError) as exc:
+            logger.debug("无法计算落后提交数（可能没有 upstream）: %s", exc)
 
         return status
 
@@ -533,8 +533,8 @@ class GitTools:
                 pr_url = result.stdout.strip()
                 logger.info(f"PR 已创建: {pr_url}")
                 return {"success": True, "pr_url": pr_url, "method": "gh_cli"}
-        except (FileNotFoundError, subprocess.TimeoutExpired):
-            pass
+        except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+            logger.debug("未安装 gh CLI，改用 API 创建 PR: %s", exc)
 
         pr_url = self._construct_pr_url(target, base_branch, head, title)
         logger.info(f"已生成 PR URL: {pr_url}")
@@ -615,8 +615,8 @@ class GitTools:
                     )
                 )
 
-        except RuntimeError:
-            pass
+        except RuntimeError as exc:
+            logger.debug("git worktree list 解析失败: %s", exc)
 
         return worktrees
 

@@ -53,8 +53,8 @@ for _dir in [
     try:
         _dir.mkdir(parents=True, exist_ok=True)
         logging.getLogger(__name__).info(f"[Constants] Ensured directory exists: {_dir}")
-    except Exception:
-        pass
+    except Exception as exc:
+        logging.getLogger(__name__).warning(f"[Constants] 创建目录失败 {_dir}: {exc}")
 
 
 def resolve_path(relative_path: str) -> Path:

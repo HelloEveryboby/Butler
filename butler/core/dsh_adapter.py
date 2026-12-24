@@ -59,8 +59,8 @@ def search_market(
         try:
             MARKET_CACHE.parent.mkdir(parents=True, exist_ok=True)
             MARKET_CACHE.write_text(json.dumps(entries, ensure_ascii=False), encoding="utf-8")
-        except OSError:
-            pass
+        except OSError as exc:
+            logger.debug("写插件市场缓存失败: %s", exc)
     else:
         try:
             entries = json.loads(MARKET_CACHE.read_text(encoding="utf-8"))
@@ -148,8 +148,8 @@ def install(source: str, name: str | None = None, force: bool = False) -> dict[s
         from package.core_utils.config_loader import config_loader
 
         auto = bool(config_loader.get("dsh.auto_register_commands", True))
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("读取 dsh 配置失败，按默认开启处理: %s", exc)
     if auto:
         register_commands(marker)
     return marker

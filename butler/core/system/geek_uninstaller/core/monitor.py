@@ -224,7 +224,7 @@ class SystemMonitor:
                     break
                 time.sleep(interval)
         except KeyboardInterrupt:
-            pass
+            pass  # Ctrl+C 结束监控循环，属正常退出
 
 
 def uptime_text(seconds: float) -> str:

@@ -116,8 +116,8 @@ def register_windows():
                 )
                 winreg.SetValueEx(key, prog_id, 0, winreg.REG_SZ, "")
                 winreg.CloseKey(key)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("写扩展 OpenWithProgids 关联失败: %s", exc)
 
             # HKCU\Software\Classes\<prog_id>
             key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{prog_id}")
@@ -145,8 +145,8 @@ def register_windows():
             key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, app_reg_path)
             winreg.SetValueEx(key, "", 0, winreg.REG_SZ, command)
             winreg.CloseKey(key)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("注册 Applications 打开命令失败: %s", exc)
 
         logger.info(f"✅ Windows 文件关联注册成功（{len(VIDEO_EXTENSIONS)} 个扩展名）")
         logger.info(f"   命令: {command}")
@@ -179,8 +179,8 @@ def unregister_windows():
                 )
                 winreg.DeleteValue(key, prog_id)
                 winreg.CloseKey(key)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("注销时删除 OpenWithProgids 值失败: %s", exc)
 
             # 删除 ProgID
             try:
@@ -196,11 +196,11 @@ def unregister_windows():
                         winreg.DeleteKey(
                             winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{prog_id}\\DefaultIcon"
                         )
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        logger.debug("删除 DefaultIcon 键失败: %s", exc)
                 winreg.DeleteKey(winreg.HKEY_CURRENT_USER, f"Software\\Classes\\{prog_id}")
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("删除 ProgID 键失败: %s", exc)
 
         logger.info("✅ Windows 文件关联已取消")
         return True
@@ -304,8 +304,8 @@ export PYTHONPATH="{Path(main_py).resolve().parent.parent.parent.parent}"
             capture_output=True,
             timeout=10,
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("macOS 刷新启动服务失败: %s", exc)
 
     logger.info("✅ macOS 文件关联注册成功")
     logger.info(f"   App 路径: {app_dir}")
@@ -385,8 +385,8 @@ StartupNotify=true
             capture_output=True,
             timeout=10,
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("xdg-mime 设置默认程序失败: %s", exc)
 
     # 更新桌面数据库
     try:
@@ -395,8 +395,8 @@ StartupNotify=true
             capture_output=True,
             timeout=10,
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("update-desktop-database 刷新失败: %s", exc)
 
     logger.info("✅ Linux 文件关联注册成功")
     logger.info(f"   .desktop 文件: {desktop_file}")
@@ -419,8 +419,8 @@ def unregister_linux():
                 capture_output=True,
                 timeout=10,
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("update-desktop-database 刷新失败（清理阶段）: %s", exc)
 
     return True
 

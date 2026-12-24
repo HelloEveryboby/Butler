@@ -32,8 +32,8 @@ def _try_markitdown(file_path_or_bytes, suffix=".docx"):
             mid = MarkItDown()
             result = mid.convert(file_path)
             return result.text_content
-        except ImportError:
-            pass
+        except ImportError as exc:
+            logger.debug("markitdown 未安装，无法转换该格式: %s", exc)
 
         # Strategy B: Butler's custom integrated markitdown_app replica
         try:

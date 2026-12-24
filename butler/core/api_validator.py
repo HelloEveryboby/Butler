@@ -222,8 +222,8 @@ class APIValidator:
                     fetched_models = [
                         m.get("id") for m in data if isinstance(m, dict) and m.get("id")
                     ]
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("拉取 /models 列表失败，跳过模型检测: %s", exc)
 
         # Perform chat completion ping
         try:
@@ -274,8 +274,8 @@ class APIValidator:
                             err_msg = r_json["error"].get("message", err_msg)
                         else:
                             err_msg = str(r_json["error"])
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("解析错误响应体失败，沿用已有错误信息: %s", exc)
                 return {
                     "valid": False,
                     "latency_ms": elapsed_ms,

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 def format_bytes(num: float) -> str:
@@ -36,10 +39,10 @@ def dir_size(path: str | Path) -> int:
             if entry.is_file() and not entry.is_symlink():
                 try:
                     total += entry.stat().st_size
-                except (OSError, PermissionError):
-                    pass
-    except (OSError, PermissionError):
-        pass
+                except (OSError, PermissionError) as exc:
+                    logger.debug("统计文件大小时 stat 失败，跳过该文件: %s", exc)
+    except (OSError, PermissionError) as exc:
+        logger.debug("遍历目录统计大小时失败: %s", exc)
     return total
 
 

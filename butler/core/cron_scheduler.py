@@ -89,8 +89,10 @@ class CronScheduler:
                                 self.lock_file.unlink()
                             else:
                                 return False
-            except Exception:
-                pass
+            except Exception as exc:  # noqa: BLE001
+                # 读不出别人的锁状态时宁可放弃本轮，也不覆盖锁导致多进程重复跑任务
+                logger.warning("调度锁状态读取失败，本轮放弃获取锁: %s", exc)
+                return False
 
         try:
             with open(self.lock_file, "w") as f:
@@ -114,8 +116,8 @@ class CronScheduler:
                 with open(self.lock_file) as f:
                     if f.read().strip() == str(os.getpid()):
                         self.lock_file.unlink()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("停止调度器时清理锁文件失败: %s", exc)
 
     def _run_loop(self):
         while self.running:

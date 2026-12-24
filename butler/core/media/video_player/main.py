@@ -351,7 +351,7 @@ class StandalonePlayer:
                         print(f"  无效编号: {cmd}")
                     continue
                 except ValueError:
-                    pass
+                    pass  # 非数字输入已由上面的「无效编号」提示处理
 
                 # 尝试作为文件路径
                 if os.path.isfile(os.path.expanduser(cmd)):
@@ -520,7 +520,7 @@ def main():
                         continue
                     break
         except KeyboardInterrupt:
-            pass
+            pass  # Ctrl+C 退出播放循环，属正常退出
 
         player.shutdown()
     else:

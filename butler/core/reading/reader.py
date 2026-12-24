@@ -225,8 +225,8 @@ class ReadingService:
 
             if pygame.mixer.get_init():
                 pygame.mixer.music.stop()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("停止朗读音频失败: %s", exc)
 
     def play_blocking(
         self,
@@ -360,8 +360,8 @@ class ReadingService:
             from butler.core.event_bus import event_bus
 
             event_bus.emit("reading.position", payload)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("上报朗读位置事件失败: %s", exc)
 
     # ── 状态 ────────────────────────────────────────────────
 

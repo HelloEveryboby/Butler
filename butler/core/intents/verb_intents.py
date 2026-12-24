@@ -7,12 +7,15 @@
 
 from __future__ import annotations
 
+import logging
 import shutil
 import time
 from pathlib import Path
 from typing import Any
 
 from butler.core.intent_dispatcher import register_intent
+
+logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 CAPTURE_DIR = PROJECT_ROOT / "data" / "captures"
@@ -35,15 +38,15 @@ def _capture_screen(scope: str = "fullscreen") -> Path:
             shot = sct.grab(monitor)
             mss.tools.to_png(shot.rgb, shot.size, output=str(out))
         return out
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("mss 截图失败，改用 PIL 方案: %s", exc)
     try:
         from PIL import ImageGrab
 
         ImageGrab.grab().save(str(out))
         return out
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("PIL 截图失败，继续尝试下一种方案: %s", exc)
     try:
         import pyautogui
 

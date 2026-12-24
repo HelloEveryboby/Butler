@@ -181,8 +181,10 @@ class TaskManager:
                                     json.dumps(t_data, indent=2, ensure_ascii=False),
                                     encoding="utf-8",
                                 )
-                        except Exception:
-                            pass
+                        except Exception as exc:
+                            logger.warning(
+                                "清理依赖方 blockedBy 失败，被删任务可能仍阻塞其它任务: %s", exc
+                            )
                 if status == "deleted":
                     (self.tasks_dir / f"task_{tid}.json").unlink(missing_ok=True)
                     return {"id": tid, "status": "deleted"}

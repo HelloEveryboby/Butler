@@ -95,8 +95,8 @@ def _load_catalog_entries() -> list:
         from butler.tui.command_catalog import COMMANDS
 
         return list(COMMANDS)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("导入命令目录失败，命令补全为空: %s", exc)
 
     import importlib.util
     import sys

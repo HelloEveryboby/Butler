@@ -78,8 +78,8 @@ class AudioRecorder:
                     devices.append(
                         {"index": i, "name": d["name"], "channels": d["max_input_channels"]}
                     )
-        except ImportError:
-            pass
+        except ImportError as exc:
+            logger.debug("sounddevice 未安装，跳过该后端设备枚举: %s", exc)
         if not devices:
             try:
                 import pyaudio
@@ -92,8 +92,8 @@ class AudioRecorder:
                             {"index": i, "name": info["name"], "channels": info["maxInputChannels"]}
                         )
                 p.terminate()
-            except ImportError:
-                pass
+            except ImportError as exc:
+                logger.debug("pyaudio 未安装，跳过该后端设备枚举: %s", exc)
         return devices
 
     @staticmethod
@@ -775,8 +775,8 @@ class VoiceService:
 
                 sd.query_devices()
                 speaker_ok = True
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("扬声器输出设备探测失败，按不可用处理: %s", exc)
 
         if not mic_ok or not speaker_ok or self.mode == "text":
             self.voice_available = False

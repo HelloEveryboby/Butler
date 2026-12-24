@@ -4,6 +4,7 @@ AList 是一个开源的网盘聚合网关，支持 30+ 网盘服务
 """
 
 import json
+import logging
 import os
 import platform
 import subprocess
@@ -14,6 +15,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 # ---------- 常量 ----------
 ALIST_VERSION = "3.39.4"
@@ -119,8 +122,8 @@ def get_admin_password() -> str | None:
             conn.close()
             if row:
                 return row[0]
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("读取 AList 配置项失败，按未配置处理: %s", exc)
     return None
 
 

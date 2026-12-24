@@ -100,8 +100,8 @@ def _read_text_file(path: Path) -> str:
         detected = chardet.detect(raw).get("encoding")
         if detected:
             return raw.decode(detected, errors="ignore")
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("chardet 编码探测失败，回退 UTF-8: %s", exc)
     return raw.decode("utf-8", errors="ignore")
 
 

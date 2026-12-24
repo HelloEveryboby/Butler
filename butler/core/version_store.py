@@ -212,8 +212,8 @@ class VersionStore:
 
                 with Image.open(path) as img:
                     meta.update({"width": img.width, "height": img.height, "mode": img.mode})
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("PIL 读取图片尺寸失败，元信息不含宽高: %s", exc)
         return {
             "target": str(path),
             "kind": kind,

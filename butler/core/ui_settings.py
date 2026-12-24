@@ -84,8 +84,8 @@ def _read_env_file() -> dict[str, str]:
                 if "=" in line and not line.strip().startswith("#"):
                     key, _, value = line.partition("=")
                     values[key.strip()] = value.strip().strip('"').strip("'")
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("读取 .env 配置失败，按空配置处理: %s", exc)
         return values
 
 
@@ -237,23 +237,23 @@ def checklist() -> list[dict[str, Any]]:
         from butler.core import usage_ledger
 
         ran_something = bool((usage_ledger.summary(days=30) or {}).get("calls"))
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("读取用量账本失败，跳过「有调用记录」判定: %s", exc)
     if not ran_something:
         try:
             from butler.core.agent_runtime.checkpoints import get_checkpoint_store
 
             ran_something = bool(get_checkpoint_store().turns(limit=1))
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("读取 checkpoint 记录失败，跳过「有对话轮次」判定: %s", exc)
 
     scheduled = False
     try:
         from butler.core.cron import get_store
 
         scheduled = bool(get_store().list_tasks())
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("读取定时任务清单失败，跳过「有定时任务」判定: %s", exc)
 
     return [
         {

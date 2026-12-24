@@ -146,8 +146,8 @@ class WindowsSandbox:
         try:
             if _IS_WINDOWS:
                 return bool(ctypes.windll.shell32.IsUserAnAdmin())
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("非 Windows 或权限 API 不可用，按普通权限处理: %s", exc)
         return False
 
     @property
@@ -389,8 +389,8 @@ try {{
                     )
                 else:
                     os.kill(session.process_id, 9)
-            except (OSError, subprocess.TimeoutExpired):
-                pass
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                logger.debug("终止会话进程失败，可能已退出: %s", exc)
 
         logger.info(f"沙箱会话已停止: {session_id}")
         return True

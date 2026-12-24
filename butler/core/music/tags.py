@@ -12,9 +12,12 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import struct
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 # 浏览器能直接播的
 AUDIO_EXTENSIONS = (".mp3", ".flac", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".wav")
@@ -123,8 +126,8 @@ def read_tags(path: str | os.PathLike[str]) -> dict:
                 _read_wav(fh, result)
             if suffix == ".mp3" and not result["duration"]:
                 result["duration"] = _mp3_duration(fh, p.stat().st_size)
-    except (OSError, struct.error, ValueError, IndexError):
-        pass
+    except (OSError, struct.error, ValueError, IndexError) as exc:
+        logger.debug("音频标签解析失败，仅用文件名兜底: %s", exc)
     if not result["title"]:
         result["title"] = _title_from_filename(p)
     return result
