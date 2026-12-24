@@ -27,6 +27,7 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
+from . import frames
 from .coords import Display, Shot, clamp_to, make_shot, region_to_shot, to_screen
 from .timing import wait_for_change, wait_until_stable
 from .tool_registry import ToolRegistry
@@ -96,7 +97,11 @@ def _display() -> Display | None:
 
 
 def _remember_shot(png: bytes | None) -> Shot | None:
-    """记下这张截图的尺寸，供后续把「截图坐标」换回「屏幕坐标」。"""
+    """记下这张截图的尺寸，供后续把「截图坐标」换回「屏幕坐标」。
+
+    这里必须记**发给模型的那张图**的尺寸：模型是按它看见的图给坐标的。
+    如果把原始 1920 宽的图和缩到 1280 宽的图混着记，换算会系统性偏移。
+    """
     global _last_shot, _last_frame
     display = _display()
     if png is not None:
@@ -107,6 +112,28 @@ def _remember_shot(png: bytes | None) -> Shot | None:
         _last_shot = make_shot(png, display)
     except Exception as exc:  # noqa: BLE001 - 记不下来也只是少了一次换算依据
         logger.debug("记录截图尺寸失败: %s", exc)
+    return _last_shot
+
+
+def _remember_model_frame(img: frames.ModelImage | None) -> Shot | None:
+    """把「发给模型的那张图」记成坐标基准与比对基准。
+
+    两者必须同源同尺寸：区域断言先用 ``_last_shot`` 把屏幕区域换到截图坐标，
+    再拿 ``_last_frame`` 去比。若一者是原图、一者是缩图，区域就会偏。
+    """
+    global _last_shot, _last_frame
+    display = _display()
+    if img is None or display is None:
+        return _last_shot
+    try:
+        _last_shot = Shot(width=img.width, height=img.height, display=display)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("记录截图尺寸失败: %s", exc)
+        return _last_shot
+    try:
+        _last_frame = base64.b64decode(img.data)
+    except Exception:  # noqa: BLE001 - 解不回来就只丢比对基准，坐标仍可用
+        logger.debug("模型图无法回转字节，跳过比对基准")
     return _last_shot
 
 
@@ -189,6 +216,12 @@ def _change_phrase(diff: float | None) -> str:
 
 
 def _screenshot(arguments: dict[str, Any], **_ctx: Any) -> dict[str, Any]:
+    """截屏并把图**真的交给模型**。
+
+    L1 时这里只回了一段文字（尺寸 + 指纹），模型根本看不见屏幕，所以「看屏幕
+    自己决定点哪」无从谈起。现在图随 tool_result 一起进上下文；同时把这张图的
+    尺寸记成坐标基准——模型是按它看见的图给坐标的。
+    """
     tool, err = _get_computer()
     if err:
         return _fail(err)
@@ -197,28 +230,45 @@ def _screenshot(arguments: dict[str, Any], **_ctx: Any) -> dict[str, Any]:
     if raw is None:
         return _fail("截屏失败：系统未返回图像")
 
-    shot = _remember_shot(raw)
-    size = len(raw)
-    geom = f"{shot.width}x{shot.height}" if shot else "未知"
+    max_width = arguments.get("max_width")
+    try:
+        width_cap = int(max_width) if max_width else frames.MAX_WIDTH
+    except (TypeError, ValueError):
+        width_cap = frames.MAX_WIDTH
+
+    img = frames.encode_for_model(raw, max_width=max(320, min(width_cap, 2400)))
+    if img is None:
+        return _fail("截屏失败：图像无法编码")
+
+    shot = _remember_model_frame(img)
     scale_note = ""
     if shot and not shot.is_identity:
-        scale_note = f"，换算比例 x{shot.scale_x:.2f} y{shot.scale_y:.2f}"
+        scale_note = f"；截图坐标 × {shot.scale_x:.3f} 即为屏幕坐标"
 
-    return {
+    attach = arguments.get("attach", True) is not False
+    payload: dict[str, Any] = {
         "success": True,
         "content": (
-            f"已截屏：截图 {geom}，屏幕 {tool.width}x{tool.height} 逻辑像素"
-            f"{scale_note}，{size // 1024} KB。画面指纹 {_fingerprint(raw)}"
+            f"已截屏：{img.describe()}，屏幕 {tool.width}x{tool.height} 逻辑像素"
+            f"{scale_note}。画面指纹 {_fingerprint(raw)}。"
+            "坐标可直接用这张图的像素；也可先传 coords_from='shot' 让工具换回屏幕坐标。"
         ),
         "metadata": {
-            "shot_width": shot.width if shot else None,
-            "shot_height": shot.height if shot else None,
+            "shot_width": img.width,
+            "shot_height": img.height,
+            "source_width": img.source_width,
+            "source_height": img.source_height,
             "display_width": tool.width,
             "display_height": tool.height,
-            "bytes": size,
+            "bytes": img.size,
+            "mime": img.mime,
             "fingerprint": _fingerprint(raw),
+            "attached": attach,
         },
     }
+    if attach:
+        payload["images"] = (img.data,)
+    return payload
 
 
 def _fingerprint(raw: bytes) -> str:
@@ -296,7 +346,7 @@ def _click(arguments: dict[str, Any], **_ctx: Any) -> dict[str, Any]:
     if clamped:
         notes.append(f"坐标已钳到屏幕边缘（原始 {x:g}, {y:g}）")
 
-    return {
+    payload: dict[str, Any] = {
         "success": True,
         "content": f"已{label} ({sx}, {sy})。" + "；".join(notes),
         "metadata": {
@@ -309,6 +359,18 @@ def _click(arguments: dict[str, Any], **_ctx: Any) -> dict[str, Any]:
             "stable": None if stability is None else stability.stable,
         },
     }
+
+    # 需要看清结果时把动作后的画面附回去——「点完抬头看一眼」是人在真实操作里的
+    # 基本动作，缺了它就只剩文字汇报，模型没法判断下一步往哪点。
+    if arguments.get("attach_shot"):
+        payload["images"] = _attach_after(after)
+    return payload
+
+
+def _attach_after(png: bytes | None) -> tuple[str, ...]:
+    """把动作后的一帧编码成可附图；失败就不附，不能因此把动作判成失败。"""
+    img = frames.encode_for_model(png)
+    return (img.data,) if img else ()
 
 
 def _move(arguments: dict[str, Any], **_ctx: Any) -> dict[str, Any]:
@@ -561,9 +623,46 @@ _COORD_PARAMS = {
     "properties": {
         "x": {"type": "integer", "description": "屏幕 x 坐标（逻辑像素）"},
         "y": {"type": "integer", "description": "屏幕 y 坐标（逻辑像素）"},
+        "coords_from": {
+            "type": "string",
+            "enum": ["screen", "shot"],
+            "description": (
+                "坐标依据：'screen'=屏幕逻辑像素（默认）；"
+                "'shot'=按最近一次 screen_screenshot 给你的那张图的像素，工具会自动换算成屏幕坐标。"
+                "看着截图点的，用 'shot' 最省心。"
+            ),
+        },
     },
     "required": ["x", "y"],
 }
+
+# 动作后参数只给会改变屏幕状态的点击用，避免干扰 move / drag 的参数面
+_POST_ACTION_PARAMS = {
+    "settle": {
+        "type": "boolean",
+        "description": "动作后是否等界面稳定再比对，默认 true。对明确无响应的操作可设 false。",
+    },
+    "settle_timeout": {"type": "number", "description": "等待稳定的上限秒数，默认 2.0"},
+    "attach_shot": {
+        "type": "boolean",
+        "description": "动作后是否把结果截图附回给你看，默认 false。需要看清结果时打开。",
+    },
+}
+
+_ATTACH_HELP = (
+    "这是「看着屏幕操作」的闭环：screen_screenshot 会真的把屏幕图返回给你，"
+    "你按图上看到的文字与按钮决定点哪里，点完再用 screen_check_region 或再截一张图确认。"
+    "看不到图的时候不要凭猜点。"
+)
+
+SCREEN_GUIDE = """Screen control (only if screen_* tools are listed):
+- Never click blind. Call screen_screenshot first; it returns the screen image itself.
+- Coordinates with coords_from="shot" are pixels in that image; the tool maps them to the screen for you. Prefer this over hand-computing screen coordinates.
+- Aim at the center of a target, not its edge, and leave a margin from window borders.
+- After a click, confirm with screen_check_region on a box around the target, or repeat screenshot with attach_shot=true. Text like "changed" alone is not proof you hit the right thing.
+- If the target region did not change while the rest of the screen did, you missed. Re-screenshot and re-derive the coordinates instead of clicking twice.
+- Typing goes to whatever window has focus. If text did not land, click the field first, then type.
+- When a step depends on the previous one, do them one at a time and look after each; do not batch clicks."""
 
 
 def register_screen_tools(registry: ToolRegistry) -> None:
@@ -576,8 +675,24 @@ def register_screen_tools(registry: ToolRegistry) -> None:
     registry.register(
         handler=_screenshot,
         name="screen_screenshot",
-        description="截取当前屏幕，返回分辨率与画面指纹。用于确认界面当前状态。",
-        parameters={"type": "object", "properties": {}, "required": []},
+        description=(
+            "截取当前屏幕，并**把屏幕图像返回给你**。看界面、找按钮、确认操作结果都用它。"
+            "返回里会说明图的实际尺寸与缩放比例；用 coords_from='shot' 时坐标按这张图的像素给。"
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "max_width": {
+                    "type": "integer",
+                    "description": "图像最大宽度，默认 1280。要看清小字可调到 1600~2000，代价是更贵。",
+                },
+                "attach": {
+                    "type": "boolean",
+                    "description": "是否把图像带回给你，默认 true。只要尺寸信息时可设 false 省 token。",
+                },
+            },
+            "required": [],
+        },
         permission_level=PermissionLevel.ALWAYS_ALLOW,
         is_read_only=True,
         is_concurrency_safe=True,
@@ -601,6 +716,7 @@ def register_screen_tools(registry: ToolRegistry) -> None:
             "type": "object",
             "properties": {
                 **_COORD_PARAMS["properties"],
+                **_POST_ACTION_PARAMS,
                 "button": {
                     "type": "string",
                     "enum": ["left", "right", "double", "middle"],

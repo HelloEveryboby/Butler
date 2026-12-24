@@ -28,7 +28,7 @@ import logging
 import threading
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -154,6 +154,16 @@ class AgentConfig:
 
     签名: (messages: list[dict], tools: list[dict], **kwargs) -> dict
     返回: {"content": str, "tool_calls": list[dict], "stop_reason": str}
+    """
+
+    max_images_in_context: int = 2
+    """
+    发给模型时最多保留几条带图消息（从最新往前算）。
+
+    一次十步的屏幕操作会留下十张截图；如果每一轮都把历史截图重发一遍，
+    上下文会被图片迅速填满。图片只在「刚看过、正要据此决策」时才有价值，
+    更早的图换成一句「较早的截图已省略」即可，文字汇报仍完整保留。
+    设为 0 表示一律不带图。
     """
 
 
@@ -500,6 +510,38 @@ class AgentRuntime:
             "usage": self.usage.to_dict(self.current_price(), self.config.max_total_tokens),
         }
 
+    def _messages_for_model(self) -> list[dict[str, Any]]:
+        """把对话转成请求体，并按预算裁掉过期的截图。
+
+        只裁「发出去的内容」，不改状态：会话历史、断点、日志里都还是完整的。
+        较早的带图消息保留文字，补一句说明，避免模型以为自己漏看了什么。
+        """
+        assert self._state is not None
+        msgs = self._state.messages
+        keep = max(0, int(self.config.max_images_in_context or 0))
+
+        keep_idx: set[int] = set()
+        if keep:
+            for i in range(len(msgs) - 1, -1, -1):
+                if msgs[i].images:
+                    keep_idx.add(i)
+                    if len(keep_idx) >= keep:
+                        break
+
+        out: list[dict[str, Any]] = []
+        for i, m in enumerate(msgs):
+            if not m.images or i in keep_idx:
+                out.append(m.to_dict())
+                continue
+            out.append(
+                replace(
+                    m,
+                    images=(),
+                    content=(m.content + "\n（较早的截图已省略，文字结论保留）").strip(),
+                ).to_dict()
+            )
+        return out
+
     def _call_llm(self, **kwargs: Any) -> dict[str, Any]:
         """
         调用 LLM。
@@ -509,7 +551,7 @@ class AgentRuntime:
         """
         if self.config.llm_call_handler:
             assert self._state is not None
-            messages = [m.to_dict() for m in self._state.messages]
+            messages = self._messages_for_model()
             tools = self.tools.get_schemas()
             if self.config.model:
                 # 只在显式指定模型时透传，避免打断不接受该参数的旧 handler

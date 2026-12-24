@@ -85,10 +85,22 @@ class Message:
     name: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     timestamp: float = field(default_factory=time.time)
+    images: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
-        """转换为 OpenAI 兼容的字典格式。"""
+        """转换为 OpenAI 兼容的字典格式。
+
+        带图时 content 变成多模态 parts 数组；不带图时仍是纯字符串，
+        保持与既有 handler / 日志 / 断言完全一致。
+        """
         d: dict[str, Any] = {"role": self.role, "content": self.content}
+        if self.images:
+            parts: list[dict[str, Any]] = []
+            if self.content:
+                parts.append({"type": "text", "text": self.content})
+            for b64 in self.images:
+                parts.append({"type": "image_url", "image_url": {"url": image_data_url(b64)}})
+            d["content"] = parts
         if self.tool_calls:
             d["tool_calls"] = [tc.to_dict() for tc in self.tool_calls]
         if self.tool_call_id:
@@ -101,13 +113,16 @@ class Message:
     def from_dict(cls, d: dict[str, Any]) -> Message:
         """从字典创建消息。"""
         tool_calls = [ToolCall.from_dict(tc) for tc in d.get("tool_calls", [])]
+        raw_content = d.get("content")
+        text, images = _split_multimodal(raw_content)
         return cls(
             role=d["role"],
-            content=d.get("content", ""),
+            content=text,
             tool_calls=tool_calls,
             tool_call_id=d.get("tool_call_id"),
             name=d.get("name"),
             metadata=d.get("metadata", {}),
+            images=images,
         )
 
 
@@ -147,14 +162,16 @@ class ToolResult:
     success: bool = True
     error: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    images: tuple[str, ...] = ()
 
     def to_message(self) -> Message:
-        """转换为 tool 角色消息。"""
+        """转换为 tool 角色消息（有图则携带多模态 parts）。"""
         return Message(
             role="tool",
             content=self.content,
             tool_call_id=self.tool_call_id,
             metadata=self.metadata,
+            images=self.images,
         )
 
 
@@ -390,3 +407,51 @@ def _json_loads(s: str) -> dict[str, Any]:
         return json.loads(s) if isinstance(s, str) else dict(s)
     except (json.JSONDecodeError, TypeError):
         return {}
+
+
+def image_data_url(b64: str) -> str:
+    """把裸 base64 包成 data URL；已经是 URL 的原样返回。"""
+    if not b64:
+        return ""
+    if b64.startswith("data:") or b64.startswith("http://") or b64.startswith("https://"):
+        return b64
+    head = b64[:8]
+    if head.startswith("/9j/"):
+        mime = "image/jpeg"
+    elif head.startswith("UklG"):
+        mime = "image/webp"
+    else:
+        mime = "image/png"
+    return f"data:{mime};base64,{b64}"
+
+
+def _split_multimodal(content: Any) -> tuple[str, tuple[str, ...]]:
+    """把多模态 parts 拆回「纯文本 + 图片 base64 列表」。
+
+    这样内部一律以文本字符串处理消息（日志、压缩、UI 都不用改），
+    只在进出口处做形态转换。
+    """
+    if isinstance(content, str) or content is None:
+        return (content or ""), ()
+    if not isinstance(content, list):
+        return str(content), ()
+
+    texts: list[str] = []
+    images: list[str] = []
+    for part in content:
+        if not isinstance(part, dict):
+            continue
+        ptype = part.get("type")
+        if ptype == "text":
+            texts.append(str(part.get("text") or ""))
+        elif ptype == "image_url":
+            url = part.get("image_url")
+            if isinstance(url, dict):
+                url = url.get("url")
+            if isinstance(url, str) and url:
+                images.append(url)
+        elif ptype == "image":
+            src = part.get("source")
+            if isinstance(src, dict) and src.get("data"):
+                images.append(str(src["data"]))
+    return "\n".join(t for t in texts if t), tuple(images)

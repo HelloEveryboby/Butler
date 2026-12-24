@@ -233,16 +233,23 @@ def _install(monkeypatch, tool, shots=None):
 
 
 def test_click_converts_shot_coords_to_screen(monkeypatch):
-    """模型按截图给坐标时，必须按比例换回屏幕坐标再点。"""
+    """模型按它看见的那张图给坐标时，必须换回屏幕坐标再点。
+
+    截屏给模型前会限宽到 1280，模型看见 1280×720，而屏幕是 3840×2160。
+    模型给图中心 (640, 360)，落点必须是屏幕中心 (1920, 1080)。
+    """
     tool = _FakeComputer()
     tool.width, tool.height = 3840, 2160
     _install(monkeypatch, tool)
 
-    # 先截一张 1920x1080 的图，建立「截图 -> 屏幕」的 2 倍关系
     monkeypatch.setattr(screen_tools, "_raw_shot", lambda: _png((0, 0, 0), (1920, 1080)))
-    screen_tools._screenshot({})
+    shot_result = screen_tools._screenshot({})
+    assert (shot_result["metadata"]["shot_width"], shot_result["metadata"]["shot_height"]) == (
+        1280,
+        720,
+    )
 
-    screen_tools._click({"x": 960, "y": 540, "coords_from": "shot", "settle": False})
+    screen_tools._click({"x": 640, "y": 360, "coords_from": "shot", "settle": False})
 
     assert tool.calls[0]["coordinate"] == (1920, 1080)
 

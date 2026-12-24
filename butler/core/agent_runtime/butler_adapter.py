@@ -760,6 +760,15 @@ class ButlerAgentBridge:
         except Exception as e:
             logger.warning("读取能力名单失败: %s", e)
 
+        # 屏幕操作纪律：只把「看→点→验」的工作方法说清楚，
+        # 不预先断言本机有没有桌面——没有桌面时工具自己会如实报不可用。
+        try:
+            from butler.core.agent_runtime.screen_tools import SCREEN_GUIDE
+
+            parts.append(SCREEN_GUIDE)
+        except Exception as e:
+            logger.warning("读取屏幕操作提示失败: %s", e)
+
         # 运行节点环境
         try:
             runner_env = butler._get_runner_env_prompt_extension()

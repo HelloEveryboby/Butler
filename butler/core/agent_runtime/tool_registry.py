@@ -73,12 +73,16 @@ class ToolExecutor:
                 success = result.get("success", True)
                 content = result.get("content") or result.get("output", "")
                 error = result.get("error") if not success else None
+                raw_images = result.get("images") or ()
+                if isinstance(raw_images, str):
+                    raw_images = (raw_images,)
                 return ToolResult(
                     tool_call_id="",
                     content=str(content),
                     success=success,
                     error=error,
                     metadata={"elapsed_ms": elapsed, **result.get("metadata", {})},
+                    images=tuple(str(i) for i in raw_images if i),
                 )
 
             return ToolResult(
