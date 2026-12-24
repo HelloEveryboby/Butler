@@ -246,11 +246,11 @@ def _auto_convert(val: str) -> Any:
     try:
         return int(val)
     except ValueError:
-        pass
+        pass  # 不是整数，继续按浮点解析
     try:
         return float(val)
     except ValueError:
-        pass
+        pass  # 也不是浮点，按原始字符串返回
     return val
 
 

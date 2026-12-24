@@ -47,7 +47,7 @@ def _parse_value(raw: str):
     try:
         return int(raw)
     except ValueError:
-        pass
+        pass  # 不是整数，继续按浮点解析
     try:
         return float(raw)
     except ValueError:

@@ -68,7 +68,7 @@ def _pick_provider() -> str:
             if 1 <= idx <= len(items):
                 return items[idx - 1][0]
         except ValueError:
-            pass
+            pass  # 非数字输入交给下面的「无效输入」提示，这里不做处理
         print(f"{_YE}无效输入，请重试。{_NC}")
 
 

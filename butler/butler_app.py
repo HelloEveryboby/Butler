@@ -444,8 +444,8 @@ class Butler:
             time_machine.record(
                 "ui_event", {"message": message, "tag": tag, "response_id": response_id}
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("TimeMachine 记录 UI 事件失败: %s", exc)
 
         if tag == "ai_response_start":
             tag = "ai_response"
@@ -932,6 +932,7 @@ class Butler:
                 self.speak(str(ext_result))
             return
         except ValueError:
+            # 扩展管理器用 ValueError 表示「这条不是我的意图」，属于正常分派流程
             pass
         self._execute_with_llm_interpreter(legacy_command)
 
@@ -1091,8 +1092,8 @@ class Butler:
                 metadata={"type": "easter_egg", "key": "no1_middle_school"},
             )
             self.long_memory.save([item])
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("复活节彩蛋写入长期记忆失败: %s", exc)
 
     def _handle_manual_habit_learning(self, command: str):
         content = command.split("：", 1)[-1].split(":", 1)[-1].strip()
@@ -1162,8 +1163,8 @@ class Butler:
             from package.core_utils.autonomous_switch import AutonomousSwitch
 
             AutonomousSwitch().start(background=True)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("AutonomousSwitch 后台启动失败，自动切换能力不可用: %s", exc)
         self.speak("Butler 已启动并就绪")
         threading.Thread(target=self._update_ui_loop, daemon=True).start()
 
@@ -1183,8 +1184,8 @@ class Butler:
                     "提示：在当前终端环境下直接启动 Tkinter 可能需要有效的 X11/Wayland 转发。"
                 )
                 self.display_mode = "host"
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("launch 阶段输出骨架屏提示失败: %s", exc)
 
         threading.Thread(target=launch, daemon=True).start()
 
@@ -1198,8 +1199,8 @@ class Butler:
                         status["connection"] == "Connected",
                         status["devices"][0] if status["devices"] else "",
                     )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("链路状态轮询失败，跳过本轮事件推送: %s", exc)
 
             # KAIROS Nap: 根据电池状态动态调整 UI 刷新频率
             nap_time = 5 * battery_manager.get_sleep_multiplier()
@@ -1245,8 +1246,8 @@ class Butler:
                         + ", ".join(missing[:3])
                         + "，请运行 `butler doctor`"
                     )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("依赖完整性检查失败，跳过环境提示: %s", exc)
             return
 
         def _install_in_background():
@@ -1255,8 +1256,8 @@ class Butler:
 
                 if "成功" in dependency_manager.run(command="install_all"):
                     (project_root / ".env_ready").touch()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("后台安装依赖失败，未写入 .env_ready: %s", exc)
 
         threading.Thread(target=_install_in_background, name="butler-deps", daemon=True).start()
 
@@ -1270,14 +1271,14 @@ class Butler:
                         os.remove(path)
                     else:
                         shutil.rmtree(path)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("清理 butler_temp_ 临时文件失败: %s", exc)
         try:
             from package import data_recycler
 
             data_recycler.run()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("data_recycler 运行失败，本轮回收未执行: %s", exc)
 
     def _autonomous_agent_loop(self, command: str):
         """Autonomous agent loop with tool use and persistence."""
@@ -1320,8 +1321,8 @@ class Butler:
             capability_section = capability_registry.prompt_section()
             if capability_section:
                 messages.append({"role": "system", "content": capability_section})
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("注入核心能力名单失败，模型将缺少能力目录: %s", exc)
 
         # Inject Go-runner active environments dynamically
         runner_env_extension = self._get_runner_env_prompt_extension()

@@ -52,7 +52,7 @@ def _load_dotenv() -> None:
 
         load_dotenv()
     except Exception:
-        pass
+        pass  # 可选依赖：非源码部署环境没有 config 包，跳过多余的 dotenv 加载
 
 
 def _llm_handler() -> Any:
