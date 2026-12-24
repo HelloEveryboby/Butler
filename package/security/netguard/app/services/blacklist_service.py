@@ -17,9 +17,9 @@ BLACKLIST_SOURCES = {
         "url": "https://www.spamhaus.org/drop/edrop.txt",
         "description": "Spamhaus EDROP List (extended DROP)",
     },
-    "abuse_ch_feodo": {
-        "url": "https://feodotracker.abuse.ch/downloads/ipblocklist_recommended.txt",
-        "description": "Feodo Tracker (botnet C2 servers)",
+    "netapi_attackers": {
+        "url": "https://netapi.com/api2/netapi-compromised-ips.txt",
+        "description": "NetAPI (addresses that attacked honeypots in the last 48 hours)",
     },
     "ci_army": {
         "url": "https://cinsscore.com/list/ci-badguys.txt",
