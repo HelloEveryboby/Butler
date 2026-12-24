@@ -29,6 +29,7 @@ def _detect_format(text: str) -> str:
             json.loads(stripped)
             return "json"
         except json.JSONDecodeError:
+            # 不是合法 JSON，继续试 XML
             pass
 
     # XML 检测
@@ -37,6 +38,7 @@ def _detect_format(text: str) -> str:
             ET.fromstring(stripped)
             return "xml"
         except ET.ParseError:
+            # 不是合法 XML，继续试 YAML
             pass
 
     # YAML 检测（宽松）
@@ -46,6 +48,7 @@ def _detect_format(text: str) -> str:
             if result is not None and not isinstance(result, (str, int, float)):
                 return "yaml"
         except yaml.YAMLError:
+            # 不是合法 YAML，回退到最后的 JSON 尝试
             pass
 
     # 回退：尝试 JSON
@@ -53,6 +56,7 @@ def _detect_format(text: str) -> str:
         json.loads(stripped)
         return "json"
     except json.JSONDecodeError:
+        # 四种探测都失败，返回 unknown
         pass
 
     return "unknown"

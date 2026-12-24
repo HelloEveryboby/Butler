@@ -109,6 +109,7 @@ def search_files(pattern, root="."):
                 if isinstance(res, dict) and "files" in res:
                     return "\n".join(res["files"])
     except Exception:
+        # 加速通道不可用（未构建/未启动），回退到下面的 find
         pass
     # 备选方案: 使用 find
     success, output = interpreter.run("shell", f"find {root} -name '*{pattern}*'")

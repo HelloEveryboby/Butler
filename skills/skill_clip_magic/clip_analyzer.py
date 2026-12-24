@@ -38,6 +38,7 @@ def handle_request(action, **kwargs):
                 s.connect(sock_path)
                 s.close()
         except Exception:
+            # 连不上 socket 就说明服务确实停了，这正是本分支要判定的结果
             pass
         return "ClipMagic 服务已停止"
     elif action == "status":
@@ -73,6 +74,7 @@ def classify_content(text):
         if len(text) > 20:  # Heuristic for code
             return "python_code"
     except Exception:
+        # ast.parse 失败说明不是 Python 代码，回退纯文本分类
         pass
 
     return "plain_text"

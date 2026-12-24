@@ -105,6 +105,7 @@ def initialize_core(context) -> None:
 
             window_registry.register_window("win:pixel_pet", "电子宠物", pid=proc.pid)
         except Exception:
+            # 窗口注册是可选增强，失败不影响宠物进程已经起来
             pass
         logger.info("Pixel Pet UI subprocess spawned successfully.")
     except Exception as e:
@@ -131,6 +132,7 @@ def handle_request(action: str, **kwargs):
 
                 window_registry.register_window("win:pixel_pet", "电子宠物", pid=proc.pid)
             except Exception:
+                # 同上：窗口注册失败不阻塞启动结果
                 pass
             return {"status": "success", "message": "电子宠物启动成功"}
         except Exception as e:
