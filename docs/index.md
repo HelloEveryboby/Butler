@@ -82,6 +82,7 @@
 
 | 文档 | 讲什么 | 状态 |
 | :--- | :--- | :--- |
+| [TESTING.md](./TESTING.md) | 测试两条轨道（`tests/` 单元 vs `verification/` 端到端）、`manual/` 人工脚本、假测试守护 | 现行 |
 | [SECURITY_AUDIT_REPORT.md](./SECURITY_AUDIT_REPORT.md) | 安全审计：网关、Runner、NLU 边界、沙箱、凭据 | 报告（2026-11-29 快照） |
 | [TECH_DEBT.md](./TECH_DEBT.md) | 技术债机械扫描 + 语义审计，P0/P1/P2 分级 | 报告（2026-12-11 快照） |
 | [MARKETING_GUIDE.md](./MARKETING_GUIDE.md) | 对外宣发与种子用户获取（非技术） | 现行 |

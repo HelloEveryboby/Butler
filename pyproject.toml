@@ -326,6 +326,9 @@ minversion = "7.0"
 testpaths = ["tests", "verification"]
 addopts = "-ra --tb=short"
 asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "e2e: 端到端验证用例（verification/ 轨道），允许真实文件系统与较长耗时",
+]
 # 只把项目自身的弃用告警升级为错误；pytest-asyncio 等第三方插件告警
 # 不应在配置阶段阻断整轮测试。
 filterwarnings = [
