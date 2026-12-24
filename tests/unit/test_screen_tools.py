@@ -105,7 +105,7 @@ def test_registration_does_not_touch_display():
     """注册不能因为机器没桌面就失败——注册是纯声明，不碰 pyautogui。"""
     registry = ToolRegistry()
     register_screen_tools(registry)  # 不应抛异常
-    assert len([n for n in registry.list_names() if n.startswith("screen_")]) == 7
+    assert len([n for n in registry.list_names() if n.startswith("screen_")]) == 9
 
 
 def test_api_layer_no_longer_lies(monkeypatch):
@@ -129,7 +129,7 @@ def test_click_dispatches_correct_action(monkeypatch):
     tool = _FakeComputer(responses=[_png((255, 255, 255))])
     _install(monkeypatch, tool, shots=[_png((0, 0, 0))])
 
-    result = screen_tools._click({"x": 100, "y": 200})
+    result = screen_tools._click({"x": 100, "y": 200, "settle": False})
 
     assert result["success"] is True
     assert tool.calls, "没有向底层工具发起任何调用"
@@ -150,7 +150,7 @@ def test_click_button_mapping(monkeypatch, button, expected):
     tool = _FakeComputer(responses=[None])
     _install(monkeypatch, tool, shots=[None])
 
-    screen_tools._click({"x": 1, "y": 2, "button": button})
+    screen_tools._click({"x": 1, "y": 2, "button": button, "settle": False})
     assert tool.calls[0]["action"] == expected
 
 
@@ -171,8 +171,10 @@ def test_bad_arguments_rejected_before_touching_screen(monkeypatch):
     tool = _FakeComputer()
     _install(monkeypatch, tool)
 
-    assert screen_tools._click({"x": "abc", "y": 2})["success"] is False
-    assert screen_tools._click({"x": 1, "y": 2, "button": "紫色"})["success"] is False
+    assert screen_tools._click({"x": "abc", "y": 2, "settle": False})["success"] is False
+    assert (
+        screen_tools._click({"x": 1, "y": 2, "button": "紫色", "settle": False})["success"] is False
+    )
     assert screen_tools._type_text({"text": ""})["success"] is False
     assert tool.calls == [], "参数不合法时不应该动屏幕"
 
@@ -186,7 +188,7 @@ def test_click_reports_visible_change(monkeypatch):
     tool = _FakeComputer(responses=[_png((255, 255, 255))])
     _install(monkeypatch, tool, shots=[_png((0, 0, 0))])
 
-    result = screen_tools._click({"x": 10, "y": 10})
+    result = screen_tools._click({"x": 10, "y": 10, "settle": False})
     assert result["metadata"]["changed"] is True
     assert "画面变化：是" in result["content"]
 
@@ -197,7 +199,7 @@ def test_click_reports_no_change(monkeypatch):
     tool = _FakeComputer(responses=[same])
     _install(monkeypatch, tool, shots=[same])
 
-    result = screen_tools._click({"x": 10, "y": 10})
+    result = screen_tools._click({"x": 10, "y": 10, "settle": False})
     assert result["success"] is True  # 动作本身执行了
     assert result["metadata"]["changed"] is False  # 但界面没变
     assert "未检测到" in result["content"]
@@ -226,7 +228,7 @@ def test_permission_levels():
     registry = ToolRegistry()
     register_screen_tools(registry)
 
-    read_only = {"screen_screenshot", "screen_cursor"}
+    read_only = {"screen_screenshot", "screen_cursor", "screen_wait", "screen_check_region"}
     for name in registry.list_names():
         executor = registry.get(name)
         level = executor.definition.permission_level

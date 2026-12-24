@@ -27,8 +27,12 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
+from .coords import Display, Shot, clamp_to, make_shot, region_to_shot, to_screen
+from .timing import wait_for_change, wait_until_stable
 from .tool_registry import ToolRegistry
 from .types import PermissionLevel
+from .verify import check_changed, check_region_changed
+from .verify import diff_ratio as _diff_ratio
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +42,13 @@ _CHANGE_THRESHOLD = 0.004
 
 _computer: Any = None
 _computer_error: str | None = None
+
+# 最近一次截图的几何信息。模型给的坐标如果是「基于它看到的那张图」，
+# 就要按这个比例换算回屏幕坐标。
+_last_shot: Shot | None = None
+
+# 最近一帧图像。区域断言需要一个基准帧做对比。
+_last_frame: bytes | None = None
 
 _NO_DISPLAY_HINT = (
     "屏幕控制不可用：{err}\n"
@@ -69,9 +80,65 @@ def _get_computer() -> tuple[Any, str | None]:
 
 def reset_screen_state() -> None:
     """清掉缓存的工具实例与错误，主要给测试用。"""
-    global _computer, _computer_error
+    global _computer, _computer_error, _last_shot, _last_frame
     _computer = None
     _computer_error = None
+    _last_shot = None
+    _last_frame = None
+
+
+def _display() -> Display | None:
+    """当前屏幕的逻辑尺寸。"""
+    tool, err = _get_computer()
+    if err:
+        return None
+    return Display(width=int(tool.width), height=int(tool.height))
+
+
+def _remember_shot(png: bytes | None) -> Shot | None:
+    """记下这张截图的尺寸，供后续把「截图坐标」换回「屏幕坐标」。"""
+    global _last_shot, _last_frame
+    display = _display()
+    if png is not None:
+        _last_frame = png
+    if png is None or display is None:
+        return _last_shot
+    try:
+        _last_shot = make_shot(png, display)
+    except Exception as exc:  # noqa: BLE001 - 记不下来也只是少了一次换算依据
+        logger.debug("记录截图尺寸失败: %s", exc)
+    return _last_shot
+
+
+def _resolve_click(x: float, y: float, coords_from: str) -> tuple[int, int, bool, str | None]:
+    """按坐标来源换算出屏幕坐标，返回 (x, y, 是否钳过, 错误)。"""
+    display = _display()
+    if display is None:
+        return 0, 0, False, _computer_error or "屏幕控制不可用"
+
+    if coords_from == "shot":
+        if _last_shot is None:
+            return (
+                0,
+                0,
+                False,
+                "参数错误：coords_from='shot' 但还没有截过图，无法换算坐标。"
+                "先调用 screen_screenshot，或者改用 coords_from='screen'",
+            )
+        sx, sy, clamped = to_screen(_last_shot, x, y)
+        return sx, sy, clamped, None
+
+    sx, sy, clamped = clamp_to(display, x, y)
+    return sx, sy, clamped, None
+
+
+def _settle_after(settle: bool, timeout: float) -> tuple[bytes | None, Any]:
+    """动作后：等界面稳定再抓一帧；不等就直接抓。"""
+    if not settle:
+        return _raw_shot(), None
+
+    result = wait_until_stable(_raw_shot, threshold=_CHANGE_THRESHOLD, timeout=timeout)
+    return result.last_frame, result
 
 
 def _run_sync(factory: Callable[[], Any]) -> Any:
@@ -104,24 +171,6 @@ def _raw_shot() -> bytes | None:
         return None
 
 
-def _diff_ratio(before: bytes | None, after: bytes | None) -> float | None:
-    """两张 PNG 的差异比例（0~1）。任一张拿不到就返回 None，表示「不知道」。"""
-    if not before or not after:
-        return None
-    try:
-        from PIL import Image
-
-        with Image.open(io.BytesIO(before)) as ia, Image.open(io.BytesIO(after)) as ib:
-            pa = ia.convert("L").resize((64, 64)).tobytes()
-            pb = ib.convert("L").resize((64, 64)).tobytes()
-    except Exception as exc:  # noqa: BLE001 - 比对失败最多是「不知道」，不是错误
-        logger.debug("截图比对失败: %s", exc)
-        return None
-
-    total = sum(abs(x - y) for x, y in zip(pa, pb, strict=False))
-    return total / (len(pa) * 255)
-
-
 def _fail(message: str) -> dict[str, Any]:
     return {"success": False, "content": message, "metadata": {"error": message}}
 
@@ -148,16 +197,24 @@ def _screenshot(arguments: dict[str, Any], **_ctx: Any) -> dict[str, Any]:
     if raw is None:
         return _fail("截屏失败：系统未返回图像")
 
+    shot = _remember_shot(raw)
     size = len(raw)
+    geom = f"{shot.width}x{shot.height}" if shot else "未知"
+    scale_note = ""
+    if shot and not shot.is_identity:
+        scale_note = f"，换算比例 x{shot.scale_x:.2f} y{shot.scale_y:.2f}"
+
     return {
         "success": True,
         "content": (
-            f"已截屏：{tool.width}x{tool.height} 逻辑像素，{size // 1024} KB。"
-            f"画面指纹 {_fingerprint(raw)}"
+            f"已截屏：截图 {geom}，屏幕 {tool.width}x{tool.height} 逻辑像素"
+            f"{scale_note}，{size // 1024} KB。画面指纹 {_fingerprint(raw)}"
         ),
         "metadata": {
-            "width": tool.width,
-            "height": tool.height,
+            "shot_width": shot.width if shot else None,
+            "shot_height": shot.height if shot else None,
+            "display_width": tool.width,
+            "display_height": tool.height,
             "bytes": size,
             "fingerprint": _fingerprint(raw),
         },
@@ -192,44 +249,64 @@ def _click(arguments: dict[str, Any], **_ctx: Any) -> dict[str, Any]:
         return _fail(err)
 
     try:
-        x = int(arguments["x"])
-        y = int(arguments["y"])
+        x = float(arguments["x"])
+        y = float(arguments["y"])
     except (KeyError, TypeError, ValueError):
-        return _fail("参数错误：需要整数坐标 x 与 y")
+        return _fail("参数错误：需要数值坐标 x 与 y")
 
     button = str(arguments.get("button", "left")).lower()
     action = _BUTTON_ACTIONS.get(button)
     if action is None:
         return _fail(f"参数错误：button 只能是 {', '.join(_BUTTON_ACTIONS)}，收到 {button!r}")
 
+    coords_from = str(arguments.get("coords_from", "screen")).lower()
+    if coords_from not in ("screen", "shot"):
+        return _fail("参数错误：coords_from 只能是 'screen' 或 'shot'")
+
+    sx, sy, clamped, coord_err = _resolve_click(x, y, coords_from)
+    if coord_err:
+        return _fail(coord_err)
+
+    settle = bool(arguments.get("settle", True))
     before = _raw_shot()
     try:
-        result = _run_sync(lambda: tool(action=action, coordinate=(x, y)))
+        result = _run_sync(lambda: tool(action=action, coordinate=(sx, sy)))
     except Exception as exc:  # noqa: BLE001 - 执行失败要如实报，不能装作点过了
         return _fail(f"点击失败：{type(exc).__name__}: {exc}")
 
-    after = None
-    encoded = getattr(result, "base64_image", None)
-    if encoded:
-        try:
-            after = base64.b64decode(encoded)
-        except Exception:  # noqa: BLE001 - 解码失败等同于没有截图
-            after = None
+    # 动作后等界面稳定再比对。慢应用上如果立刻截图，会抓到「还没开始变」的那一帧，
+    # 被误判成「点了没反应」，模型于是再点一次——重复提交就是这么来的。
+    after, stability = _settle_after(settle, float(arguments.get("settle_timeout", 2.0)))
+    if after is None:
+        encoded = getattr(result, "base64_image", None)
+        if encoded:
+            try:
+                after = base64.b64decode(encoded)
+            except Exception:  # noqa: BLE001 - 解码失败等同于没有截图
+                after = None
 
     diff = _diff_ratio(before, after)
     label = {"left": "左键单击", "right": "右键单击", "double": "双击", "middle": "中键单击"}[
         button
     ]
 
+    notes = [_change_phrase(diff)]
+    if stability is not None:
+        notes.append(stability.describe())
+    if clamped:
+        notes.append(f"坐标已钳到屏幕边缘（原始 {x:g}, {y:g}）")
+
     return {
         "success": True,
-        "content": f"已{label} ({x}, {y})。{_change_phrase(diff)}",
+        "content": f"已{label} ({sx}, {sy})。" + "；".join(notes),
         "metadata": {
-            "x": x,
-            "y": y,
+            "x": sx,
+            "y": sy,
             "button": button,
             "changed": diff is None or diff > _CHANGE_THRESHOLD,
             "diff_ratio": diff,
+            "clamped": clamped,
+            "stable": None if stability is None else stability.stable,
         },
     }
 
@@ -382,6 +459,99 @@ def _cursor(arguments: dict[str, Any], **_ctx: Any) -> dict[str, Any]:
     }
 
 
+def _wait(arguments: dict[str, Any], **_ctx: Any) -> dict[str, Any]:
+    """等界面稳定，或者等画面发生变化。"""
+    _tool, err = _get_computer()
+    if err:
+        return _fail(err)
+
+    mode = str(arguments.get("mode", "stable")).lower()
+    timeout = float(arguments.get("timeout", 3.0))
+    if timeout <= 0:
+        return _fail("参数错误：timeout 必须大于 0")
+
+    if mode == "change":
+        base = _last_frame
+        if base is None:
+            return _fail("等变化需要基准帧，先调用 screen_screenshot")
+        changed, diff, frame, waited = wait_for_change(_raw_shot, base, timeout=timeout)
+        if frame is not None:
+            _remember_shot(frame)
+        return {
+            "success": True,
+            "content": f"等待 {waited:.2f}s：{'画面已变化' if changed else '画面未变化'}"
+            + (f"（差异 {diff:.2%}）" if diff is not None else ""),
+            "metadata": {"mode": mode, "changed": changed, "diff_ratio": diff, "waited": waited},
+        }
+
+    if mode != "stable":
+        return _fail("参数错误：mode 只能是 'stable' 或 'change'")
+
+    result = wait_until_stable(_raw_shot, threshold=_CHANGE_THRESHOLD, timeout=timeout)
+    if result.last_frame is not None:
+        _remember_shot(result.last_frame)
+    return {
+        "success": True,
+        "content": result.describe(),
+        "metadata": {
+            "mode": mode,
+            "stable": result.stable,
+            "waited": result.waited,
+            "samples": result.samples,
+            "last_diff": result.last_diff,
+        },
+    }
+
+
+def _check_region(arguments: dict[str, Any], **_ctx: Any) -> dict[str, Any]:
+    """只比对屏幕上一块区域有没有变化。"""
+    _tool, err = _get_computer()
+    if err:
+        return _fail(err)
+
+    box = arguments.get("box")
+    if not isinstance(box, (list, tuple)) or len(box) != 4:
+        return _fail("参数错误：box 需要 [left, top, right, bottom] 四个整数（屏幕坐标）")
+    try:
+        left, top, right, bottom = (int(v) for v in box)
+    except (TypeError, ValueError):
+        return _fail("参数错误：box 的四个值必须是整数")
+
+    before = _last_frame
+    if before is None:
+        return _fail("还没有基准截图，先调用 screen_screenshot")
+
+    after = _raw_shot()
+    if after is None:
+        return _fail("截屏失败：无法拿到当前画面")
+
+    shot = _last_shot
+    box_in_shot = (
+        region_to_shot(shot, (left, top, right, bottom)) if shot else (left, top, right, bottom)
+    )
+    check = check_region_changed(before, after, box_in_shot, threshold=_CHANGE_THRESHOLD)
+
+    whole = check_changed(before, after, threshold=_CHANGE_THRESHOLD)
+    verdict = ""
+    if check.passed:
+        verdict = "目标区域已变化"
+    elif whole.passed:
+        verdict = "整屏在变但目标区域没动——大概率点空了，或者变化发生在别处"
+    else:
+        verdict = "整屏和目标区域都没变化"
+
+    return {
+        "success": True,
+        "content": f"{check.reason}。{verdict}",
+        "metadata": {
+            "passed": check.passed,
+            "box_shot": box_in_shot,
+            "region_diff": check.detail.get("diff_ratio"),
+            "whole_diff": whole.detail.get("diff_ratio"),
+        },
+    }
+
+
 # --------------------------------------------------------------------------
 # 注册
 # --------------------------------------------------------------------------
@@ -501,4 +671,48 @@ def register_screen_tools(registry: ToolRegistry) -> None:
         is_destructive=True,
     )
 
-    logger.info("Registered 7 screen control tools (screen_*)")
+    registry.register(
+        handler=_wait,
+        name="screen_wait",
+        description="等待界面稳定，或等画面发生变化。mode='stable' 等稳定，mode='change' 等变化。",
+        parameters={
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["stable", "change"],
+                    "description": "默认 stable",
+                },
+                "timeout": {"type": "number", "description": "最长等待秒数，默认 3.0"},
+            },
+            "required": [],
+        },
+        permission_level=PermissionLevel.ALWAYS_ALLOW,
+        is_read_only=True,
+    )
+
+    registry.register(
+        handler=_check_region,
+        name="screen_check_region",
+        description=(
+            "只比对屏幕上指定矩形区域相对上一张截图是否变化。"
+            "区域没动而整屏在动，通常说明上一步点空了。"
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "box": {
+                    "type": "array",
+                    "items": {"type": "integer"},
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "description": "[left, top, right, bottom]，屏幕逻辑坐标",
+                }
+            },
+            "required": ["box"],
+        },
+        permission_level=PermissionLevel.ALWAYS_ALLOW,
+        is_read_only=True,
+    )
+
+    logger.info("Registered 9 screen control tools (screen_*)")
