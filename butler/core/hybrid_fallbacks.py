@@ -314,7 +314,7 @@ def discover_nodes() -> list[str]:
             data, addr = s.recvfrom(1024)
             nodes.append(f"{addr[0]}:{addr[1]} -> {data.decode()}")
     except TimeoutError:
-        pass
+        pass  # 局域网里没有其他节点回应，属正常情况
     except Exception as exc:
         logger.debug("局域网节点发现失败: %s", exc)
     return nodes
