@@ -253,6 +253,8 @@ class SubagentManager:
 
     def __init__(self, max_depth: int = DEFAULT_MAX_DEPTH):
         self._definitions: dict[str, SubagentDefinition] = {}
+        self.model_aliases: dict[str, str] = {}
+        """别名 → 真实模型名。让 frontmatter 能写 ``model: fast`` 而不写死具体型号。"""
         self._local = threading.local()
         """每线程自己的嵌套深度（并行派发时互不干扰）。"""
         self.max_depth = max(1, min(int(max_depth), _MAX_NESTING_DEPTH))
@@ -641,7 +643,7 @@ class SubagentManager:
             context_token_limit=parent_runtime.config.context_token_limit,
             compaction_threshold=parent_runtime.config.compaction_threshold,
             enable_self_healing=parent_runtime.config.enable_self_healing,
-            model=_resolve_model(definition.model),
+            model=_resolve_model(definition.model, self.model_aliases),
         )
 
         child_stream = type(parent_runtime.events)()
@@ -949,7 +951,20 @@ def _format_team_block(result: dict[str, Any]) -> str:
     return f"(stop={stop}, turns={turns})\n{response or '(没有返回文本)'}"
 
 
-def _resolve_model(model: str) -> str:
-    """把 frontmatter 里的 ``model`` 归一化：inherit/空 → 空字符串（沿用全局）。"""
+def _resolve_model(model: str, aliases: dict[str, str] | None = None) -> str:
+    """把 frontmatter 里的 ``model`` 归一化。
+
+    - ``inherit`` / 空 / ``default`` → 空字符串（沿用全局）
+    - 命中别名的（``fast`` / ``deep``）→ 换成配置里的真实模型名
+    - 别名没配 → 空字符串，安全回落成沿用全局，而不是把 "fast" 当模型名发出去
+    """
     value = (model or "").strip()
-    return "" if value.lower() in ("", "inherit", "default") else value
+    if value.lower() in ("", "inherit", "default"):
+        return ""
+    if aliases:
+        mapped = (aliases.get(value.lower()) or "").strip()
+        if mapped:
+            return mapped
+        if value.lower() in aliases:
+            return ""
+    return value

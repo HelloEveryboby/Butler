@@ -226,6 +226,12 @@ class ButlerAgentBridge:
 
         # 10. 初始化子代理管理器（内置 + 用户自定义），并注册 task 工具
         self._subagent_manager = SubagentManager()
+        # 模型别名：子代理 frontmatter 里写 ``model: fast`` 即可，真实型号由配置决定。
+        # 两个键即使为空也要占位——否则 "fast" 会被当成模型名发给接口。
+        self._subagent_manager.model_aliases = {
+            "fast": str(self._config("agent.fast_model", "") or ""),
+            "deep": str(self._config("agent.deep_model", "") or ""),
+        }
         try:
             self._subagent_manager.load_builtin_agents()
         except Exception as e:

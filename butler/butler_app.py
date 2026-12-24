@@ -152,6 +152,17 @@ class Butler:
         voice_mode = self.config.get("voice", {}).get("mode", "auto")
         self.voice_service.set_voice_mode(voice_mode)
 
+        # 边说边点：把屏幕动作接到语音通道上。
+        # 只念真正的操作（点击/输入/按键/拖拽），截屏与等待不念；
+        # 播报异步、失败静默，绝不影响动作本身的成败。
+        try:
+            from butler.core.agent_runtime import screen_narrate
+
+            if self.config.get("agent.narrate_screen_actions", True):
+                screen_narrate.set_narrator(self.voice_service.speak)
+        except Exception as e:
+            logger.warning("接上屏幕播报失败: %s", e)
+
         # Initialize Hybrid Link for system utility
         self.sysutil = HybridLinkClient(
             executable_path=str(project_root / "programs/hybrid_sysutil/sysutil"),

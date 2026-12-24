@@ -27,7 +27,7 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from . import frames
+from . import frames, screen_narrate
 from .coords import Display, Shot, clamp_to, make_shot, region_to_shot, to_screen
 from .timing import wait_for_change, wait_until_stable
 from .tool_registry import ToolRegistry
@@ -665,6 +665,29 @@ SCREEN_GUIDE = """Screen control (only if screen_* tools are listed):
 - When a step depends on the previous one, do them one at a time and look after each; do not batch clicks."""
 
 
+def _narrated(action: str, fn: Callable[..., dict[str, Any]]) -> Callable[..., dict[str, Any]]:
+    """给动作套上「边说边点」：动手前说一句，动完补一句结果。
+
+    播报不改变返回值，也不参与成功判定——它只是让用户知道机器在干什么。
+    包在注册处而不是函数内部，是为了让直接调用（测试、脚本）保持安静。
+    """
+
+    def wrapper(arguments: dict[str, Any], **ctx: Any) -> dict[str, Any]:
+        chatty = screen_narrate.is_chatty(action)
+        if chatty:
+            screen_narrate.say(screen_narrate.describe_action(action, arguments))
+        result = fn(arguments, **ctx)
+        if chatty:
+            tail = screen_narrate.describe_result(action, result)
+            if tail:
+                screen_narrate.say(tail)
+        return result
+
+    wrapper.__name__ = getattr(fn, "__name__", action)
+    wrapper.__doc__ = fn.__doc__
+    return wrapper
+
+
 def register_screen_tools(registry: ToolRegistry) -> None:
     """把屏幕控制工具注册进注册表。
 
@@ -709,7 +732,7 @@ def register_screen_tools(registry: ToolRegistry) -> None:
     )
 
     registry.register(
-        handler=_click,
+        handler=_narrated("click", _click),
         name="screen_click",
         description="在指定坐标点击鼠标，并回报点击后画面是否发生变化。",
         parameters={
@@ -730,7 +753,7 @@ def register_screen_tools(registry: ToolRegistry) -> None:
     )
 
     registry.register(
-        handler=_move,
+        handler=_narrated("move", _move),
         name="screen_move",
         description="移动鼠标到指定坐标。",
         parameters=_COORD_PARAMS,
@@ -738,7 +761,7 @@ def register_screen_tools(registry: ToolRegistry) -> None:
     )
 
     registry.register(
-        handler=_drag,
+        handler=_narrated("drag", _drag),
         name="screen_drag",
         description="按住左键从起点拖拽到终点。",
         parameters={
@@ -762,7 +785,7 @@ def register_screen_tools(registry: ToolRegistry) -> None:
     )
 
     registry.register(
-        handler=_type_text,
+        handler=_narrated("type", _type_text),
         name="screen_type",
         description="向当前焦点输入文本，并回报画面是否发生变化。",
         parameters={
@@ -775,7 +798,7 @@ def register_screen_tools(registry: ToolRegistry) -> None:
     )
 
     registry.register(
-        handler=_press_key,
+        handler=_narrated("key", _press_key),
         name="screen_key",
         description="按下按键或组合键，例如 enter、tab、ctrl+c、alt+f4。",
         parameters={
