@@ -84,6 +84,29 @@ python scripts/check_test_quality.py     # 退出码 0 通过、1 违规
 
 ---
 
+## 四·五、安装矩阵：`scripts/check_install_matrix.py`
+
+单测跑通 ≠ 用户装得上。某些包必须现场编译（`pyaudio` 要 `portaudio.h`），
+开发机装着系统库看不出来，全新环境一装就崩。这个脚本对每个 extras 开一个干净 venv，
+装完跑 `butler --help`：
+
+```bash
+python3 scripts/check_install_matrix.py --list          # 看有哪些组合
+python3 scripts/check_install_matrix.py --only audio     # 只查一个
+python3 scripts/check_install_matrix.py                  # default + api + audio + office
+```
+
+耗时较长（每个组合 1-2 分钟），不进 CI，**发版前跑一次**。失败时会直接给出修复建议，
+例如 `pyaudio` 编译失败会提示 `sudo apt-get install -y portaudio19-dev`。
+
+本机实测（2026-12-24）：`api` 127.8s PASS、`audio` 76.8s PASS（本机已有 portaudio 头文件）。
+GitHub runner 默认没有该头文件，所以在 runner 上跑 `audio` 会 FAIL —— 这正是这个脚本要暴露的那类问题。
+
+脚本装配逻辑由 `tests/unit/test_install_matrix_contract.py` 守（不真建 venv，只查 extras 能解析、
+包名非空、已知系统依赖都有提示）。
+
+---
+
 ## 五、写测试的三条规矩
 
 1. **失败用例只能 `skip` 或补依赖，不许改断言糊弄通过。** 确实跑不了（缺硬件、缺 Chromium）就 `pytest.mark.skip(reason=...)` 写清原因。
