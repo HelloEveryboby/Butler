@@ -91,6 +91,12 @@ def register_builtin_tools(
     _register_copy_tool(registry, ws_root)
     _register_bash_tool(registry, ws_root)
 
+    # 屏幕控制工具组（screen_screenshot / screen_click / screen_type / ...）
+    # 注册本身不触碰 pyautogui，没有桌面的机器上也能注册，调用时才报不可用。
+    from .screen_tools import register_screen_tools
+
+    register_screen_tools(registry)
+
     # 记忆工具组（memory_search / memory_get / memory_write）
     from .memory_tools import register_memory_tools
 

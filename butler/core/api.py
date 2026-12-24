@@ -548,22 +548,33 @@ def _handle_worktree_feature(action: str, payload: dict) -> dict:
 
 
 def _handle_computer_feature(action: str, payload: dict) -> dict:
+    """屏幕控制的前端入口，直接转发到 screen_tools 的真实实现。
+
+    这里以前对 click / type 直接返回 ``success: True`` 却不做任何事，调用方
+    会以为点过了。现在统一走 agent 用的同一套工具，没有图形环境就明确报错。
+    """
+    from butler.core.agent_runtime import screen_tools
+
     if action == "screenshot":
-        from butler.computer import ComputerTool
-
-        tool = ComputerTool()
-        import asyncio
-
-        asyncio.run(tool.screenshot())
-        return {"success": True, "screenshot": True}
-    elif action == "click":
-        return {"success": True, "message": "点击操作已执行"}
-    elif action == "type":
-        return {"success": True, "message": "输入操作已执行"}
-    elif action == "test_gui":
-        return {"success": True, "message": "GUI 测试已启动"}
-    else:
-        return {"success": False, "error": f"未知计算机操作: {action}"}
+        return screen_tools._screenshot(payload)
+    if action == "click":
+        return screen_tools._click(payload)
+    if action == "type":
+        return screen_tools._type_text(payload)
+    if action == "key":
+        return screen_tools._press_key(payload)
+    if action == "move":
+        return screen_tools._move(payload)
+    if action == "drag":
+        return screen_tools._drag(payload)
+    if action == "cursor":
+        return screen_tools._cursor(payload)
+    if action == "test_gui":
+        return {
+            "success": False,
+            "error": "GUI 自动测试尚未实现，可用 screen_screenshot + screen_click 逐步操作",
+        }
+    return {"success": False, "error": f"未知计算机操作: {action}"}
 
 
 # 6. Background Thread API Server Launcher
