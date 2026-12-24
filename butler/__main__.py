@@ -19,7 +19,10 @@
 """
 
 import contextlib
+import logging
 import sys
+
+logger = logging.getLogger(__name__)
 
 
 def main():
@@ -317,8 +320,8 @@ def _track_cli(name: str, argv: list, code: int) -> None:
         from butler.core.command_recorder import command_recorder
 
         command_recorder.track(name, argv, source="cli", success=code == 0)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("命令记录失败，不影响命令执行: %s", exc)
 
 
 def _launch_read(rest: list):

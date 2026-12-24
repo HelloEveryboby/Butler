@@ -15,9 +15,12 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import threading
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 def _escape_regex(s: str) -> str:
@@ -101,8 +104,8 @@ class Glossary:
             self.glossary_file.parent.mkdir(parents=True, exist_ok=True)
             with self.glossary_file.open("w", encoding="utf-8") as f:
                 json.dump(self._terms, f, ensure_ascii=False, indent=2)
-        except OSError:
-            pass
+        except OSError as exc:
+            logger.warning("保存术语表失败，本次新增术语未落盘: %s", exc)
 
     def add(self, source: str, target: str) -> None:
         with self._lock:

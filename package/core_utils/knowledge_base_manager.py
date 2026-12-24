@@ -18,13 +18,13 @@ markitdown_src = os.path.join(project_root, "markitdown", "src")
 if markitdown_src not in sys.path:
     sys.path.insert(0, markitdown_src)
 
+logger = LogManager.get_logger(__name__)
+
 try:
     import numpy as np  # noqa: F401 - 探测向量检索依赖是否齐全
     from markitdown.markitdown_app import convert as md_convert
-except ImportError:
-    pass
-
-logger = LogManager.get_logger(__name__)
+except ImportError as exc:
+    logger.debug("numpy/markitdown 未安装，向量检索不可用: %s", exc)
 API_KEY = config_loader.get("api.deepseek.key")
 
 

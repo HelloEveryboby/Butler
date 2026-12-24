@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 from collections import OrderedDict
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 class TranslationCache:
@@ -82,8 +85,8 @@ class TranslationCache:
             self.cache_file.parent.mkdir(parents=True, exist_ok=True)
             with self.cache_file.open("w", encoding="utf-8") as f:
                 json.dump(dict(self._data), f, ensure_ascii=False)
-        except OSError:
-            pass
+        except OSError as exc:
+            logger.debug("写翻译缓存失败: %s", exc)
 
     def _load(self) -> None:
         try:
@@ -93,5 +96,5 @@ class TranslationCache:
                 if isinstance(data, dict):
                     for k, v in data.items():
                         self._data[k] = v
-        except (OSError, json.JSONDecodeError):
-            pass
+        except (OSError, json.JSONDecodeError) as exc:
+            logger.debug("读翻译缓存失败，按空缓存继续: %s", exc)

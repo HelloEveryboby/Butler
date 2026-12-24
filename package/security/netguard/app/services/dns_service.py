@@ -1,9 +1,12 @@
 """DNS 解析 + 子域名枚举服务"""
 
 import asyncio
+import logging
 from datetime import datetime, timezone
 
 import dns.resolver
+
+logger = logging.getLogger(__name__)
 
 
 class DNSService:
@@ -161,8 +164,8 @@ class DNSService:
                     )
                     ips = [str(r) for r in answers]
                     found.append({"subdomain": fqdn, "ips": ips})
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("子域名 DNS 解析失败，跳过: %s", exc)
 
         await asyncio.gather(*[check_subdomain(s) for s in wordlist])
 

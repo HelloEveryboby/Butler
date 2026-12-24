@@ -19,10 +19,13 @@
 from __future__ import annotations
 
 import contextlib
+import logging
 import posixpath
 import re
 from collections.abc import Callable
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 # 进度回调：progress_cb(done, total)
 ProgressCb = Callable[[int, int], None] | None
@@ -76,8 +79,8 @@ def _import_pymupdf():
         import pymupdf as fitz  # 新版包名
 
         return fitz
-    except ImportError:
-        pass
+    except ImportError as exc:
+        logger.debug("pymupdf 未安装，PDF 导出不可用: %s", exc)
     try:
         import fitz  # 旧版包名
 

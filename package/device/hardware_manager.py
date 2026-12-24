@@ -4,9 +4,12 @@
 支持控制指令、状态查询和报警。
 """
 
+import logging
 import threading
 import time
 from collections.abc import Callable
+
+logger = logging.getLogger(__name__)
 
 try:
     import serial
@@ -44,8 +47,8 @@ class HardwareManager:
             from butler.core.event_bus import event_bus
 
             event_bus.subscribe("NOTIFIER_PRE_ALERT_VOLUME_SYNC", self._update_adaptive_volume)
-        except ImportError:
-            pass
+        except ImportError as exc:
+            logger.debug("event_bus 不可用，音量同步订阅跳过: %s", exc)
 
         # Audio Adaptive State
         self.volume_mode = "manual"  # "manual" or "auto"
@@ -112,8 +115,8 @@ class HardwareManager:
                         if len(rest) == 9 and rest[8] == self.PROTOCOL_END:
                             # 校验逻辑...
                             self._handle_response(rest)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("串口回包解析失败，丢弃该帧: %s", exc)
             time.sleep(0.1)
 
     def _handle_response(self, packet_rest: bytes):

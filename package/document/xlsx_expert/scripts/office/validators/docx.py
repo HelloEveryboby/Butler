@@ -2,6 +2,7 @@
 Validator for Word document XML files against XSD schemas.
 """
 
+import logging
 import random
 import re
 import tempfile
@@ -11,6 +12,8 @@ import defusedxml.minidom
 import lxml.etree
 
 from .base import BaseSchemaValidator
+
+logger = logging.getLogger(__name__)
 
 
 class DOCXSchemaValidator(BaseSchemaValidator):
@@ -271,8 +274,8 @@ class DOCXSchemaValidator(BaseSchemaValidator):
                                     f"  {xml_file.name}:{elem.sourceline}: "
                                     f"durableId={val} >= 0x7FFFFFFF"
                                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("durableId 检查失败，跳过该 XML: %s", exc)
 
         if errors:
             print(f"FAILED - {len(errors)} ID constraint violations:")
@@ -406,8 +409,8 @@ class DOCXSchemaValidator(BaseSchemaValidator):
                 if modified:
                     xml_file.write_bytes(dom.toxml(encoding="UTF-8"))
 
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("写回修订后 XML 失败: %s", exc)
 
         return repairs
 

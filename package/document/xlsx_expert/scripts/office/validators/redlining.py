@@ -2,10 +2,13 @@
 Validator for tracked changes in Word documents.
 """
 
+import logging
 import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 class RedliningValidator:
@@ -50,8 +53,8 @@ class RedliningValidator:
                     print(f"PASSED - No tracked changes by {self.author} found.")
                 return True
 
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("读取作者修订记录失败: %s", exc)
 
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir)
@@ -183,8 +186,8 @@ class RedliningValidator:
                             content_lines.append(line)
                     return "\n".join(content_lines)
 
-        except (subprocess.CalledProcessError, FileNotFoundError, Exception):
-            pass
+        except (subprocess.CalledProcessError, FileNotFoundError, Exception) as exc:
+            logger.debug("调用 git/文本工具提取修订失败: %s", exc)
 
         return None
 

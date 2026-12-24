@@ -1,6 +1,7 @@
 import contextlib
 import importlib.util
 import json
+import logging
 import shutil
 import sys
 from pathlib import Path
@@ -8,6 +9,8 @@ from typing import Any
 
 from butler.package_runtime.manifest import PackageManifest
 from butler.package_runtime.registry import PackageRegistry
+
+logger = logging.getLogger(__name__)
 
 
 class PackageLoader:
@@ -111,10 +114,10 @@ def run(input_data=None, **kwargs):
                                 if not status:
                                     # 自动注册为激活状态
                                     self.registry.register(name, version, "active")
-                        except Exception:
-                            pass
-        except Exception:
-            pass
+                        except Exception as exc:
+                            logger.warning("自动注册包激活状态失败: %s", exc)
+        except Exception as exc:
+            logger.warning("加载包失败，该包功能不可用: %s", exc)
 
     def install(self, source_path: str) -> bool:
         """

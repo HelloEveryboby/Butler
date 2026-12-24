@@ -1,10 +1,13 @@
 import contextlib
+import logging
 import os
 import shlex
 import subprocess
 import threading
 import tkinter as tk
 from tkinter import ttk
+
+logger = logging.getLogger(__name__)
 
 try:  # 可选依赖：装了 tkinterdnd2 才启用拖放
     from tkinterdnd2 import DND_FILES, TkinterDnD
@@ -47,8 +50,8 @@ class TerminalTab(tk.Frame):
             try:
                 self.command_input.drop_target_register(DND_FILES)
                 self.command_input.dnd_bind("<<Drop>>", self.on_file_drop)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("tkinterdnd2 未安装，拖拽注册跳过: %s", exc)
 
         # 创建运行按钮
         self.run_button = tk.Button(self, text="Run", command=self.run_command)

@@ -6,6 +6,7 @@
 """
 
 import hashlib
+import logging
 import os
 import sys
 import zlib
@@ -17,6 +18,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 from package.core_utils.log_manager import LogManager
+
+logger = logging.getLogger(__name__)
 
 
 class SecureVault:
@@ -200,8 +203,8 @@ class DualLayerEncryptor:
             with open(file_path + ".garbled", "wb") as f:
                 f.write(obfuscated)
             os.remove(file_path)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("加密后写回失败，原文件保持未加密: %s", exc)
 
 
 def run(file_path: str | None = None):

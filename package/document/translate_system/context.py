@@ -15,10 +15,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import time
 from collections.abc import Callable
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 # 上下文缓存有效期：24 小时
 CONTEXT_TTL = 24 * 3600
@@ -120,8 +123,8 @@ class ContextCache:
             self.cache_file.parent.mkdir(parents=True, exist_ok=True)
             with self.cache_file.open("w", encoding="utf-8") as f:
                 json.dump(self._data, f, ensure_ascii=False)
-        except OSError:
-            pass
+        except OSError as exc:
+            logger.debug("保存上下文缓存失败: %s", exc)
 
     @staticmethod
     def _key(content_hash: str, target_lang: str) -> str:

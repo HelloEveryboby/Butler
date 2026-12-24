@@ -14,6 +14,7 @@ Examples:
 """
 
 import argparse
+import logging
 import sys
 import zipfile
 from pathlib import Path
@@ -21,6 +22,8 @@ from pathlib import Path
 import defusedxml.minidom
 from helpers.merge_runs import merge_runs as do_merge_runs
 from helpers.simplify_redlines import simplify_redlines as do_simplify_redlines
+
+logger = logging.getLogger(__name__)
 
 SMART_QUOTE_REPLACEMENTS = {
     "\u201c": "&#x201C;",
@@ -83,8 +86,8 @@ def _pretty_print_xml(xml_file: Path) -> None:
         content = xml_file.read_text(encoding="utf-8")
         dom = defusedxml.minidom.parseString(content)
         xml_file.write_bytes(dom.toprettyxml(indent="  ", encoding="utf-8"))
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("XML 美化缩进失败，保留原格式: %s", exc)
 
 
 def _escape_smart_quotes(xml_file: Path) -> None:
@@ -93,8 +96,8 @@ def _escape_smart_quotes(xml_file: Path) -> None:
         for char, entity in SMART_QUOTE_REPLACEMENTS.items():
             content = content.replace(char, entity)
         xml_file.write_text(content, encoding="utf-8")
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("智能引号替换失败，保留原文: %s", exc)
 
 
 if __name__ == "__main__":

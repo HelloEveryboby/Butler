@@ -216,7 +216,7 @@ class AutonomousSwitch:
 
             logger.info(f"已成功关闭进程 {pid}。原因: {reason}")
         except psutil.NoSuchProcess:
-            pass
+            pass  # 进程已自行退出，无需再杀
         except Exception as e:
             logger.error(f"关闭进程 {pid} 失败: {e}")
 

@@ -3370,8 +3370,8 @@ class ButlerTUI(App):
                         f" {p['name']} v{p['version']}",
                         expand=False,
                     )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("构建包列表树失败: %s", exc)
 
         if not list(tree.root.children):
             tree.root.add("(暂无数字员工角色，请先安装 agent 类型的包)")
@@ -3592,8 +3592,8 @@ class ButlerTUI(App):
                         )
                     elif msg_type == "status":
                         self._update_status(str(payload))
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("处理 TUI 消息失败，跳过该条: %s", exc)
 
     def enqueue_message(self, msg_type: str, payload: dict):
         with self._queue_lock:

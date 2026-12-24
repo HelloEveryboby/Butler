@@ -4,6 +4,8 @@ import os
 import shlex
 import subprocess
 
+logger = logging.getLogger(__name__)
+
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
@@ -409,7 +411,7 @@ class CodeExecutionManager:
                         command = shlex.split(command)
                         is_shell_command = False
                     except ValueError:
-                        pass
+                        pass  # shlex 切分失败说明命令里有引号/转义，按 shell 命令执行
 
             result = subprocess.run(
                 command,

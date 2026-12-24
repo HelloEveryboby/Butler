@@ -20,6 +20,7 @@ import contextlib
 import difflib
 import hashlib
 import json
+import logging
 import math
 import sqlite3
 import struct
@@ -28,6 +29,8 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 # 可选依赖：向量库
 try:
@@ -90,8 +93,8 @@ def get_text_embedding(text: str, api_key: str | None = None) -> list[float]:
         emb = get_embedding(text, api_key)
         if emb is not None:
             return [float(x) for x in emb]
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("生成文本向量失败，回退字面匹配: %s", exc)
     return _local_embedding(text)
 
 

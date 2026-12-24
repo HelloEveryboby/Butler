@@ -132,8 +132,8 @@ class DataRecycler:
             try:
                 if p.is_file():
                     total += p.stat().st_size
-            except FileNotFoundError:
-                pass
+            except FileNotFoundError as exc:
+                logger.debug("文件在统计过程中被移除，跳过: %s", exc)
         return total
 
 

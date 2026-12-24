@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 class HistoryEntry:
@@ -60,8 +63,8 @@ class TranslationHistory:
             self.history_file.parent.mkdir(parents=True, exist_ok=True)
             with self.history_file.open("w", encoding="utf-8") as f:
                 json.dump([e.to_dict() for e in self._entries], f, ensure_ascii=False, indent=2)
-        except OSError:
-            pass
+        except OSError as exc:
+            logger.debug("保存翻译历史失败: %s", exc)
 
     def record(
         self,

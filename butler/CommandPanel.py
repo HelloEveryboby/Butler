@@ -516,8 +516,8 @@ class CommandPanel(App):
                 syn = Syntax(code, language, theme="monokai", line_numbers=False)
                 log.write(syn)
                 return
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("Pygments 高亮失败，降级为灰色等宽输出: %s", exc)
         # 降级：用灰色等宽输出
         safe = code.replace("[", r"\[").replace("]", r"\]")
         log.write(f"[#888][dim]``` {language}[/dim][/#888]")

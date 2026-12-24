@@ -1,8 +1,11 @@
 import json
+import logging
 import os
 import subprocess
 import sys
 import time
+
+logger = logging.getLogger(__name__)
 
 
 def playsound(path):
@@ -18,8 +21,8 @@ def playsound(path):
 
             ps3(path)
             return
-        except ImportError:
-            pass
+        except ImportError as exc:
+            logger.debug("psutil/pygame 不可用，改用 pygame 播放: %s", exc)
 
     # 2. 平台特定内置/原生播放逻辑 (不依赖任何外部编译包)
     try:
@@ -50,8 +53,8 @@ def playsound(path):
                 while pygame.mixer.music.get_busy():
                     time.sleep(0.1)
                 return
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("pygame 播放失败，尝试下一个后端: %s", exc)
 
             # 尝试各种常见系统播放命令
             for cmd in ["paplay", "aplay", "play", "mpg123", "xdg-open"]:

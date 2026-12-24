@@ -2,11 +2,14 @@
 Base validator with common validation logic for document files.
 """
 
+import logging
 import re
 from pathlib import Path
 
 import defusedxml.minidom
 import lxml.etree
+
+logger = logging.getLogger(__name__)
 
 
 class BaseSchemaValidator:
@@ -132,8 +135,8 @@ class BaseSchemaValidator:
                 if modified:
                     xml_file.write_bytes(dom.toxml(encoding="UTF-8"))
 
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("规范化 XML 失败，跳过该文件: %s", exc)
 
         return repairs
 
