@@ -36,7 +36,7 @@ export function ChatMessageItem({ message, onApprove, approvalBusyId }: Props) {
     return (
       <View style={styles.userRow}>
         <View style={styles.userBubble}>
-          <Text variant="body" color={colors.paper}>
+          <Text variant="body" color="#ffffff">
             {message.text}
           </Text>
         </View>
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     paddingLeft: space['3xl'],
   },
   userBubble: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.accentFill,
     borderRadius: radius.lg,
     borderBottomRightRadius: radius.sm,
     paddingHorizontal: space.lg,

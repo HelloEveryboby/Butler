@@ -1,4 +1,3 @@
-import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -20,16 +19,12 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { ready } = useApp();
-  const [fontsLoaded, fontError] = useFonts({
-    ButlerSerif: require('../../assets/fonts/ButlerSerif-SemiBold.ttf'),
-  });
-  const fontsReady = fontsLoaded || Boolean(fontError);
 
   useEffect(() => {
-    if (ready && fontsReady) void SplashScreen.hideAsync();
-  }, [ready, fontsReady]);
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
 
-  if (!ready || !fontsReady) {
+  if (!ready) {
     return (
       <View style={styles.loading}>
         <View style={styles.seal}>

@@ -16,17 +16,10 @@ const tones = {
   sunken: colors.surfaceSunken,
 };
 
+/** 对应 HIG 的 inset grouped 单元格：白色块浮在分组底色上，不用描边分层 */
 export function Card({ children, style, tone = 'surface', padded = true }: Props) {
   return (
-    <View
-      style={[
-        styles.base,
-        { backgroundColor: tones[tone] },
-        padded && styles.padded,
-        tone === 'accent' && styles.accentBorder,
-        style,
-      ]}
-    >
+    <View style={[styles.base, { backgroundColor: tones[tone] }, padded && styles.padded, style]}>
       {children}
     </View>
   );
@@ -34,14 +27,10 @@ export function Card({ children, style, tone = 'surface', padded = true }: Props
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
+    borderRadius: radius.md,
+    overflow: 'hidden',
   },
   padded: {
     padding: space.lg,
-  },
-  accentBorder: {
-    borderColor: colors.accentLine,
   },
 });
