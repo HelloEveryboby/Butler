@@ -1,0 +1,20 @@
+# 运行时状态（事件流、计划、artifact、golden 都在这里生成，不该进仓库）
+harness-state/
+*.golden
+
+# 构建产物
+/harnessctl
+/harnessctl-*
+*.exe
+dist/
+build/
+
+# 临时与编辑器
+*.log
+*.tmp
+.DS_Store
+.idea/
+.vscode/
+
+# 本地补齐的工具（scripts/install-bwrap.sh 装到这里）
+opt/

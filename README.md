@@ -175,6 +175,8 @@
 │   ├── hal/                  # 硬件抽象层，连接物理世界与驱动
 │   └── butler_app.py         # 系统主启动入口
 ├── package/                  # 模块化独立通用包分类 (安全/文档/算法/网络)
+├── programs/                 # 其他语言的专用模块 (C/C++/Go/Rust/TS…)
+│   └── harness/              # Agent 内核 (Go, 零依赖): 统一 Loop/事件流/沙箱/权限门
 ├── skills/                   # One Folder = One Skill 热插拔技能目录
 ├── bin/                      # 一键式跨平台快捷启动脚本 (.sh / .bat)
 └── docs/                     # 深度文档与技术 Wiki
