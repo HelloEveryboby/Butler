@@ -7,17 +7,14 @@ const {
   withMainApplication,
   withProjectBuildGradle,
 } = require('@expo/config-plugins');
+const { resolveDependencies } = require('../scripts/runtime-layout.cjs');
 
 const CHAQUOPY_VERSION = '17.2.0';
-const PYTHON_PACKAGES = [
-  'fastapi',
-  'uvicorn',
-  'pyyaml',
-  'python-dotenv',
-  'cryptography',
-  'pydantic',
-  'requests',
-];
+
+// 依赖清单从仓库根目录的 requirements.txt 派生，和 core.zip 打包共用同一份分级策略。
+const REPO_ROOT = path.resolve(__dirname, '..', '..');
+const DEPENDENCIES = resolveDependencies(REPO_ROOT);
+const PYTHON_PACKAGES = DEPENDENCIES.install;
 
 function copyFile(from, to) {
   fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -69,6 +66,15 @@ module.exports = function withChaquopy(config) {
   const packagePath = appPackage.split('.').join('/');
   const root = path.resolve(__dirname, '..');
   const nativeRoot = path.join(root, 'native');
+
+  console.log(
+    `[chaquopy] 随包安装 ${PYTHON_PACKAGES.length} 个依赖；` +
+      `待真机验证 ${DEPENDENCIES.pending.length} 个；` +
+      `桌面专属 ${DEPENDENCIES.excluded.length} 个`,
+  );
+  for (const item of DEPENDENCIES.pending) {
+    console.log(`[chaquopy] 待验证 ${item.name}：${item.reason}`);
+  }
 
   config = withDangerousMod(config, [
     'android',

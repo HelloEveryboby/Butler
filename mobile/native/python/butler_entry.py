@@ -18,6 +18,13 @@ import threading
 
 _state = {"server": None, "thread": None, "port": 8787}
 
+# core.zip 必须带齐这些目录，才算「整体搬进来」；缺任何一个都是不完整的运行时。
+REQUIRED_ROOTS = ("butler", "package", "programs", "skills", "config")
+
+
+def _missing_roots(workspace: str) -> list[str]:
+    return [name for name in REQUIRED_ROOTS if not os.path.isdir(os.path.join(workspace, name))]
+
 
 def _ensure_workspace(workspace: str) -> None:
     for relative in ("config", "data", "logs", "skills"):
@@ -56,6 +63,16 @@ def start(
     try:
         workspace = os.path.abspath(workspace)
         _ensure_workspace(workspace)
+
+        missing = _missing_roots(workspace)
+        if missing:
+            return json.dumps(
+                {
+                    "ok": False,
+                    "error": f"工作区不完整，缺少 {', '.join(missing)}；请重新下载完整资源包。",
+                    "code": "incomplete_workspace",
+                }
+            )
 
         if workspace not in sys.path:
             sys.path.insert(0, workspace)
