@@ -56,7 +56,12 @@ class MdxpClient:
     def call(self, method: str, params: dict[str, Any] | None = None) -> Any:
         if not self._ready and method != "motrix/initialize":
             self._initialize()
-        payload = {"jsonrpc": "2.0", "id": self._next_id(), "method": method, "params": params or {}}
+        payload = {
+            "jsonrpc": "2.0",
+            "id": self._next_id(),
+            "method": method,
+            "params": params or {},
+        }
         body = json.dumps(payload).encode()
         req = urllib.request.Request(
             f"{self.base}/mdxp",
@@ -121,7 +126,12 @@ class MdxpClient:
         headers: dict[str, str] | None = None,
         idempotency_key: str | None = None,
     ) -> dict[str, Any]:
-        params: dict[str, Any] = {"kind": "url", "saveDir": save_dir, "uris": [url], "connections": connections}
+        params: dict[str, Any] = {
+            "kind": "url",
+            "saveDir": save_dir,
+            "uris": [url],
+            "connections": connections,
+        }
         if filename:
             params["filename"] = filename
         if headers:
