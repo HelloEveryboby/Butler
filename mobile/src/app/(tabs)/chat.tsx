@@ -204,6 +204,7 @@ export default function ChatScreen() {
                 onPress={() => void stop()}
                 accessibilityRole="button"
                 accessibilityLabel="停止"
+                hitSlop={6}
                 style={({ pressed }) => [styles.action, styles.stop, { opacity: pressed ? 0.7 : 1 }]}
               >
                 <Ionicons name="stop" size={15} color={colors.danger} />
@@ -214,6 +215,7 @@ export default function ChatScreen() {
                 disabled={!canSend}
                 accessibilityRole="button"
                 accessibilityLabel="发送"
+                hitSlop={6}
                 style={({ pressed }) => [
                   styles.action,
                   canSend ? styles.send : styles.sendDisabled,
@@ -344,21 +346,21 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     maxHeight: 120,
-    minHeight: 38,
+    minHeight: 44,
     paddingVertical: space.sm,
-    fontSize: 15,
-    lineHeight: 21,
+    fontSize: 17,
+    lineHeight: 22,
     color: colors.ink,
   },
   action: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.md,
+    width: 36,
+    height: 36,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   send: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.accentFill,
   },
   sendDisabled: {
     backgroundColor: colors.faint,

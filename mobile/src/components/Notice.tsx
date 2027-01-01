@@ -28,7 +28,7 @@ export function Notice({ children, tone = 'info', action }: Props) {
       <Text variant="small" color={palette.fg} style={styles.text}>
         {children}
       </Text>
-      {action}
+      {action ? <View style={styles.action}>{action}</View> : null}
     </View>
   );
 }
@@ -43,5 +43,9 @@ const styles = StyleSheet.create({
   },
   text: {
     flexShrink: 1,
+  },
+  action: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
   },
 });

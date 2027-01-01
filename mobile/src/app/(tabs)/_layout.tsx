@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts } from '../../theme/tokens';
+import { colors, fonts, layout } from '../../theme/tokens';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -20,27 +21,29 @@ export default function TabsLayout() {
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.muted,
+        tabBarInactiveTintColor: '#8e8e93',
         tabBarStyle: {
-          backgroundColor: colors.paper,
+          backgroundColor: colors.surface,
           borderTopColor: colors.line,
-          borderTopWidth: 1,
-          height: 56 + insets.bottom,
-          paddingTop: 6,
-          paddingBottom: 6 + insets.bottom,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          height: layout.tabBarHeight + insets.bottom,
+          paddingTop: 4,
+          paddingBottom: insets.bottom,
         },
         tabBarLabelStyle: {
           fontFamily: fonts.sans,
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: '500',
+          letterSpacing: 0.05,
         },
+        tabBarItemStyle: { paddingVertical: 2 },
         sceneStyle: { backgroundColor: colors.paper },
         tabBarIcon: ({ color, focused, size }) => {
           const pair = icons[route.name] ?? icons.index;
           return (
             <Ionicons
               name={focused ? pair.active : pair.inactive}
-              size={size ?? 20}
+              size={size ?? 25}
               color={color as string}
             />
           );

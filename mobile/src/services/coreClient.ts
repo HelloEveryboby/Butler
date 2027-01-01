@@ -60,11 +60,7 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 2000
     if (error instanceof Error && error.name === 'AbortError') {
       throw new CoreClientError('连接内核超时', undefined, 'timeout');
     }
-    throw new CoreClientError(
-      error instanceof Error ? error.message : '无法连接本机内核',
-      undefined,
-      'network',
-    );
+    throw new CoreClientError('连不上本机内核，确认它已经启动后再试。', undefined, 'network');
   } finally {
     clearTimeout(timer);
   }

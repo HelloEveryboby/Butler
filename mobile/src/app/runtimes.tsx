@@ -139,7 +139,7 @@ export default function RuntimesScreen() {
           ) : null}
 
           {error ? (
-            <Notice tone="danger" action={<Button label="重试" size="sm" variant="secondary" onPress={() => void load()} />}>
+            <Notice tone="danger" action={<Button label="重试" size="sm" variant="ghost" onPress={() => void load()} />}>
               {error}
             </Notice>
           ) : null}
