@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import base64
+import io
 import logging
 from pathlib import Path
 from typing import Any
@@ -38,12 +39,32 @@ def _mime(path: str) -> str:
     return _MIME_BY_EXT.get(Path(path).suffix.lower(), "image/png")
 
 
+def _normalize_conf(conf: float) -> float:
+    """把 OCR 置信度统一到 0–1：pytesseract 是 0–100，paddle 是 0–1。"""
+    if conf > 1.0:
+        return min(conf / 100.0, 1.0)
+    return max(conf, 0.0)
+
+
+def _encode_image(image_bytes: bytes) -> bytes:
+    """读图并限制宽度，转 PNG 字节，控制 base64 体积。"""
+    from PIL import Image
+
+    img = Image.open(io.BytesIO(image_bytes))
+    w, h = img.size
+    if w > 1200:
+        img = img.resize((1200, int(h * 1200 / w)))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
 def _local_ocr(image_bytes: bytes) -> tuple[str, float]:
-    """走本地 OCR 引擎，返回 (文本, 置信度)；不可用则抛异常。"""
+    """走本地 OCR 引擎，返回 (文本, 归一化后 0–1 的置信度)；不可用则抛异常。"""
     from package.document.translate_system.ocr import OcrEngine
 
     result = OcrEngine().recognize(image_bytes)
-    return result.text.strip(), float(result.confidence or 0.0)
+    return result.text.strip(), _normalize_conf(float(result.confidence or 0.0))
 
 
 def _vlm_transcribe(image_bytes: bytes, mime: str) -> str:
@@ -54,7 +75,7 @@ def _vlm_transcribe(image_bytes: bytes, mime: str) -> str:
     if not cfg.is_usable:
         raise RuntimeError("未配置可用的 AI 模型（检查 AI_PROVIDER 与对应 *_API_KEY）")
 
-    b64 = base64.b64encode(image_bytes).decode()
+    b64 = base64.b64encode(_encode_image(image_bytes)).decode()
     messages = [
         {
             "role": "user",
@@ -67,7 +88,7 @@ def _vlm_transcribe(image_bytes: bytes, mime: str) -> str:
             ],
         }
     ]
-    content, *_ = chat_completions(cfg, messages, temperature=0.1, max_tokens=2000)
+    content, *_ = chat_completions(cfg, messages, temperature=0.1, max_tokens=8000)
     return (content or "").strip()
 
 
