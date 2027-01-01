@@ -13,7 +13,7 @@
 | :--- | :--- | :--- |
 | **第一次用** | [安装与启动](./start/install.md) → [面板 V1](./UI_V1.md) → [面板 V2](./UI_V2.md) → [定时任务](./SCHEDULER.md) | 40 分钟 |
 | **要写技能 / 接工具** | [技能系统指南](./SKILLS_GUIDE.md) → [SKILL.md 元数据](./dev/SKILL_FRONTMATTER.md) → [技能 CLI](./SKILL_CLI.md) → [原生 Agent 运行时](./agent-runtime.md) | 1 小时 |
-| **要改内核 / 排障** | [架构内参](./Butler_Code_Wiki.md) → [BHL 链路](./bhl.md) → [错误码](./dev/ERROR_CODES.md) → [技术债报告](./TECH_DEBT.md) | 2 小时 |
+| **要改内核 / 排障** | [架构内参](./Butler_Code_Wiki.md) → [BHL 链路](./bhl.md) → [Agent 内核（harness）](../programs/harness/README.md) → [错误码](./dev/ERROR_CODES.md) → [技术债报告](./TECH_DEBT.md) | 2 小时 |
 | **要对外介绍项目** | [README](../README.md) → [营销指南](./MARKETING_GUIDE.md) → [安全审计](./SECURITY_AUDIT_REPORT.md) | 30 分钟 |
 
 ---

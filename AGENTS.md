@@ -72,7 +72,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 |------|------|----------|
 | `butler/core/` | 核心能力、工具、服务 | 底层引擎、工具（spellecher 拼写检查、output_validator 校验、speaking_style 风格、api_key_manager、voice_profiles、memory_migration 等）、服务调度 |
 | `skills/` | 面向用户的独立功能（One Folder = One Skill） | 用户主动触发的**功能**：计算器、记账、习惯打卡、文本分析等 |
-| `programs/` | 混合语言模块（BHL/HBL） | 用其他语言写的性能/专用模块（C/C++/Go/Rust/TS/JS/Shell…） |
+| `programs/` | 混合语言模块（BHL/HBL） | 用其他语言写的性能/专用模块（C/C++/Go/Rust/TS/JS/Shell…）。**`programs/harness/` 是 Go 写的 Agent 内核**（统一 Loop、事件流、上下文压缩、权限门、bwrap 沙箱）：它是底层能力，不是 skill，也不要搬进 `butler/core/` |
 | `package/` | 通用独立包 | 可复用的文档/算法/网络等库 |
 | `capabilities/` | 功能清单（自动生成） | 由 `feature_catalog.py` 生成，勿手改 |
 | `docs/` | 文档 | 唯一目录是 [`docs/index.md`](docs/index.md)：安装 → `start/`，规范/错误码 → `dev/`，不再维护 → `archive/`；新增必须登记，提交前跑 `python3 scripts/check_docs_links.py` |
