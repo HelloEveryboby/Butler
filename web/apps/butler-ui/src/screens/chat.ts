@@ -134,6 +134,12 @@ export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<()
                     turn.job.plan.actions.back,
                   ]
                 : null,
+              turn.job.plan_overview
+                ? [
+                    turn.job.plan_overview.can_rollback,
+                    turn.job.plan_overview.items.map((item) => item.status),
+                  ]
+                : null,
             ]
           : null,
       ]),
@@ -165,7 +171,7 @@ export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<()
         badge(job.status),
       ),
       pending.length > 0 ? h("div", { class: "stack" }, ...pending.map((item) => pendingCard(item, () => void poll()))) : null,
-      job.plan ? planCard(job.plan, job.job_id, () => void poll()) : null,
+      job.plan ? planCard(job.plan, job.job_id, () => void poll()) : planStrip(job, () => void poll()),
       job.result ? h("p", { class: "result", text: job.result }) : null,
       job.error ? h("p", { class: "error-text", text: job.error }) : null,
       (job.turns ?? []).length > 0 ? changedCard(job, () => void poll()) : null,
@@ -401,6 +407,37 @@ export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<()
             onclick: () => void act("plan/skip", { item_id: plan.active_tab }),
           },
           "跳过这项",
+        ),
+      ),
+    );
+  };
+
+  /** 已经开工但方向要改：给一条窄条，点哪项就回滚到哪项之前重新选。 */
+  const planStrip = (job: ChatJob, refresh: () => void): HTMLElement | null => {
+    const overview = job.plan_overview;
+    if (!overview || !overview.can_rollback || overview.items.length === 0) return null;
+    const act = async (itemId: string): Promise<void> => {
+      try {
+        await call("plan/rollback", { job_id: job.job_id, item_id: itemId });
+        refresh();
+      } catch (error) {
+        toast((error as Error).message, "bad");
+      }
+    };
+    return h(
+      "div",
+      { class: "plan-strip" },
+      h("span", { class: "muted small", text: "方向要改？回滚到：" }),
+      ...overview.items.map((item) =>
+        h(
+          "button",
+          {
+            class: "plan-strip-btn",
+            type: "button",
+            title: `回到「${item.title}」重新选`,
+            onclick: () => void act(item.id),
+          },
+          item.title,
         ),
       ),
     );

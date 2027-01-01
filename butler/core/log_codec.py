@@ -26,6 +26,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as _dt
 import os
 import re
@@ -221,6 +222,12 @@ def append(
         "merged": merged,
         "count": last.count if merged and last else 1,
     }
+
+
+def record(action: str, result: str = "OK", target: str = "") -> None:
+    """埋点用的记一笔：绝不抛异常，日志写不进去也不能拖垮业务。"""
+    with contextlib.suppress(Exception):
+        append(action, result, target)
 
 
 def iter_entries(path: str | Path) -> list[Entry]:

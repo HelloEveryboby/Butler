@@ -213,6 +213,7 @@ def _run(job: ChatJob, confirm_timeout_s: float) -> None:
             from butler.core import plan_gate
 
             plan_gate.install_direction_tool(runtime, job.id, timeout_s=max(10.0, confirm_timeout_s))
+            plan_gate.guard_ambiguity(runtime)
             gate = plan_gate.open_for_job(
                 job, runtime.config.llm_call_handler, timeout_s=max(10.0, confirm_timeout_s)
             )
@@ -232,11 +233,19 @@ def _run(job: ChatJob, confirm_timeout_s: float) -> None:
         except Exception:  # noqa: BLE001
             job.usage = {}
         job.add_step("done", "这一轮结束", job.result[:400])
+        with contextlib.suppress(Exception):
+            from butler.core import log_codec
+
+            log_codec.record("TS", "OK" if job.status == "done" else "ER", job.text[:40])
     except Exception as exc:  # noqa: BLE001 - 任何异常都要变成页面上的一句话
         job.status = "failed"
         job.error = f"{type(exc).__name__}: {exc}"
         job.add_step("error", "执行失败", job.error)
         logger.warning("对话作业失败 %s: %s", job.id, exc)
+        with contextlib.suppress(Exception):
+            from butler.core import log_codec
+
+            log_codec.record("TS", "ER", job.text[:40])
     finally:
         job.ended_at = time.time()
 
@@ -320,10 +329,12 @@ def poll(job_id: str, *, include_steps: bool = True) -> dict[str, Any]:
         from butler.core import plan_gate
 
         payload["plan"] = plan_gate.panel_for(job_id)
+        payload["plan_overview"] = plan_gate.overview_for(job_id)
         if payload["plan"] and job.status == "running":
             payload["status"] = "waiting_plan"
     except Exception:  # noqa: BLE001 - 计划面板读不到不影响对话本身
         payload["plan"] = None
+        payload["plan_overview"] = None
     try:
         from butler.core import ui_confirm
 

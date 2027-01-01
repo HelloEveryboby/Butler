@@ -183,6 +183,14 @@ export interface PlanOption {
   checked: boolean;
 }
 
+/** 面板收起后的窄条信息：已定几项、还能不能回滚改方向。 */
+export interface PlanOverview {
+  session_id: string;
+  state: string;
+  can_rollback: boolean;
+  items: { id: string; title: string; status: string }[];
+}
+
 export interface PlanPanel {
   session_id: string;
   goal: string;
@@ -212,6 +220,7 @@ export interface ChatJob {
   usage: Record<string, unknown>;
   pending?: PendingAction[];
   plan?: PlanPanel | null;
+  plan_overview?: PlanOverview | null;
   steps?: ChatStep[];
   step_count: number;
   turns?: { turn: number; files: number; edits: number; paths: string[]; at: string }[];

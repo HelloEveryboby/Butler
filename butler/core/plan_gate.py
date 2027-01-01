@@ -21,7 +21,13 @@ import threading
 from typing import Any
 
 from butler.core.agent_runtime.planner import _parse_json
-from butler.core.plan_mode import PlanSession, PlanState, assess_trigger, plan_mode
+from butler.core.plan_mode import (
+    PlanSession,
+    PlanState,
+    assess_trigger,
+    looks_ambiguous,
+    plan_mode,
+)
 
 logger = logging.getLogger("PlanGate")
 
@@ -118,6 +124,19 @@ def panel_for(job_id: str) -> dict[str, Any] | None:
     return session.panel() if session is not None else None
 
 
+def overview_for(job_id: str) -> dict[str, Any] | None:
+    """面板收起后给页面留一条窄信息：已定几项、还能不能回滚改方向。"""
+    session = get(job_id)
+    if session is None:
+        return None
+    return {
+        "session_id": job_id,
+        "state": session.state.value,
+        "can_rollback": session.state in (PlanState.EXECUTING, PlanState.INTERRUPTED),
+        "items": [{"id": item.id, "title": item.title, "status": item.status} for item in session.items],
+    }
+
+
 def forget(job_id: str) -> bool:
     with _lock:
         return _sessions.pop(job_id, None) is not None
@@ -146,6 +165,13 @@ def _set_status(job: Any, status: str) -> None:
         job.status = status
 
 
+def _record(result: str, target: str) -> None:
+    """关键动作落一行编码日志（PL=规划）；写不进去也不影响流程。"""
+    from butler.core import log_codec
+
+    log_codec.record("PL", result, target)
+
+
 # ---------------------------------------------------------------------------
 # 开工前拦截
 # ---------------------------------------------------------------------------
@@ -168,6 +194,7 @@ def open_for_job(job: Any, llm_call: Any, *, timeout_s: float = _DEFAULT_TIMEOUT
 
     session = plan_mode.engage(job_id, text, items)
     _register(job_id, session)
+    _record("OK", f"拆出 {len(items)} 项")
     _step(job, "plan", f"先定方向：{len(items)} 个点要你拍板", decision.reason)
     _set_status(job, "waiting_plan")
 
@@ -178,6 +205,7 @@ def open_for_job(job: Any, llm_call: Any, *, timeout_s: float = _DEFAULT_TIMEOUT
         reason = "等太久没选" if outcome == "timeout" else "已取消"
         if session.visible:
             session.cancel(f"{reason}，先按原话做")
+        _record("TO" if outcome == "timeout" else "SK", reason)
         _step(job, "plan", "没等到你选，先按原话做", session.cancel_reason)
         return {
             "triggered": True,
@@ -187,6 +215,7 @@ def open_for_job(job: Any, llm_call: Any, *, timeout_s: float = _DEFAULT_TIMEOUT
         }
 
     prompt = session.to_prompt()
+    _record("OK", "按选定方向开工")
     _step(job, "plan", "按你选的方向开工", prompt)
     return {"triggered": True, "started": True, "prompt": prompt, "reason": ""}
 
@@ -194,6 +223,49 @@ def open_for_job(job: Any, llm_call: Any, *, timeout_s: float = _DEFAULT_TIMEOUT
 # ---------------------------------------------------------------------------
 # 执行途中求人
 # ---------------------------------------------------------------------------
+
+_NUDGE = (
+    "【计划模式提醒】你上一句里出现了多个可选方向。方向分叉时不要替用户挑，"
+    "调用 ask_direction 让用户拍板，再继续。"
+)
+
+
+def _ambiguous_turn(resp: Any) -> bool:
+    """模型这一轮是否在正文里同时抛出多个方向（且没有直接调工具）。"""
+    if not isinstance(resp, dict) or resp.get("tool_calls"):
+        return False
+    return looks_ambiguous(str(resp.get("content") or ""))
+
+
+def guard_ambiguity(runtime: Any) -> bool:
+    """自动判定：模型一句里出现多个方向时，下一轮塞一句提醒让它去弹面板。
+
+    不改模型、不改运行时循环——只包一层 ``llm_call_handler``，出问题随时可摘。
+    """
+    config = getattr(runtime, "config", None)
+    handler = getattr(config, "llm_call_handler", None)
+    if not callable(handler) or getattr(handler, "_plan_guarded", False):
+        return False
+
+    pending = {"nudge": False}
+
+    def guarded(*args: Any, **kwargs: Any) -> Any:
+        from_kwargs = not args
+        messages = kwargs.get("messages") if from_kwargs else args[0]
+        rest = () if from_kwargs else args[1:]
+        if pending["nudge"] and isinstance(messages, list):
+            messages = [*messages, {"role": "system", "content": _NUDGE}]
+            pending["nudge"] = False
+        resp = handler(**{**kwargs, "messages": messages}) if from_kwargs else handler(
+            messages, *rest, **kwargs
+        )
+        pending["nudge"] = _ambiguous_turn(resp)
+        return resp
+
+    guarded._plan_guarded = True  # type: ignore[attr-defined]
+    config.llm_call_handler = guarded
+    return True
+
 
 
 def install_direction_tool(runtime: Any, job_id: str, *, timeout_s: float = _DEFAULT_TIMEOUT) -> bool:
@@ -221,7 +293,9 @@ def install_direction_tool(runtime: Any, job_id: str, *, timeout_s: float = _DEF
             return {"success": False, "error": str(popped.get("error") or "弹不出决策面板")}
         answer = session.wait_pending(timeout_s)
         if not answer:
+            _record("TO", f"问：{question[:24]}")
             return {"success": True, "content": "用户没有选（或超时）。按你自己的最佳判断继续。"}
+        _record("OK", f"问：{question[:24]}")
         return {"success": True, "content": f"用户的选择：{answer}"}
 
     register(

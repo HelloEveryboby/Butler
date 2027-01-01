@@ -16,6 +16,7 @@ from butler.core.log_codec import (
     iter_entries,
     main,
     parse_line,
+    record,
     render,
     stats,
 )
@@ -122,3 +123,13 @@ def test_cli_render_and_stats(tmp_path, capsys):
 
     assert main(["codebook"]) == 0
     assert "WR=写入" in capsys.readouterr().out
+
+
+def test_record_never_raises(tmp_path, monkeypatch):
+    monkeypatch.setenv("BUTLER_CODED_LOG_DIR", str(tmp_path))
+
+    record("TS", "OK", "做个助手")
+    record("ZZ", "OK", "坏码")  # 码表里没有的动作不该把业务搞崩
+
+    text = (tmp_path / f"{dt.date.today().isoformat()}.md").read_text(encoding="utf-8")
+    assert "TS.OK 做个助手" in text

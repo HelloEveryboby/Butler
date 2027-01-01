@@ -1667,3 +1667,26 @@ progress.bar::-moz-progress-bar {
   flex: 1;
   resize: vertical;
 }
+
+.plan-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 2px 0;
+}
+
+.plan-strip-btn {
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.plan-strip-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}

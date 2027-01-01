@@ -251,3 +251,73 @@ def test_ui_api_plan_actions():
 
     assert ui_api.handle_ui_feature("plan/start", {})["code"] == "bad_request"
     assert ui_api.handle_ui_feature("plan/start", {"job_id": "nope"})["code"] == "no_session"
+
+
+# ---------------------------------------------------------------------------
+# 回滚入口 & 执行途中自动判定
+# ---------------------------------------------------------------------------
+
+
+def test_overview_allows_rollback_only_while_running():
+    from butler.core.plan_mode import PlanState
+
+    session = plan_gate.attach(
+        "job_7",
+        "做个助手",
+        [{"id": "wi_1", "title": "交付形态", "options": [{"id": "o_1", "label": "命令行"}]}],
+    )
+    assert plan_gate.overview_for("job_7")["can_rollback"] is False, "还在选，不用回滚"
+
+    plan_gate.choose("job_7", "wi_1", ["o_1"])
+    plan_gate.start("job_7")
+    overview = plan_gate.overview_for("job_7")
+    assert overview["state"] == PlanState.EXECUTING.value
+    assert overview["can_rollback"] is True
+    assert overview["items"][0]["title"] == "交付形态"
+
+    assert plan_gate.rollback("job_7", "wi_1")["success"] is True
+    assert plan_gate.panel_for("job_7") is not None, "回滚后面板重新打开"
+    assert plan_gate.overview_for("job_7")["can_rollback"] is False
+    assert session.state == PlanState.DRAFT
+
+
+def test_no_overview_without_session():
+    assert plan_gate.overview_for("nope") is None
+
+
+def test_guard_ambiguity_nudges_next_round():
+    replies = [
+        {"content": "这里有两个方案，你选哪个？", "tool_calls": []},
+        {"content": "好，那我按方案一往下做。", "tool_calls": []},
+    ]
+    seen: list[list[dict]] = []
+
+    def handler(messages, **_kwargs):
+        seen.append(list(messages))
+        return replies[len(seen) - 1]
+
+    runtime = SimpleNamespace(config=SimpleNamespace(llm_call_handler=handler))
+    assert plan_gate.guard_ambiguity(runtime) is True
+    assert plan_gate.guard_ambiguity(runtime) is False, "不许重复包装"
+
+    runtime.config.llm_call_handler(messages=[{"role": "user", "content": "做个助手"}])
+    runtime.config.llm_call_handler(messages=[{"role": "user", "content": "做个助手"}])
+
+    assert all("ask_direction" not in str(message) for message in seen[0])
+    assert any("ask_direction" in str(message) for message in seen[1]), "上一轮含糊，这一轮要提醒"
+
+
+def test_guard_ambiguity_skips_tool_calls():
+    replies = [{"content": "两个方向都行，你选哪个？", "tool_calls": [{"id": "1"}]}, {"content": "继续"}]
+    seen: list[list[dict]] = []
+
+    def handler(messages, **_kwargs):
+        seen.append(list(messages))
+        return replies[len(seen) - 1]
+
+    runtime = SimpleNamespace(config=SimpleNamespace(llm_call_handler=handler))
+    plan_gate.guard_ambiguity(runtime)
+    runtime.config.llm_call_handler(messages=[])
+    runtime.config.llm_call_handler(messages=[])
+
+    assert all("ask_direction" not in str(message) for message in seen[1]), "已经在调工具，不用催"
