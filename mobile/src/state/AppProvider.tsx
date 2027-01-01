@@ -13,6 +13,7 @@ import { KEYS, readJson, removeKey, secure, writeJson } from '../lib/storage';
 import { configureCoreSession } from '../services/coreClient';
 import { pingCore, resolveToken, startService } from '../services/coreService';
 import { workspaceRoot } from '../services/downloader';
+import { runtimeSearchPath } from '../services/runtimes';
 import type { ButlerConfig, InstallSnapshot, ServiceRuntime } from '../types';
 
 const DEFAULT_CONFIG: ButlerConfig = {
@@ -102,6 +103,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           workspace: nextConfig.workspaceDir || workspaceRoot(),
           config: nextConfig,
           token: savedToken,
+          runtimePath: await runtimeSearchPath(nextConfig.workspaceDir || workspaceRoot()),
         });
         if (!mounted) return;
         setService(runtime);

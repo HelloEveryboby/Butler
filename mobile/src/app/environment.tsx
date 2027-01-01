@@ -170,6 +170,25 @@ export default function EnvironmentScreen() {
             )}
           </Card>
 
+          <Card style={styles.section}>
+            <View style={styles.sectionHead}>
+              <View>
+                <Text variant="subheading">运行环境</Text>
+                <Text variant="micro" color={colors.muted}>
+                  Node.js、C/C++ 工具链等按需下载；Python 已随应用内置。
+                </Text>
+              </View>
+              <Badge label="按需" tone="neutral" />
+            </View>
+            <Button
+              label="管理运行时"
+              size="sm"
+              variant="secondary"
+              onPress={() => router.push('/runtimes')}
+              fullWidth
+            />
+          </Card>
+
           <View style={styles.checksHead}>
             <View>
               <Text variant="subheading">环境检测</Text>
@@ -203,7 +222,7 @@ export default function EnvironmentScreen() {
           <Card tone="alt" style={styles.section}>
             <Text variant="small" color={colors.inkSoft}>
               安装向导里的环境检测、资源下载、断点续传和内核启动都走真实实现；
-              主界面五个 Tab 仍是 V2 占位骨架。
+              主界面五个 Tab 已接上内核，未接入的部分会明确标注，不再用骨架屏冒充数据。
             </Text>
           </Card>
         </View>

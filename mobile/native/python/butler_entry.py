@@ -57,6 +57,7 @@ def start(
     model: str = "",
     base_url: str = "",
     local_first: bool = True,
+    runtime_path: str = "",
 ):
     """Start uvicorn on 127.0.0.1:port and return a JSON string."""
     global _state
@@ -90,6 +91,10 @@ def start(
         if base_url:
             os.environ["API_BASE_URL"] = base_url
         os.environ["BUTLER_LOCAL_FIRST"] = "1" if local_first else "0"
+        if runtime_path:
+            # 已安装的运行时（Node 等）排在最前，随后的 subprocess 调用能直接找到。
+            os.environ["PATH"] = runtime_path + os.pathsep + os.environ.get("PATH", "")
+            os.environ["BUTLER_RUNTIME_PATH"] = runtime_path
 
         # Import after the environment is in place: config_loader is a module global.
         import uvicorn

@@ -16,6 +16,13 @@ import {
   type TodayItem,
   type TodayPayload,
 } from '../../services/coreClient';
+import {
+  describeRuntimes,
+  fetchRuntimeManifest,
+  missingRequired,
+  readRuntimeIndex,
+  runtimeSourceUrl,
+} from '../../services/runtimes';
 import { useApp } from '../../state/AppProvider';
 import { colors, space } from '../../theme/tokens';
 
@@ -50,12 +57,30 @@ function moneyText(rows: MoneyRow[]): string {
 
 export default function TodayScreen() {
   const router = useRouter();
-  const { service, refreshService } = useApp();
+  const { service, config, refreshService } = useApp();
   const [data, setData] = useState<TodayPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [opinionBusyId, setOpinionBusyId] = useState<string | null>(null);
+  const [missingRuntimes, setMissingRuntimes] = useState<string[]>([]);
+
+  const checkRuntimes = useCallback(async () => {
+    if (!runtimeSourceUrl()) {
+      setMissingRuntimes([]);
+      return;
+    }
+    try {
+      const workspace = config.workspaceDir || '';
+      const [manifest, index] = await Promise.all([
+        fetchRuntimeManifest(),
+        workspace ? readRuntimeIndex(workspace) : Promise.resolve([]),
+      ]);
+      setMissingRuntimes(missingRequired(describeRuntimes(manifest, index)).map((s) => s.entry.name));
+    } catch {
+      setMissingRuntimes([]);
+    }
+  }, [config.workspaceDir]);
 
   const load = useCallback(async () => {
     try {
@@ -74,8 +99,9 @@ export default function TodayScreen() {
       void (async () => {
         await refreshService();
         await load();
+        await checkRuntimes();
       })();
-    }, [load, refreshService]),
+    }, [checkRuntimes, load, refreshService]),
   );
 
   const refresh = async () => {
@@ -130,6 +156,22 @@ export default function TodayScreen() {
           action={<Button label="重试" size="sm" variant="secondary" onPress={() => void load()} />}
         >
           {error}
+        </Notice>
+      ) : null}
+
+      {missingRuntimes.length ? (
+        <Notice
+          tone="warn"
+          action={
+            <Button
+              label="去下载"
+              size="sm"
+              variant="secondary"
+              onPress={() => router.push('/runtimes')}
+            />
+          }
+        >
+          还缺运行时：{missingRuntimes.join('、')}。装好之后，Butler 才能调用依赖它们的脚本和工具。
         </Notice>
       ) : null}
 

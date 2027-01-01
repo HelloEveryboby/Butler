@@ -76,6 +76,8 @@ export interface StartServiceOptions {
   config: ButlerConfig;
   token?: string;
   restart?: boolean;
+  /** 已安装运行时 bin 目录，注入内核进程 PATH */
+  runtimePath?: string;
 }
 
 export async function startService(options: StartServiceOptions): Promise<ServiceRuntime> {
@@ -125,6 +127,7 @@ export async function startService(options: StartServiceOptions): Promise<Servic
         model: options.config.model,
         baseUrl: options.config.baseUrl,
         localFirst: options.config.privacy.localFirst,
+        runtimePath: options.runtimePath ?? '',
       });
       const ready = await waitForCore(result.url || url, 60000);
       if (!ready) {

@@ -53,6 +53,7 @@ class ButlerCoreModule(private val context: ReactApplicationContext) :
                 val model = options.getString("model") ?: ""
                 val baseUrl = options.getString("baseUrl") ?: ""
                 val localFirst = options.hasKey("localFirst") && options.getBoolean("localFirst")
+                val runtimePath = options.getString("runtimePath") ?: ""
 
                 File(workspace).mkdirs()
                 prefs.edit()
@@ -70,7 +71,8 @@ class ButlerCoreModule(private val context: ReactApplicationContext) :
                     provider,
                     model,
                     baseUrl,
-                    localFirst
+                    localFirst,
+                    runtimePath
                 ).toString()
                 val json = JSONObject(raw)
                 if (!json.optBoolean("ok", false)) {
