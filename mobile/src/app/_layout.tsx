@@ -58,6 +58,7 @@ function RootNavigator() {
         <Stack.Screen name="onboarding/index" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="environment" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="settings/llm" options={{ animation: 'slide_from_right' }} />
       </Stack>
     </>
   );

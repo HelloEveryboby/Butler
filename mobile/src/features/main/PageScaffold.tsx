@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Badge } from '../../components/Badge';
 import { Screen } from '../../components/Screen';
 import { Text } from '../../components/Text';
@@ -11,15 +11,35 @@ interface Props {
   subtitle: string;
   children: ReactNode;
   badge?: string;
+  refreshing?: boolean;
+  onRefresh?: () => void;
 }
 
-export function PageScaffold({ kicker, title, subtitle, children, badge = 'V2 待补' }: Props) {
+export function PageScaffold({
+  kicker,
+  title,
+  subtitle,
+  children,
+  badge,
+  refreshing,
+  onRefresh,
+}: Props) {
   return (
     <Screen edges={['top']}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={Boolean(refreshing)}
+              onRefresh={onRefresh}
+              tintColor={colors.accent}
+              colors={[colors.accent]}
+            />
+          ) : undefined
+        }
       >
         <View style={styles.inner}>
           <View style={styles.header}>
@@ -27,7 +47,7 @@ export function PageScaffold({ kicker, title, subtitle, children, badge = 'V2 �
               <Text variant="label" color={colors.muted}>
                 {kicker}
               </Text>
-              <Badge label={badge} tone="neutral" />
+              {badge ? <Badge label={badge} tone="neutral" /> : null}
             </View>
             <Text variant="title">{title}</Text>
             <Text variant="small" color={colors.muted}>
@@ -64,5 +84,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: space.sm,
+    minHeight: 18,
   },
 });

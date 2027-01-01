@@ -1,141 +1,67 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Badge } from '../../components/Badge';
 import { Card } from '../../components/Card';
-import { Skeleton } from '../../components/Skeleton';
 import { Text } from '../../components/Text';
 import { PageScaffold } from '../../features/main/PageScaffold';
-import { PlaceholderBlock } from '../../features/main/PlaceholderBlock';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { colors, space } from '../../theme/tokens';
 
+type Tab = 'plan' | 'runs';
+
 export default function TasksScreen() {
+  const [tab, setTab] = useState<Tab>('plan');
+
   return (
     <PageScaffold
       kicker="BUTLER · 任务"
       title="任务"
-      subtitle="定时任务、运行记录和证据。失败不会消失。"
+      subtitle="定时任务与运行记录会在这里汇总。"
+      badge="待接入"
     >
-      <View style={styles.modeRow}>
-        <View style={styles.modeActive}>
-          <Text variant="small" color={colors.accentInk} style={styles.modeText}>
-            计划任务
-          </Text>
-          <Text variant="monoSmall" color={colors.accent}>
-            0
-          </Text>
-        </View>
-        <View style={styles.mode}>
-          <Text variant="small" color={colors.muted}>
-            运行记录
-          </Text>
-          <Text variant="monoSmall" color={colors.faint}>
-            0
-          </Text>
-        </View>
-      </View>
+      <SegmentedControl
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'plan', label: '计划任务', hint: '0' },
+          { value: 'runs', label: '运行记录', hint: '0' },
+        ]}
+      />
 
       <Card style={styles.empty}>
-        <Text variant="subheading">还没有定时任务</Text>
-        <Text variant="small" color={colors.muted}>
-          V2 会支持每天 / 工作日 / 每周 / 只做一次 / 每隔 N 分钟五种形态。
-        </Text>
-        <View style={styles.rows}>
-          {[1, 2, 3].map((item) => (
-            <View key={item} style={styles.row}>
-              <Skeleton style={styles.dot} />
-              <View style={styles.rowText}>
-                <Skeleton style={styles.lineWide} />
-                <Skeleton style={styles.lineShort} />
-              </View>
-            </View>
-          ))}
+        <View style={styles.emptyHead}>
+          <Text variant="subheading">
+            {tab === 'plan' ? '还没有定时任务' : '还没有运行记录'}
+          </Text>
+          <Badge label="空" tone="neutral" />
         </View>
+        <Text variant="small" color={colors.muted}>
+          {tab === 'plan'
+            ? '手机端还没接上定时任务列表。内核已能执行计划任务，接入后这里会显示下次运行时间与执行策略。'
+            : '任务运行过之后，每次的状态、耗时和输出都会记录在这里；失败不会自动消失。'}
+        </Text>
       </Card>
 
-      <PlaceholderBlock
-        title="任务定义"
-        hint="下次什么时候跑、上次结果、执行策略，一屏看完。"
-        endpoints={['schedule/meta', 'schedule/list', 'schedule/get']}
-        lines={2}
-      />
-      <PlaceholderBlock
-        title="运行记录"
-        hint="每次运行的状态、耗时、输出与证据条数。"
-        endpoints={['schedule/runs']}
-        lines={3}
-      />
-      <PlaceholderBlock
-        title="控制"
-        hint="暂停、恢复、立即跑一次、删除任务。"
-        endpoints={['schedule/control', 'schedule/run_now']}
-        lines={2}
-      />
-      <PlaceholderBlock
-        title="新建任务"
-        hint="只暴露五种常见重复方式，其余参数留给命令行。"
-        endpoints={['schedule/create', 'schedule/update']}
-        lines={2}
-      />
+      <Card tone="alt" style={styles.note}>
+        <Text variant="small" color={colors.inkSoft}>
+          现在可以先用对话让 Butler 立刻做一件事；定时执行需要等这一层接上内核的任务接口。
+        </Text>
+      </Card>
     </PageScaffold>
   );
 }
 
 const styles = StyleSheet.create({
-  modeRow: {
-    flexDirection: 'row',
-    gap: space.sm,
-  },
-  modeActive: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: 10,
-    backgroundColor: colors.accentSoft,
-    borderWidth: 1,
-    borderColor: colors.accentLine,
-  },
-  mode: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: 10,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  modeText: {
-    fontWeight: '600',
-  },
   empty: {
     gap: space.sm,
   },
-  rows: {
-    gap: space.md,
-    marginTop: space.md,
-  },
-  row: {
+  emptyHead: {
     flexDirection: 'row',
-    gap: space.md,
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
   },
-  dot: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-  },
-  rowText: {
-    flex: 1,
-    gap: 6,
-  },
-  lineWide: {
-    width: '82%',
-  },
-  lineShort: {
-    width: '48%',
+  note: {
+    borderStyle: 'dashed',
   },
 });

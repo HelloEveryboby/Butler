@@ -9,7 +9,6 @@ import { Card } from '../../components/Card';
 import { StatusDot } from '../../components/StatusDot';
 import { Text } from '../../components/Text';
 import { PageScaffold } from '../../features/main/PageScaffold';
-import { PlaceholderBlock } from '../../features/main/PlaceholderBlock';
 import { PROVIDER_LABELS } from '../../lib/labels';
 import { packById } from '../../lib/packs';
 import { useApp } from '../../state/AppProvider';
@@ -97,31 +96,28 @@ export default function MeScreen() {
           icon="key-outline"
           title="模型与密钥"
           detail="切换服务商、默认模型与连通性"
-          disabled
-          right={<Badge label="V2" tone="neutral" />}
+          onPress={() => router.push('/settings/llm')}
+          right={<Badge label="可用" tone="success" />}
         />
         <MenuRow
           icon="shield-checkmark-outline"
           title="数据与隐私"
           detail="记忆、导出与删除"
           disabled
-          right={<Badge label="V2" tone="neutral" />}
+          right={<Badge label="待接入" tone="neutral" />}
         />
         <MenuRow
           icon="information-circle-outline"
           title="关于 Butler"
           detail={`版本 v${version} · 本地优先`}
-          disabled
-          right={<Ionicons name="chevron-forward" size={15} color={colors.faint} />}
+          onPress={() =>
+            Alert.alert(
+              'Butler',
+              `版本 v${version}\n内核：${service.running ? service.url : '离线'}\n工作目录：${config.workspaceDir || '未设置'}`,
+            )
+          }
         />
       </View>
-
-      <PlaceholderBlock
-        title="账号与设备"
-        hint="Butler 是单机个人助手，本版不做账号体系；设备信息只在本机读取。"
-        endpoints={['ui/bootstrap']}
-        lines={2}
-      />
 
       <Button label="重新运行安装向导" variant="secondary" onPress={confirmReset} fullWidth />
     </PageScaffold>

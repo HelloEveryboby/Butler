@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, View } from 'react-native';
 import { Badge } from '../../components/Badge';
 import { Card } from '../../components/Card';
-import { Skeleton } from '../../components/Skeleton';
 import { Text } from '../../components/Text';
 import { PageScaffold } from '../../features/main/PageScaffold';
 import { colors, radius, space } from '../../theme/tokens';
@@ -22,6 +21,7 @@ export default function SkillsScreen() {
       kicker="BUTLER · 技能"
       title="技能"
       subtitle="一个文件夹 = 一个技能，装好即用，也可以随时停用。"
+      badge="待接入"
     >
       <View style={styles.grid}>
         {skills.map((skill) => (
@@ -30,26 +30,20 @@ export default function SkillsScreen() {
               <View style={styles.iconWrap}>
                 <Ionicons name={skill.icon} size={16} color={colors.accent} />
               </View>
-              <Badge label="V2" tone="neutral" />
+              <Badge label="待接入" tone="neutral" />
             </View>
             <Text variant="bodyStrong">{skill.name}</Text>
             <Text variant="micro" color={colors.muted}>
               {skill.note}
             </Text>
-            <Skeleton style={styles.skeleton} />
           </Card>
         ))}
       </View>
 
       <Card tone="alt" style={styles.note}>
         <Text variant="small" color={colors.inkSoft}>
-          V2 接入后这里会显示技能状态、版本、权限和运行入口；停用技能不会删除技能数据。
+          技能目录已经在内核里，手机端下一步接上列表、启停与运行入口。停用技能不会删除技能数据。
         </Text>
-        <View style={styles.endpoints}>
-          <Badge label="skills/list" tone="neutral" mono />
-          <Badge label="skills/toggle" tone="neutral" mono />
-          <Badge label="skills/run" tone="neutral" mono />
-        </View>
       </Card>
     </PageScaffold>
   );
@@ -81,17 +75,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  skeleton: {
-    width: '72%',
-    marginTop: space.sm,
-  },
   note: {
     borderStyle: 'dashed',
-    gap: space.sm,
-  },
-  endpoints: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
   },
 });

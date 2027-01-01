@@ -102,8 +102,181 @@ export interface SaveLlmResponse {
   status?: LlmStatus;
 }
 
-export async function getBootstrap(): Promise<Record<string, unknown>> {
-  return request('/api/features/ui/bootstrap', { method: 'POST', body: '{}' });
+export interface BootstrapExample {
+  title: string;
+  text: string;
+  why?: string;
+}
+
+export interface BootstrapPayload {
+  success?: boolean;
+  version?: string;
+  llm?: {
+    provider?: string;
+    provider_label?: string;
+    configured?: boolean;
+    model?: string;
+  };
+  onboarding?: { done: number; total: number; complete: boolean };
+  waiting?: number;
+  examples?: BootstrapExample[];
+  server_time?: number;
+}
+
+export async function getBootstrap(): Promise<BootstrapPayload> {
+  return request<BootstrapPayload>('/api/features/ui/bootstrap', {
+    method: 'POST',
+    body: '{}',
+  });
+}
+
+export interface ChatStep {
+  kind: string;
+  title: string;
+  detail?: string;
+  at: number;
+}
+
+export interface ChatJob {
+  job_id: string;
+  text?: string;
+  session_id: string;
+  role?: string;
+  status: string;
+  started_at?: number;
+  ended_at?: number | null;
+  result?: string;
+  stop_reason?: string | null;
+  error?: string | null;
+  step_count?: number;
+  steps?: ChatStep[];
+  pending_ids?: string[];
+}
+
+export interface ApprovalAction {
+  id: string;
+  tool?: string;
+  summary?: string;
+  why?: string;
+  risk?: string;
+  risk_label?: string;
+  status?: string;
+  job_id?: string;
+  created_at?: number;
+}
+
+interface ChoreResponse<T> {
+  success: boolean;
+  error?: string;
+  code?: string;
+  job?: T;
+}
+
+export async function startChat(text: string, sessionId?: string): Promise<ChatJob> {
+  const body = await request<ChoreResponse<ChatJob>>('/api/features/ui/chat/start', {
+    method: 'POST',
+    body: JSON.stringify(sessionId ? { text, session_id: sessionId } : { text }),
+  });
+  if (!body.job) throw new CoreClientError(body.error ?? '内核没有返回作业', undefined, body.code);
+  return body.job;
+}
+
+export async function pollChat(
+  jobId: string,
+): Promise<{ job: ChatJob; pending: ApprovalAction[] }> {
+  const body = await request<
+    ChoreResponse<ChatJob> & { pending?: ApprovalAction[] }
+  >('/api/features/ui/chat/poll', {
+    method: 'POST',
+    body: JSON.stringify({ job_id: jobId }),
+  });
+  if (!body.job) throw new CoreClientError(body.error ?? '作业不存在或已过期', undefined, body.code);
+  return { job: body.job, pending: body.pending ?? [] };
+}
+
+export async function stopChat(jobId: string): Promise<ChatJob | undefined> {
+  const body = await request<ChoreResponse<ChatJob>>('/api/features/ui/chat/stop', {
+    method: 'POST',
+    body: JSON.stringify({ job_id: jobId }),
+  });
+  return body.job;
+}
+
+export interface TodayItem {
+  kind: 'chat' | 'approval' | 'schedule' | 'edit' | string;
+  ref?: string;
+  title: string;
+  at: number;
+  at_local?: string;
+  status?: string;
+  detail?: string;
+}
+
+export interface MoneyRow {
+  currency: string;
+  total: number;
+}
+
+export interface TodayUpcoming {
+  task_id: string;
+  name: string;
+  at: number;
+  at_local?: string;
+  plan?: string;
+  last_status?: string | null;
+}
+
+export interface TodayPayload {
+  date: string;
+  weekday: string;
+  done: TodayItem[];
+  waiting: TodayItem[];
+  active: TodayItem[];
+  next: TodayUpcoming[];
+  cost: {
+    today: MoneyRow[];
+    calls: number;
+    tokens: number;
+    month: MoneyRow[];
+    unpriced_calls: number;
+  };
+  counts: { done: number; failed: number; waiting: number; active: number; next: number };
+  empty: boolean;
+  schedule_error?: string | null;
+}
+
+export async function getToday(): Promise<TodayPayload> {
+  return request<TodayPayload>('/api/features/ui/today', { method: 'POST', body: '{}' });
+}
+
+export async function getOpenApprovals(): Promise<ApprovalAction[]> {
+  const body = await request<{ open?: ApprovalAction[] }>(
+    '/api/features/ui/approvals/list',
+    { method: 'POST', body: '{}' },
+  );
+  return body.open ?? [];
+}
+
+export async function respondApproval(
+  id: string,
+  approved: boolean,
+  note?: string,
+): Promise<void> {
+  const body = await request<{ success: boolean; error?: string; code?: string }>(
+    '/api/features/ui/approvals/respond',
+    {
+      method: 'POST',
+      body: JSON.stringify({ id, approved, note: note ?? (approved ? '在手机端允许' : '在手机端拒绝') }),
+    },
+  );
+  if (!body.success) throw new CoreClientError(body.error ?? '确认没有生效', undefined, body.code);
+}
+
+export async function clearLlm(provider?: string): Promise<{ success: boolean; error?: string }> {
+  return request('/api/features/ui/settings/llm/clear', {
+    method: 'POST',
+    body: JSON.stringify(provider ? { provider } : {}),
+  });
 }
 
 export async function getLlmStatus(): Promise<LlmStatus> {
