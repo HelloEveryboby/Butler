@@ -61,6 +61,7 @@
 | [SKILLS_GUIDE.md](./SKILLS_GUIDE.md) | One Folder = One Skill：什么时候该做技能、怎么写 | 现行 |
 | [SKILL_CLI.md](./SKILL_CLI.md) | 技能 CLI：安装、调试、查看 schema | 现行 |
 | [SKILL_MANAGER_GUIDE.md](./SKILL_MANAGER_GUIDE.md) | 技能管理器 + MarkItDown 技能用法 | 现行（§3 前端章节已过时） |
+| [AI_MODEL_PLAYBOOKS.md](./AI_MODEL_PLAYBOOKS.md) | 六家模型分工：按场景选谁做、各自的做法与验收判据 | 现行 |
 | [dev/SKILL_FRONTMATTER.md](./dev/SKILL_FRONTMATTER.md) | `SKILL.md` 元数据字段与降级解析规则 | 现行 |
 
 ## 五、架构与协议（Arch）
