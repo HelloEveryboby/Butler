@@ -93,3 +93,5 @@ butler/data/system_data/topic_sessions.json
 /data/
 /.butler/
 verification/temp_test_*/
+data/vault/
+.butler-git-backup/
