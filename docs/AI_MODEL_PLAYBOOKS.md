@@ -165,17 +165,29 @@
 
 ## 四、技能包位置
 
-六份手册在仓库里是**内置技能**（`skills/<name>/SKILL.md`，纯指令集，无 `main.py`，`user-invocable: false`），`butler skill list` 里以 📖 Agent 技能出现；豆包侧另有一份同源副本在 `workspace/.skills/<name>/`。
+六份手册合在**一个**内置技能里：`skills/ai-model-playbooks/`（纯指令集，无 `main.py`，`user-invocable: false`），`butler skill list` 中显示为 📖 Agent 技能。
 
-| 手册章节 | 仓库技能目录 | 豆包副本 |
-| :--- | :--- | :--- |
-| §2.1 | `skills/claude-frontend-delivery/` | 同名 |
-| §2.2 | `skills/gpt-backend-imagegen/` | 同名 |
-| §2.3 | `skills/gemini-copy-deai/` | 同名 |
-| §2.4 | `skills/deepseek-cost-chores/` | 同名 |
-| §2.5 | `skills/doubao-zero-friction-office/` | 同名 |
-| §2.6 | `skills/grok-access-fallback/` | 同名 |
+```
+skills/ai-model-playbooks/
+├── SKILL.md                      # 路由表 + 各家一句话要点
+└── references/
+    ├── claude-frontend-delivery.md
+    ├── gpt-backend-imagegen.md
+    ├── gemini-copy-deai.md
+    ├── deepseek-cost-chores.md
+    ├── doubao-zero-friction-office.md
+    ├── grok-access-fallback.md
+    ├── banned-phrases.md         # AI 腔词表与改写对照
+    └── prompt-recipes.md         # 生图提示词配方
+```
 
-维护方式：**先改 `skills/<name>/SKILL.md`（仓库版是分发源），再把结论同步到本页和豆包副本**。只改本页不会改变任何行为。
+| 手册章节 | 对应参考文件 |
+| :--- | :--- |
+| §2.1 | `references/claude-frontend-delivery.md` |
+| §2.2 | `references/gpt-backend-imagegen.md` |
+| §2.3 | `references/gemini-copy-deai.md` |
+| §2.4 | `references/deepseek-cost-chores.md` |
+| §2.5 | `references/doubao-zero-friction-office.md` |
+| §2.6 | `references/grok-access-fallback.md` |
 
-注意上下文成本：这六份默认对模型可见，会进系统提示词。如果觉得提示词变重，给某个技能加一行 `disable-model-invocation: true` 即可让它只作为 `butler skill info` 的文档存在。
+维护方式：**先改 `skills/ai-model-playbooks/references/<篇>.md`（仓库版是分发源），再同步本页与豆包侧副本 `workspace/.skills/ai-model-playbooks/`**。只改本页不会改变任何行为。

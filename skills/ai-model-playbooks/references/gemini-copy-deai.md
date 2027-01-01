@@ -1,13 +1,3 @@
----
-name: gemini-copy-deai
-description: 中文文案写作与去 AI 腔：砍叠甲、拆排比、换实词、朗读校验，附 AI 腔词表与改写对照。
-tags: [模型分工, 文案]
-version: 1.0.0
-risk: low
-keywords: [文案, 写作, 去AI味, 润色, 改写, copywriting]
-user-invocable: false
----
-
 # 文案去AI味
 
 核心判断只有一个：**读完这句话，读者能不能在脑子里看见一个具体的东西**。看不见，就重写。

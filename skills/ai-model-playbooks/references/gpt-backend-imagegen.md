@@ -1,13 +1,3 @@
----
-name: gpt-backend-imagegen
-description: 后端先契约后实现（路由表/schema/迁移/鉴权/幂等）与生图分层提示词、单变量迭代的交付流程。
-tags: [模型分工, 后端, 生图]
-version: 1.0.0
-risk: low
-keywords: [后端, 接口, 数据模型, 生图, 提示词, 浏览器, backend, image]
-user-invocable: false
----
-
 # 后端与生图
 
 两个主场共用一种做法：**先写契约，再写实现，最后真跑一遍**。技能本身不调用任何外部模型 API，只是把这种方法当作执行标准。

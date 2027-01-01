@@ -1,13 +1,3 @@
----
-name: doubao-zero-friction-office
-description: 零门槛办公产出：PPT 先骨架后视觉逐页删、检索拆子问并标时效、正文不留占位符。
-tags: [模型分工, 办公]
-version: 1.0.0
-risk: low
-keywords: [PPT, 汇报, 检索, 成稿, 办公, slides]
-user-invocable: false
----
-
 # 零门槛办公
 
 原则：**用户要的是成品，不是方案**。能直接交付就别先讨论路线。技能本身不调用外部模型 API，只是把这种方法当作执行标准。

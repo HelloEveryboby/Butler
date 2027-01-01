@@ -1,13 +1,3 @@
----
-name: deepseek-cost-chores
-description: 高频可模板化任务的低成本做法：先做一条样例、再批量、第三次写脚本，前后抽样核对。
-tags: [模型分工, 效率]
-version: 1.0.0
-risk: low
-keywords: [批量, 清洗, 转换, 周报, 脚本, 省钱, batch]
-user-invocable: false
----
-
 # 省钱杂活
 
 这个技能管的是**投入产出比**：这类活不需要顶尖设计能力，但需要快、稳、不返工。技能本身不调用外部模型 API，只是把这种方法当作执行标准。

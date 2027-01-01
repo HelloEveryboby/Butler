@@ -1,13 +1,3 @@
----
-name: grok-access-fallback
-description: 主力模型通道不可用时的降级判据：可降级与不可降级的任务、切换与回切条件、额度使用习惯。
-tags: [模型分工, 运维]
-version: 1.0.0
-risk: low
-keywords: [选型, 降级, 额度, 备用, 成本, fallback]
-user-invocable: false
----
-
 # 备用通道选型
 
 这个技能不负责"把活干漂亮"，负责**别把重要的活压在不该压的通道上**。技能本身不调用任何外部模型 API。

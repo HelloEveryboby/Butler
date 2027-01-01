@@ -1,13 +1,3 @@
----
-name: claude-frontend-delivery
-description: 前端界面与交互的交付流程：屏幕清单→数据契约→验收方式，以及整包项目按产品面切分、逐面验收的做法。
-tags: [模型分工, 前端]
-version: 1.0.0
-risk: low
-keywords: [前端, 页面, 组件, 交互, 整包, 剪辑, frontend]
-user-invocable: false
----
-
 # 前端工程交付
 
 这套手册把前端和整包负责按技术负责人的方式推进：**先定结构，再交最小可跑版本，再逐面验收**。技能本身不调用任何外部模型 API，只是把这种方法当作执行标准。
