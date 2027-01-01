@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import threading
 import time
@@ -86,6 +87,10 @@ def _trim() -> None:
         while len(_order) > _MAX_KEPT:
             oldest = _order.pop(0)
             _jobs.pop(oldest, None)
+            with contextlib.suppress(Exception):  # 计划会话跟着作业一起回收
+                from butler.core import plan_gate
+
+                plan_gate.forget(oldest)
 
 
 def start(
@@ -202,7 +207,22 @@ def _run(job: ChatJob, confirm_timeout_s: float) -> None:
         runtime.task_label = job.text[:120]
         _subscribe(runtime, job)
 
-        raw = agent.run_task(job.text, session_id=job.session_id)
+        # 计划模式：模糊需求先摊成选项卡等人点；点完再把这轮真正要做什么注入进去。
+        text = job.text
+        try:
+            from butler.core import plan_gate
+
+            plan_gate.install_direction_tool(runtime, job.id, timeout_s=max(10.0, confirm_timeout_s))
+            plan_gate.guard_ambiguity(runtime)
+            gate = plan_gate.open_for_job(
+                job, runtime.config.llm_call_handler, timeout_s=max(10.0, confirm_timeout_s)
+            )
+            if gate.get("started") and gate.get("prompt"):
+                text = f"{job.text}\n\n{gate['prompt']}"
+        except Exception as exc:  # noqa: BLE001 - 计划模式坏了不能挡住正事
+            logger.warning("计划模式接入失败，按原话执行: %s", exc)
+
+        raw = agent.run_task(text, session_id=job.session_id)
         job.status = _status_from(raw)
         job.result = str(raw.get("report") or raw.get("response") or "").strip()
         job.stop_reason = str(raw.get("stop_reason") or "")
@@ -213,11 +233,19 @@ def _run(job: ChatJob, confirm_timeout_s: float) -> None:
         except Exception:  # noqa: BLE001
             job.usage = {}
         job.add_step("done", "这一轮结束", job.result[:400])
+        with contextlib.suppress(Exception):
+            from butler.core import log_codec
+
+            log_codec.record("TS", "OK" if job.status == "done" else "ER", job.text[:40])
     except Exception as exc:  # noqa: BLE001 - 任何异常都要变成页面上的一句话
         job.status = "failed"
         job.error = f"{type(exc).__name__}: {exc}"
         job.add_step("error", "执行失败", job.error)
         logger.warning("对话作业失败 %s: %s", job.id, exc)
+        with contextlib.suppress(Exception):
+            from butler.core import log_codec
+
+            log_codec.record("TS", "ER", job.text[:40])
     finally:
         job.ended_at = time.time()
 
@@ -298,6 +326,16 @@ def poll(job_id: str, *, include_steps: bool = True) -> dict[str, Any]:
     payload["turns"] = _job_turns(job)
     payload["changed_files"] = sum(int(turn.get("files") or 0) for turn in payload["turns"])
     try:
+        from butler.core import plan_gate
+
+        payload["plan"] = plan_gate.panel_for(job_id)
+        payload["plan_overview"] = plan_gate.overview_for(job_id)
+        if payload["plan"] and job.status == "running":
+            payload["status"] = "waiting_plan"
+    except Exception:  # noqa: BLE001 - 计划面板读不到不影响对话本身
+        payload["plan"] = None
+        payload["plan_overview"] = None
+    try:
         from butler.core import ui_confirm
 
         waiting = [item for item in ui_confirm.list_open() if item.get("job_id") == job_id]
@@ -329,6 +367,12 @@ def stop(job_id: str) -> dict[str, Any]:
     if job is None:
         return {"success": False, "error": "作业不存在或已过期", "code": "not_found"}
     job._stop_requested = True
+    try:
+        from butler.core import plan_gate
+
+        plan_gate.cancel(job_id, "用户中止了这次任务")
+    except Exception as exc:  # noqa: BLE001 - 取消失败不影响停止执行
+        logger.warning("取消计划模式失败 %s: %s", job_id, exc)
     runtime = job._runtime
     if runtime is not None:
         try:

@@ -166,6 +166,47 @@ export interface PendingAction {
   job_id: string | null;
 }
 
+/** 计划模式：一个工作项 = 一个选项卡。 */
+export interface PlanTab {
+  id: string;
+  title: string;
+  status: "pending" | "decided" | "skipped" | "done" | "failed" | string;
+  selection: "single" | "multi" | string;
+  chosen: number;
+  active: boolean;
+}
+
+export interface PlanOption {
+  id: string;
+  label: string;
+  detail: string;
+  checked: boolean;
+}
+
+/** 面板收起后的窄条信息：已定几项、还能不能回滚改方向。 */
+export interface PlanOverview {
+  session_id: string;
+  state: string;
+  can_rollback: boolean;
+  items: { id: string; title: string; status: string }[];
+}
+
+export interface PlanPanel {
+  session_id: string;
+  goal: string;
+  state: string;
+  progress: { decided: number; total: number };
+  tabs: PlanTab[];
+  active_tab: string;
+  question: string;
+  hint: string;
+  selection: "single" | "multi" | string;
+  selection_label: string;
+  options: PlanOption[];
+  custom_input: { enabled: boolean; placeholder: string; value: string };
+  actions: { start: boolean; back: boolean; skip: boolean };
+}
+
 export interface ChatJob {
   job_id: string;
   text: string;
@@ -178,6 +219,8 @@ export interface ChatJob {
   error: string;
   usage: Record<string, unknown>;
   pending?: PendingAction[];
+  plan?: PlanPanel | null;
+  plan_overview?: PlanOverview | null;
   steps?: ChatStep[];
   step_count: number;
   turns?: { turn: number; files: number; edits: number; paths: string[]; at: string }[];
