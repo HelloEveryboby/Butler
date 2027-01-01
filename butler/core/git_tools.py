@@ -208,7 +208,7 @@ class GitTools:
             if result.returncode != 0:
                 return status
 
-            for line in result.stdout.strip().split("\n"):
+            for line in result.stdout.splitlines():  # 不能整体 strip：会吃掉首行状态位前的空格
                 if not line.strip():
                     continue
                 code = line[:2]
