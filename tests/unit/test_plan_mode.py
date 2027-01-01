@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import threading
+import time
+
 from butler.core.plan_mode import (
     PlanState,
     assess_trigger,
@@ -279,3 +282,71 @@ def test_manager_collects_open_panels():
     assert all(panel["session_id"] != "s1" for panel in plan_mode.open_panels())
 
     assert plan_mode.drop("s1") is True
+
+
+# ---------------------------------------------------------------------------
+# 阻塞等待（对话线程靠它停下来等人）
+# ---------------------------------------------------------------------------
+
+
+def test_wait_started_returns_after_start():
+    session = _session()
+    session.choose("wi_1", ["o_1"])
+    session.choose("wi_2", ["o_1"])
+
+    threading.Thread(
+        target=lambda: (time.sleep(0.05), session.start()), daemon=True
+    ).start()
+
+    assert session.wait_started(2.0) == "started"
+
+
+def test_wait_started_times_out():
+    assert _session().wait_started(1.0) == "timeout"
+
+
+def test_cancel_closes_panel_and_wakes_waiter():
+    session = _session()
+    threading.Thread(
+        target=lambda: (time.sleep(0.05), session.cancel("不做了")), daemon=True
+    ).start()
+
+    assert session.wait_started(2.0) == "cancelled"
+    assert session.panel() is None, "取消后面板应收起"
+    assert session.start()["code"] == "cancelled"
+
+
+def test_wait_pending_returns_answer():
+    session = _session()
+    session.choose("wi_1", ["o_1"])
+    session.choose("wi_2", ["o_1"])
+    session.start()
+    session.interrupt("导出用哪个格式", options=[{"id": "m_1", "label": "CSV"}])
+
+    threading.Thread(
+        target=lambda: (time.sleep(0.05), session.choose("q_1", ["m_1"])), daemon=True
+    ).start()
+
+    assert session.wait_pending(2.0) == "CSV"
+    assert session.state == PlanState.EXECUTING
+
+
+def test_wait_pending_timeout_cancels_panel():
+    session = _session()
+    session.choose("wi_1", ["o_1"])
+    session.choose("wi_2", ["o_1"])
+    session.start()
+    session.interrupt("导出用哪个格式", options=[{"id": "m_1", "label": "CSV"}])
+
+    assert session.wait_pending(1.0) is None
+    assert session.state == PlanState.CANCELLED
+    assert session.panel() is None
+
+
+def test_focus_switches_active_tab():
+    session = _session()
+    assert session.panel()["active_tab"] == "wi_1"
+
+    session.focus("wi_2")
+    assert session.panel()["active_tab"] == "wi_2"
+    assert session.focus("nope")["code"] == "not_found"

@@ -1546,3 +1546,124 @@ progress.bar::-moz-progress-bar {
 .view:has(.music-section) {
   max-width: none;
 }
+
+/* ── 计划模式：选项卡 + 选项 + 自定义输入 ──────────── */
+.plan {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+  background: var(--paper);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.plan-title {
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.plan-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.plan-tab {
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.plan-tab.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper-2);
+}
+
+.plan-tab.settled:not(.active) {
+  color: var(--muted);
+}
+
+.plan-tab-count {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.plan-question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.plan-question-text {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.plan-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.plan-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--paper-2);
+  cursor: pointer;
+}
+
+.plan-option.checked {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.plan-option input {
+  grid-row: 1 / span 2;
+  accent-color: var(--accent);
+}
+
+.plan-option-label {
+  font-size: 13.5px;
+}
+
+.plan-option-detail {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.plan-custom {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.plan-custom textarea {
+  flex: 1;
+  resize: vertical;
+}

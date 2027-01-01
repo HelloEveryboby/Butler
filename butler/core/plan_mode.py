@@ -29,6 +29,7 @@
 from __future__ import annotations
 
 import copy
+import threading
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -177,6 +178,7 @@ class PlanState(str, Enum):
     EXECUTING = "executing"  # 已开始执行，面板收起
     INTERRUPTED = "interrupted"  # 执行途中弹出决策点
     DONE = "done"  # 全部工作项有结果
+    CANCELLED = "cancelled"  # 没等到人，计划模式作废（降级为直接执行）
 
 
 # 工作项状态：pending=还没选 / decided=已选 / skipped=用户跳过 / done|failed=执行结果
@@ -301,8 +303,14 @@ class PlanSession:
         self.items = items
         self.state = PlanState.DRAFT
         self._pending: WorkItem | None = None
+        self._focus_id: str | None = None
         self._decisions: list[dict[str, str]] = []
         self._history: list[tuple[list[WorkItem], list[dict[str, str]], WorkItem | None, PlanState]] = []
+        # 阻塞原语：对话线程在这里停下等人点，前端通过 API 把选择写回来
+        self._resolved = threading.Event()  # start / cancel
+        self._pending_event = threading.Event()  # 途中决策点被回答
+        self._pending_answer = ""
+        self._cancel_reason = ""
 
     # -- 内部 --------------------------------------------------------------
 
@@ -326,6 +334,9 @@ class PlanSession:
         return None
 
     def _current_item(self) -> WorkItem | None:
+        focused = self._find(self._focus_id) if self._focus_id else None
+        if focused is not None:
+            return focused
         for item in self.items:
             if item.status == _PENDING:
                 return item
@@ -338,6 +349,17 @@ class PlanSession:
     @property
     def can_back(self) -> bool:
         return bool(self._history)
+
+    @property
+    def cancel_reason(self) -> str:
+        return self._cancel_reason
+
+    def focus(self, item_id: str) -> dict[str, Any]:
+        """切换到某个选项卡；只影响看哪一项，不改已选结果。"""
+        if self._find(item_id) is None:
+            return {"success": False, "code": "not_found", "error": f"没有这个工作项：{item_id}"}
+        self._focus_id = item_id
+        return {"success": True, "panel": self.panel()}
 
     # -- 面板 --------------------------------------------------------------
 
@@ -448,9 +470,11 @@ class PlanSession:
         target.status = _DECIDED if target.answered else _PENDING
 
         if is_pending_question:
-            self._decisions.append({"question": target.title, "answer": target.summary()})
+            self._pending_answer = target.summary()
+            self._decisions.append({"question": target.title, "answer": self._pending_answer})
             self._pending = None
             self.state = PlanState.EXECUTING
+            self._pending_event.set()
 
         return {
             "success": True,
@@ -474,9 +498,11 @@ class PlanSession:
     # -- 阶段切换 ----------------------------------------------------------
 
     def start(self) -> dict[str, Any]:
-        """开始执行：面板在这里自动关闭。"""
+        """开始执行：面板在这里自动关闭，等在这里的对话线程随之放行。"""
         if self.state in (PlanState.EXECUTING, PlanState.DONE):
             return {"success": False, "code": "already_started", "error": "已经在执行了"}
+        if self.state == PlanState.CANCELLED:
+            return {"success": False, "code": "cancelled", "error": "这次计划模式已作废"}
         if self._pending is not None:
             return {"success": False, "code": "decision_pending", "error": "还有决策点没答"}
         undecided = [item.id for item in self.items if item.status == _PENDING]
@@ -489,7 +515,22 @@ class PlanSession:
             }
         self._push()
         self.state = PlanState.EXECUTING
+        self._focus_id = None
+        self._resolved.set()
         return {"success": True, "state": self.state.value, "prompt": self.to_prompt()}
+
+    def cancel(self, reason: str = "") -> dict[str, Any]:
+        """没等到人（超时、用户中止）：面板作废，对话按原话继续。"""
+        if not self.visible:
+            return {"success": False, "code": "not_open", "error": "面板已经不在等待了"}
+        self._push()
+        self._cancel_reason = reason
+        self._pending = None
+        self._focus_id = None
+        self.state = PlanState.CANCELLED
+        self._resolved.set()
+        self._pending_event.set()
+        return {"success": True, "state": self.state.value, "reason": reason}
 
     def interrupt(
         self,
@@ -510,6 +551,9 @@ class PlanSession:
         except ValueError:
             item_mode = SelectionMode.SINGLE
         self._push()
+        self._pending_answer = ""
+        self._pending_event = threading.Event()
+        self._focus_id = None
         self._pending = WorkItem(
             id=f"q_{len(self._decisions) + 1}",
             title=title,
@@ -519,6 +563,29 @@ class PlanSession:
         )
         self.state = PlanState.INTERRUPTED
         return {"success": True, "state": self.state.value, "panel": self.panel()}
+
+    # -- 阻塞等待 ----------------------------------------------------------
+
+    def wait_started(self, timeout_s: float = 120.0) -> str:
+        """等用户点「开始执行」：返回 ``started`` / ``cancelled`` / ``timeout``。"""
+        if self.state in (PlanState.EXECUTING, PlanState.DONE):
+            return "started"
+        if self.state == PlanState.CANCELLED:
+            return "cancelled"
+        self._resolved.wait(max(1.0, float(timeout_s)))
+        if self.state == PlanState.CANCELLED:
+            return "cancelled"
+        return "started" if self.state == PlanState.EXECUTING else "timeout"
+
+    def wait_pending(self, timeout_s: float = 120.0) -> str | None:
+        """等途中决策点被回答；超时返回 ``None`` 并收起面板。"""
+        if self._pending is None:
+            return self._pending_answer or None
+        self._pending_event.wait(max(1.0, float(timeout_s)))
+        if self.state == PlanState.INTERRUPTED:
+            self.cancel("等到超时也没有选")
+            return None
+        return self._pending_answer or None
 
     def finish(self, item_id: str, ok: bool = True, note: str = "") -> dict[str, Any]:
         """记一个工作项的执行结果；全部有结果后状态转 ``done``。"""
@@ -539,6 +606,7 @@ class PlanSession:
         if not self._history:
             return {"success": False, "code": "no_history", "error": "已经是最初状态"}
         self.items, self._decisions, self._pending, self.state = self._history.pop()
+        self._focus_id = None
         return {"success": True, "state": self.state.value, "panel": self.panel()}
 
     def rollback_to(self, item_id: str) -> dict[str, Any]:
@@ -557,6 +625,7 @@ class PlanSession:
             item.status = _PENDING
             item.note = ""
         self._pending = None
+        self._focus_id = item_id
         self.state = PlanState.DRAFT
         return {
             "success": True,

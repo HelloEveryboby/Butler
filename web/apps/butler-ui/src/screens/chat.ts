@@ -1,4 +1,4 @@
-import { call, type ChatJob, type ChatStep, type PendingAction } from "../api";
+import { call, type ChatJob, type ChatStep, type PendingAction, type PlanPanel } from "../api";
 import { badge, clear, closeModal, h, openModal, toast, tokens } from "../ui";
 import { openLlmSettings } from "./settings";
 import { takeDraft, type AppContext } from "./today";
@@ -15,6 +15,9 @@ export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<()
   let activeJob: string | null = null;
   let timer = 0;
   const turns: Turn[] = [];
+  // 计划面板里没提交的补充输入要跨轮询保住，否则 1 秒后就被重绘吃掉
+  const planDrafts = new Map<string, string>();
+  let lastPaint = "";
 
   const state = { busy: false };
 
@@ -109,6 +112,34 @@ export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<()
   if (draft && input) input.value = draft;
 
   const paintTurns = (): void => {
+    // 轮询会一直重绘；内容没变就不动 DOM，否则用户正在输入的自定义框会被清空
+    const signature = JSON.stringify(
+      turns.map((turn) => [
+        turn.text,
+        turn.job
+          ? [
+              turn.job.status,
+              turn.job.step_count,
+              turn.job.result,
+              turn.job.error,
+              turn.job.pending?.length ?? 0,
+              turn.job.turns?.length ?? 0,
+              turn.job.plan
+                ? [
+                    turn.job.plan.active_tab,
+                    turn.job.plan.progress.decided,
+                    turn.job.plan.options.map((option) => option.checked),
+                    turn.job.plan.custom_input.value,
+                    turn.job.plan.actions.start,
+                    turn.job.plan.actions.back,
+                  ]
+                : null,
+            ]
+          : null,
+      ]),
+    );
+    if (signature === lastPaint) return;
+    lastPaint = signature;
     clear(thread);
     for (const turn of turns) {
       thread.append(
@@ -134,6 +165,7 @@ export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<()
         badge(job.status),
       ),
       pending.length > 0 ? h("div", { class: "stack" }, ...pending.map((item) => pendingCard(item, () => void poll()))) : null,
+      job.plan ? planCard(job.plan, job.job_id, () => void poll()) : null,
       job.result ? h("p", { class: "result", text: job.result }) : null,
       job.error ? h("p", { class: "error-text", text: job.error }) : null,
       (job.turns ?? []).length > 0 ? changedCard(job, () => void poll()) : null,
@@ -228,6 +260,152 @@ export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<()
       ),
     );
 
+  /** 计划模式的选项卡：上面选工作项，中间单选/多选，下面补一句选项里没有的。 */
+  const planCard = (plan: PlanPanel, jobId: string, refresh: () => void): HTMLElement => {
+    const act = async (action: string, payload: Record<string, unknown>): Promise<void> => {
+      try {
+        await call(action, { job_id: jobId, ...payload });
+        refresh();
+      } catch (error) {
+        toast((error as Error).message, "bad");
+      }
+    };
+    const chosen = plan.options.filter((option) => option.checked).map((option) => option.id);
+    const toggle = (optionId: string): void => {
+      const next =
+        plan.selection === "multi"
+          ? chosen.includes(optionId)
+            ? chosen.filter((id) => id !== optionId)
+            : [...chosen, optionId]
+          : chosen.includes(optionId)
+            ? []
+            : [optionId];
+      void act("plan/choose", { item_id: plan.active_tab, options: next });
+    };
+
+    const custom = h("textarea", {
+      class: "input",
+      rows: 2,
+      placeholder: plan.custom_input.placeholder,
+      "aria-label": "补充要求",
+    });
+    custom.value = planDrafts.get(jobId) ?? plan.custom_input.value;
+    custom.addEventListener("input", () => planDrafts.set(jobId, custom.value));
+
+    return h(
+      "div",
+      { class: "plan" },
+      h(
+        "div",
+        { class: "plan-head" },
+        h("p", { class: "plan-title", text: "先定方向，再动手" }),
+        h("span", {
+          class: "muted small",
+          text: `已定 ${plan.progress.decided}/${plan.progress.total}`,
+        }),
+      ),
+      h("p", { class: "why", text: plan.goal }),
+      h(
+        "div",
+        { class: "plan-tabs", role: "tablist" },
+        ...plan.tabs.map((tab) =>
+          h(
+            "button",
+            {
+              class: `plan-tab${tab.active ? " active" : ""}${tab.status === "pending" ? "" : " settled"}`,
+              type: "button",
+              role: "tab",
+              "aria-selected": tab.active ? "true" : "false",
+              onclick: () => void act("plan/focus", { item_id: tab.id }),
+            },
+            tab.title,
+            tab.chosen > 0 ? h("span", { class: "plan-tab-count", text: String(tab.chosen) }) : null,
+          ),
+        ),
+      ),
+      h(
+        "div",
+        { class: "plan-question" },
+        h("span", { class: "plan-question-text", text: plan.question }),
+        h("span", { class: "pill", text: plan.selection_label }),
+      ),
+      plan.hint ? h("p", { class: "muted small", text: plan.hint }) : null,
+      h(
+        "div",
+        { class: "plan-options" },
+        ...plan.options.map((option) =>
+          h(
+            "label",
+            { class: `plan-option${option.checked ? " checked" : ""}` },
+            h("input", {
+              type: plan.selection === "multi" ? "checkbox" : "radio",
+              name: `plan-${jobId}`,
+              checked: option.checked,
+              onchange: () => toggle(option.id),
+            }),
+            h("span", { class: "plan-option-label", text: option.label }),
+            option.detail ? h("span", { class: "plan-option-detail", text: option.detail }) : null,
+          ),
+        ),
+      ),
+      h(
+        "div",
+        { class: "plan-custom" },
+        custom,
+        h(
+          "button",
+          {
+            class: "btn",
+            type: "button",
+            onclick: () => {
+              planDrafts.delete(jobId);
+              void act("plan/choose", {
+                item_id: plan.active_tab,
+                options: chosen,
+                custom: custom.value.trim(),
+              });
+            },
+          },
+          "记下这句",
+        ),
+      ),
+      h(
+        "div",
+        { class: "card-actions" },
+        h(
+          "button",
+          {
+            class: "btn primary",
+            type: "button",
+            disabled: !plan.actions.start,
+            onclick: () => void act("plan/start", {}),
+          },
+          "开始执行",
+        ),
+        h(
+          "button",
+          {
+            class: "btn",
+            type: "button",
+            disabled: !plan.actions.back,
+            onclick: () => void act("plan/back", {}),
+          },
+          "上一步",
+        ),
+        h(
+          "button",
+          {
+            class: "btn",
+            type: "button",
+            disabled: !plan.actions.skip,
+            onclick: () => void act("plan/skip", { item_id: plan.active_tab }),
+          },
+          "跳过这项",
+        ),
+      ),
+    );
+  };
+
   const poll = async (): Promise<void> => {
     if (!activeJob) return;
     try {
@@ -242,14 +420,19 @@ export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<()
       if (stopBtn) stopBtn.disabled = !running;
       if (hint) {
         hint.textContent =
-          status === "waiting_confirm"
-            ? "它在等你点头，确认后才会继续"
-            : running
-              ? "正在做，可以随时停"
-              : "Enter 发送，Shift+Enter 换行";
+          status === "waiting_plan"
+            ? "它把这件事拆成了几步，先选方向"
+            : status === "waiting_confirm"
+              ? "它在等你点头，确认后才会继续"
+              : running
+                ? "正在做，可以随时停"
+                : "Enter 发送，Shift+Enter 换行";
       }
       if (running) {
-        timer = window.setTimeout(() => void poll(), status === "waiting_confirm" ? 1500 : 1200);
+        timer = window.setTimeout(
+          () => void poll(),
+          status === "waiting_confirm" || status === "waiting_plan" ? 1500 : 1200,
+        );
       }
     } catch (error) {
       toast((error as Error).message, "bad");
