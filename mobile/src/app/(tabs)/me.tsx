@@ -100,11 +100,25 @@ export default function MeScreen() {
           right={<Badge label="可用" tone="success" />}
         />
         <MenuRow
-          icon="shield-checkmark-outline"
-          title="数据与隐私"
-          detail="记忆、导出与删除"
-          disabled
-          right={<Badge label="待接入" tone="neutral" />}
+          icon="pulse-outline"
+          title="活动"
+          detail="执行、确认与文件改动的时间线"
+          onPress={() => router.push('/activity')}
+          right={<Badge label="可用" tone="success" />}
+        />
+        <MenuRow
+          icon="albums-outline"
+          title="记忆"
+          detail="Butler 记住的经验，可搜索与删除"
+          onPress={() => router.push('/memory')}
+          right={<Badge label="可用" tone="success" />}
+        />
+        <MenuRow
+          icon="card-outline"
+          title="花费"
+          detail="按天、按模型、按任务的 token 与金额"
+          onPress={() => router.push('/billing')}
+          right={<Badge label="可用" tone="success" />}
         />
         <MenuRow
           icon="information-circle-outline"

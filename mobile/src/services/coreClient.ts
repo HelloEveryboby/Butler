@@ -296,3 +296,112 @@ export async function saveLlm(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+// ── 活动 / 记忆 / 账单：对应内核 ui_api 的同名动作 ──────────────────
+
+export interface ActivityItem {
+  kind: 'run' | 'chat' | 'approval' | 'edit' | string;
+  ref?: string | null;
+  title: string;
+  at: number;
+  at_local?: string | null;
+  status?: string | null;
+  detail?: string | null;
+  evidence?: string[];
+  tool?: string | null;
+  risk?: string | null;
+  risk_label?: string | null;
+  why?: string | null;
+  paths?: string[];
+}
+
+export interface ActivityPayload {
+  success?: boolean;
+  error?: string;
+  items: ActivityItem[];
+  turns: ActivityItem[];
+  turn_count: number;
+  window_days: number;
+  empty: boolean;
+}
+
+export interface MemoryItem {
+  id: number;
+  task?: string;
+  summary?: string;
+  status?: string;
+  tools?: string[];
+  created_at?: number;
+}
+
+export interface MemoryPayload {
+  success?: boolean;
+  error?: string;
+  items: MemoryItem[];
+  markdown_excerpt?: string;
+  memory_dir?: string;
+  empty: boolean;
+}
+
+export interface MoneyBucket {
+  currency: string;
+  total: number;
+}
+
+export interface PeriodStats {
+  calls: number;
+  tokens: number;
+  cost: MoneyBucket[];
+  unpriced_calls?: number;
+}
+
+export interface BillingRow {
+  calls?: number;
+  tokens?: number;
+  model?: string;
+  task?: string;
+  day?: string;
+  cost?: MoneyBucket[];
+}
+
+export interface BillingPayload {
+  success?: boolean;
+  error?: string;
+  today: PeriodStats;
+  month: PeriodStats;
+  by_model: BillingRow[];
+  by_task: BillingRow[];
+  by_day: BillingRow[];
+  recent: unknown[];
+  budget?: { max_cost: number; max_tokens: number; model: string };
+  hint?: string;
+  empty?: boolean;
+}
+
+export async function getActivity(limit = 40, days = 7): Promise<ActivityPayload> {
+  return request<ActivityPayload>('/api/features/ui/activity', {
+    method: 'POST',
+    body: JSON.stringify({ limit, days }),
+  });
+}
+
+export async function getMemory(query = ''): Promise<MemoryPayload> {
+  return request<MemoryPayload>('/api/features/ui/memory/list', {
+    method: 'POST',
+    body: JSON.stringify({ query }),
+  });
+}
+
+export async function deleteMemory(id: number): Promise<{ success: boolean; error?: string }> {
+  return request('/api/features/ui/memory/delete', {
+    method: 'POST',
+    body: JSON.stringify({ id }),
+  });
+}
+
+export async function getBilling(days = 14): Promise<BillingPayload> {
+  return request<BillingPayload>('/api/features/ui/billing', {
+    method: 'POST',
+    body: JSON.stringify({ days }),
+  });
+}
