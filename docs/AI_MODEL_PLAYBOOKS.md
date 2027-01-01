@@ -163,17 +163,19 @@
 
 ---
 
-## 四、拆回技能包
+## 四、技能包位置
 
-六个技能包的权威位置是 `workspace/.user_skills/<name>/SKILL.md`，本节内容与其一一对应：
+六份手册在仓库里是**内置技能**（`skills/<name>/SKILL.md`，纯指令集，无 `main.py`，`user-invocable: false`），`butler skill list` 里以 📖 Agent 技能出现；豆包侧另有一份同源副本在 `workspace/.skills/<name>/`。
 
-| 手册章节 | 技能目录 |
-| :--- | :--- |
-| §2.1 | `claude-frontend-delivery` |
-| §2.2 | `gpt-backend-imagegen` |
-| §2.3 | `gemini-copy-deai` |
-| §2.4 | `deepseek-cost-chores` |
-| §2.5 | `doubao-zero-friction-office` |
-| §2.6 | `grok-access-fallback` |
+| 手册章节 | 仓库技能目录 | 豆包副本 |
+| :--- | :--- | :--- |
+| §2.1 | `skills/claude-frontend-delivery/` | 同名 |
+| §2.2 | `skills/gpt-backend-imagegen/` | 同名 |
+| §2.3 | `skills/gemini-copy-deai/` | 同名 |
+| §2.4 | `skills/deepseek-cost-chores/` | 同名 |
+| §2.5 | `skills/doubao-zero-friction-office/` | 同名 |
+| §2.6 | `skills/grok-access-fallback/` | 同名 |
 
-维护方式：先改技能包（技能是执行实体），再把结论同步回本页的选型表；**不要反过来只改文档**，否则下次调用时行为与文档不一致。
+维护方式：**先改 `skills/<name>/SKILL.md`（仓库版是分发源），再把结论同步到本页和豆包副本**。只改本页不会改变任何行为。
+
+注意上下文成本：这六份默认对模型可见，会进系统提示词。如果觉得提示词变重，给某个技能加一行 `disable-model-invocation: true` 即可让它只作为 `butler skill info` 的文档存在。
