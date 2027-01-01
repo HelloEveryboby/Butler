@@ -121,6 +121,13 @@ export default function MeScreen() {
           right={<Badge label="可用" tone="success" />}
         />
         <MenuRow
+          icon="cube-outline"
+          title="软件与隔离"
+          detail="扫描、预演卸载，误删可还原"
+          onPress={() => router.push('/software')}
+          right={<Badge label="可用" tone="success" />}
+        />
+        <MenuRow
           icon="information-circle-outline"
           title="关于 Butler"
           detail={`版本 v${version} · 本地优先`}

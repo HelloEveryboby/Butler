@@ -405,3 +405,92 @@ export async function getBilling(days = 14): Promise<BillingPayload> {
     body: JSON.stringify({ days }),
   });
 }
+
+// ── 软件与隔离区：对应 software/* ──────────────────────────────────
+
+export interface SoftwareItem {
+  name: string;
+  size?: number;
+  version?: string;
+  install_location?: string;
+}
+
+export interface SoftwarePlan {
+  status?: string;
+  message?: string;
+  name?: string;
+  files?: string[];
+  registry?: string[];
+  size?: number;
+}
+
+export interface QuarantineItem {
+  id: string;
+  name?: string;
+  at?: string;
+  size?: number;
+  path?: string;
+}
+
+interface SoftwareResponse<T> {
+  success?: boolean;
+  error?: string;
+  count?: number;
+  items?: T[];
+  plan?: SoftwarePlan;
+  result?: Record<string, unknown>;
+}
+
+export async function listSoftware(query = ''): Promise<{ items: SoftwareItem[]; error?: string }> {
+  const body = await request<SoftwareResponse<SoftwareItem>>('/api/features/ui/software/list', {
+    method: 'POST',
+    body: JSON.stringify({ query }),
+  });
+  return { items: body.items ?? [], error: body.success === false ? body.error : undefined };
+}
+
+export async function planSoftware(name: string): Promise<{ plan?: SoftwarePlan; error?: string }> {
+  const body = await request<SoftwareResponse<SoftwareItem>>('/api/features/ui/software/plan', {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  });
+  return { plan: body.plan, error: body.success === false ? body.error : undefined };
+}
+
+export async function applySoftware(payload: {
+  name: string;
+  files?: string[];
+  registry?: string[];
+  dry_run?: boolean;
+  run_uninstaller?: boolean;
+}): Promise<{ result?: Record<string, unknown>; error?: string }> {
+  const body = await request<SoftwareResponse<SoftwareItem>>('/api/features/ui/software/apply', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return { result: body.result, error: body.success === false ? body.error : undefined };
+}
+
+export async function listQuarantine(limit = 20): Promise<{ items: QuarantineItem[]; error?: string }> {
+  const body = await request<SoftwareResponse<QuarantineItem>>(
+    '/api/features/ui/software/quarantine',
+    { method: 'POST', body: JSON.stringify({ limit }) },
+  );
+  return { items: body.items ?? [], error: body.success === false ? body.error : undefined };
+}
+
+export async function restoreQuarantine(id: string): Promise<{ error?: string }> {
+  const body = await request<SoftwareResponse<QuarantineItem>>(
+    '/api/features/ui/software/restore',
+    { method: 'POST', body: JSON.stringify({ id }) },
+  );
+  return { error: body.success === false ? body.error : undefined };
+}
+
+export async function purgeQuarantine(id: string): Promise<{ error?: string }> {
+  const body = await request<SoftwareResponse<QuarantineItem>>(
+    '/api/features/ui/software/purge',
+    { method: 'POST', body: JSON.stringify({ id }) },
+  );
+  return { error: body.success === false ? body.error : undefined };
+}
