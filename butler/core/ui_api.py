@@ -50,6 +50,11 @@ UI_ACTIONS = (
     "software/quarantine",
     "software/restore",
     "software/purge",
+    "about",
+    "search",
+    "notifications",
+    "feedback",
+    "session",
 )
 
 DEFAULT_TZ = "Asia/Shanghai"
@@ -742,7 +747,350 @@ def _software_purge(payload: dict[str, Any]) -> dict[str, Any]:
     return _ok(result=data)
 
 
+# ── 客户端壳层：关于 / 搜索 / 通知 / 反馈 / 会话 ─────────────────────
+
+_STARTED_AT = time.time()
+
+_FEEDBACK_CATEGORIES = {"bug", "idea", "other"}
+
+
+def _data_dir() -> Path:
+    from butler.core.constants import DATA_DIR
+
+    return Path(DATA_DIR)
+
+
+def _git_build() -> dict[str, str]:
+    """当前代码的提交号与提交时间；拿不到（源码包安装）就老实说不知道。"""
+    try:
+        import subprocess
+
+        root = Path(__file__).resolve().parents[2]
+        commit = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=2, check=False,
+        ).stdout.strip()
+        date = subprocess.run(
+            ["git", "-C", str(root), "log", "-1", "--format=%cs"],
+            capture_output=True, text=True, timeout=2, check=False,
+        ).stdout.strip()
+        return {"commit": commit or "unknown", "date": date or ""}
+    except Exception:  # noqa: BLE001
+        return {"commit": "unknown", "date": ""}
+
+
+def _changelog_entries() -> list[dict[str, Any]]:
+    """读 docs/CHANGELOG.md（``## 版本 - 日期`` + ``- 条目``）。文件不在就返回空列表。"""
+    root = Path(__file__).resolve().parents[2]
+    path = root / "docs" / "CHANGELOG.md"
+    entries: list[dict[str, Any]] = []
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except Exception:  # noqa: BLE001
+        return entries
+    current: dict[str, Any] | None = None
+    for raw in lines:
+        line = raw.strip()
+        if line.startswith("## "):
+            head = line[3:].strip()
+            parts = [part.strip() for part in head.split(" - ", 1)]
+            version = parts[0].lstrip("vV[]").strip()
+            current = {"version": version, "date": parts[1] if len(parts) > 1 else "", "items": []}
+            entries.append(current)
+        elif current is not None and line.startswith(("- ", "* ")):
+            current["items"].append(line[2:].strip())
+    return entries
+
+
+def _about() -> dict[str, Any]:
+    import platform as _platform
+    import socket
+    import sys
+
+    from butler.core.constants import BUTLER_MEMORY_DIR
+
+    return _ok(
+        name="Butler",
+        version=_version(),
+        build=_git_build(),
+        python=sys.version.split()[0],
+        platform=_platform.platform(),
+        hostname=socket.gethostname(),
+        data_dir=str(_data_dir()),
+        memory_dir=str(BUTLER_MEMORY_DIR),
+        license="MIT",
+        links={
+            "repo": "https://github.com/HelloEveryboby/Butler",
+            "issues": "https://github.com/HelloEveryboby/Butler/issues",
+        },
+        changelog=_changelog_entries(),
+        started_at=_STARTED_AT,
+    )
+
+
+def _search(payload: dict[str, Any]) -> dict[str, Any]:
+    """全局搜索：只搜本机真实有的四类东西（记忆 / 活动 / 定时任务 / 软件）。"""
+    query = str(payload.get("query") or "").strip()
+    if not query:
+        return _ok(query="", groups=[], total=0)
+    q = query.lower()
+    limit = max(1, min(int(payload.get("limit") or 6), 20))
+    groups: list[dict[str, Any]] = []
+
+    def hit(text: Any) -> bool:
+        return q in str(text or "").lower()
+
+    # 记忆
+    memory_items: list[dict[str, Any]] = []
+    try:
+        memory, _ = _memory()
+        for item in memory.items(query=query, limit=limit):
+            memory_items.append(
+                {
+                    "id": f"memory-{item.get('id')}",
+                    "title": _clip(item.get("task"), 60),
+                    "detail": _clip(item.get("summary"), 120),
+                    "zone": "memory",
+                    "kind": "memory",
+                }
+            )
+    except Exception:  # noqa: BLE001 - 单类搜索失败不拖垮整次搜索
+        memory_items = []
+    if memory_items:
+        groups.append({"id": "memory", "title": "记忆", "items": memory_items[:limit]})
+
+    # 活动（含对话历史、运行记录）
+    activity_hits: list[dict[str, Any]] = []
+    try:
+        activity = _activity({"limit": 120})
+        for item in activity.get("items") or []:
+            if hit(item.get("title")) or hit(item.get("detail")):
+                activity_hits.append(
+                    {
+                        "id": f"activity-{item.get('kind')}-{item.get('ref')}",
+                        "title": _clip(item.get("title"), 60),
+                        "detail": _clip(item.get("detail"), 120),
+                        "zone": "activity",
+                        "kind": "activity",
+                    }
+                )
+            if len(activity_hits) >= limit:
+                break
+    except Exception:  # noqa: BLE001
+        activity_hits = []
+    if activity_hits:
+        groups.append({"id": "activity", "title": "活动", "items": activity_hits[:limit]})
+
+    # 定时任务
+    task_hits: list[dict[str, Any]] = []
+    try:
+        snapshot = _schedule_snapshot(0, 1)
+        for task in snapshot.get("tasks") or []:
+            if getattr(task, "deleted", False):
+                continue
+            summary = task.summary() if hasattr(task, "summary") else {}
+            if hit(getattr(task, "name", "")) or hit(summary.get("plan")):
+                task_hits.append(
+                    {
+                        "id": f"task-{getattr(task, 'id', '')}",
+                        "title": _clip(getattr(task, "name", ""), 60),
+                        "detail": _clip(summary.get("plan"), 120),
+                        "zone": "activity",
+                        "kind": "task",
+                    }
+                )
+            if len(task_hits) >= limit:
+                break
+    except Exception:  # noqa: BLE001
+        task_hits = []
+    if task_hits:
+        groups.append({"id": "schedule", "title": "定时任务", "items": task_hits[:limit]})
+
+    # 已装软件（geek 列表在非 Windows 上可能直接报错，按空处理）
+    software_hits: list[dict[str, Any]] = []
+    try:
+        data = _software_list({"query": query})
+        for item in (data.get("items") or [])[:limit]:
+            software_hits.append(
+                {
+                    "id": f"software-{item.get('name')}",
+                    "title": _clip(item.get("name"), 60),
+                    "detail": _clip(
+                        " · ".join(
+                            part
+                            for part in [item.get("version"), item.get("publisher"), item.get("size_text")]
+                            if part
+                        ),
+                        120,
+                    ),
+                    "zone": "software",
+                    "kind": "software",
+                }
+            )
+    except Exception:  # noqa: BLE001
+        software_hits = []
+    if software_hits:
+        groups.append({"id": "software", "title": "软件", "items": software_hits[:limit]})
+
+    total = sum(len(group["items"]) for group in groups)
+    return _ok(query=query, groups=groups, total=total)
+
+
+def _notifications() -> dict[str, Any]:
+    """消息中心的数据源：待确认、失败任务、配置提醒。都是本机真实状态，不造公告。"""
+    from butler.core import ui_confirm
+
+    items: list[dict[str, Any]] = []
+    try:
+        for action in ui_confirm.list_open(limit=10):
+            items.append(
+                {
+                    "id": f"approval:{action.get('id')}",
+                    "kind": "approval",
+                    "tone": "warn",
+                    "title": f"等你确认：{_clip(action.get('summary') or action.get('tool'), 60)}",
+                    "detail": _clip(action.get("why") or action.get("risk_label") or "", 120),
+                    "at": float(action.get("created_at") or 0),
+                    "zone": "today",
+                }
+            )
+    except Exception:  # noqa: BLE001
+        pass
+
+    try:
+        snapshot = _schedule_snapshot(0, 1)
+        for task in snapshot.get("tasks") or []:
+            if getattr(task, "deleted", False):
+                continue
+            status = str(getattr(task, "last_status", "") or "").lower()
+            if status in {"failed", "timeout", "error"}:
+                items.append(
+                    {
+                        "id": f"task:{getattr(task, 'id', '')}",
+                        "kind": "task",
+                        "tone": "bad",
+                        "title": f"定时任务没做成：{_clip(getattr(task, 'name', ''), 50)}",
+                        "detail": _clip(getattr(task, "last_error", "") or "", 120),
+                        "at": float(getattr(task, "last_run", 0) or 0),
+                        "zone": "activity",
+                    }
+                )
+    except Exception:  # noqa: BLE001
+        pass
+
+    try:
+        llm = _llm_status()
+        if not llm.get("configured"):
+            items.append(
+                {
+                    "id": "setup:llm",
+                    "kind": "setup",
+                    "tone": "info",
+                    "title": "还没接上模型",
+                    "detail": "接一个模型之后，对话和定时任务才能跑。",
+                    "at": time.time(),
+                    "zone": None,
+                    "action": "llm",
+                }
+            )
+    except Exception:  # noqa: BLE001
+        pass
+
+    items.sort(key=lambda item: item.get("at") or 0, reverse=True)
+    return _ok(items=items, count=len(items), generated_at=time.time())
+
+
+def _feedback(payload: dict[str, Any]) -> dict[str, Any]:
+    """把反馈追加到本机 data/feedback.jsonl；不经过网络，也不带任何遥测。"""
+    import json
+    import platform as _platform
+    import uuid
+
+    message = str(payload.get("message") or "").strip()
+    category = str(payload.get("category") or "other").strip().lower()
+    if category not in _FEEDBACK_CATEGORIES:
+        category = "other"
+    if len(message) < 2:
+        return _fail("bad_request", "写两句再提交吧（至少 2 个字）")
+    if len(message) > 4000:
+        return _fail("bad_request", "反馈太长了，压到 4000 字以内")
+    record = {
+        "id": uuid.uuid4().hex[:10],
+        "at": time.time(),
+        "category": category,
+        "message": message,
+        "version": _version(),
+        "platform": _platform.platform(),
+        "page": str(payload.get("page") or "")[:80],
+    }
+    path = _data_dir() / "feedback.jsonl"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except Exception as exc:  # noqa: BLE001
+        return _fail("io_error", f"写不进本机文件：{exc}")
+    return _ok(id=record["id"], created_at=record["at"], path=str(path))
+
+
+def _read_sessions() -> list[dict[str, Any]]:
+    import json
+
+    path = _data_dir() / "ui_sessions.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _session(payload: dict[str, Any]) -> dict[str, Any]:
+    """设备管理：记录最近连过面板的浏览器（只是本机文件，不上传）。"""
+    import json
+    import platform as _platform
+    import socket
+
+    client = payload.get("client") if isinstance(payload.get("client"), dict) else None
+    sessions = _read_sessions()
+    now = time.time()
+    if client and str(client.get("id") or "").strip():
+        cid = str(client.get("id")).strip()[:40]
+        entry = {
+            "id": cid,
+            "ua": str(client.get("ua") or "")[:200],
+            "platform": str(client.get("platform") or "")[:60],
+            "screen": str(client.get("screen") or "")[:30],
+            "last_seen": now,
+        }
+        existing = next((item for item in sessions if item.get("id") == cid), None)
+        if existing is None:
+            entry["first_seen"] = now
+            sessions.append(entry)
+        else:
+            existing.update(entry)
+        sessions.sort(key=lambda item: item.get("last_seen") or 0, reverse=True)
+        sessions = sessions[:8]
+        try:
+            path = _data_dir() / "ui_sessions.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(sessions, ensure_ascii=False), encoding="utf-8")
+        except Exception:  # noqa: BLE001 - 写不进去也不该让面板打不开
+            pass
+    return _ok(
+        hostname=socket.gethostname(),
+        platform=_platform.platform(),
+        python=__import__("sys").version.split()[0],
+        version=_version(),
+        started_at=_STARTED_AT,
+        uptime_seconds=max(0.0, now - _STARTED_AT),
+        data_dir=str(_data_dir()),
+        token_mode="local",
+        sessions=sessions,
+    )
+
+
 # ── 分发 ────────────────────────────────────────────────────────────
+
 
 
 def handle_ui_feature(action: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -774,6 +1122,11 @@ def handle_ui_feature(action: str, payload: dict[str, Any] | None = None) -> dic
         "software/quarantine": _software_quarantine,
         "software/restore": _software_restore,
         "software/purge": _software_purge,
+        "about": lambda _p: _about(),
+        "search": _search,
+        "notifications": lambda _p: _notifications(),
+        "feedback": _feedback,
+        "session": _session,
     }
     handler = handlers.get(action)
     if handler is None:

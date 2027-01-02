@@ -1,28 +1,43 @@
 /**
- * Butler 面板主入口 —— 单屏总览版。
+ * Butler 面板主入口 —— 单屏总览 + 客户端壳层。
  *
- * 原来的 7 个独立屏幕由 `screens/unified.ts` 整合进一个 Apple HIG 风格的面板：
- * 顶栏是毛玻璃材质 + 分区芯片（点一下滚到对应卡片），下面是 12 栏 bento 网格。
+ * 主界面：7 个分区由 `screens/unified.ts` 整合进一个 Apple HIG 风格的单屏 bento。
+ * 壳层（`shell.ts`）：顶栏搜索 / 通知 / 头像菜单、右侧抽屉（个人中心、通知中心、
+ * 帮助、反馈、关于、更新日志、隐私与协议）、确认框、首次引导、更新提示、
+ * 启动骨架屏、连接页（登录）、网络异常页、404 页。
  */
 
 import {
   adoptTokenFromHash,
   ApiError,
   call,
+  clearToken,
   getBase,
   getToken,
   setBase,
   setToken,
   type Bootstrap,
 } from "./api";
-import { clear, closeModal, h } from "./ui";
+import { clear, closeModal, h, openModal } from "./ui";
 import { renderUnified, zoneChips } from "./screens/unified";
 import { autoFocusInput } from "./screens/chat";
+import { openLlmSettings } from "./screens/settings";
+import {
+  afterBoot,
+  build404Page,
+  buildConnectPage,
+  buildSkeleton,
+  closeDrawer,
+  confirmDialog,
+  initShell,
+  type ShellHost,
+} from "./shell";
 
 const view = document.getElementById("view") as HTMLElement;
 const titleNode = document.getElementById("screen-title") as HTMLElement;
 const subNode = document.getElementById("screen-sub") as HTMLElement;
 const rail = document.getElementById("rail") as HTMLElement;
+const appNode = document.getElementById("app") as HTMLElement;
 
 let bootstrap: Bootstrap | null = null;
 let cleanup: (() => void) | null = null;
@@ -58,7 +73,7 @@ function jumpTo(id: string): void {
   }
 }
 
-/** 滚动时把当前最靠上的卡片同步到顶栏标题与芯片高亮 */
+/** 滚动时把当前最靠上的卡片同步到顶栏芯片高亮与 URL hash */
 function watchScroll(): void {
   const observer = new IntersectionObserver(
     (entries) => {
@@ -71,7 +86,6 @@ function watchScroll(): void {
         chip.classList.toggle("active", chip.dataset.zone === id);
       }
       if (window.history.replaceState) {
-        // 只记录分区锚点，不触发 hashchange 重新挂载
         window.history.replaceState(null, "", `#${id}`);
       }
     },
@@ -86,13 +100,36 @@ function setSub(text: string): void {
   subNode.textContent = text;
 }
 
-async function mount(): Promise<void> {
+function renderSkeleton(): void {
+  appNode.classList.remove("disconnected");
+  paintChips();
+  subNode.textContent = "正在载入…";
+  view.replaceChildren(buildSkeleton());
+}
+
+/** 404 未知分区：不挂主界面，也不启动滚动监听，避免把 hash 改回 #today */
+function render404(): void {
+  if (cleanup) cleanup();
+  cleanup = null;
+  appNode.classList.remove("disconnected");
+  titleNode.textContent = "Butler";
+  setSub("找不到这个页面");
+  for (const chip of Array.from(rail.querySelectorAll<HTMLElement>(".chip"))) chip.classList.remove("active");
+  view.replaceChildren(
+    build404Page((zone) => {
+      window.history.replaceState(null, "", `#${zone}`);
+      void mount(zone);
+    }),
+  );
+}
+
+async function mount(hashHint?: string): Promise<void> {
   const seq = ++mountSeq;
   if (cleanup) cleanup();
   cleanup = null;
+  appNode.classList.remove("disconnected");
   titleNode.textContent = "Butler";
   paintChips();
-  // 每次挂载换一个宿主节点：上一轮还在等接口时晚到的渲染，不会撞进新一轮
   const host = document.createElement("div");
   host.className = "screen unified";
   view.replaceChildren(host);
@@ -104,8 +141,8 @@ async function mount(): Promise<void> {
     }
     cleanup = dispose;
     watchScroll();
-    // 对话卡挂载时会把光标放进输入框，浏览器可能顺手把页面滚下去；默认回顶部
-    const hash = window.location.hash.replace(/^#\/?/, "");
+    const raw = hashHint !== undefined ? hashHint : window.location.hash.replace(/^#\/?/, "");
+    const hash = raw.replace(/^#\/?/, "");
     if (hash && zones.some((zone) => zone.id === hash)) {
       window.setTimeout(() => jumpTo(hash), 60);
     } else {
@@ -117,30 +154,9 @@ async function mount(): Promise<void> {
   }
 }
 
-function renderError(error: ApiError | Error): void {
-  const isAuth = error instanceof ApiError && (error.code === "unauthorized" || error.code === "no_token");
-  view.replaceChildren(
-    h(
-      "div",
-      { class: "setup" },
-      h("h2", { text: isAuth ? "先连上你的 Butler" : "出了点问题" }),
-      h("p", { class: "muted", text: error.message }),
-      isAuth
-        ? h(
-            "div",
-            { class: "stack" },
-            h("p", {
-              text: "在终端执行 butler open：它会打印一个带令牌的地址，打开就是这里，不用手抄 token。",
-            }),
-            h("p", { class: "mono small", text: "butler open" }),
-            h("button", { class: "btn primary", type: "button", onclick: openSettings }, "我已经有令牌，手动填"),
-          )
-        : h("button", { class: "btn", type: "button", onclick: () => void boot() }, "重试"),
-    ),
-  );
-}
+// ── 连接设置（更换令牌 / 网关地址） ─────────────────────────────────
 
-function openSettings(): void {
+function openConnect(): void {
   const tokenInput = h("input", {
     class: "input",
     type: "password",
@@ -156,17 +172,15 @@ function openSettings(): void {
     autocomplete: "off",
   }) as HTMLInputElement;
 
-  const dialog = document.getElementById("modal") as HTMLDialogElement | null;
-  const titleNode2 = document.getElementById("modal-title") as HTMLElement;
-  const body = document.getElementById("modal-body") as HTMLElement;
-  titleNode2.textContent = "连接设置";
-  body.replaceChildren(
+  const body = h(
+    "div",
+    { class: "stack" },
+    h("p", { class: "muted small", text: "令牌由 butler open 生成（data/api_token），也存在环境变量 BUTLER_API_TOKEN 里。这里只把它存进本机浏览器会话。" }),
+    h("label", { class: "field" }, h("span", { class: "field-label", text: "访问令牌" }), tokenInput),
+    h("label", { class: "field" }, h("span", { class: "field-label", text: "网关地址（可选）" }), baseInput),
     h(
       "div",
-      { class: "stack" },
-      h("p", { class: "muted small", text: "令牌由 butler open 生成（data/api_token），也存在环境变量 BUTLER_API_TOKEN 里。这里只把它存进本机浏览器。" }),
-      tokenInput,
-      baseInput,
+      { class: "card-actions" },
       h(
         "button",
         {
@@ -175,16 +189,57 @@ function openSettings(): void {
           onclick: async () => {
             setToken(tokenInput.value);
             setBase(baseInput.value);
-            if (dialog?.open) dialog.close();
+            closeModal();
             await boot();
           },
         },
         "保存并连接",
       ),
+      h(
+        "button",
+        {
+          class: "btn ghost",
+          type: "button",
+          onclick: async () => {
+            const ok = await confirmDialog({
+              title: "清除本机令牌？",
+              message: "会清掉这个标签页里保存的访问令牌，回到连接页。",
+              confirmText: "清除",
+              danger: true,
+            });
+            if (!ok) return;
+            closeModal();
+            shellHost.logout();
+          },
+        },
+        "清除令牌",
+      ),
     ),
   );
-  if (dialog && !dialog.open) dialog.showModal();
+  openModal("连接与令牌", body);
+  tokenInput.focus();
 }
+
+// ── 连接页 / 异常页 ─────────────────────────────────────────────────
+
+function renderError(error: ApiError | Error): void {
+  if (cleanup) cleanup();
+  cleanup = null;
+  appNode.classList.add("disconnected");
+  clear(rail);
+  titleNode.textContent = "Butler";
+  setSub("未连接");
+  view.replaceChildren(
+    buildConnectPage({
+      error,
+      onConnect: async () => {
+        await boot();
+      },
+    }),
+  );
+}
+
+// ── 壳层宿主 ────────────────────────────────────────────────────────
 
 const ctx = {
   get bootstrap(): Bootstrap {
@@ -197,9 +252,34 @@ const ctx = {
   },
 };
 
+const shellHost: ShellHost = {
+  getBootstrap: () => bootstrap,
+  jumpTo: (zone) => {
+    if (document.getElementById(`zone-${zone}`)) jumpTo(zone);
+    else void mount(zone);
+  },
+  openConnect,
+  openLlm: () => {
+    if (!bootstrap) return;
+    openLlmSettings(ctx, async () => {
+      await boot();
+    });
+  },
+  logout: () => {
+    clearToken();
+    bootstrap = null;
+    closeDrawer();
+    renderError(new ApiError("已退出登录。用 butler open 重新打开，或在下面填令牌。", "logged_out"));
+  },
+  refresh: () => {
+    void boot();
+  },
+  zones: () => zones,
+};
+
 async function boot(): Promise<void> {
   adoptTokenFromHash();
-  titleNode.textContent = "Butler";
+  renderSkeleton();
   try {
     bootstrap = await call<Bootstrap>("bootstrap");
   } catch (error) {
@@ -207,11 +287,17 @@ async function boot(): Promise<void> {
     return;
   }
   setSub(`单屏总览 · ${zones.length} 个分区 · ${bootstrap.version}`);
-  await mount();
+  const raw = window.location.hash.replace(/^#\/?/, "");
+  if (raw && !zones.some((zone) => zone.id === raw)) {
+    render404();
+    return;
+  }
+  await mount(raw || undefined);
+  afterBoot(bootstrap);
 }
 
-document.getElementById("btn-refresh")?.addEventListener("click", () => void mount());
-document.getElementById("btn-key")?.addEventListener("click", openSettings);
+initShell(shellHost);
+document.getElementById("btn-refresh")?.addEventListener("click", () => void boot());
 document.getElementById("modal-close")?.addEventListener("click", closeModal);
 document.getElementById("modal")?.addEventListener("click", (event) => {
   const dialog = event.currentTarget as HTMLDialogElement;

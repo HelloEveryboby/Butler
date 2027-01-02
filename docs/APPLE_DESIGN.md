@@ -64,7 +64,7 @@ Materials、Dark Mode、Layout、macOS / iOS 设计指南）。本文只记录**
 
 - **Purpose**：一个屏幕同时看到 Butler 的全部 7 个面（今日 / 对话 / 音乐 / 活动 / 记忆 / 账单 / 软件），不用切屏。
 - **Platform**：桌面浏览器（≥ 1180px 三档 bento）、平板（720–1179px 两列）、手机（< 720px 单列，顶部横滑芯片）。
-- **Navigation shell**：毛玻璃顶栏 = 品牌（Butler + 副标题）+ 分段芯片（7 个分区，点击平滑滚动 + 系统蓝焦点环闪烁 1.2s）+ 刷新 / 连接设置圆按钮；滚动时 IntersectionObserver 同步芯片高亮与 URL hash（`#chat` 等可深链）。
+- **Navigation shell**：毛玻璃顶栏 = 品牌（Butler + 副标题）+ 分段芯片（7 个分区，点击平滑滚动 + 系统蓝焦点环闪烁 1.2s）+ 搜索 / 铃铛 / 头像 / 刷新；滚动时 IntersectionObserver 同步芯片高亮与 URL hash（`#chat` 等可深链）。壳层其余界面见 6.2。
 - **Primary content**：`screens/unified.ts` 的 12 栏 bento 网格：
   - 今日（7 栏，滚动上限 520px）+ 对话（5 栏，卡片内固定高度 540px，输入框贴底）
   - 音乐（5 栏，卡片内嵌真实 `/ui/music/` iframe，高 300px；手机整页缩放到卡片宽）
@@ -91,6 +91,37 @@ Materials、Dark Mode、Layout、macOS / iOS 设计指南）。本文只记录**
 - **两个踩坑（回归防线）**：
   1. 旧独立对话屏根容器类名就叫 `.chat`（`flex` + `height: calc(100dvh - 132px)`），整合成单屏后会误伤活动时间线里 `kind=chat` 的 `li.tl-item.chat`，把每条撑到一屏高、留出 600px 空白 → 用 `.timeline .tl-item.chat { display:block; height:auto; margin-left:6px }` 隔离。
   2. 手机浏览器下自动 `focus()` 对话输入框会把 visualViewport 顶到输入框并弹键盘，顶栏胶囊被推出屏幕 → `autoFocusInput()` 只在 `(min-width: 720px) and (pointer: fine)` 时聚焦，且一律 `preventScroll`。
+
+### 6.2 客户端壳层（按「标准客户端前端」清单按需补齐）
+
+对照一份通用客户端前端清单逐项取舍：本地单用户工具该有的补齐，账号服务与商业化部分明确不做并在界面上说明。
+
+**已补齐（`src/shell.ts` + `prefs.ts` + `main.ts` 新流程）**
+
+| 清单类目 | 落地 |
+| --- | --- |
+| 启动与引导 | 首屏骨架屏（`.skeleton-bento` + 卡片内 `.zone-skeleton`）；首次使用引导弹层「上手清单」（5 项 + 进度条 + 直达按钮，`onboarding.complete` 或本机偏好 `guided` 后不再弹）；版本更新提示（`seenVersion` 与当前版本不同弹更新日志，首次只登记不打扰） |
+| 账号与权限 | 用「连接与令牌」页代替登录/注册：按 `ApiError.code` 分 `unauthorized / no_token / logged_out / network` 给标题、说明与 `butler open` 推荐命令卡（可复制），支持手动填令牌与网关地址；说明单用户无云端账号。**不做**：注册、找回密码、验证码、第三方/扫码登录 |
+| 主框架 | 顶栏右侧：全局搜索胶囊（`⌘K` / `Ctrl+K`、`/` 打开）、铃铛 + 未读红点、头像按钮（`B`，下拉菜单）、刷新；`#offline-bar` 离线条（`online`/`offline` 事件 + 重试） |
+| 核心业务 | 原有 7 分区 bento 单屏不变；「404 页」接管未知分区 hash（`#nope`），给出 7 个分区快捷入口 |
+| 消息与协作 | 通知中心抽屉：聚合待确认动作（`ui_confirm`）、失败/超时定时任务、未配置模型/未设花费上限提醒；点条目直达对应分区或设置；打开即记已读；偏好里 3 个通知开关可关 |
+| 个人中心与设置 | 个人中心抽屉：hero（头像 / 主机名 / 已连接）、账号与安全（当前设备 / 访问令牌尾号 / 登录方式 / 退出登录）、偏好设置（外观三档：跟随系统·浅色·深色；减少动态效果；语言只读；3 个通知开关）、设备与会话（`session` upsert 按最近活跃最多 8 条）、支持与关于入口、数据目录 |
+| 帮助与支撑 | 帮助中心（10 篇 FAQ `<details>` + 搜索过滤 + 快捷键表 + 终端命令表）；意见反馈（bug/idea/other + 4000 字计数，落盘 `data/feedback.jsonl`，成功后给编号并可再写一条）；关于 Butler（版本 / 构建 / Python / 平台 / 主机名 / 数据目录 / 仓库与 Issues 链接 / 复制版本信息）；更新日志（解析 `docs/CHANGELOG.md`）；隐私说明与用户协议静态页 |
+| 异常与状态 | 骨架屏、空态（沿用各屏原空态）、404、网络异常页（`.auth-shell` + 离线条）、统一确认框 `confirmDialog`（危险动作红色确认，替代 `window.confirm`）、Toast 沿用 `showToast` |
+| 商业化与运营 | **不做**：会员/订阅/支付/优惠券/积分/活动运营/广告——本地工具无此业务 |
+| 管理后台 | **不做**：用户/内容/权限/数据报表——无多租户 |
+
+**后端（`butler/core/ui_api.py`，`UI_ACTIONS` 新增 5 个 action）**
+
+- `about`：版本、git 短哈希 + 日期、Python、平台、主机名、数据/记忆目录、MIT 许可、仓库与 Issues 链接、更新日志（解析 `docs/CHANGELOG.md` 的 `## 版本 - 日期` + `- 条目`）、启动时间。
+- `search`：按 query 聚合记忆 / 活动 / 定时任务 / 已装软件四类，每类 try/except 互不影响，返回 `{query, groups[], total}`。
+- `notifications`：待确认动作 + 失败任务 + 配置提醒，按时间倒序，返回 `{items, count, generated_at}`。
+- `feedback`：校验类别与 2–4000 字，追加写 `data/feedback.jsonl`。
+- `session`：登记 `data/ui_sessions.json`（按 `last_seen` 倒序留 8 条，保留 `first_seen`），返回主机/版本/运行时长/会话列表。
+
+**偏好与主题**：`localStorage["butler.ui.prefs"]` 存外观、减少动态、3 个通知开关、`guided`、`seenVersion`、`notifReadAt`、`clientId`。外观三档需要"强制浅/深"压过系统，`web/scripts/theme.mjs` 的 `expandThemeCss()` 在构建时把 `styles.css` 里所有基础规则镜像为 `html[data-theme="light"] …`、把 `@media (prefers-color-scheme: dark)` 块展开为 `html[data-theme="dark"] …`，再补 `color-scheme`；`build.mjs` 对 panel 目标使用该函数，其它子应用仍直接拷贝。
+
+**细节校准**：弹层打开后焦点落在 `<dialog>` 自身（`tabindex=-1`，不显示焦点环），避免一打开就在 ✕ 上亮蓝圈；引导弹层标题「上手清单」与 hero「欢迎使用 Butler」不重复；连接页 `unauthorized` 不再用红条重复标题，`logged_out` 单独文案；窄屏下引导弹层 `.onboard` 宽度随容器（不再用 `100vw-56px` 把进度条挤出卡片）；网络异常页去掉与主按钮重复的次要「重试连接」。
 
 ## 7. 验证方式
 

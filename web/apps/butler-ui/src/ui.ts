@@ -124,7 +124,12 @@ export function openModal(title: string, body: HTMLElement): void {
   if (!dialog || !titleNode || !bodyNode) return;
   titleNode.textContent = title;
   bodyNode.replaceChildren(body);
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    dialog.setAttribute("tabindex", "-1");
+    dialog.showModal();
+    // 焦点落在弹层本身，而不是右上角的关闭钮（否则一打开就亮一圈焦点环）
+    dialog.focus();
+  }
 }
 
 export function closeModal(): void {

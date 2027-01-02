@@ -374,8 +374,10 @@ export async function callModule<T>(
       body: JSON.stringify(payload),
     });
   } catch (error) {
+    window.dispatchEvent(new CustomEvent("butler:network-error"));
     throw new ApiError("连不上网关。确认 butler 正在运行，且地址填对了。", "network");
   }
+  window.dispatchEvent(new CustomEvent("butler:network-ok"));
 
   const text = await response.text();
   let body: unknown = null;
@@ -404,4 +406,92 @@ export async function callModule<T>(
     throw new ApiError(data.error ?? "请求失败", data.code ?? "error");
   }
   return data as T;
+}
+
+
+// ── 客户端壳层（关于 / 搜索 / 通知 / 反馈 / 会话） ───────────────────
+
+export interface ChangelogEntry {
+  version: string;
+  date: string;
+  items: string[];
+}
+
+export interface AboutInfo {
+  name: string;
+  version: string;
+  build: { commit: string; date: string };
+  python: string;
+  platform: string;
+  hostname: string;
+  data_dir: string;
+  memory_dir: string;
+  license: string;
+  links: { repo: string; issues: string };
+  changelog: ChangelogEntry[];
+  started_at: number;
+}
+
+export interface SearchHit {
+  id: string;
+  title: string;
+  detail: string;
+  zone: string | null;
+  kind: string;
+}
+
+export interface SearchGroup {
+  id: string;
+  title: string;
+  items: SearchHit[];
+}
+
+export interface SearchResult {
+  query: string;
+  groups: SearchGroup[];
+  total: number;
+}
+
+export interface Notice {
+  id: string;
+  kind: string;
+  tone: string;
+  title: string;
+  detail: string;
+  at: number;
+  zone: string | null;
+  action?: string;
+}
+
+export interface NotificationResult {
+  items: Notice[];
+  count: number;
+  generated_at: number;
+}
+
+export interface SessionRecord {
+  id: string;
+  ua: string;
+  platform: string;
+  screen: string;
+  first_seen: number;
+  last_seen: number;
+}
+
+export interface SessionInfo {
+  hostname: string;
+  platform: string;
+  python: string;
+  version: string;
+  started_at: number;
+  uptime_seconds: number;
+  data_dir: string;
+  token_mode: string;
+  sessions: SessionRecord[];
+}
+
+export interface FeedbackResult {
+  id: string;
+  created_at: number;
+  path: string;
 }

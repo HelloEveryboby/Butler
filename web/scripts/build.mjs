@@ -9,9 +9,10 @@
  * 一旦内联就会被浏览器拦掉，页面白屏比报错更难查，所以在这里直接拒绝构建。
  */
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, readFile, rm, stat } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { expandThemeCss } from "./theme.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const webRoot = resolve(here, "..");
@@ -50,7 +51,13 @@ async function build({ name, appDir, outDir }) {
   );
 
   await cp(resolve(appDir, "index.html"), resolve(outDir, "index.html"));
-  await cp(resolve(appDir, "src/styles.css"), resolve(outDir, "styles.css"));
+  if (name === "panel") {
+    // 面板支持「跟随系统 / 浅色 / 深色」三档：把 dark 媒体查询展开成 data-theme 强制层
+    const css = await readFile(resolve(appDir, "src/styles.css"), "utf8");
+    await writeFile(resolve(outDir, "styles.css"), expandThemeCss(css), "utf8");
+  } else {
+    await cp(resolve(appDir, "src/styles.css"), resolve(outDir, "styles.css"));
+  }
 
   for (const file of ["index.html", "styles.css", "app.js"]) {
     const info = await stat(resolve(outDir, file));

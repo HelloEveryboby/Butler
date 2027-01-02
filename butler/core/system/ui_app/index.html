@@ -20,11 +20,28 @@
         </div>
         <nav id="rail" class="rail chips" aria-label="分区"></nav>
         <div class="topbar-actions">
+          <button id="btn-search" class="search-trigger" type="button" title="全局搜索" aria-label="全局搜索">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.2 4.2"/></svg>
+            <span class="search-trigger-label">搜索</span>
+            <kbd class="search-trigger-kbd">⌘K</kbd>
+          </button>
+          <button id="btn-bell" class="icon-btn bell-btn" type="button" title="通知" aria-label="通知">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.4 1.8H4.6z"/><path d="M10 20.3a2.2 2.2 0 0 0 4 0"/></svg>
+            <span id="bell-dot" class="bell-dot" hidden></span>
+          </button>
+          <button id="btn-avatar" class="avatar-btn" type="button" title="账号与设置" aria-label="账号与设置">
+            <span class="avatar" aria-hidden="true">B</span>
+          </button>
           <button id="btn-refresh" class="icon-btn" type="button" title="刷新" aria-label="刷新">↻</button>
-          <button id="btn-key" class="icon-btn" type="button" title="连接设置" aria-label="连接设置">⌘</button>
         </div>
       </div>
     </header>
+
+    <div id="offline-bar" class="offline-bar" role="status" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4l18 16"/><path d="M8.5 13.5a5.5 5.5 0 0 1 3-1.4M5 10a10 10 0 0 1 4-2.4M15.5 8.4A10 10 0 0 1 19 10"/><circle cx="12" cy="18" r="1" fill="currentColor"/></svg>
+      <span class="offline-text">连不上网关 · 检查 Butler 是否在运行</span>
+      <button id="offline-retry" class="offline-retry" type="button">重试</button>
+    </div>
 
     <main id="view" class="view" tabindex="-1"></main>
 

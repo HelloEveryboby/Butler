@@ -131,7 +131,19 @@ export async function renderUnified(root: HTMLElement, ctx: AppContext): Promise
       },
     };
 
+    const skeleton = (): HTMLElement =>
+      h(
+        "div",
+        { class: "zone-skeleton", "aria-hidden": "true" },
+        h("span", { class: "skel-line skel-w32 skel-dim" }),
+        h("span", { class: "skel-block skel-row" }),
+        h("span", { class: "skel-block skel-row" }),
+        h("span", { class: "skel-line skel-w60 skel-dim" }),
+      );
+
     const run = async (): Promise<void> => {
+      // 数据到达前先给卡片一个同形状的骨架，避免整卡空白或高度跳变
+      body.replaceChildren(skeleton());
       try {
         const dispose = await spec.render(body, scoped);
         if (disposed) {
