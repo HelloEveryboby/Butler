@@ -20,6 +20,44 @@ logger = logging.getLogger(__name__)
 _TOKEN_RE = re.compile(r"[A-Za-z0-9_]{2,}|[\u4e00-\u9fff]{2,}")
 _MAX_SUMMARY = 1200
 
+# 闲聊/寒暄不算任务经验：长度过短或整句命中停止词时直接丢弃，避免污染记忆
+_MIN_TASK_CHARS = 3
+_STOP_TASKS = frozenset(
+    {
+        "你好",
+        "您好",
+        "在吗",
+        "在不在",
+        "哈喽",
+        "hi",
+        "hello",
+        "hey",
+        "谢谢",
+        "多谢",
+        "好的",
+        "好",
+        "收到",
+        "ok",
+        "嗯",
+        "嗯嗯",
+        "继续",
+        "然后呢",
+        "测试",
+        "test",
+        "ping",
+    }
+)
+
+
+def _norm_text(text: str) -> str:
+    """去空白 + 小写，用于去重比较。"""
+    return re.sub(r"\s+", "", text or "").lower()
+
+
+def _worth_remembering(task: str) -> bool:
+    norm = _norm_text(task)
+    return len(norm) >= _MIN_TASK_CHARS and norm not in _STOP_TASKS
+
 
 def _keywords(text: str) -> set[str]:
     """提取英文词与中文片段（中文按 2 字滑窗，避免整句匹配）。"""
@@ -84,9 +122,14 @@ class AgentMemory:
         summary = (summary or "").strip()[:_MAX_SUMMARY]
         if not task or not summary:
             return None
+        if not _worth_remembering(task):
+            return None
         try:
             conn = self._connect()
             with conn:
+                if self._recent_duplicate(conn, task, summary, status):
+                    conn.close()
+                    return None
                 cursor = conn.execute(
                     "INSERT INTO agent_experiences (task, summary, tools, status, created_at) VALUES (?, ?, ?, ?, ?)",
                     (task, summary, ",".join(tools or []), status, time.time()),
@@ -98,6 +141,23 @@ class AgentMemory:
         except Exception as exc:
             logger.error("写入任务经验失败: %s", exc)
             return None
+
+    def _recent_duplicate(
+        self, conn: sqlite3.Connection, task: str, summary: str, status: str
+    ) -> bool:
+        """最近 50 条里已有同任务同结论同状态的记录，就不再重复入库/重复写 MEMORY.md。"""
+        rows = conn.execute(
+            "SELECT task, summary, status FROM agent_experiences ORDER BY id DESC LIMIT 50"
+        ).fetchall()
+        nt, ns = _norm_text(task), _norm_text(summary)
+        for old_task, old_summary, old_status in rows:
+            if (
+                old_status == status
+                and _norm_text(str(old_task or "")) == nt
+                and _norm_text(str(old_summary or "")) == ns
+            ):
+                return True
+        return False
 
     def _append_markdown(self, task: str, summary: str, status: str, tools: list[str]) -> None:
         """把任务经验写进统一的 MEMORY.md（去重 + 预算归档由 memory_service 负责）。"""

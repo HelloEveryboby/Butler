@@ -65,6 +65,16 @@ _DANGEROUS_COMMAND_PATTERNS = (
 )
 
 
+def _recall_block(memory: Any, query: str, limit: int) -> str:
+    """当轮相关记忆块：用 memory 所在根目录做四类统一召回（任务/偏好/事实/日志）。"""
+    from butler.core.memory.recall import format_for_prompt_block
+    from butler.core.memory.service import MemoryService
+
+    md_path = getattr(memory, "markdown_path", None)
+    service = MemoryService(root=Path(md_path).parent) if md_path else None
+    return format_for_prompt_block(query, limit=limit, service=service, agent_memory=memory)
+
+
 class ButlerAgentBridge:
     """
     Butler 到 AgentRuntime 的适配层。
@@ -301,16 +311,22 @@ class ButlerAgentBridge:
             if self._recovery_block:
                 initial_messages.insert(0, Message(role="system", content=self._recovery_block))
 
-        # 相关历史经验：追加在历史之后、用户输入之前，不改写前缀
+        # 相关长期记忆（四类统一召回：任务经验 / 偏好 / 事实 / 每日日志）：
+        # 追加在历史之后、用户输入之前，不改写前缀；召回为空时退回只查任务经验
         if memory is not None:
+            limit = int(self._config("agent.memory_limit", 3) or 3) + 2
+            block = ""
             try:
-                block = memory.format_for_prompt(
-                    command, limit=int(self._config("agent.memory_limit", 3) or 3)
-                )
-                if block:
-                    initial_messages.append(Message(role="system", content=block))
+                block = _recall_block(memory, command, limit)
             except Exception as e:
-                logger.warning(f"召回历史经验失败: {e}")
+                logger.warning(f"统一记忆召回失败，退回任务经验: {e}")
+            if not block:
+                try:
+                    block = memory.format_for_prompt(command, limit=limit)
+                except Exception as e:
+                    logger.warning(f"召回历史经验失败: {e}")
+            if block:
+                initial_messages.append(Message(role="system", content=block))
 
         # 运行 Agent 循环
         result = self._runtime.run(
@@ -795,8 +811,11 @@ class ButlerAgentBridge:
 
         # 长期记忆（MEMORY.md 前 200 行 / 25KB）
         try:
+            from butler.core.memory.legacy_import import import_legacy_memory
             from butler.core.memory.service import memory_service
 
+            # 旧布局（butler/data/butler_memory）首次启动时搬到权威目录；带标记，只跑一次
+            import_legacy_memory(memory_service)
             memory_section = memory_service.bootstrap_block()
             if memory_section:
                 parts.append(memory_section)

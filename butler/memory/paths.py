@@ -1,21 +1,41 @@
 """记忆子系统的唯一权威路径定义。
 
-历史上 SQLiteLongMemory / HybridMemoryManager 曾使用 butler/core/data 与
-项目根 data/ 下的另一份副本，导致记忆读写在两处分裂。所有记忆实现都从
-这里取路径，兼容旧数据仍由 memory_migration 负责导入。
+``butler.core.constants`` 里的 ``BUTLER_MEMORY_DIR`` / ``MEMORY_DB`` 是唯一真源：
+``memory_service``（MEMORY.md + 每日日志 + FTS 索引）、``AgentMemory``（任务经验）、
+``HybridMemoryManager``（对话日志）、``SQLiteLongMemory`` / ``LongTermMemory``（事实库）
+全部落在同一个根目录，避免"写的是一处、查的是另一处"。
+
+旧布局（``butler/data/butler_memory``、``butler/data/system_data/long_memory.db``）
+只保留 ``LEGACY_*`` 常量，供 ``butler.core.memory.legacy_import`` 一次性搬进权威目录，
+不再作为任何写入目标。
 """
 
 from __future__ import annotations
 
-from butler.core.constants import PROJECT_ROOT
+from butler.core.constants import (
+    BUTLER_DIR,
+    BUTLER_MEMORY_DIR,
+    DATA_DIR,
+    MEMORY_DB,
+    PROJECT_ROOT,
+)
 
-BUTLER_DATA_DIR = PROJECT_ROOT / "butler" / "data"
-SYSTEM_DATA_DIR = BUTLER_DATA_DIR / "system_data"
-MEMORY_DB_PATH = SYSTEM_DATA_DIR / "long_memory.db"
-MEMORY_ROOT = BUTLER_DATA_DIR / "butler_memory"
+# 兼容旧导入名（指向仓库内数据根）
+BUTLER_DATA_DIR = BUTLER_DIR / "data"
+SYSTEM_DATA_DIR = DATA_DIR / "system_data"
+
+# 权威路径：所有记忆的写入、检索、索引都在同一个根目录
+MEMORY_ROOT = BUTLER_MEMORY_DIR
 MEMORY_MD_PATH = MEMORY_ROOT / "MEMORY.md"
 MEMORY_LOG_DIR = MEMORY_ROOT / "memory"
-ZVEC_MEMORY_DIR = SYSTEM_DATA_DIR / "zvec_memory"
+MEMORY_DB_PATH = MEMORY_DB
+ZVEC_MEMORY_DIR = MEMORY_ROOT / "zvec_memory"
+
+# 旧布局（只读，供 legacy_import 一次性搬迁）
+LEGACY_MEMORY_ROOT = BUTLER_DATA_DIR / "butler_memory"
+LEGACY_MEMORY_MD_PATH = LEGACY_MEMORY_ROOT / "MEMORY.md"
+LEGACY_MEMORY_LOG_DIR = LEGACY_MEMORY_ROOT / "memory"
+LEGACY_MEMORY_DB_PATH = BUTLER_DATA_DIR / "system_data" / "long_memory.db"
 
 __all__ = [
     "BUTLER_DATA_DIR",
@@ -25,4 +45,9 @@ __all__ = [
     "MEMORY_MD_PATH",
     "MEMORY_LOG_DIR",
     "ZVEC_MEMORY_DIR",
+    "LEGACY_MEMORY_ROOT",
+    "LEGACY_MEMORY_MD_PATH",
+    "LEGACY_MEMORY_LOG_DIR",
+    "LEGACY_MEMORY_DB_PATH",
+    "PROJECT_ROOT",
 ]

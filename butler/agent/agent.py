@@ -118,9 +118,9 @@ class Agent:
     ):
         self.role = role
         if db_path is None:
-            self.db_path = (
-                Path(__file__).resolve().parent.parent / "data" / "system_data" / "long_memory.db"
-            )
+            from butler.core.constants import MEMORY_DB
+
+            self.db_path = Path(MEMORY_DB)
         else:
             self.db_path = Path(db_path)
 
@@ -349,12 +349,19 @@ class Agent:
         initial_messages = None
         if self.memory is not None:
             try:
-                block = self.memory.format_for_prompt(
-                    task_input, limit=int(_config_get("agent.memory_limit", 3))
-                )
-                if block:
-                    from butler.core.agent_runtime.types import Message
+                from butler.core.agent_runtime.types import Message
 
+                limit = int(_config_get("agent.memory_limit", 3)) + 2
+                block = ""
+                try:
+                    from butler.core.agent_runtime.butler_adapter import _recall_block
+
+                    block = _recall_block(self.memory, task_input, limit)
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("统一记忆召回失败，退回任务经验: %s", exc)
+                if not block:
+                    block = self.memory.format_for_prompt(task_input, limit=limit)
+                if block:
                     initial_messages = [Message(role="system", content=block)]
             except Exception as exc:
                 logger.warning("召回历史经验失败: %s", exc)
