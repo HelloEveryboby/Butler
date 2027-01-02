@@ -1,0 +1,75 @@
+# 踩坑登记表（每条坑必须挂着能被自动执行/核对的守卫）
+#
+# 字段：
+#   id          唯一编号，格式 P-YYYY-NNN
+#   title       一句话说清是什么坑
+#   symptom     当时的现象（可选）
+#   root_cause  根因（可选）
+#   guard_kind  test（pytest 用例，最优先）| gate（静态检查脚本）| rule（AGENTS.md 锚点）
+#   guard       test: "tests/.../test_x.py::test_name"
+#               gate: "scripts/check_xxx.py"（退出码 0 为通过）
+#               rule: "AGENTS.md#pitfall:P-YYYY-NNN"（锚点文本必须出现在该文件里）
+#   status      guarded（有守卫且通过）| open（已登记待补守卫，超期仅警告）| retired（退役）
+#   recorded_at 登记日期 YYYY-MM-DD
+#
+# 怎么加一条、怎么接钩子与 CI，请看 docs/PITFALLS.md。
+
+version = 1
+
+[[pitfall]]
+id = "P-2026-001"
+title = "verification/ 里出现没有任何断言的 verify_*.py 假测试"
+symptom = "14 个 verify 脚本会跑会打印，但一个断言都没有，永远不会红"
+root_cause = "把人工验证脚本混进测试目录，靠人眼盯着像测试"
+guard_kind = "gate"
+guard = "scripts/check_test_quality.py"
+status = "guarded"
+recorded_at = "2026-12-24"
+
+[[pitfall]]
+id = "P-2026-002"
+title = "带 zip 的技能丢在 skills/ 根目录时落错分类目录"
+symptom = "拖进 skills/ 的第三方技能 zip 解到了错误的目录层级"
+root_cause = "新增内置/第三方两类目录后，落盘路径没有统一收口到分类目录"
+guard_kind = "test"
+guard = "tests/unit/test_skill_layout.py::test_zip_dropped_in_skills_root_defaults_to_third_party"
+status = "guarded"
+recorded_at = "2026-12-26"
+
+[[pitfall]]
+id = "P-2026-003"
+title = "Textual 的 @on 回调拆到 mixin 后 dispatcher 收不到"
+symptom = "lint 与单测通过，但真实挂载后按键没有任何反应"
+root_cause = "方法拆进基类/mixin 后没确认 dispatcher 能看见这些 handler"
+guard_kind = "test"
+guard = "tests/unit/test_tui_wiring.py::test_every_on_decorated_method_reaches_dispatcher"
+status = "guarded"
+recorded_at = "2026-12-28"
+
+[[pitfall]]
+id = "P-2027-001"
+title = "TUI 语速滑块必须支持回车直输三位小数"
+symptom = "只能拖动调节，没法把语速精确输到 0.001 精度"
+root_cause = "滑块只做了拖动与方向键，缺少回车进入直输的路径"
+guard_kind = "test"
+guard = "tests/unit/test_tui_rate_slider.py::test_slider_enter_edits_exact_three_decimal_value"
+status = "guarded"
+recorded_at = "2027-01-01"
+
+[[pitfall]]
+id = "P-2027-002"
+title = "首次引导点了清单项后刷新，上手清单又弹出来"
+root_cause = "点完清单项没有记住 guided 偏好，只靠按钮关闭时才写"
+guard_kind = "test"
+guard = ""
+status = "open"
+recorded_at = "2027-01-02"
+
+[[pitfall]]
+id = "P-2027-003"
+title = "手机端自动聚焦对话输入框会把顶栏胶囊顶出屏幕"
+root_cause = "移动浏览器 focus 会拉起 visualViewport 并弹键盘"
+guard_kind = "rule"
+guard = "AGENTS.md#pitfall:P-2027-003"
+status = "guarded"
+recorded_at = "2027-01-01"

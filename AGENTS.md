@@ -89,3 +89,23 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - 新模型先读 `capabilities/CATALOG.md` 快速了解全貌，别重复扫描源码。
 - 新增能力先问「这是底层工具还是用户功能」，再决定放 core 还是 skill。
 - 不确定时，宁放 core（工具），不随便建 skill。
+
+---
+
+# 踩坑闭环：修了 bug 就留守卫（Pitfall Gate）
+
+> 适用范围：在 Butler 仓库里提交任何代码改动的人或 AI 模型。
+
+1. **每个修掉的坑都要登记**：在 [`docs/pitfalls.toml`](docs/pitfalls.toml) 加一条 `[[pitfall]]`，并绑定守卫。优先级：
+   - `guard_kind = "test"`：写一条能复现原问题的 pytest 用例（首选）；
+   - `guard_kind = "gate"`：挂到仓库里已有的静态检查脚本（如 `scripts/check_test_quality.py`）；
+   - `guard_kind = "rule"`：只能写成文字规矩的，在本文档里放一行锚点（`pitfall:P-YYYY-NNN`）并写清规则。
+2. **`fix(...)` 提交必须带踩坑引用**：提交信息末尾加一行 `Pitfall: P-YYYY-NNN`（该条须已 `guarded`）；确认不是会复发的缺陷时写 `Pitfall: none - 原因`。`commit-msg` 钩子会拦（安装：`python3 scripts/install_git_hooks.py`）。
+3. **CI 会重跑全部守卫**：`python3 scripts/check_pitfalls.py`。守卫测试被删、被 skip、改到红，CI 直接失败；`open` 超过 14 天只警告不拦。
+4. **退役与复发**：长期失效的条目改 `status = "retired"`；退役的坑再次复发，说明守卫不够强——把它改回 `guarded` 并补强守卫，而不是新开一条。
+5. 详细流程与示例见 [`docs/PITFALLS.md`](docs/PITFALLS.md)。
+
+## 界面相关铁律
+
+<!-- pitfall:P-2027-003 -->
+- **手机端禁止无条件自动聚焦输入框**：窄屏或触屏设备上 `focus()` 会拉起 `visualViewport` 并弹键盘，把顶栏挤出屏幕。只在 `(min-width: 720px) and (pointer: fine)` 时聚焦，且一律 `preventScroll`（对应 `P-2027-003`）。

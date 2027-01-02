@@ -84,6 +84,9 @@
 | 文档 | 讲什么 | 状态 |
 | :--- | :--- | :--- |
 | [TESTING.md](./TESTING.md) | 测试两条轨道（`tests/` 单元 vs `verification/` 端到端）、`manual/` 人工脚本、假测试守护 | 现行 |
+| [PITFALLS.md](./PITFALLS.md) | 踩坑闭环：`docs/pitfalls.toml` 登记 → 守卫（test/gate/rule）→ `scripts/check_pitfalls.py` 闸门与 commit-msg 钩子 | 现行 |
+| [APPLE_DESIGN.md](./APPLE_DESIGN.md) | TUI 与网页面板的设计记录（v3 终端工作台见第 8 节） | 现行 |
+| [preview/README.md](./preview/README.md) | v3 网页面板 24 张界面截图清单与重拍方法 | 现行 |
 | [SECURITY_AUDIT_REPORT.md](./SECURITY_AUDIT_REPORT.md) | 安全审计：网关、Runner、NLU 边界、沙箱、凭据 | 报告（2026-11-29 快照） |
 | [TECH_DEBT.md](./TECH_DEBT.md) | 技术债机械扫描 + 语义审计，P0/P1/P2 分级 | 报告（2026-12-11 快照） |
 | [MARKETING_GUIDE.md](./MARKETING_GUIDE.md) | 对外宣发与种子用户获取（非技术） | 现行 |
