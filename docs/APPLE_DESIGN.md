@@ -129,3 +129,16 @@ Materials、Dark Mode、Layout、macOS / iOS 设计指南）。本文只记录**
   截图由 `App.export_screenshot()` + `scripts/tui_shot.py` 渲染。
 - GUI：`cd web && bun run scripts/build.mjs`（CSP 校验无内联脚本/样式）+ `tsc -p apps/butler-ui/tsconfig.json`；
   预览截图用 Playwright + mock `/api/features/**`、`/api/music/**` 数据生成（见 `preview/README.md`）。
+
+## 8. v3 终端工作台（当前形态，取代 v2 单屏 bento 作为网页主界面）
+
+用户反馈「v2 卡片网格 + 玻璃材质不像一个正常的主界面，要 Claude Code / Codex 那样的」后，网页面板按「窄侧栏 + 主区一次一页 + 全高对话」重做；TUI 不受影响。
+
+- **结构**：`#app.app` = `aside.sidebar`（品牌 / `+ 新对话` / `nav#rail` 7 个分区 / 底部连接状态）+ `div.main`（`header.page-head`：页名 + 一句副标题 + 搜索/铃铛/头像/刷新；`main#view`）。侧栏不再有顶部横排 chip，主区不再同时堆 7 张卡片。
+- **路由**：hash 路由 `#/chat`（默认）`#/today` `#/activity` `#/memory` `#/billing` `#/software` `#/music`；旧 `#today` 等写法兼容；未知分区走 404 页（保留带图标的侧栏）。前进/后退、刷新都停在当前页。之前的「单屏总览」只保留在 TUI 与历史提交 `c2871d5` 里。
+- **对话页（默认页）**：全高 flex，消息区 `max-width:780px` 居中可滚，输入框钉在底部；用户消息左侧 2px 橙色竖线，助手消息无框，步骤/改动卡只有 1px 线框 + 左侧状态色；输入框聚焦是灰色描边（不亮橙圈）。空状态标题带 `> ` 提示符 + 3 条示例。
+- **视觉**：等宽字体栈（含中文回退）；两套调色板（浅 `#fbfaf8` 暖白 / 深 `#0b0b0c`），唯一的彩色强调是 `#c96442`（深色 `#d97757`），其余只用灰阶 + 绿/红/黄语义色；圆角 4–8px，无玻璃、无渐变、no shadow 或只留 1px 边框；主按钮为反色实底（浅色黑底白字、深色白底黑字）。
+- **CSS 分层**：v3 规则全部加 `html body .app …` / `html body dialog.modal.modal …` / `html body dialog.drawer.drawer …` 前缀追加在 `styles.css` 末尾，靠优先级压过 v2 层与 `theme.mjs` 镜像出的 `html[data-theme=…]` 层；不改 v2 规则，回滚只需删末尾块。
+- **壳层适配**：弹窗/抽屉改成方角面板；`drawer` 从右侧整高滑出、`modal` 居中；所有 `.brand-orb` / `.avatar` 统一成橙色方角图标（去渐变光晕）；`.btn.primary` 在弹层内不再走蓝色渐变；通知条目从卡片堆改成带分隔线的列表；搜索框灰描边；骨架屏换成侧栏+页头已就位时主区的三条骨架线。
+- **手机（≤860px）**：侧栏折成顶部横条（图标 + 名称横向滚动，隐藏状态脚注/搜索标签/⌘K 提示），主区占满；抽屉全宽。
+- **验证**：`tsc -p apps/butler-ui/tsconfig.json`、`bun run scripts/build.mjs`（CSP 校验通过，panel 产物 `index.html/styles.css/app.js`）；`python3 -m pytest tests/unit tests/test_ui_api.py tests/test_ui_api_shell.py -q` → 1155 passed / 3 skipped。截图脚本 `web/scripts/preview_v3.py`（内置 mock 网关，输出到 `preview/v3-*.png`）。

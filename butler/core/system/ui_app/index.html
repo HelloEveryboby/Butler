@@ -9,16 +9,31 @@
 </head>
 <body>
   <div id="app" class="app">
-    <header class="topbar glass">
-      <div class="topbar-inner">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true"></span>
-          <div class="brand-text">
-            <h1 id="screen-title">Butler</h1>
-            <p id="screen-sub" class="muted"></p>
-          </div>
+    <aside class="sidebar" aria-label="主导航">
+      <div class="side-brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="side-brand-name">Butler</span>
+      </div>
+      <button id="btn-new" class="side-new" type="button" title="开始一段新对话">
+        <span class="side-plus" aria-hidden="true">+</span>
+        <span>新对话</span>
+      </button>
+      <nav id="rail" class="rail" aria-label="分区"></nav>
+      <div class="side-foot">
+        <div class="side-status">
+          <span class="side-status-dot" aria-hidden="true"></span>
+          <span id="side-status-text">本地 · 已连接</span>
         </div>
-        <nav id="rail" class="rail chips" aria-label="分区"></nav>
+        <a class="side-link" href="https://github.com/HelloEveryboby/Butler" target="_blank" rel="noreferrer">github.com/HelloEveryboby/Butler</a>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="page-head">
+        <div class="page-head-text">
+          <h1 id="screen-title">Butler</h1>
+          <p id="screen-sub" class="muted"></p>
+        </div>
         <div class="topbar-actions">
           <button id="btn-search" class="search-trigger" type="button" title="全局搜索" aria-label="全局搜索">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.2 4.2"/></svg>
@@ -34,16 +49,16 @@
           </button>
           <button id="btn-refresh" class="icon-btn" type="button" title="刷新" aria-label="刷新">↻</button>
         </div>
+      </header>
+
+      <div id="offline-bar" class="offline-bar" role="status" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4l18 16"/><path d="M8.5 13.5a5.5 5.5 0 0 1 3-1.4M5 10a10 10 0 0 1 4-2.4M15.5 8.4A10 10 0 0 1 19 10"/><circle cx="12" cy="18" r="1" fill="currentColor"/></svg>
+        <span class="offline-text">连不上网关 · 检查 Butler 是否在运行</span>
+        <button id="offline-retry" class="offline-retry" type="button">重试</button>
       </div>
-    </header>
 
-    <div id="offline-bar" class="offline-bar" role="status" hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4l18 16"/><path d="M8.5 13.5a5.5 5.5 0 0 1 3-1.4M5 10a10 10 0 0 1 4-2.4M15.5 8.4A10 10 0 0 1 19 10"/><circle cx="12" cy="18" r="1" fill="currentColor"/></svg>
-      <span class="offline-text">连不上网关 · 检查 Butler 是否在运行</span>
-      <button id="offline-retry" class="offline-retry" type="button">重试</button>
+      <main id="view" class="view" tabindex="-1"></main>
     </div>
-
-    <main id="view" class="view" tabindex="-1"></main>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>

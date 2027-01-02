@@ -1386,31 +1386,21 @@ export async function maybeShowUpdate(): Promise<void> {
 // ── 骨架屏 / 连接页 / 404 ───────────────────────────────────────────
 
 export function buildSkeleton(): HTMLElement {
-  const layout: [string, number][] = [
-    ["zone-today", 3],
-    ["zone-chat", 3],
-    ["zone-music", 3],
-    ["zone-activity", 3],
-    ["zone-memory", 2],
-    ["zone-billing", 2],
-    ["zone-software", 4],
-  ];
-  const grid = h("div", { class: "bento skeleton-bento", "aria-busy": "true", "aria-label": "正在加载 Butler" });
-  for (const [cls, lines] of layout) {
-    const card = h(
-      "section",
-      { class: `zone skeleton-card ${cls}` },
-      h(
-        "div",
-        { class: "skel-head" },
-        h("span", { class: "skel-block skel-icon" }),
-        h("span", { class: "skel-col" }, h("span", { class: "skel-line skel-w40" }), h("span", { class: "skel-line skel-w28 skel-dim" })),
+  // 终端工作台的首屏骨架：几行文字占位 + 两块内容占位，和真实页面同宽同边距
+  const line = (w: string) => h("span", { class: `skel-line ${w} skel-dim` });
+  return h(
+    "div",
+    { class: "page page-skeleton", "aria-busy": "true", "aria-label": "正在加载 Butler" },
+    h(
+      "div",
+      { class: "page-inner" },
+      h("div", { class: "skeleton-bento" },
+        h("div", { class: "skel-head" }, h("span", { class: "skel-block skel-icon" }), h("div", { class: "skel-col" }, line("skel-w40"), line("skel-w28"))),
+        h("div", { class: "skel-card" }, line("skel-w32"), h("span", { class: "skel-block skel-row" }), h("span", { class: "skel-block skel-row" }), line("skel-w60")),
+        h("div", { class: "skel-card" }, line("skel-w28"), h("span", { class: "skel-block skel-row" }), h("span", { class: "skel-block skel-row" })),
       ),
-      ...Array.from({ length: lines }, () => h("span", { class: "skel-block skel-row" })),
-    );
-    grid.append(card);
-  }
-  return grid;
+    ),
+  );
 }
 
 export interface ConnectPageOpts {

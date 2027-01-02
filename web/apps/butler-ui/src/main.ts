@@ -1,8 +1,11 @@
 /**
- * Butler 面板主入口 —— 单屏总览 + 客户端壳层。
+ * Butler 面板主入口 —— 终端工作台 v3（参照 Claude Code / Codex 的主界面）。
  *
- * 主界面：7 个分区由 `screens/unified.ts` 整合进一个 Apple HIG 风格的单屏 bento。
- * 壳层（`shell.ts`）：顶栏搜索 / 通知 / 头像菜单、右侧抽屉（个人中心、通知中心、
+ * 主界面：左侧一条窄导航（7 个分区各一页），主区域一次只显示一页；
+ * 默认落在「对话」——上面是消息/步骤流，底部是输入框。
+ * 路由用 hash：`#/chat`、`#/today`、`#/activity` …，浏览器前进/后退可用，未知分区走 404。
+ *
+ * 壳层（`shell.ts`）：顶栏右侧搜索 / 通知 / 头像菜单、右侧抽屉（个人中心、通知中心、
  * 帮助、反馈、关于、更新日志、隐私与协议）、确认框、首次引导、更新提示、
  * 启动骨架屏、连接页（登录）、网络异常页、404 页。
  */
@@ -19,7 +22,7 @@ import {
   type Bootstrap,
 } from "./api";
 import { clear, closeModal, h, openModal } from "./ui";
-import { renderUnified, zoneChips } from "./screens/unified";
+import { renderZone, ZONE_ICONS, zoneChips, zoneTitle, ZONE_SUBS } from "./screens/unified";
 import { autoFocusInput } from "./screens/chat";
 import { openLlmSettings } from "./screens/settings";
 import {
@@ -38,61 +41,53 @@ const titleNode = document.getElementById("screen-title") as HTMLElement;
 const subNode = document.getElementById("screen-sub") as HTMLElement;
 const rail = document.getElementById("rail") as HTMLElement;
 const appNode = document.getElementById("app") as HTMLElement;
+const brandBtn = document.querySelector<HTMLElement>(".side-brand");
 
 let bootstrap: Bootstrap | null = null;
 let cleanup: (() => void) | null = null;
 let mountSeq = 0;
+let current: string | null = null;
 
 const zones = zoneChips();
+const DEFAULT_ZONE = "chat";
 
-function paintChips(): void {
+function isZone(id: string): boolean {
+  return zones.some((zone) => zone.id === id);
+}
+
+/** 从 location.hash 解析分区：`#/chat`、`#chat`、`#/activity` 都认；返回去掉首尾斜杠后的第一段 */
+function parseHash(): string {
+  return window.location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] ?? "";
+}
+
+// ── 侧栏导航 ────────────────────────────────────────────────────────
+
+function waitingCount(): number {
+  const waiting = Number((bootstrap as { waiting?: number } | null)?.waiting ?? 0);
+  return Number.isFinite(waiting) && waiting > 0 ? waiting : 0;
+}
+
+function paintNav(active?: string | null): void {
   clear(rail);
   for (const zone of zones) {
+    const badge = zone.id === "today" && waitingCount() > 0
+      ? h("span", { class: "nav-badge", text: String(waitingCount()) })
+      : null;
     rail.append(
-      h("button", {
-        class: "chip",
-        type: "button",
-        dataset: { zone: zone.id },
-        onclick: () => jumpTo(zone.id),
-      }, zone.title),
+      h(
+        "button",
+        {
+          class: `nav-item${active === zone.id ? " active" : ""}`,
+          type: "button",
+          dataset: { zone: zone.id },
+          "aria-current": active === zone.id ? "page" : undefined,
+          onclick: () => go(zone.id),
+        },
+        h("span", { class: "nav-icon", "aria-hidden": "true", html: ZONE_ICONS[zone.id] ?? "" }),
+        h("span", { class: "nav-label", text: zone.title }),
+        badge,
+      ),
     );
-  }
-}
-
-function jumpTo(id: string): void {
-  const zone = document.getElementById(`zone-${id}`);
-  if (!zone) return;
-  zone.scrollIntoView({ behavior: "smooth", block: "start" });
-  zone.classList.remove("zone-flash");
-  void (zone as HTMLElement).offsetWidth;
-  zone.classList.add("zone-flash");
-  window.setTimeout(() => zone.classList.remove("zone-flash"), 1200);
-  if (id === "chat") {
-    const input = zone.querySelector<HTMLTextAreaElement>("#chat-input");
-    window.setTimeout(() => autoFocusInput(input), 260);
-  }
-}
-
-/** 滚动时把当前最靠上的卡片同步到顶栏芯片高亮与 URL hash */
-function watchScroll(): void {
-  const observer = new IntersectionObserver(
-    (entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-      if (!visible) return;
-      const id = (visible.target as HTMLElement).dataset.zone ?? "today";
-      for (const chip of Array.from(rail.querySelectorAll<HTMLElement>(".chip"))) {
-        chip.classList.toggle("active", chip.dataset.zone === id);
-      }
-      if (window.history.replaceState) {
-        window.history.replaceState(null, "", `#${id}`);
-      }
-    },
-    { rootMargin: "-96px 0px -55% 0px", threshold: [0.05, 0.25, 0.5] },
-  );
-  for (const zone of Array.from(document.querySelectorAll<HTMLElement>(".zone"))) {
-    observer.observe(zone);
   }
 }
 
@@ -100,58 +95,102 @@ function setSub(text: string): void {
   subNode.textContent = text;
 }
 
+// ── 路由 ────────────────────────────────────────────────────────────
+
+/** 切到某个分区页：改 hash 触发 hashchange；若已经在同一页，就重新挂载一次（相当于刷新本页） */
+function go(id: string): void {
+  if (!isZone(id)) {
+    window.location.hash = `#/${id}`;
+    return;
+  }
+  if (parseHash() === id && current === id) {
+    void route();
+    return;
+  }
+  window.location.hash = `#/${id}`;
+}
+
 function renderSkeleton(): void {
   appNode.classList.remove("disconnected");
-  paintChips();
-  subNode.textContent = "正在载入…";
+  paintNav(null);
+  titleNode.textContent = "Butler";
+  setSub("正在载入…");
   view.replaceChildren(buildSkeleton());
 }
 
-/** 404 未知分区：不挂主界面，也不启动滚动监听，避免把 hash 改回 #today */
+/** 404 未知分区 */
 function render404(): void {
   if (cleanup) cleanup();
   cleanup = null;
+  current = null;
   appNode.classList.remove("disconnected");
-  titleNode.textContent = "Butler";
+  titleNode.textContent = "404";
   setSub("找不到这个页面");
-  for (const chip of Array.from(rail.querySelectorAll<HTMLElement>(".chip"))) chip.classList.remove("active");
+  paintNav(null);
+  clear(rail);
+  for (const zone of zones) {
+    rail.append(
+      h("button", {
+        class: "nav-item",
+        type: "button",
+        dataset: { zone: zone.id },
+        onclick: () => go(zone.id),
+      },
+      h("span", { class: "nav-icon", "aria-hidden": "true", html: ZONE_ICONS[zone.id] ?? "" }),
+      h("span", { class: "nav-label", text: zone.title }),
+      ),
+    );
+  }
   view.replaceChildren(
     build404Page((zone) => {
-      window.history.replaceState(null, "", `#${zone}`);
-      void mount(zone);
+      go(zone);
     }),
   );
 }
 
-async function mount(hashHint?: string): Promise<void> {
+async function mount(id: string): Promise<void> {
   const seq = ++mountSeq;
   if (cleanup) cleanup();
   cleanup = null;
   appNode.classList.remove("disconnected");
-  titleNode.textContent = "Butler";
-  paintChips();
+  current = id;
+  titleNode.textContent = zoneTitle(id);
+  document.title = `${zoneTitle(id)} · Butler`;
+  setSub(ZONE_SUBS[id] ?? "");
+  paintNav(id);
   const host = document.createElement("div");
-  host.className = "screen unified";
+  host.className = "screen page-host";
   view.replaceChildren(host);
+  view.scrollTop = 0;
   try {
-    const dispose = await renderUnified(host, ctx);
+    const dispose = await renderZone(host, ctx, id);
     if (seq !== mountSeq) {
       dispose?.();
       return;
     }
     cleanup = dispose;
-    watchScroll();
-    const raw = hashHint !== undefined ? hashHint : window.location.hash.replace(/^#\/?/, "");
-    const hash = raw.replace(/^#\/?/, "");
-    if (hash && zones.some((zone) => zone.id === hash)) {
-      window.setTimeout(() => jumpTo(hash), 60);
-    } else {
-      window.scrollTo({ top: 0 });
+    if (id === "chat") {
+      window.setTimeout(() => autoFocusInput(document.querySelector<HTMLTextAreaElement>("#chat-input")), 240);
     }
   } catch (error) {
     if (seq !== mountSeq) return;
     renderError(error as Error);
   }
+}
+
+async function route(): Promise<void> {
+  if (!bootstrap) return;
+  const id = parseHash();
+  if (!id) {
+    window.history.replaceState(null, "", `#/${DEFAULT_ZONE}`);
+    await mount(DEFAULT_ZONE);
+    return;
+  }
+  if (!isZone(id)) {
+    render404();
+    return;
+  }
+  await mount(id);
 }
 
 // ── 连接设置（更换令牌 / 网关地址） ─────────────────────────────────
@@ -225,6 +264,7 @@ function openConnect(): void {
 function renderError(error: ApiError | Error): void {
   if (cleanup) cleanup();
   cleanup = null;
+  current = null;
   appNode.classList.add("disconnected");
   clear(rail);
   titleNode.textContent = "Butler";
@@ -245,7 +285,16 @@ const ctx = {
   get bootstrap(): Bootstrap {
     return bootstrap ?? ({} as Bootstrap);
   },
-  navigate: (id: string) => jumpTo(id),
+  navigate: (id: string) => {
+    if (!isZone(id)) return;
+    if (current === id) {
+      // 已在目标页：对话页就聚焦输入框，其它页回到顶部
+      if (id === "chat") autoFocusInput(document.querySelector<HTMLTextAreaElement>("#chat-input"));
+      else view.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    go(id);
+  },
   setSub,
   reloadBootstrap: async () => {
     bootstrap = await call<Bootstrap>("bootstrap");
@@ -255,8 +304,7 @@ const ctx = {
 const shellHost: ShellHost = {
   getBootstrap: () => bootstrap,
   jumpTo: (zone) => {
-    if (document.getElementById(`zone-${zone}`)) jumpTo(zone);
-    else void mount(zone);
+    if (isZone(zone)) go(zone);
   },
   openConnect,
   openLlm: () => {
@@ -286,18 +334,32 @@ async function boot(): Promise<void> {
     renderError(error as Error);
     return;
   }
-  setSub(`单屏总览 · ${zones.length} 个分区 · ${bootstrap.version}`);
-  const raw = window.location.hash.replace(/^#\/?/, "");
-  if (raw && !zones.some((zone) => zone.id === raw)) {
+  let id = parseHash();
+  if (!id) {
+    window.history.replaceState(null, "", `#/${DEFAULT_ZONE}`);
+    id = DEFAULT_ZONE;
+  }
+  if (!isZone(id)) {
     render404();
     return;
   }
-  await mount(raw || undefined);
+  await mount(id);
   afterBoot(bootstrap);
 }
 
 initShell(shellHost);
 document.getElementById("btn-refresh")?.addEventListener("click", () => void boot());
+document.getElementById("btn-new")?.addEventListener("click", () => {
+  if (current === "chat") {
+    autoFocusInput(document.querySelector<HTMLTextAreaElement>("#chat-input"));
+    return;
+  }
+  go("chat");
+});
+brandBtn?.addEventListener("click", () => go("chat"));
+window.addEventListener("hashchange", () => {
+  if (bootstrap) void route();
+});
 document.getElementById("modal-close")?.addEventListener("click", closeModal);
 document.getElementById("modal")?.addEventListener("click", (event) => {
   const dialog = event.currentTarget as HTMLDialogElement;
