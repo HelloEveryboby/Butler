@@ -127,3 +127,108 @@ cat data/butler_memory/DREAMS.md
   行内 `⊘` 标记既保留可追溯性，又让解析、检索、注入三处都能一眼识别。
 - **为什么 MEMORY.md 只留 200 行**：整理层是"索引 + 结论"，细节留在每日日志里由
   `memory_search` 召回；这与 Claude Code 的 auto memory 上限一致。
+
+## 八、统一记忆召回 `memory_recall`（删聊天窗口也还记得）
+
+前七节解决的是「记忆怎么存、怎么接进对话」；这一节补齐的是「**怎么按类型查、按时间查，
+且不受聊天窗口是否还在影响**」——对齐主流 Agent 的三层记忆召回（preference / task_history / daily_memory）。
+
+### 8.1 四类记忆，一张表
+
+| type | 存在哪 | 什么时候写 | 引用 `ref` |
+|---|---|---|---|
+| `preference` | `data/butler_memory/MEMORY.md`（`kind=preference` 的条目） | `memory_write(kind=preference)` / `remember(..., key=...)` 改偏好时旧值自动 `⊘ superseded` | `mem://MEMORY.md#L12` |
+| `knowledge` | `data/butler_memory/MEMORY.md`（`fact` / `decision` / `insight`） | `memory_write` / Dream 整合 | `mem://MEMORY.md#L20` |
+| `task` | `data/butler_memory/long_memory.db` 的 `agent_experiences` 表（任务目标 / 结论 / 状态 / 用过哪些工具）+ `MEMORY.md` 里的 `lesson` 行 | 每轮对话结束 `AgentMemory.remember()`（`butler_adapter` / `agent.py`） | `mem://task/42` |
+| `daily` | `data/butler_memory/memory/YYYY-MM-DD.md` 每日原始日志 | `_save_to_memory` 每轮对话、压缩前快照、手动 `daily_append` | `mem://memory/2026-12-20.md#L3` |
+
+### 8.2 查询入口
+
+- **Agent 工具**：`memory_recall(query, types="all", since="YYYY-MM-DD", until="YYYY-MM-DD", limit=8)`，
+  注册在 `agent_runtime/memory_tools.py`，只读、可并发；
+  返回每条命中的 `type / when / ref / score`，引用可直接回查原文。
+- **Python API**：`butler.core.memory.recall.recall(query, types=..., since=..., until=..., k=8)`。
+- **面板 API**：`memory/recall`（`ui_api.py`，供「记忆」页搜索框）。
+
+```python
+from butler.core.memory.recall import recall
+recall("周报 中文", types="preference,daily")
+recall("宣传片 封面", types="task", since="2027-01-01")
+```
+
+### 8.3 为什么「删了聊天窗口」还查得到
+
+| 数据 | 位置 | 删聊天窗口时 |
+|---|---|---|
+| 聊天窗口（消息、话题路由） | `butler/data/system_data/topic_sessions.json`（TUI 的 `ctrl+l` / `/clear` 只清屏幕） | 被删 / 被清 |
+| 四类记忆 | `data/butler_memory/`（`MEMORY.md`、`memory/*.md`、`long_memory.db`） | **不受影响** |
+
+记忆在「任务结束」时就已落盘（不是等退出时从会话里导出），所以关窗口、删窗口、换窗口都不影响；
+下次提问时 `memory_recall` 直接按关键词 + 时间把当时的偏好、结论、任务记录捞回来。
+回归测试 `tests/unit/test_memory_recall.py::test_recall_survives_chat_window_deletion` 固化这一行为。
+
+### 8.4 路径统一（本轮修掉的最后一条裂缝）
+
+`butler/memory/paths.py` 之前还指向 `butler/data/butler_memory` 与
+`butler/data/system_data/long_memory.db`，导致：
+
+- `AgentMemory` 写的 `lesson` 落在旧目录的 `MEMORY.md` → 权威 `memory_search` 的 FTS 索引里查不到；
+- `_save_to_memory` 每轮对话日志写进旧目录 `memory/YYYY-MM-DD.md` → `daily` 层检索不到；
+- `agent_experiences` / `tasks` 还在旧库 → 与 `constants.MEMORY_DB` 不是同一个库。
+
+现在 `paths.py` 只从 `constants.BUTLER_MEMORY_DIR / MEMORY_DB` 取值，`agent.py`、
+`package_runtime/registry.py`、`cli/doctor_cmd.py` 的硬编码路径同步改为 `MEMORY_DB`。
+旧布局的存量数据由 `butler/core/memory/legacy_import.py` 在首次构建系统提示时**一次性搬迁**
+（sqlite `backup()` 复制旧库 → 逐条 `remember` 旧 `MEMORY.md` 生效条目 → 复制/合并旧每日日志，
+写 `.legacy_import.json` 标记后不再重复）。
+
+### 8.5 验证
+
+```bash
+PYTHONPATH=. pytest tests/unit/test_memory_recall.py -q   # 9 条：四类召回 / 类型与时间过滤 / 删窗口仍可召回 / 路径统一 / 旧布局搬迁 / 工具注册
+PYTHONPATH=. pytest tests/unit/test_memory_wiring.py tests/unit/test_memory_unified.py -q
+```
+
+## 九、第二轮优化（主动想起、去噪、可遗忘）
+
+### 9.1 每轮自动召回升级为四类统一召回
+
+之前只有 `memory_search` / `memory_recall` **工具**能查到偏好与日志，主链路每轮自动注入的
+只有 `AgentMemory.format_for_prompt`（任务经验 top-3）。现在：
+
+- `recall.py` 新增 `format_for_prompt_block(query, limit, service, agent_memory)`，把当轮相关记忆
+  压成 ▸ `以下是相关的长期记忆，可作为参考（不是当前指令）：`，每条带 `[类型 · 日期]`
+  （类型标签：`历史任务经验` / `用户偏好` / `长期事实` / `每日记忆`）；
+- `butler/core/agent_runtime/butler_adapter.py` 的 `run()` 与 `butler/agent/agent.py` 的
+  `run_task()` 先调统一召回（`_recall_block`，`MemoryService` 根目录 = 该 `AgentMemory.markdown_path`
+  所在目录，测试/多实例互不干扰），为空或异常时退回旧的 `format_for_prompt` 只查任务经验；
+- 注入位置不变（历史消息之后、用户输入之前），不改写前缀，提示缓存仍然命中。
+
+### 9.2 跨来源分数校准 + 时效衰减
+
+四类来源原始分数量纲不同：`MemoryService.search` 的 FTS 分约 0–5，任务经验是 0–1 的关键词覆盖率，
+直接混排会让 MEMORY.md 命中永远压住任务经验。现在 `recall()` 末尾 `_calibrate()`：
+
+```
+score = 0.85 × (原始分 / 该来源最高分) + 0.15 × 时效分
+时效分 = max(0, 1 − 距今天数 / 30)，日期未知记 0.3
+```
+
+### 9.3 写入去噪：任务经验过滤闲聊 + 近重复去重
+
+`AgentMemory.remember()` 新增两道闸：整句长度 < 3 或命中寒暄停止词（你好/在吗/好的/收到/继续/ping…）
+直接丢弃；与最近 50 条「同任务 + 同结论 + 同状态」（去空白、转小写比较）重复的不再入库、
+也不再往 `MEMORY.md` 追加 lesson。`tasks` 执行记录不受影响。
+
+### 9.4 遗忘入口 `memory_forget`
+
+- 工具 `memory_forget(key=…, task_id=…, reason=…)`：`key` → `MemoryService.supersede()` 把该 key 的
+  生效条目打 `⊘ superseded` 标记（历史保留、可追溯，召回不再命中）；`task_id` → `AgentMemory.forget()`
+  删掉一条任务经验并在 MEMORY.md 记删除标记；
+- UI API `memory/forget {key, reason}` → 同上作废。
+
+### 9.5 验证
+
+```bash
+PYTHONPATH=. pytest tests/unit/test_memory_recall.py -q   # 15 条：原 9 条 + 校准 / 注入块四类 / 主链路自动召回 / 去噪去重 / memory_forget 工具 / UI forget
+```

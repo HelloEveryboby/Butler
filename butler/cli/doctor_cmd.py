@@ -20,7 +20,9 @@ def run_doctor(db_path=None):
 
     # 2. 检查 SQLite 数据库联通度与表迁移结构
     if db_path is None:
-        db_path = Path(__file__).resolve().parent.parent / "data" / "system_data" / "long_memory.db"
+        from butler.core.constants import MEMORY_DB
+
+        db_path = Path(MEMORY_DB)
     else:
         db_path = Path(db_path)
     print(f"[*] 检查数据库联结: {db_path}")

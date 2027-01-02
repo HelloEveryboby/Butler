@@ -35,7 +35,9 @@ UI_ACTIONS = (
     "activity/diff",
     "activity/rewind",
     "memory/list",
+    "memory/recall",
     "memory/delete",
+    "memory/forget",
     "memory/export",
     "billing",
     "chat/start",
@@ -458,6 +460,25 @@ def _memory_list(payload: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def _memory_recall(payload: dict[str, Any]) -> dict[str, Any]:
+    """统一记忆召回（preference / knowledge / task / daily），给记忆页搜索框用。"""
+    from butler.core.memory.recall import recall
+
+    query = str(payload.get("query") or "").strip()
+    if not query:
+        return _fail("missing_query", "query 不能为空")
+    types = payload.get("types") or payload.get("type") or "all"
+    limit = max(1, min(int(payload.get("limit") or 20), 50))
+    hits = recall(
+        query,
+        types=types,
+        since=payload.get("since"),
+        until=payload.get("until"),
+        k=limit,
+    )
+    return _ok(items=hits, query=query, count=len(hits))
+
+
 def _memory_delete(payload: dict[str, Any]) -> dict[str, Any]:
     raw = payload.get("id")
     try:
@@ -468,6 +489,19 @@ def _memory_delete(payload: dict[str, Any]) -> dict[str, Any]:
     if not memory.forget(item_id):
         return _fail("not_found", "没有这条记忆，或已经删过")
     return _ok(id=item_id, deleted=True)
+
+
+def _memory_forget(payload: dict[str, Any]) -> dict[str, Any]:
+    """按 key 作废一条偏好/事实/决策（整理层打标，不物理删除）。"""
+    from butler.core.memory.service import memory_service
+
+    key = str(payload.get("key") or "").strip()
+    if not key:
+        return _fail("missing_key", "key 不能为空")
+    count = memory_service.supersede(key, reason=str(payload.get("reason") or "ui_forget"))
+    if not count:
+        return _fail("not_found", f"没有找到 key={key} 的生效记忆")
+    return _ok(key=key, superseded=count)
 
 
 def _memory_export() -> dict[str, Any]:
@@ -651,13 +685,17 @@ def _plan_choose(payload: dict[str, Any]) -> dict[str, Any]:
 def _plan_focus(payload: dict[str, Any]) -> dict[str, Any]:
     from butler.core import plan_gate
 
-    return _plan_call(payload, lambda job_id, p: plan_gate.focus(job_id, str(p.get("item_id") or "")))
+    return _plan_call(
+        payload, lambda job_id, p: plan_gate.focus(job_id, str(p.get("item_id") or ""))
+    )
 
 
 def _plan_skip(payload: dict[str, Any]) -> dict[str, Any]:
     from butler.core import plan_gate
 
-    return _plan_call(payload, lambda job_id, p: plan_gate.skip(job_id, str(p.get("item_id") or "")))
+    return _plan_call(
+        payload, lambda job_id, p: plan_gate.skip(job_id, str(p.get("item_id") or ""))
+    )
 
 
 def _plan_rollback(payload: dict[str, Any]) -> dict[str, Any]:
@@ -828,11 +866,17 @@ def _git_build() -> dict[str, str]:
         root = Path(__file__).resolve().parents[2]
         commit = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "--short", "HEAD"],
-            capture_output=True, text=True, timeout=2, check=False,
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
         ).stdout.strip()
         date = subprocess.run(
             ["git", "-C", str(root), "log", "-1", "--format=%cs"],
-            capture_output=True, text=True, timeout=2, check=False,
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
         ).stdout.strip()
         return {"commit": commit or "unknown", "date": date or ""}
     except Exception:  # noqa: BLE001
@@ -978,7 +1022,11 @@ def _search(payload: dict[str, Any]) -> dict[str, Any]:
                     "detail": _clip(
                         " · ".join(
                             part
-                            for part in [item.get("version"), item.get("publisher"), item.get("size_text")]
+                            for part in [
+                                item.get("version"),
+                                item.get("publisher"),
+                                item.get("size_text"),
+                            ]
                             if part
                         ),
                         120,
@@ -1152,7 +1200,6 @@ def _session(payload: dict[str, Any]) -> dict[str, Any]:
 # ── 分发 ────────────────────────────────────────────────────────────
 
 
-
 def handle_ui_feature(action: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
     """``/api/features/ui/{action}`` 的分发实现。"""
     payload = payload or {}
@@ -1167,7 +1214,9 @@ def handle_ui_feature(action: str, payload: dict[str, Any] | None = None) -> dic
         "activity/diff": _activity_diff,
         "activity/rewind": _activity_rewind,
         "memory/list": _memory_list,
+        "memory/recall": _memory_recall,
         "memory/delete": _memory_delete,
+        "memory/forget": _memory_forget,
         "memory/export": lambda _p: _memory_export(),
         "billing": _billing,
         "chat/start": _chat_start,

@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Butler Product Film</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #05070b; }
+  body { font-family: "Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; color: #f4f5f7; -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #05070b; }
+  #bg { position: absolute; inset: 0;
+    background:
+      radial-gradient(1100px 700px at 12% 8%, rgba(239,106,58,.16), transparent 62%),
+      radial-gradient(1000px 800px at 92% 92%, rgba(72,116,255,.12), transparent 64%),
+      radial-gradient(900px 600px at 55% 45%, rgba(255,255,255,.035), transparent 70%),
+      #05070b; }
+  #grid { position: absolute; inset: -200px; opacity: .32;
+    background-image: linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px);
+    background-size: 72px 72px; mask-image: radial-gradient(circle at 50% 48%, rgba(0,0,0,.9), transparent 76%); }
+  #sweep { position: absolute; top: -20%; left: -30%; width: 26%; height: 140%; transform: rotate(18deg);
+    background: linear-gradient(90deg, transparent, rgba(239,106,58,.10), rgba(255,255,255,.06), transparent); filter: blur(8px); }
+  #vignette { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(0,0,0,.62) 100%); pointer-events: none; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 90; }
+  #flashOrange { position: absolute; inset: 0; background: #ff6a36; opacity: 0; pointer-events: none; z-index: 89; mix-blend-mode: screen; }
+
+  .scene { position: absolute; inset: 0; opacity: 0; visibility: hidden; overflow: hidden; }
+
+  /* HUD */
+  #hud { position: absolute; inset: 0; z-index: 80; pointer-events: none; }
+  #hud::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 92px; background: linear-gradient(0deg, rgba(4,6,10,.88), transparent); }
+  #hud::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 86px; background: linear-gradient(180deg, rgba(4,6,10,.72), transparent); }
+  .hud-brand { position: absolute; left: 64px; top: 42px; display: flex; align-items: center; gap: 12px; opacity: .92; }
+  .mark { width: 26px; height: 26px; background: #ef6a3a; border-radius: 5px; position: relative; box-shadow: 0 0 22px rgba(239,106,58,.55); }
+  .mark::after { content: ""; position: absolute; inset: 7px; background: #0b0d12; border-radius: 2px; }
+  .hud-brand b { font-size: 19px; letter-spacing: .12em; font-weight: 800; }
+  .hud-right { position: absolute; right: 64px; top: 46px; font: 600 12px/1 "SF Mono", "DejaVu Sans Mono", monospace; letter-spacing: .28em; color: rgba(255,255,255,.48); }
+  .hud-foot-l { position: absolute; left: 64px; bottom: 38px; font: 600 11px/1 "SF Mono", "DejaVu Sans Mono", monospace; letter-spacing: .24em; color: rgba(255,255,255,.4); }
+  .hud-foot-r { position: absolute; right: 64px; bottom: 34px; text-align: right; }
+  .hud-foot-r .num { font: 800 30px/1 "SF Mono", "DejaVu Sans Mono", monospace; color: #ef6a3a; letter-spacing: .04em; }
+  .hud-foot-r .cap { font: 600 10px/1 "SF Mono", "DejaVu Sans Mono", monospace; letter-spacing: .26em; color: rgba(255,255,255,.42); margin-top: 7px; }
+  #progress { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: linear-gradient(90deg, #ef6a3a, #ffb08c); box-shadow: 0 0 14px rgba(239,106,58,.8); }
+
+  .kicker { font: 700 13px/1 "SF Mono", "DejaVu Sans Mono", monospace; letter-spacing: .34em; color: #ef6a3a; text-transform: uppercase; }
+  .h2 { font-weight: 900; letter-spacing: -.02em; line-height: 1.06; }
+  .h2 .accent { color: #ef6a3a; }
+  .sub { color: rgba(235,238,244,.66); font-weight: 400; line-height: 1.65; }
+  .grad-text { background: linear-gradient(100deg, #fff 5%, #ffd7c4 48%, #ef6a3a 100%); -webkit-background-clip: text; color: transparent; }
+  .line { width: 0; height: 3px; background: linear-gradient(90deg, #ef6a3a, rgba(239,106,58,0)); border-radius: 2px; }
+
+  .window { position: absolute; border-radius: 16px; background: #0b0d12; border: 1px solid rgba(255,255,255,.14);
+    box-shadow: 0 50px 130px rgba(0,0,0,.72), 0 0 0 1px rgba(239,106,58,.10), 0 0 100px rgba(239,106,58,.10); overflow: hidden; }
+  .chrome { height: 32px; background: #101319; display: flex; align-items: center; gap: 7px; padding: 0 14px; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .chrome i { width: 9px; height: 9px; border-radius: 50%; background: #343a46; display: block; }
+  .chrome i:first-child { background: #ef6a3a; }
+  .chrome .addr { margin-left: 14px; height: 17px; flex: 1; max-width: 330px; border-radius: 5px; background: rgba(255,255,255,.055); display: flex; align-items: center; padding-left: 9px; font: 500 9px/1 "SF Mono", monospace; color: rgba(255,255,255,.42); letter-spacing: .04em; }
+  .viewport { position: relative; overflow: hidden; }
+  .screen { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; }
+  .screen img { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; display: block; }
+
+  .cursor { position: absolute; width: 26px; height: 26px; z-index: 30; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); transform-origin: 3px 2px; }
+  .ripple { position: absolute; z-index: 29; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 50%; border: 3px solid rgba(255,255,255,.9); box-shadow: 0 0 30px rgba(239,106,58,.85), inset 0 0 20px rgba(239,106,58,.35); pointer-events: none; }
+
+
+
+  /* Cinematic layer */
+  #bars { position: absolute; inset: 0; z-index: 70; pointer-events: none; }
+  #bars .bar { position: absolute; left: 0; right: 0; height: 46px; background: #000; box-shadow: 0 0 30px rgba(0,0,0,.8); }
+  #bars .bar.top { top: 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+  #bars .bar.bot { bottom: 0; border-top: 1px solid rgba(255,255,255,.05); }
+  #grain { position: absolute; inset: 0; z-index: 72; pointer-events: none; opacity: .07; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.9'/%3E%3C/svg%3E"); }
+  #flare { position: absolute; top: 38%; left: 0; width: 900px; height: 4px; z-index: 73; pointer-events: none; opacity: 0;
+    background: linear-gradient(90deg, transparent, rgba(239,106,58,.85) 35%, rgba(255,230,210,.95) 50%, rgba(90,140,255,.55) 65%, transparent); filter: blur(2px); mix-blend-mode: screen; }
+  #flare::after { content: ""; position: absolute; left: 42%; top: -14px; width: 180px; height: 32px; border-radius: 50%; background: radial-gradient(ellipse, rgba(255,180,140,.5), transparent 70%); filter: blur(8px); }
+
+  /* S0 opening */
+  #s0 { background: radial-gradient(900px 600px at 50% 48%, rgba(239,106,58,.10), transparent 65%); }
+  #ring0 { position: absolute; left: 50%; top: 50%; width: 1180px; height: 1180px; margin: -590px 0 0 -590px; border-radius: 50%;
+    border: 1px solid rgba(239,106,58,.18); box-shadow: 0 0 120px rgba(239,106,58,.08) inset, 0 0 80px rgba(239,106,58,.06); }
+  #ring0::before, #ring0::after { content: ""; position: absolute; border-radius: 50%; }
+  #ring0::before { inset: 90px; border: 1px dashed rgba(255,255,255,.10); }
+  #ring0::after { inset: 260px; border: 1px solid rgba(239,106,58,.22); }
+  #bgtext0 { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); font-size: 430px; font-weight: 900; letter-spacing: -.06em;
+    color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,.055); white-space: nowrap; pointer-events: none; }
+  .open-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .open-kicker { font: 700 16px/1 "SF Mono","DejaVu Sans Mono",monospace; letter-spacing: .5em; color: #ef6a3a; padding-left: .5em; }
+  .open-logo { display: flex; align-items: center; gap: 26px; margin-top: 34px; }
+  .bigmark { width: 84px; height: 84px; border-radius: 20px; flex: none; }
+  .bigmark::after { inset: 23px; border-radius: 6px; }
+  .open-title { font-size: 178px; font-weight: 900; letter-spacing: -.055em; line-height: 1; }
+  #line0 { height: 2px; width: 0; margin-top: 34px; background: linear-gradient(90deg, transparent, #ef6a3a 25%, #ffd2be 50%, #ef6a3a 75%, transparent); box-shadow: 0 0 22px rgba(239,106,58,.7); }
+  .open-tag { font-size: 38px; font-weight: 800; margin-top: 36px; letter-spacing: .015em; color: #f3f5f8; }
+  .open-tag em { font-style: normal; color: #ef6a3a; }
+  .open-sub { font-size: 19px; color: rgba(255,255,255,.5); margin-top: 18px; letter-spacing: .22em; }
+
+  /* S1 */
+  #s1 .s1-head { position: absolute; left: 64px; top: 88px; z-index: 5; }
+  #s1 .s1-head .h2 { font-size: 52px; margin-top: 8px; }
+  #s1 .s1-head .sub { font-size: 19px; margin-top: 6px; }
+  #win1 { left: 312px; top: 208px; width: 1296px; }
+  #scr1 { transform: scale(.90); }
+  #typeBox { position: absolute; left: 684px; top: 781px; width: 332px; height: 44px; background: #0b0d12; color: #f2f4f8; font-size: 13.5px; line-height: 44px; padding: 0 6px; z-index: 12; white-space: nowrap; overflow: hidden; }
+  #caret { display: inline-block; width: 2px; height: 17px; background: #ef6a3a; vertical-align: -3px; margin-left: 2px; }
+  .pills-1 { position: absolute; right: 72px; top: 92px; display: flex; gap: 10px; z-index: 16; }
+  .pill { padding: 10px 17px; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: rgba(17,20,27,.82); font-size: 15px; font-weight: 700; color: #e9ecf2; backdrop-filter: blur(8px); box-shadow: 0 8px 26px rgba(0,0,0,.35); white-space: nowrap; }
+  .pill b { color: #ef6a3a; margin-right: 6px; }
+  .hl { position: absolute; border-radius: 10px; border: 2px solid rgba(239,106,58,.95); background: rgba(239,106,58,.075); box-shadow: 0 0 0 1px rgba(239,106,58,.25), 0 0 40px rgba(239,106,58,.35); z-index: 10; }
+  .floater { position: absolute; z-index: 18; padding: 9px 14px; border-radius: 9px; background: rgba(239,106,58,.96); color: #fff; font-size: 14px; font-weight: 800; box-shadow: 0 12px 34px rgba(239,106,58,.4); white-space: nowrap; }
+
+  /* S2 */
+  #s2 .s2-head { position: absolute; left: 0; right: 0; top: 110px; text-align: center; z-index: 5; }
+  #s2 .s2-head .h2 { font-size: 68px; margin-top: 12px; }
+  #s2 .s2-head .sub { font-size: 20px; margin-top: 14px; }
+  .grid-card { position: absolute; width: 430px; height: 302px; border-radius: 14px; background: #0b0d12; border: 1px solid rgba(255,255,255,.13); overflow: hidden;
+    box-shadow: 0 30px 60px rgba(0,0,0,.55); transform-origin: 50% 60%; }
+  .grid-card img { width: 100%; height: 269px; object-fit: cover; display: block; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .grid-card .cap { height: 33px; display: flex; align-items: center; justify-content: space-between; padding: 0 13px; font-size: 16px; font-weight: 700; color: #e8ebf1; background: #0d1016; }
+  .grid-card .cap span { color: #ef6a3a; font: 700 11px/1 "SF Mono", monospace; letter-spacing: .08em; }
+  #laser { position: absolute; top: 250px; left: 0; width: 420px; height: 750px; z-index: 8; background: linear-gradient(90deg, transparent, rgba(239,106,58,.15) 40%, rgba(255,170,120,.55) 50%, rgba(239,106,58,.15) 60%, transparent);
+    transform: skewX(-12deg); filter: blur(1px); }
+
+  /* S3 */
+  #s3 .s3-copy { position: absolute; left: 96px; top: 330px; width: 470px; z-index: 6; }
+  #s3 .s3-copy .h2 { font-size: 78px; margin-top: 18px; }
+  #s3 .s3-copy .sub { font-size: 21px; margin-top: 24px; width: 420px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  .tag { padding: 9px 15px; border-radius: 8px; border: 1px solid rgba(239,106,58,.38); background: rgba(239,106,58,.09); color: #ffb597; font-size: 15px; font-weight: 700; }
+  #wrap3 { position: absolute; left: 560px; top: 195px; width: 1440px; height: 900px; transform-origin: 50% 50%; }
+  #scr3 { transform: none; }
+  #wrap3 img { border-radius: 10px; border: 1px solid rgba(255,255,255,.13); box-shadow: 0 40px 120px rgba(0,0,0,.75); }
+  .card-glow { position: absolute; left: 392px; top: 374px; width: 892px; height: 157px; border-radius: 12px; z-index: 10; border: 2px solid #ef6a3a; background: rgba(239,106,58,.06);
+    box-shadow: 0 0 0 1px rgba(239,106,58,.3), 0 0 60px rgba(239,106,58,.42), inset 0 0 40px rgba(239,106,58,.07); }
+  .approved { position: absolute; z-index: 15; padding: 12px 20px; border-radius: 12px; background: #19b378; color: #fff; font-size: 20px; font-weight: 900; box-shadow: 0 18px 50px rgba(25,179,120,.45); }
+
+  /* S4 */
+  #s4 .s4-head { position: absolute; left: 96px; top: 80px; z-index: 6; }
+  #s4 .s4-head .h2 { font-size: 64px; margin-top: 10px; }
+  #s4 .s4-head .sub { font-size: 20px; margin-top: 10px; }
+  #win4 { left: 112px; top: 248px; width: 1238px; }
+  #scr4 { transform: scale(.86); }
+  #traceLine { position: absolute; left: 395px; top: 240px; width: 3px; background: linear-gradient(180deg, rgba(239,106,58,0), #ef6a3a 12%, #ffb08c 85%, rgba(239,106,58,0)); z-index: 12; box-shadow: 0 0 18px rgba(239,106,58,.8); }
+  .hl4 { position: absolute; border-radius: 9px; border: 1.5px solid rgba(239,106,58,.8); background: rgba(239,106,58,.07); z-index: 11; }
+  #memCard { position: absolute; left: 1210px; top: 520px; width: 610px; height: 381px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,.16); background: #0b0d12;
+    box-shadow: 0 36px 90px rgba(0,0,0,.72), 0 0 60px rgba(239,106,58,.14); z-index: 18; transform-origin: 50% 50%; }
+  #memCard img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .float-tag { position: absolute; z-index: 20; padding: 11px 16px; border-radius: 10px; background: rgba(13,16,22,.9); border: 1px solid rgba(255,255,255,.16); font-size: 15px; font-weight: 700; color: #eef0f4; backdrop-filter: blur(8px); box-shadow: 0 16px 40px rgba(0,0,0,.45); }
+  .float-tag b { color: #ef6a3a; margin-right: 7px; }
+
+  /* S5 */
+  #s5 .s5-head { position: absolute; left: 0; right: 0; top: 82px; text-align: center; z-index: 6; }
+  #s5 .s5-head .h2 { font-size: 66px; margin-top: 10px; }
+  #s5 .s5-head .sub { font-size: 20px; margin-top: 10px; }
+  #win5 { left: 292px; top: 226px; width: 1325px; }
+  #scr5 { transform: scale(.92); }
+  #barsGlow { position: absolute; left: 390px; top: 290px; width: 900px; height: 160px; z-index: 10; background: linear-gradient(90deg, transparent, rgba(239,106,58,.13), transparent); transform-origin: 0 50%; }
+  .statCard { position: absolute; z-index: 16; padding: 16px 22px; border-radius: 14px; background: rgba(13,16,22,.93); border: 1px solid rgba(239,106,58,.35); box-shadow: 0 20px 60px rgba(0,0,0,.55), 0 0 40px rgba(239,106,58,.12); }
+  .statCard .k { font-size: 12px; letter-spacing: .2em; color: rgba(255,255,255,.55); font-weight: 700; }
+  .statCard .v { font: 800 44px/1.1 "SF Mono", "DejaVu Sans Mono", monospace; color: #fff; margin-top: 5px; }
+  .statCard .v em { font-style: normal; color: #ef6a3a; }
+
+  /* S6 */
+  #s6 .s6-copy { position: absolute; left: 100px; top: 330px; width: 500px; z-index: 8; }
+  #s6 .s6-copy .h2 { font-size: 82px; margin-top: 16px; }
+  #s6 .s6-copy .sub { font-size: 21px; margin-top: 22px; width: 420px; }
+  #desk6 { position: absolute; left: 660px; top: 255px; width: 880px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,.13); box-shadow: 0 40px 100px rgba(0,0,0,.72); transform-origin: 50% 50%; z-index: 10; }
+  #desk6 img { width: 100%; display: block; }
+  #phone6 { position: absolute; left: 1370px; top: 112px; width: 398px; height: 861px; border-radius: 42px; overflow: hidden; border: 1px solid rgba(255,255,255,.22); background: #0b0d12; z-index: 14;
+    box-shadow: 0 50px 120px rgba(0,0,0,.8), 0 0 0 7px rgba(15,18,24,.95), 0 0 0 8px rgba(255,255,255,.12), 0 0 90px rgba(239,106,58,.18); transform-origin: 50% 80%; }
+  #phone6 img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #linkSvg { position: absolute; inset: 0; z-index: 12; pointer-events: none; }
+
+  /* S7 */
+  #s7 .outro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #s7 .outro .logo { width: 78px; height: 78px; border-radius: 18px; background: #ef6a3a; position: relative; box-shadow: 0 0 80px rgba(239,106,58,.65); }
+  #s7 .outro .logo::after { content: ""; position: absolute; inset: 21px; background: #05070b; border-radius: 6px; }
+  #s7 .outro .big { font-size: 176px; font-weight: 900; letter-spacing: -.055em; line-height: 1; margin-top: 30px; }
+  #s7 .outro .tagline { font-size: 30px; font-weight: 700; margin-top: 26px; color: #f0f2f5; letter-spacing: .04em; }
+  #s7 .outro .tagline span { color: #ef6a3a; margin: 0 10px; }
+  #s7 .outro .subline { font-size: 21px; color: rgba(255,255,255,.56); margin-top: 16px; letter-spacing: .04em; }
+  #s7 .outro .chips { display: flex; gap: 10px; margin-top: 34px; }
+  #s7 .outro .chips div { padding: 10px 17px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.04); font-size: 15px; color: rgba(255,255,255,.8); }
+  #credit7 { margin-top: 24px; font: 600 11px/1 "SF Mono","DejaVu Sans Mono",monospace; letter-spacing: .3em; color: rgba(255,255,255,.34); }
+  #s7 .outro .repo { margin-top: 44px; font: 600 18px/1 "SF Mono", "DejaVu Sans Mono", monospace; color: #ffb597; letter-spacing: .02em; padding: 14px 24px; border-radius: 10px; border: 1px solid rgba(239,106,58,.28); background: rgba(239,106,58,.07); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div>
+  <div id="grid"></div>
+  <div id="sweep"></div>
+  <div id="vignette"></div>
+  <div id="flare"></div>
+  <div id="grain"></div>
+  <div id="bars"><div class="bar top"></div><div class="bar bot"></div></div>
+
+
+  <!-- Scene 0 -->
+  <section id="s0" class="scene">
+    <div id="bgtext0">BUTLER</div>
+    <div id="ring0"></div>
+    <div class="open-wrap" id="wrap0">
+      <div class="open-kicker" id="k0">BUTLER PICTURES PRESENTS</div>
+      <div class="open-logo" id="logo0"><div class="mark bigmark"></div><div class="open-title grad-text">BUTLER</div></div>
+      <div id="line0"></div>
+      <div class="open-tag" id="tag0">把电脑，交给一个<em>真正会办事</em>的 AI 管家</div>
+      <div class="open-sub" id="sub0">对话 · 七屏工作台 · 改前确认 · 全链路留痕</div>
+    </div>
+  </section>
+
+  <!-- Scene 1 -->
+  <section id="s1" class="scene">
+    <div class="s1-head">
+      <div class="kicker">CHAPTER 01 · TALK TO IT</div>
+      <div class="h2"><span class="grad-text">一句话</span>，它就开始干活</div>
+      <div class="sub">把目标说清楚，它自己拆步骤、找文件、动手改。</div>
+    </div>
+    <div class="pills-1">
+      <div class="pill" id="p1a"><b>01</b>先列清单</div>
+      <div class="pill" id="p1b"><b>02</b>改前确认</div>
+      <div class="pill" id="p1c"><b>03</b>可撤回</div>
+    </div>
+    <div class="window" id="win1">
+      <div class="chrome"><i></i><i></i><i></i><div class="addr">localhost:8765 · Butler 工作台</div></div>
+      <div class="viewport" style="width:1296px;height:810px">
+        <div class="screen" id="scr1">
+          <img id="img1a" src="../preview/v3-chat-empty-dark.png">
+          <img id="img1b" src="../preview/v3-chat-live-dark.png">
+          <div id="typeBox"><span id="typed"></span><span id="caret">|</span></div>
+          <div class="hl" id="hlReply" style="left:578px;top:104px;width:466px;height:70px"></div>
+          <div class="hl" id="hlCard" style="left:578px;top:186px;width:470px;height:150px"></div>
+          <div class="floater" id="f1a" style="left:1058px;top:100px">它先问清楚，再动手</div>
+          <div class="floater" id="f1b" style="left:1058px;top:232px">改了什么都列出来 · 可撤回</div>
+          <svg class="cursor" id="cur1" viewBox="0 0 26 26"><path d="M3 2 L3 21 L8.2 16.3 L11.6 23.5 L14.8 22 L11.3 15 L18.5 14.6 Z" fill="#fff" stroke="#0b0d12" stroke-width="1.8"/></svg>
+          <div class="ripple" id="rip1" style="left:1006px;top:862px"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Scene 2 -->
+  <section id="s2" class="scene">
+    <div class="s2-head">
+      <div class="kicker">CHAPTER 02 · ONE WORKSPACE</div>
+      <div class="h2"><span class="grad-text">七个屏幕</span>，一个入口</div>
+      <div class="sub">今日 · 对话 · 活动 · 记忆 · 账单 · 软件 · 音乐，全部收进一个终端工作台。</div>
+    </div>
+    <div id="laser"></div>
+    <div id="gridCards"></div>
+  </section>
+
+  <!-- Scene 3 -->
+  <section id="s3" class="scene">
+    <div class="s3-copy">
+      <div class="kicker">CHAPTER 03 · HUMAN IN THE LOOP</div>
+      <div class="h2"><span class="grad-text">你点头</span><br>它才动手</div>
+      <div class="sub">改文件、发东西、花钱之前，它会先停下来问你。风险说清楚，上下文摆出来，由你决定。</div>
+      <div class="tags">
+        <div class="tag">改前确认</div>
+        <div class="tag">风险分级</div>
+        <div class="tag">随时撤回</div>
+      </div>
+    </div>
+    <div id="wrap3">
+      <img src="../preview/v3-today-dark.png" style="position:absolute;left:0;top:0;width:1440px;height:900px;display:block">
+      <div class="card-glow" id="cardGlow"></div>
+      <div class="approved" id="approved3" style="left:1050px;top:360px">✓ 已允许 · 继续执行</div>
+      <svg class="cursor" id="cur3" viewBox="0 0 26 26"><path d="M3 2 L3 21 L8.2 16.3 L11.6 23.5 L14.8 22 L11.3 15 L18.5 14.6 Z" fill="#fff" stroke="#0b0d12" stroke-width="1.8"/></svg>
+      <div class="ripple" id="rip3" style="left:432px;top:499px"></div>
+    </div>
+  </section>
+
+  <!-- Scene 4 -->
+  <section id="s4" class="scene">
+    <div class="s4-head">
+      <div class="kicker">CHAPTER 04 · EVERY STEP ON RECORD</div>
+      <div class="h2"><span class="grad-text">每一步</span>，都有迹可循</div>
+      <div class="sub">活动时间线、改过的文件与 diff，全都在案；记忆可查、可导出。</div>
+    </div>
+    <div class="window" id="win4">
+      <div class="chrome"><i></i><i></i><i></i><div class="addr">localhost:8765 · 活动</div></div>
+      <div class="viewport" style="width:1238px;height:774px">
+        <div class="screen" id="scr4">
+          <img src="../preview/v3-activity-dark.png">
+          <div id="traceLine" style="height:120px"></div>
+          <div class="hl4" id="hl4a" style="left:386px;top:288px;width:720px;height:112px"></div>
+          <div class="hl4" id="hl4b" style="left:386px;top:650px;width:720px;height:112px"></div>
+        </div>
+      </div>
+    </div>
+    <div id="memCard"><img src="../preview/v3-memory-dark.png"></div>
+    <div class="float-tag" id="ft4a" style="left:1225px;top:270px"><b>01</b>活动时间线 · 轮次可回看</div>
+    <div class="float-tag" id="ft4b" style="left:1360px;top:430px"><b>02</b>改过的文件 · diff 对照</div>
+    <div class="float-tag" id="ft4c" style="left:1215px;top:935px"><b>03</b>记忆可查 · 一键导出</div>
+  </section>
+
+  <!-- Scene 5 -->
+  <section id="s5" class="scene">
+    <div class="s5-head">
+      <div class="kicker">CHAPTER 05 · EVERY CENT ACCOUNTED FOR</div>
+      <div class="h2"><span class="grad-text">账单</span>，透明到每一分钱</div>
+      <div class="sub">按天、按模型、按事情拆得清清楚楚；预算设了上限，超了就自动停下。</div>
+    </div>
+    <div class="window" id="win5">
+      <div class="chrome"><i></i><i></i><i></i><div class="addr">localhost:8765 · 账单</div></div>
+      <div class="viewport" style="width:1325px;height:828px">
+        <div class="screen" id="scr5">
+          <img src="../preview/v3-billing-dark.png">
+          <div id="barsGlow"></div>
+        </div>
+      </div>
+    </div>
+    <div class="statCard" id="st5a" style="left:100px;top:360px"><div class="k">TODAY</div><div class="v">¥<em>0.420</em></div></div>
+    <div class="statCard" id="st5b" style="left:1470px;top:730px"><div class="k">THIS MONTH</div><div class="v">¥<em>6.18</em></div></div>
+  </section>
+
+  <!-- Scene 6 -->
+  <section id="s6" class="scene">
+    <div class="s6-copy">
+      <div class="kicker">CHAPTER 06 · IN YOUR POCKET</div>
+      <div class="h2"><span class="grad-text">手机也在</span><br>随时开工</div>
+      <div class="sub">同一套 Butler，本地连接。路上发一句话，回家继续看结果。</div>
+      <div class="tags">
+        <div class="tag">对话</div><div class="tag">今日</div><div class="tag">审批</div><div class="tag">记忆</div>
+      </div>
+    </div>
+    <div id="desk6"><img src="../preview/v3-chat-live-dark.png"></div>
+    <svg id="linkSvg" width="1920" height="1080" viewBox="0 0 1920 1080">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ef6a3a" stop-opacity="0"/><stop offset=".5" stop-color="#ef6a3a" stop-opacity=".9"/><stop offset="1" stop-color="#ffb08c" stop-opacity=".2"/></linearGradient></defs>
+      <path id="linkPath" d="M 1180 620 C 1300 480, 1370 430, 1490 440" fill="none" stroke="url(#lg)" stroke-width="3" stroke-dasharray="10 12"/>
+    </svg>
+    <div id="phone6"><img src="../preview/v3-chat-mobile-dark.png"></div>
+  </section>
+
+  <!-- Scene 7 -->
+  <section id="s7" class="scene">
+    <div class="outro">
+      <div class="logo" id="logo7"></div>
+      <div class="big grad-text" id="big7">BUTLER</div>
+      <div class="tagline" id="tag7">本地优先<span>·</span>可审计<span>·</span>可撤回</div>
+      <div class="subline" id="sub7">把事交给它，把时间留给自己。</div>
+      <div class="chips" id="chips7">
+        <div>一句话办事</div><div>七屏工作台</div><div>改前确认</div><div>全链路留痕</div><div>账单透明</div>
+      </div>
+      <div class="repo" id="repo7">github.com/HelloEveryboby/Butler</div>
+      <div id="credit7">A LOCAL-FIRST PRODUCTION · DIRECTED BY YOU · BUILT BY BUTLER</div>
+    </div>
+  </section>
+
+  <div id="flashOrange"></div>
+  <div id="flash"></div>
+  <div id="hud">
+    <div class="hud-brand"><div class="mark"></div><b>BUTLER</b></div>
+    <div class="hud-right">A BUTLER PICTURES FILM</div>
+    <div class="hud-foot-l">LOCAL-FIRST AI BUTLER · SHIP WITH PROOF</div>
+    <div class="hud-foot-r"><div class="num" id="sceneNum">01</div><div class="cap">SCENE</div></div>
+  </div>
+  <div id="progress"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const clamp = (v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const seg = (t,a,b)=>clamp((t-a)/(b-a));
+const lerp = (a,b,p)=>a+(b-a)*p;
+const eOut = p=>1-Math.pow(1-p,3);
+const eOutExpo = p=>p>=1?1:1-Math.pow(2,-10*p);
+const eInOut = p=>p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
+const eIn = p=>p*p*p;
+const backOut = p=>{const c=1.70158,c3=c+1;return 1+c3*Math.pow(p-1,3)+c*Math.pow(p-1,2);};
+const fadeInOut = (t,a,b,f=.35)=>{ if(t<a||t>b) return 0; return Math.min(seg(t,a,a+f), 1-seg(t,b-f,b)); };
+const setT = (el,x,y,s=1,r=0,o=1)=>{ el.style.transform=`translate(${x}px,${y}px) scale(${s}) rotate(${r}deg)`; el.style.opacity=o; };
+const show = (el,on)=>el.style.visibility=on?'visible':'hidden';
+
+// Scene timeline (bar-synced to 112 BPM, 27 bars = 57.857s)
+const T = { s1: 4.286, s2: 12.857, s3: 21.429, s4: 30.0, s5: 38.571, s6: 47.143, s7: 51.429, end: 57.857 };
+const scenes = [$('s0'), $('s1'), $('s2'), $('s3'), $('s4'), $('s5'), $('s6'), $('s7')];
+const starts = [0, T.s1, T.s2, T.s3, T.s4, T.s5, T.s6, T.s7];
+const ends = [T.s1, T.s2, T.s3, T.s4, T.s5, T.s6, T.s7, T.end];
+
+// Build S2 cards
+const cardData = [
+  ['v3-today-dark.png','今日总览','01 · TODAY'],
+  ['v3-chat-live-dark.png','对话','02 · CHAT'],
+  ['v3-activity-dark.png','活动','03 · ACTIVITY'],
+  ['v3-memory-dark.png','记忆','04 · MEMORY'],
+  ['v3-billing-dark.png','账单','05 · BILLING'],
+  ['v3-software-dark.png','软件','06 · SOFTWARE'],
+  ['v3-music-dark.png','音乐','07 · MUSIC'],
+];
+const gridCards = $('gridCards');
+cardData.forEach((d,i)=>{
+  const el = document.createElement('div'); el.className = 'grid-card';
+  el.innerHTML = `<img src="../preview/${d[0]}"><div class="cap"><span>${d[2]}</span>${d[1]}</div>`;
+  const cols=[64, 469, 874, 1279]; // top row start positions; bottom row centered
+  const topPos = [[73,292],[521,292],[969,292],[1417,292]];
+  const bottomPos = [[297,664],[745,664],[1193,664]];
+  const pos = i<4 ? topPos[i] : bottomPos[i-4];
+  el.dataset.x = pos[0]; el.dataset.y = pos[1];
+  gridCards.appendChild(el);
+});
+const cards = [...gridCards.children];
+
+function cursorPath(el, t, keys, clickTime=null, rip=null, ripEl=null){
+  // keys: [[time,x,y],...]
+  if(t<keys[0][0]){ el.style.opacity=0; return; }
+  let x=keys[0][1], y=keys[0][2];
+  for(let i=0;i<keys.length-1;i++){
+    const [t0,x0,y0]=keys[i], [t1,x1,y1]=keys[i+1];
+    if(t>=t0 && t<=t1){ const p=eInOut(seg(t,t0,t1)); x=lerp(x0,x1,p); y=lerp(y0,y1,p); break; }
+    if(t>t1){ x=x1; y=y1; }
+  }
+  const s = clickTime!==null && t>=clickTime && t<clickTime+.14 ? 0.82 : 1;
+  el.style.opacity = 1;
+  el.style.transform = `translate(${x-3}px,${y-2}px) scale(${s})`;
+  if(ripEl){
+    if(clickTime!==null){
+      const p = seg(t, clickTime, clickTime+.65);
+      if(p>0 && p<1){ ripEl.style.opacity = 1-p; const sc = 0.25 + eOut(p)*1.25; ripEl.style.transform = `scale(${sc})`; }
+      else ripEl.style.opacity = 0;
+    } else ripEl.style.opacity = 0;
+  }
+}
+
+function renderAt(t){
+  // Global background motion
+  $('grid').style.transform = `translate(${(t*14)%72 - 36}px, ${(t*22)%72 - 36}px)`;
+  $('sweep').style.transform = `translateX(${(t*160)%2800}px) rotate(18deg)`;
+  $('progress').style.width = `${clamp(t/T.end)*100}%`;
+  // anamorphic flare sweep at cuts
+  let fl = 0;
+  const cutTimes = [T.s1,T.s2,T.s3,T.s4,T.s5,T.s6,T.s7];
+  cutTimes.forEach(c=>{ const dt=t-c; if(dt>=-0.05 && dt<1.1){ fl=Math.max(fl, Math.sin(Math.PI*clamp((dt+0.05)/1.15))**2); } });
+  $('flare').style.opacity = fl*0.55;
+  $('flare').style.transform = `translateX(${-500 + ((t*420)%2400)}px) rotate(-4deg)`;
+
+  // Scene visibility + local times
+  let curScene = 0;
+  for(let i=0;i<=7;i++){
+    const on = t>=starts[i]-0.001 && t<ends[i];
+    const el = scenes[i];
+    show(el, on);
+    if(on){
+      curScene = i;
+      const lt = t - starts[i], dur = ends[i]-starts[i];
+      el.style.opacity = 1;
+      // scene enter / exit subtle
+      const enter = eOutExpo(seg(lt,0,.55));
+      const exit = 1 - seg(lt, dur-.28, dur);
+      el.style.transform = `scale(${1 + (1-enter)*0.025})`;
+      el.style.opacity = Math.min(enter*1.4, 1) * exit;
+    }
+  }
+  $('sceneNum').textContent = String(curScene).padStart(2,'0');
+  $('hud').style.opacity = t < 0.35 ? 0 : clamp(seg(t,.35,.9));
+
+  // Cut flashes
+  let flash = 0;
+  const cuts = [T.s1,T.s2,T.s3,T.s4,T.s5,T.s6,T.s7];
+  cuts.forEach(c=>{ const dt=Math.abs(t-c); if(dt<.22) flash=Math.max(flash, (1-dt/.22)*.55); });
+  $('flash').style.opacity = flash;
+
+
+  // ---------- S0 ----------
+  if(t<ends[0]){
+    const lt = t, dur = ends[0];
+    show($('s0'), true);
+    // ring rotate / scale
+    $('ring0').style.transform = `rotate(${lt*9}deg) scale(${.88 + .12*eOut(seg(lt,0,1.4))})`;
+    $('ring0').style.opacity = seg(lt,.05,.6) * (1-seg(lt,3.65,dur));
+    $('bgtext0').style.transform = `translate(-50%,-50%) translateX(${(lt-2)*18}px) scale(${1.05 + .03*eInOut(seg(lt,0,dur))})`;
+    $('bgtext0').style.opacity = seg(lt,.1,.9) * .9;
+    const wp = eOut(seg(lt,.05,.45));
+    $('wrap0').style.opacity = wp;
+    // exit zoom
+    const exit = eInOut(seg(lt, dur-.65, dur));
+    $('wrap0').style.transform = `scale(${1 + exit*.12})`;
+    $('wrap0').style.filter = `blur(${exit*7}px)`;
+    // kicker
+    const kp = eOut(seg(lt,.15,.65));
+    $('k0').style.opacity = kp; $('k0').style.transform = `translateY(${(1-kp)*18}px)`;
+    // logo + title
+    const lp = eOutExpo(seg(lt,.20,1.0));
+    $('logo0').style.opacity = seg(lt,.18,.45);
+    $('logo0').style.transform = `scale(${.82 + .18*backOut(seg(lt,.2,1.05))}) translateY(${(1-lp)*20}px)`;
+    const title = $('logo0').querySelector('.open-title');
+    title.style.letterSpacing = `${lerp(.18,-.055,eOutExpo(seg(lt,.2,1.15)))}em`;
+    title.style.filter = `blur(${(1-lp)*12}px)`;
+    const mark = $('logo0').querySelector('.bigmark');
+    mark.style.transform = `rotate(${(1-lp)*-90}deg) scale(${.4+.6*lp})`;
+    // line
+    const linep = eOut(seg(lt,.72,1.35));
+    $('line0').style.width = `${linep*780}px`;
+    // tagline
+    const tp = eOut(seg(lt,1.0,1.6));
+    $('tag0').style.opacity = tp; $('tag0').style.transform = `translateY(${(1-tp)*26}px)`;
+    $('tag0').style.letterSpacing = `${lerp(.08,.015,eOut(seg(lt,1.0,1.7)))}em`;
+    const sp = eOut(seg(lt,1.42,1.95));
+    $('sub0').style.opacity = sp * .95; $('sub0').style.transform = `translateY(${(1-sp)*16}px)`;
+  }
+
+  // ---------- S1 ----------
+  if(t>=starts[1] && t<ends[1]){
+    const lt = t - starts[1];
+    const head = $('s1').querySelector('.s1-head');
+    const hp = eOut(seg(lt,.05,.7));
+    head.style.opacity = hp; head.style.transform = `translateY(${(1-hp)*28}px)`;
+    // window pop
+    const wp = eOutExpo(seg(lt,.08,.9));
+    $('win1').style.transform = `translateY(${(1-wp)*70}px) scale(${.93+.07*wp})`;
+    $('win1').style.opacity = seg(lt,.08,.45);
+    // slow camera push across scene
+    $('scr1').style.transform = `scale(${.90 + .014*eInOut(seg(lt,0,8.57))})`;
+    // switch image at send click
+    const switched = lt >= 3.98;
+    $('img1a').style.opacity = switched ? 0 : 1;
+    $('img1b').style.opacity = switched ? 1 : 0;
+    const pop = seg(lt,3.98,4.35);
+    $('img1b').style.transform = `scale(${1.025 - .025*eOut(pop)})`;
+    $('img1b').style.filter = `brightness(${1 + (1-seg(lt,3.98,4.6))*.35})`;
+    // typing
+    const prompt = '把下载文件夹按月份整理，动之前先列清单';
+    const tp = seg(lt,1.25,3.25);
+    const n = Math.floor(tp*prompt.length);
+    $('typed').textContent = prompt.slice(0,n);
+    $('typeBox').style.opacity = switched ? 0 : 1;
+    $('caret').style.opacity = switched ? 0 : (Math.sin(lt*18)>-.2 ? 1 : .15);
+    // pills
+    const pa = eOut(seg(lt,4.35,4.85)); $('p1a').style.opacity = pa; $('p1a').style.transform = `translateY(${(1-pa)*16}px)`;
+    const pb = eOut(seg(lt,5.55,6.05)); $('p1b').style.opacity = pb; $('p1b').style.transform = `translateY(${(1-pb)*16}px)`;
+    const pc = eOut(seg(lt,6.75,7.25)); $('p1c').style.opacity = pc; $('p1c').style.transform = `translateY(${(1-pc)*16}px)`;
+    // highlights + floaters after live appears
+    const h1 = eOut(seg(lt,4.25,4.85)); $('hlReply').style.opacity = h1; $('hlReply').style.transform = `scale(${.96+.04*h1})`;
+    const h2 = eOut(seg(lt,5.15,5.8)); $('hlCard').style.opacity = h2; $('hlCard').style.transform = `scale(${.96+.04*h2})`;
+    const f1 = eOut(seg(lt,4.7,5.2)); $('f1a').style.opacity = f1; $('f1a').style.transform = `translateX(${(1-f1)*30}px)`;
+    const f2 = eOut(seg(lt,5.9,6.4)); $('f1b').style.opacity = f2; $('f1b').style.transform = `translateX(${(1-f2)*30}px)`;
+    // cursor & click
+    const keys = [[.55,880,640],[1.0,860,812],[3.25,900,805],[3.62,1006,860]];
+    cursorPath($('cur1'), lt, keys, 3.66, null, $('rip1'));
+    // hide cursor after switch
+    if(lt>4.15) $('cur1').style.opacity = 0;
+  }
+
+  // ---------- S2 ----------
+  if(t>=starts[2] && t<ends[2]){
+    const lt = t - starts[2], dur = ends[2]-starts[2];
+    const head = $('s2').querySelector('.s2-head');
+    const hp = eOut(seg(lt,.05,.65));
+    head.style.opacity = hp; head.style.transform = `translateY(${(1-hp)*26}px)`;
+    const cam = 1 + .055*eInOut(seg(lt,0,dur));
+    gridCards.style.transform = `scale(${cam})`;
+    gridCards.style.transformOrigin = '50% 55%';
+    // card stagger
+    cards.forEach((el,i)=>{
+      const st = .22 + i*.13;
+      const p = eOutExpo(seg(lt, st, st+.75));
+      const dir = i%2===0 ? -1 : 1;
+      const x = Number(el.dataset.x), y = Number(el.dataset.y);
+      // initial offset from bottom/side with rotateY
+      const rx = (1-p)*15*dir;
+      const tx = x + (1-p)*90*dir;
+      const ty = y + (1-p)*80;
+      el.style.opacity = seg(lt,st,st+.35);
+      el.style.transform = `perspective(1200px) translate(${tx}px,${ty}px) translateZ(${(p-1)*120}px) rotateY(${rx}deg) scale(${.9+.1*p})`;
+    });
+    // laser sweep
+    const lp = seg(lt,1.0,dur-.4);
+    $('laser').style.transform = `translateX(${-450 + eInOut(lp)*2400}px) skewX(-12deg)`;
+    $('laser').style.opacity = Math.sin(Math.PI*clamp(lp)) * .9;
+  }
+
+  // ---------- S3 ----------
+  if(t>=starts[3] && t<ends[3]){
+    const lt = t - starts[3], dur = ends[3]-starts[3];
+    const cp = $('s3').querySelector('.s3-copy');
+    const p0 = eOut(seg(lt,.05,.8));
+    cp.style.opacity = p0; cp.style.transform = `translateX(${(1-p0)*-40}px)`;
+    cp.querySelectorAll('.tag').forEach((tag,i)=>{
+      const tp = eOut(seg(lt, 4.0+i*.16, 4.5+i*.16));
+      tag.style.opacity = tp; tag.style.transform = `translateY(${(1-tp)*18}px)`;
+    });
+    const sp = eOutExpo(seg(lt,.12,1.0));
+    const push = 1 + .035*eInOut(seg(lt,0,dur));
+    $('wrap3').style.transform = `translateX(${(1-sp)*160}px) scale(${push})`;
+    $('wrap3').style.opacity = seg(lt,.1,.5);
+    // card glow pulse
+    const gp = 0.72 + 0.28*Math.sin(lt*5);
+    const clicked = lt >= 2.45;
+    $('cardGlow').style.borderColor = clicked ? 'rgba(38,200,130,.95)' : '#ef6a3a';
+    $('cardGlow').style.boxShadow = clicked
+      ? `0 0 0 1px rgba(38,200,130,.35), 0 0 ${50+15*gp}px rgba(38,200,130,.45), inset 0 0 40px rgba(38,200,130,.08)`
+      : `0 0 0 1px rgba(239,106,58,.3), 0 0 ${50+18*gp}px rgba(239,106,58,.42), inset 0 0 40px rgba(239,106,58,.07)`;
+    $('cardGlow').style.opacity = eOut(seg(lt,.55,1.1));
+    $('cardGlow').style.transform = `scale(${1 + (1-eOut(seg(lt,.55,1.1)))*.04})`;
+    const keys = [[.5,780,780],[1.15,360,760],[1.9,452,520],[2.42,432,499]];
+    cursorPath($('cur3'), lt, keys, 2.45, null, $('rip3'));
+    const ap = eOut(seg(lt,2.5,2.95));
+    $('approved3').style.opacity = ap;
+    $('approved3').style.transform = `translateY(${(1-ap)*18}px) scale(${.85+.15*backOut(seg(lt,2.5,3.0))})`;
+    if(lt>3.9) $('cur3').style.opacity = 0;
+  }
+
+  // ---------- S4 ----------
+  if(t>=starts[4] && t<ends[4]){
+    const lt = t - starts[4], dur = ends[4]-starts[4];
+    const head = $('s4').querySelector('.s4-head');
+    const hp = eOut(seg(lt,.05,.7));
+    head.style.opacity = hp; head.style.transform = `translateY(${(1-hp)*26}px)`;
+    const wp = eOutExpo(seg(lt,.1,.9));
+    $('win4').style.transform = `translateY(${(1-wp)*50}px)`;
+    $('win4').style.opacity = seg(lt,.1,.45);
+    // scan trace line follows timeline
+    const scan = seg(lt,.6,3.9);
+    $('traceLine').style.height = `${80 + eInOut(scan)*520}px`;
+    $('traceLine').style.opacity = seg(lt,.5,.8);
+    const a = eOut(seg(lt,1.0,1.55)); $('hl4a').style.opacity = a; $('hl4a').style.transform = `scale(${.97+.03*a})`;
+    const b = eOut(seg(lt,2.5,3.1)); $('hl4b').style.opacity = b; $('hl4b').style.transform = `scale(${.97+.03*b})`;
+    // tags
+    [['ft4a',.4],['ft4b',1.6],['ft4c',3.35]].forEach(([id,st],i)=>{
+      const p = eOut(seg(lt,st,st+.55));
+      const el=$(id); el.style.opacity=p; el.style.transform=`translateX(${(1-p)*40}px)`;
+    });
+    // memory card slide in
+    const mp = eOutExpo(seg(lt,3.05,3.95));
+    $('memCard').style.opacity = mp;
+    $('memCard').style.transform = `translate(${(1-mp)*120}px, ${(1-mp)*40}px) rotate(${lerp(8,2.5,mp)}deg) scale(${.86+.14*mp})`;
+    // subtle breathing
+    $('memCard').style.transform += ` translateY(${Math.sin(lt*1.8)*5}px)`;
+  }
+
+  // ---------- S5 ----------
+  if(t>=starts[5] && t<ends[5]){
+    const lt = t - starts[5], dur = ends[5]-starts[5];
+    const head = $('s5').querySelector('.s5-head');
+    const hp = eOut(seg(lt,.05,.7));
+    head.style.opacity = hp; head.style.transform = `translateY(${(1-hp)*26}px)`;
+    const wp = eOutExpo(seg(lt,.12,1.0));
+    $('win5').style.opacity = seg(lt,.1,.5);
+    $('win5').style.transform = `perspective(1600px) translateY(${(1-wp)*60}px) rotateX(${(1-wp)*6}deg) scale(${.94+.06*wp})`;
+    // bars glow sweep
+    const bp = seg(lt,.7,3.6);
+    $('barsGlow').style.opacity = Math.sin(Math.PI*clamp(bp))*.95;
+    $('barsGlow').style.transform = `translateX(${-260 + eInOut(bp)*260}px) scaleX(${.4+.6*Math.sin(Math.PI*clamp(bp))})`;
+    // stat cards
+    const a = eOut(seg(lt,1.15,1.7)); $('st5a').style.opacity=a; $('st5a').style.transform=`translateY(${(1-a)*30}px)`;
+    const b = eOut(seg(lt,2.2,2.8)); $('st5b').style.opacity=b; $('st5b').style.transform=`translateY(${(1-b)*30}px)`;
+    // floating idle
+    $('st5a').style.transform += ` translateY(${Math.sin(lt*1.6)*5}px)`;
+    $('st5b').style.transform += ` translateY(${Math.sin(lt*1.6+1.2)*5}px)`;
+  }
+
+  // ---------- S6 ----------
+  if(t>=starts[6] && t<ends[6]){
+    const lt = t - starts[6], dur = ends[6]-starts[6];
+    const cp = $('s6').querySelector('.s6-copy');
+    const p0 = eOut(seg(lt,.04,.7));
+    cp.style.opacity = p0; cp.style.transform = `translateX(${(1-p0)*-40}px)`;
+    cp.querySelectorAll('.tag').forEach((tag,i)=>{
+      const tp = eOut(seg(lt, 1.5+i*.12, 1.95+i*.12));
+      tag.style.opacity = tp; tag.style.transform = `translateY(${(1-tp)*16}px)`;
+    });
+    const dp = eOutExpo(seg(lt,.1,.9));
+    $('desk6').style.opacity = dp;
+    $('desk6').style.transform = `translate(${(1-dp)*-120}px, 20px) rotate(${-3.5 + (1-dp)*-3}deg) scale(${.9+.1*dp})`;
+    const pp = eOutExpo(seg(lt,.35,1.25));
+    $('phone6').style.opacity = seg(lt,.35,.7);
+    $('phone6').style.transform = `translateY(${(1-pp)*180}px) rotate(${lerp(8,0,pp)}deg) scale(${.86+.14*pp})`;
+    // stagger internal phone image slightly
+    $('phone6').querySelector('img').style.transform = `scale(${1.02 + .03*eInOut(seg(lt,0,dur))})`;
+    $('linkSvg').style.opacity = seg(lt,.9,1.5);
+    const dash = -lt*80;
+    $('linkPath').setAttribute('stroke-dashoffset', dash);
+  }
+
+  // ---------- S7 ----------
+  if(t>=starts[7] && t<ends[7]){
+    const lt = t - starts[7], dur = ends[7]-starts[7];
+    const lp = eOutExpo(seg(lt,.08,.85));
+    $('logo7').style.transform = `scale(${.4+.6*lp}) rotate(${(1-lp)*-25}deg)`;
+    $('logo7').style.opacity = seg(lt,.05,.3);
+    const bp = eOutExpo(seg(lt,.22,1.0));
+    $('big7').style.opacity = seg(lt,.2,.55);
+    $('big7').style.transform = `translateY(${(1-bp)*70}px) scale(${.94+.06*bp})`;
+    $('big7').style.letterSpacing = `${lerp(-.12,-.055,eOut(seg(lt,.2,1.1)))}em`;
+    const tp = eOut(seg(lt,.8,1.35));
+    $('tag7').style.opacity = tp; $('tag7').style.transform = `translateY(${(1-tp)*22}px)`;
+    const sp = eOut(seg(lt,1.0,1.55));
+    $('sub7').style.opacity = sp; $('sub7').style.transform = `translateY(${(1-sp)*18}px)`;
+    [...$('chips7').children].forEach((c,i)=>{
+      const p = eOut(seg(lt,1.25+i*.09,1.75+i*.09));
+      c.style.opacity=p; c.style.transform=`translateY(${(1-p)*18}px)`;
+    });
+    const rp = eOut(seg(lt,1.85,2.45));
+    $('repo7').style.opacity = rp; $('repo7').style.transform = `translateY(${(1-rp)*18}px)`;
+    const crp = eOut(seg(lt,2.35,2.95));
+    $('credit7').style.opacity = crp; $('credit7').style.transform = `translateY(${(1-crp)*12}px)`;
+    // gentle final zoom
+    $('s7').querySelector('.outro').style.transform = `scale(${1 + .025*eInOut(seg(lt,0,dur))})`;
+    // fade to black at very end
+    if(lt > dur-.7){ $('flash').style.opacity = Math.max($('flash').style.opacity, seg(lt,dur-.7,dur)*0.9); }
+  }
+  return curScene;
+}
+window.renderAt = renderAt;
+renderAt(0);
+</script>
+</body>
+</html>

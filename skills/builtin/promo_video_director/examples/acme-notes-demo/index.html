@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>Acme Notes · 宣传片示例（虚构演示产品）</title>
+<style>
+  :root { --accent:#ff7a3d; --green:#3ddc97; --bg:#05070b; --ink:#f6f2ea; --mute:#8a94a6; --line:rgba(255,255,255,.1); }
+  * { box-sizing:border-box; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#000; color:var(--ink);
+    font-family:"Noto Sans SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",Arial,sans-serif; }
+  #stage { position:absolute; left:0; top:0; width:1920px; height:1080px; overflow:hidden;
+    background:radial-gradient(1100px 760px at 72% 18%, #182231 0%, #080c13 55%, var(--bg) 100%); }
+  .bar { position:absolute; left:0; right:0; height:46px; background:#000; z-index:40; }
+  .bar.top { top:0; } .bar.bottom { bottom:0; }
+  #grain { position:absolute; inset:0; z-index:30; pointer-events:none; opacity:.075; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  #vignette { position:absolute; inset:0; z-index:29; pointer-events:none;
+    background:radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.66) 100%); }
+  .hud { position:absolute; z-index:36; font-size:15px; letter-spacing:.3em; color:rgba(246,242,234,.66); text-transform:uppercase; }
+  #hudL { left:64px; top:62px; font-weight:800; color:var(--ink); letter-spacing:.24em; }
+  #hudR { right:64px; top:64px; }
+  #hudS { right:64px; bottom:64px; font-variant-numeric:tabular-nums; }
+  #progress { position:absolute; left:64px; right:64px; bottom:55px; height:2px; background:rgba(255,255,255,.14); z-index:36; }
+  #progressFill { height:100%; width:0; background:var(--accent); box-shadow:0 0 14px var(--accent); }
+  .scene { position:absolute; inset:46px 0; display:none; z-index:10; }
+  .kicker { font-size:20px; letter-spacing:.38em; color:var(--accent); font-weight:800; text-transform:uppercase; }
+
+  /* S0 hook */
+  #s0 { flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:0 150px; }
+  #s0 .kicker { margin-bottom:32px; opacity:0; }
+  #s0 .big { font-size:150px; line-height:1.06; font-weight:900; letter-spacing:-.035em; max-width:1600px;
+    background:linear-gradient(180deg,#fff 28%,#ffb48f 100%); -webkit-background-clip:text; background-clip:text; color:transparent; opacity:0; }
+  #s0 .sub { margin-top:36px; font-size:30px; color:var(--mute); letter-spacing:.08em; opacity:0; }
+
+  /* S1 pain */
+  #s1 .head { position:absolute; left:120px; top:190px; width:720px; }
+  #s1 .head .kicker { margin-bottom:24px; }
+  #s1 .head h2 { margin:0; font-size:104px; line-height:1.1; font-weight:900; letter-spacing:-.03em; opacity:0; }
+  #s1 .head p { margin-top:28px; font-size:28px; color:var(--mute); opacity:0; }
+  #s1 .mess { position:absolute; right:80px; top:100px; width:960px; height:760px; }
+  .sticky { position:absolute; width:280px; padding:22px 24px; border-radius:8px; color:#1b1712; font-weight:700;
+    font-size:21px; line-height:1.4; box-shadow:0 16px 38px rgba(0,0,0,.45); opacity:0; }
+  .sticky small { display:block; margin-top:10px; font-size:15px; font-weight:500; opacity:.62; }
+
+  /* App window (S2 + S3) */
+  #app { position:absolute; left:260px; top:196px; width:1400px; height:690px; border-radius:18px; overflow:hidden;
+    border:1px solid rgba(255,255,255,.15); box-shadow:0 40px 100px rgba(0,0,0,.62); display:none; z-index:20;
+    background:#0f1621; transform-origin:center center; }
+  #app .side { position:absolute; left:0; top:0; bottom:0; width:300px; background:#0b1018; border-right:1px solid var(--line); padding:28px 22px; }
+  #app .brand { display:flex; align-items:center; gap:12px; font-size:22px; font-weight:900; letter-spacing:.02em; }
+  #app .brand i { width:16px; height:16px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff,var(--accent) 55%,#6d250d); display:inline-block; }
+  #app .nav { margin-top:34px; padding:12px 14px; border-radius:10px; color:var(--mute); font-size:17px; }
+  #app .nav.active { background:rgba(255,122,61,.14); color:#ffd8c4; border:1px solid rgba(255,122,61,.25); }
+  #app .sideFoot { position:absolute; left:22px; right:22px; bottom:24px; padding-top:16px; border-top:1px solid var(--line);
+    color:#627087; font-size:13px; letter-spacing:.12em; }
+  #app .main { position:absolute; left:300px; top:0; right:0; bottom:0; background:linear-gradient(180deg,#101825,#0d141f); }
+  #app .mHead { position:absolute; left:40px; top:30px; right:40px; display:flex; justify-content:space-between; align-items:center; }
+  #app .mHead .h1 { font-size:31px; font-weight:900; letter-spacing:-.01em; }
+  #app .mHead .sub { margin-top:6px; font-size:15px; color:var(--mute); }
+  #app .chip { font-size:15px; color:#ffd2bc; padding:9px 16px; border-radius:999px; border:1px solid rgba(255,122,61,.4); background:rgba(255,122,61,.12); }
+  .note { position:absolute; left:40px; width:660px; height:96px; border-radius:14px; border:1px solid var(--line); background:#121b29; padding:18px 22px; }
+  .note .nt { font-size:19px; font-weight:800; }
+  .note .nb { margin-top:8px; font-size:15px; color:#8b97aa; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #n1 { top:130px; } #n2 { top:246px; } #n3 { top:362px; }
+  #app .input { position:absolute; left:40px; top:586px; width:660px; height:66px; border-radius:16px; border:1px solid var(--line);
+    background:#0c131e; display:flex; align-items:center; padding:0 16px 0 24px; }
+  #app .input.focus { border-color:rgba(255,122,61,.55); box-shadow:0 0 0 4px rgba(255,122,61,.1); }
+  #app .input .ph { color:#5f6b7e; font-size:18px; }
+  #app .input .typed { font-size:19px; color:#f2ede4; }
+  #app .caret { width:2px; height:24px; background:var(--accent); margin-left:4px; display:none; }
+  #app .send { margin-left:auto; width:48px; height:42px; border-radius:11px; background:#1d2838; color:#738096; display:flex;
+    align-items:center; justify-content:center; font-size:23px; font-weight:800; }
+  #app .send.on { background:var(--accent); color:#200b03; box-shadow:0 0 26px rgba(255,122,61,.45); }
+  #app .result { position:absolute; left:730px; top:130px; width:330px; height:522px; border-radius:16px;
+    border:1px solid rgba(255,122,61,.28); background:linear-gradient(180deg,#161a22,#111824); padding:24px 22px; }
+  #app .result .rhead { font-size:16px; font-weight:800; color:#ffbe9c; letter-spacing:.08em; }
+  #app .todo { margin-top:18px; padding:15px 14px; border-radius:11px; background:rgba(255,255,255,.045);
+    border:1px solid rgba(255,255,255,.07); font-size:16px; line-height:1.35; display:flex; gap:11px; align-items:flex-start; }
+  #app .todo .cb { flex:0 0 22px; width:22px; height:22px; border-radius:50%; background:rgba(61,220,151,.16);
+    color:var(--green); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:900; margin-top:1px; }
+  #app .todo em { display:block; font-style:normal; margin-top:5px; color:var(--mute); font-size:13px; }
+
+  /* S3 overlays */
+  #cursor { position:absolute; left:0; top:0; z-index:46; opacity:0; pointer-events:none; filter:drop-shadow(0 5px 10px rgba(0,0,0,.55)); }
+  #ripple { position:absolute; left:0; top:0; width:78px; height:78px; border-radius:50%; border:2px solid #ffb18d;
+    background:rgba(255,122,61,.16); opacity:0; z-index:45; pointer-events:none; }
+  #floater3 { position:absolute; left:1288px; top:292px; z-index:47; opacity:0; padding:14px 22px; border-radius:999px;
+    background:rgba(14,20,30,.92); border:1px solid rgba(61,220,151,.45); color:#c9ffe8; font-size:19px; font-weight:800;
+    letter-spacing:.02em; box-shadow:0 16px 40px rgba(0,0,0,.5); }
+
+  /* S4 privacy */
+  #s4 { flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  #s4 .kicker { margin-bottom:22px; }
+  #s4 h2 { margin:0; font-size:92px; font-weight:900; letter-spacing:-.03em; opacity:0; }
+  #s4 p { margin-top:20px; font-size:25px; color:var(--mute); opacity:0; }
+  #s4 .cards { display:flex; gap:34px; margin-top:68px; }
+  .priv { width:360px; height:220px; border-radius:20px; border:1px solid rgba(255,255,255,.12); background:rgba(18,26,39,.82);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; opacity:0; box-shadow:0 24px 60px rgba(0,0,0,.35); }
+  .priv .ico { width:58px; height:58px; border-radius:16px; border:1px solid rgba(255,122,61,.4); background:rgba(255,122,61,.12);
+    display:flex; align-items:center; justify-content:center; color:#ffbf9d; font-size:26px; font-weight:900; }
+  .priv h3 { margin:18px 0 8px; font-size:25px; }
+  .priv span { color:var(--mute); font-size:16px; }
+
+  /* S5 finale */
+  #s5 { flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  #s5 .kicker { opacity:0; }
+  #s5 .brand { margin-top:26px; font-size:176px; font-weight:900; letter-spacing:-.05em; line-height:1; opacity:0;
+    background:linear-gradient(180deg,#fff 30%,#ffb48f 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  #s5 .tag { margin-top:28px; font-size:34px; color:#cdd5e1; opacity:0; }
+  #s5 .cta { margin-top:54px; padding:18px 42px; border-radius:999px; background:var(--accent); color:#200b03; font-size:24px; font-weight:900; opacity:0; }
+  #s5 .url { margin-top:26px; font-size:18px; letter-spacing:.24em; color:#6d7a8f; opacity:0; }
+  #s5 .fiction { position:absolute; bottom:98px; left:0; right:0; text-align:center; font-size:13px; letter-spacing:.28em; color:#4d586a; opacity:.8; }
+  #flash { position:absolute; inset:0; background:#fff; opacity:0; z-index:50; pointer-events:none; }
+  #fadeBlack { position:absolute; inset:0; background:#000; opacity:0; z-index:60; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bar top"></div><div class="bar bottom"></div>
+  <div id="vignette"></div><div id="grain"></div>
+  <div class="hud" id="hudL">ACME NOTES</div>
+  <div class="hud" id="hudR">ACME NOTES · DEMO FILM</div>
+  <div class="hud" id="hudS">SCENE 01 / 06</div>
+  <div id="progress"><div id="progressFill"></div></div>
+
+  <section class="scene" id="s0">
+    <div class="kicker">ACME NOTES PRESENTS</div>
+    <div class="big">笔记，<br/>不该越记越乱。</div>
+    <div class="sub">让笔记自己会整理 · 一个虚构演示产品</div>
+  </section>
+
+  <section class="scene" id="s1">
+    <div class="head">
+      <div class="kicker">THE PROBLEM</div>
+      <h2>灵感很多，<br/>待办在哪？</h2>
+      <p>会议、截图、语音、零散想法……记下来只是第一步。</p>
+    </div>
+    <div class="mess">
+      <div class="sticky" data-x="40" data-y="30" data-rot="-7" style="background:#ffd9a8">会议纪要：下周三前确认发布清单…<small>周一 10:24</small></div>
+      <div class="sticky" data-x="360" data-y="70" data-rot="5" style="background:#c9e4ff">灵感：要不要做一个自动归类？<small>周一 11:02</small></div>
+      <div class="sticky" data-x="650" data-y="20" data-rot="9" style="background:#ffc9c9">待办：回邮件 / 改设计稿 / 续费<small>周一 14:40</small></div>
+      <div class="sticky" data-x="110" data-y="260" data-rot="4" style="background:#d7f7d2">语音备忘：客户说希望离线也能用…<small>周二 09:15</small></div>
+      <div class="sticky" data-x="430" data-y="300" data-rot="-5" style="background:#fff0b3">截图摘录：竞品对比 6 个要点<small>周二 15:33</small></div>
+      <div class="sticky" data-x="680" data-y="340" data-rot="-8" style="background:#e2d4ff">读书摘抄：把信息变成下一步行动<small>周三 08:05</small></div>
+      <div class="sticky" data-x="260" data-y="520" data-rot="-3" style="background:#ffd9a8">？？到底哪条最重要<small>未整理</small></div>
+    </div>
+  </section>
+
+  <section class="scene" id="s2"></section>
+  <section class="scene" id="s3"></section>
+
+  <section class="scene" id="s4">
+    <div class="kicker">PRIVACY BY DEFAULT</div>
+    <h2>你的笔记，只属于你。</h2>
+    <p>本地优先的整理引擎，不把隐私当成功能卖点。</p>
+    <div class="cards">
+      <div class="priv"><div class="ico">⌂</div><h3>本地存储</h3><span>原始笔记留在你的设备上</span></div>
+      <div class="priv"><div class="ico">✦</div><h3>端到端加密</h3><span>同步内容只有你能解密</span></div>
+      <div class="priv"><div class="ico">◌</div><h3>离线可用</h3><span>没有网络，也能整理与检索</span></div>
+    </div>
+  </section>
+
+  <section class="scene" id="s5">
+    <div class="kicker">ACME NOTES</div>
+    <div class="brand">Acme Notes</div>
+    <div class="tag">让笔记自己会整理。</div>
+    <div class="cta">立即免费试用</div>
+    <div class="url">ACME.EXAMPLE</div>
+    <div class="fiction">FICTIONAL DEMO PRODUCT · BUILT WITH PROMO_VIDEO_DIRECTOR</div>
+  </section>
+
+  <div id="app">
+    <div class="side">
+      <div class="brand"><i></i>Acme Notes</div>
+      <div class="nav active">全部笔记</div>
+      <div class="nav">待办</div>
+      <div class="nav">智能整理</div>
+      <div class="nav">回收站</div>
+      <div class="sideFoot">LOCAL-FIRST · WORKS OFFLINE</div>
+    </div>
+    <div class="main">
+      <div class="mHead">
+        <div><div class="h1">今天的会议</div><div class="sub">3 条笔记 · 刚刚更新</div></div>
+        <div class="chip">✦ 自动整理</div>
+      </div>
+      <div class="note" id="n1"><div class="nt">会议纪要 · 产品周会</div><div class="nb">下周三前确认发布清单，对齐设计稿与测试结果……</div></div>
+      <div class="note" id="n2"><div class="nt">客户反馈 · 离线场景</div><div class="nb">客户说希望没有网络也能整理，并且数据留在本地……</div></div>
+      <div class="note" id="n3"><div class="nt">灵感速记 · 自动归类</div><div class="nb">能不能把零散笔记一键变成可执行的待办？</div></div>
+      <div class="input" id="inputBox">
+        <span class="ph" id="ph">问问 Acme，或让它整理这页笔记…</span>
+        <span class="typed" id="typed"></span><span class="caret" id="caret"></span>
+        <span class="send" id="send">↵</span>
+      </div>
+      <div class="result" id="result">
+        <div class="rhead">✦ AI 整理结果</div>
+        <div class="todo" data-i="0"><span class="cb">✓</span><div>确认发布清单<em>下周三前 · 会议纪要</em></div></div>
+        <div class="todo" data-i="1"><span class="cb">✓</span><div>对齐设计稿与测试结果<em>本周五 · 产品周会</em></div></div>
+        <div class="todo" data-i="2"><span class="cb">✓</span><div>补充离线场景说明<em>高优先级 · 客户反馈</em></div></div>
+      </div>
+    </div>
+  </div>
+
+  <svg id="cursor" width="34" height="42" viewBox="0 0 34 42"><path d="M3 3 L29 20 L17 23 L12 36 Z" fill="#fff" stroke="#101010" stroke-width="2" stroke-linejoin="round"/></svg>
+  <div id="ripple"></div>
+  <div id="floater3">✦ 3 条待办 · 已自动归类</div>
+  <div id="flash"></div>
+  <div id="fadeBlack"></div>
+</div>
+
+<script>
+const DURATION = 30.0, BPM = 112, BAR = 4 * 60 / BPM, FPS = 30;
+const WEIGHTS = [2, 2, 3, 3, 2, 2];
+const ROWS = []; let accBars = 0;
+WEIGHTS.forEach((b, i) => { const start = accBars * BAR; accBars += b; ROWS.push({ i, start, end: accBars * BAR, bars: b }); });
+const STARTS = ROWS.map(r => r.start);
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const seg = (t, start, dur) => clamp((t - start) / dur);
+const outCubic = p => 1 - Math.pow(1 - p, 3);
+const outExpo = p => p >= 1 ? 1 : 1 - Math.pow(2, -10 * p);
+const inOut = p => p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3) / 2;
+const backOut = p => 1 + 2.70158 * Math.pow(p - 1, 3) + 1.70158 * Math.pow(p - 1, 2);
+
+const sceneEls = Array.from(document.querySelectorAll('.scene'));
+const stickyEls = Array.from(document.querySelectorAll('#s1 .sticky'));
+const privEls = Array.from(document.querySelectorAll('#s4 .priv'));
+const todos = Array.from(document.querySelectorAll('#app .todo'));
+const notice = '把今天的会议整理成待办';
+const cursorEl = $('cursor'), rippleEl = $('ripple'), floater3 = $('floater3');
+const appEl = $('app');
+
+function cursorPos(lt, keys) {
+  if (lt <= keys[0].t) return keys[0];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (lt >= a.t && lt <= b.t) {
+      const p = inOut(clamp((lt - a.t) / (b.t - a.t)));
+      return { x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p };
+    }
+  }
+  return keys[keys.length - 1];
+}
+
+function setApp(sceneIdx, lt) {
+  const visible = sceneIdx === 2 || sceneIdx === 3;
+  appEl.style.display = visible ? 'block' : 'none';
+  if (!visible) { cursorEl.style.opacity = 0; rippleEl.style.opacity = 0; floater3.style.opacity = 0; return; }
+
+  const focusBox = $('inputBox'), typed = $('typed'), ph = $('ph'), caret = $('caret'), send = $('send'), result = $('result');
+  const n1 = $('n1');
+
+  if (sceneIdx === 2) {
+    // Product reveal: window enters, notes stagger, AI panel previews result
+    const enter = outExpo(seg(lt, 0.1, 0.95));
+    appEl.style.opacity = enter;
+    appEl.style.transform = `translateY(${(1 - enter) * 70}px) scale(${0.94 + 0.06 * enter})`;
+    [n1, $('n2'), $('n3')].forEach((el, i) => {
+      const e = outCubic(seg(lt, 0.55 + i * 0.18, 0.5));
+      el.style.opacity = e; el.style.transform = `translateY(${(1 - e) * 22}px)`;
+      el.style.borderColor = i === 0 ? `rgba(255,122,61,${0.15 + 0.4 * seg(lt, 1.7, 0.5)})` : 'rgba(255,255,255,.1)';
+    });
+    result.style.opacity = seg(lt, 1.1, 0.6);
+    result.style.transform = `translateY(${(1 - outCubic(seg(lt, 1.1, 0.6))) * 24}px)`;
+    result.style.borderColor = `rgba(255,122,61,${0.28 + 0.2 * seg(lt, 2.0, 0.6)})`;
+    todos.forEach((el, i) => {
+      const e = backOut(seg(lt, 1.7 + i * 0.26, 0.42));
+      el.style.opacity = clamp(seg(lt, 1.7 + i * 0.26, 0.3));
+      el.style.transform = `translateY(${(1 - e) * 16}px) scale(${0.97 + 0.03 * e})`;
+    });
+    typed.textContent = ''; ph.style.opacity = 1; caret.style.display = 'none';
+    focusBox.classList.remove('focus'); send.classList.remove('on');
+    n1.style.boxShadow = 'none';
+    cursorEl.style.opacity = 0; rippleEl.style.opacity = 0; floater3.style.opacity = 0;
+    return;
+  }
+
+  // Scene 3: real operation animation (cursor → click input → type → click send → result)
+  const enter = outExpo(seg(lt, 0, 0.55));
+  appEl.style.opacity = 1;
+  appEl.style.transform = `translateY(${(1 - enter) * 20}px) scale(${0.985 + 0.015 * enter})`;
+  [n1, $('n2'), $('n3')].forEach((el, i) => {
+    el.style.opacity = 1; el.style.transform = 'none';
+  });
+  n1.style.borderColor = lt > 3.3 ? 'rgba(255,122,61,.65)' : 'rgba(255,255,255,.1)';
+  n1.style.boxShadow = lt > 3.3 ? '0 0 0 3px rgba(255,122,61,.12)' : 'none';
+
+  const typeStart = 1.3, typeDur = 1.35;
+  const chars = Math.floor(seg(lt, typeStart, typeDur) * notice.length);
+  const text = notice.slice(0, chars);
+  typed.textContent = text;
+  ph.style.opacity = text.length ? 0 : 1;
+  caret.style.display = lt > 1.05 && lt < 3.05 ? 'inline-block' : 'none';
+  caret.style.opacity = Math.floor(lt * 3) % 2 ? 0.25 : 1;
+  focusBox.classList.toggle('focus', lt > 1.15 && lt < 3.1);
+  const sent = lt >= 2.98;
+  send.classList.toggle('on', lt > 2.6);
+
+  result.style.opacity = outCubic(seg(lt, 0.2, 0.45));
+  result.style.transform = 'none';
+  result.style.borderColor = sent ? 'rgba(61,220,151,.5)' : 'rgba(255,122,61,.28)';
+  todos.forEach((el, i) => {
+    const st = 3.35 + i * 0.24;
+    const e = backOut(seg(lt, st, 0.42));
+    el.style.opacity = clamp(seg(lt, st, 0.28));
+    el.style.transform = `translateY(${(1 - e) * 18}px) scale(${0.96 + 0.04 * e})`;
+  });
+
+  // Cursor path (stage coordinates)
+  const path = [
+    { t: 0.35, x: 920, y: 905 },
+    { t: 1.05, x: 930, y: 815 },
+    { t: 1.18, x: 930, y: 815 },
+    { t: 2.55, x: 930, y: 815 },
+    { t: 2.95, x: 1220, y: 815 },
+    { t: 5.95, x: 1220, y: 815 },
+    { t: 6.35, x: 1080, y: 690 }
+  ];
+  const pos = cursorPos(lt, path);
+  cursorEl.style.transform = `translate(${pos.x - 4}px, ${pos.y - 4}px) scale(${lt > 1.15 && lt < 1.3 || lt > 2.95 && lt < 3.1 ? 0.86 : 1})`;
+  cursorEl.style.opacity = seg(lt, 0.35, 0.25) * (1 - seg(lt, 6.25, 0.15));
+
+  // Click ripples at input and send
+  let rip = null;
+  const clicks = [{ t: 1.15, x: 930, y: 815 }, { t: 2.95, x: 1220, y: 815 }];
+  for (const c of clicks) {
+    const p = (lt - c.t) / 0.55;
+    if (p >= 0 && p < 1) rip = { p, x: c.x, y: c.y };
+  }
+  if (rip) {
+    rippleEl.style.opacity = (1 - rip.p) * 0.85;
+    rippleEl.style.transform = `translate(${rip.x - 39}px, ${rip.y - 39}px) scale(${0.35 + 2.4 * outCubic(rip.p)})`;
+  } else {
+    rippleEl.style.opacity = 0;
+  }
+
+  // Floating confirmation pill
+  const f = outExpo(seg(lt, 3.85, 0.5));
+  floater3.style.opacity = clamp(seg(lt, 3.85, 0.3)) * (1 - seg(lt, 5.9, 0.3));
+  floater3.style.transform = `translateY(${(1 - f) * 20}px) translateY(${Math.sin(lt * 2.2) * 4}px)`;
+}
+
+window.renderAt = function(t) {
+  const time = clamp(Number(t) || 0, 0, DURATION);
+  let idx = ROWS.length - 1;
+  for (let i = 0; i < ROWS.length; i++) {
+    if (time >= ROWS[i].start && (i === ROWS.length - 1 || time < ROWS[i + 1].start)) { idx = i; break; }
+  }
+  const row = ROWS[idx], lt = time - row.start, dur = row.end - row.start;
+  sceneEls.forEach((el, i) => { el.style.display = i === idx ? 'flex' : 'none'; });
+  setApp(idx, lt);
+
+  if (idx === 0) {
+    const k = $('s0').querySelector('.kicker'), b = $('s0').querySelector('.big'), s = $('s0').querySelector('.sub');
+    k.style.opacity = seg(lt, 0.15, 0.5); k.style.transform = `translateY(${(1 - outCubic(seg(lt, .15, .5))) * 14}px)`;
+    const e = outExpo(seg(lt, 0.3, 0.9));
+    b.style.opacity = clamp(seg(lt, .3, .5)); b.style.transform = `translateY(${(1 - e) * 40}px) scale(${1.04 - .04 * e})`;
+    const se = outCubic(seg(lt, 1.1, 0.7));
+    s.style.opacity = se; s.style.transform = `translateY(${(1 - se) * 18}px)`;
+  }
+  if (idx === 1) {
+    const head = $('s1').querySelector('.head h2'), p = $('s1').querySelector('.head p');
+    const e = outExpo(seg(lt, 0.1, 0.7));
+    head.style.opacity = clamp(seg(lt, .1, .4)); head.style.transform = `translateX(${(1 - e) * -30}px)`;
+    p.style.opacity = seg(lt, 0.55, 0.5); p.style.transform = `translateY(${(1 - outCubic(seg(lt, .55, .5))) * 14}px)`;
+    stickyEls.forEach((el, i) => {
+      const o = outCubic(seg(lt, 0.25 + i * 0.11, 0.48));
+      const x = Number(el.dataset.x), y = Number(el.dataset.y), rot = Number(el.dataset.rot);
+      el.style.opacity = o;
+      el.style.left = x + 'px'; el.style.top = y + 'px';
+      el.style.transform = `rotate(${rot}deg) translateY(${(1 - o) * 34 + Math.sin(lt * 1.7 + i) * 4}px)`;
+    });
+  }
+  if (idx === 2) {
+    // app already updated; also add a top-left chapter title overlay? HUD handles it
+  }
+  if (idx === 3) {
+    // app updated in setApp
+  }
+  if (idx === 4) {
+    const h = $('s4').querySelector('h2'), p = $('s4').querySelector('p');
+    const e = outExpo(seg(lt, 0.1, 0.75));
+    h.style.opacity = clamp(seg(lt, .1, .4)); h.style.transform = `translateY(${(1 - e) * 28}px)`;
+    p.style.opacity = seg(lt, 0.55, 0.45);
+    privEls.forEach((el, i) => {
+      const st = 0.75 + i * 0.22, o = backOut(seg(lt, st, 0.5));
+      el.style.opacity = clamp(seg(lt, st, 0.3));
+      el.style.transform = `translateY(${(1 - o) * 32}px) scale(${0.96 + 0.04 * o})`;
+    });
+  }
+  if (idx === 5) {
+    const k = $('s5').querySelector('.kicker'), b = $('s5').querySelector('.brand'), tag = $('s5').querySelector('.tag'),
+          cta = $('s5').querySelector('.cta'), url = $('s5').querySelector('.url');
+    k.style.opacity = seg(lt, 0.05, 0.4);
+    const e = outExpo(seg(lt, 0.15, 0.95));
+    b.style.opacity = clamp(seg(lt, .15, .4)); b.style.transform = `translateY(${(1 - e) * 34}px) scale(${1.04 - .04 * e})`;
+    const te = outCubic(seg(lt, 0.75, 0.55));
+    tag.style.opacity = te; tag.style.transform = `translateY(${(1 - te) * 14}px)`;
+    const ce = backOut(seg(lt, 1.2, 0.55));
+    cta.style.opacity = clamp(seg(lt, 1.2, 0.3)); cta.style.transform = `scale(${0.9 + 0.1 * ce})`;
+    url.style.opacity = seg(lt, 1.65, 0.5);
+  }
+
+  // Chapter flash + black fade-out
+  let flash = 0;
+  STARTS.forEach((s, i) => { if (i > 0 && time >= s && time < s + 0.18) flash = Math.max(flash, 0.5 * (1 - (time - s) / 0.18)); });
+  $('flash').style.opacity = flash;
+  $('fadeBlack').style.opacity = inOut(seg(time, DURATION - 0.72, 0.72));
+  $('progressFill').style.width = `${(time / DURATION) * 100}%`;
+  $('hudS').textContent = `SCENE ${String(idx + 1).padStart(2, '0')} / 06`;
+};
+window.renderAt(0);
+</script>
+</body>
+</html>

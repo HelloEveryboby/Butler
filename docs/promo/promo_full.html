@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Butler — Hollywood Full Film (120s)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #05070b; }
+  body { font-family: "Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; color: #f4f5f7; -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #05070b; }
+  #bg { position: absolute; inset: 0;
+    background:
+      radial-gradient(1100px 700px at 12% 8%, rgba(239,106,58,.16), transparent 62%),
+      radial-gradient(1000px 800px at 92% 92%, rgba(72,116,255,.12), transparent 64%),
+      radial-gradient(900px 600px at 55% 45%, rgba(255,255,255,.035), transparent 70%),
+      #05070b; }
+  #grid { position: absolute; inset: -200px; opacity: .32;
+    background-image: linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px);
+    background-size: 72px 72px; mask-image: radial-gradient(circle at 50% 48%, rgba(0,0,0,.9), transparent 76%); }
+  #sweep { position: absolute; top: -20%; left: -30%; width: 26%; height: 140%; transform: rotate(18deg);
+    background: linear-gradient(90deg, transparent, rgba(239,106,58,.10), rgba(255,255,255,.06), transparent); filter: blur(8px); }
+  #vignette { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(0,0,0,.62) 100%); pointer-events: none; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 90; }
+  #flashOrange { position: absolute; inset: 0; background: #ff6a36; opacity: 0; pointer-events: none; z-index: 89; mix-blend-mode: screen; }
+
+  .scene { position: absolute; inset: 0; opacity: 0; visibility: hidden; overflow: hidden; }
+
+  /* HUD */
+  #hud { position: absolute; inset: 0; z-index: 80; pointer-events: none; }
+  #hud::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 92px; background: linear-gradient(0deg, rgba(4,6,10,.88), transparent); }
+  #hud::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 86px; background: linear-gradient(180deg, rgba(4,6,10,.72), transparent); }
+  .hud-brand { position: absolute; left: 64px; top: 42px; display: flex; align-items: center; gap: 12px; opacity: .92; }
+  .mark { width: 26px; height: 26px; background: #ef6a3a; border-radius: 5px; position: relative; box-shadow: 0 0 22px rgba(239,106,58,.55); }
+  .mark::after { content: ""; position: absolute; inset: 7px; background: #0b0d12; border-radius: 2px; }
+  .hud-brand b { font-size: 19px; letter-spacing: .12em; font-weight: 800; }
+  .hud-right { position: absolute; right: 64px; top: 46px; font: 600 12px/1 "SF Mono", "DejaVu Sans Mono", monospace; letter-spacing: .28em; color: rgba(255,255,255,.48); }
+  .hud-foot-l { position: absolute; left: 64px; bottom: 38px; font: 600 11px/1 "SF Mono", "DejaVu Sans Mono", monospace; letter-spacing: .24em; color: rgba(255,255,255,.4); }
+  .hud-foot-r { position: absolute; right: 64px; bottom: 34px; text-align: right; }
+  .hud-foot-r .num { font: 800 30px/1 "SF Mono", "DejaVu Sans Mono", monospace; color: #ef6a3a; letter-spacing: .04em; }
+  .hud-foot-r .cap { font: 600 10px/1 "SF Mono", "DejaVu Sans Mono", monospace; letter-spacing: .26em; color: rgba(255,255,255,.42); margin-top: 7px; }
+  #progress { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: linear-gradient(90deg, #ef6a3a, #ffb08c); box-shadow: 0 0 14px rgba(239,106,58,.8); }
+
+  .kicker { font: 700 13px/1 "SF Mono", "DejaVu Sans Mono", monospace; letter-spacing: .34em; color: #ef6a3a; text-transform: uppercase; }
+  .h2 { font-weight: 900; letter-spacing: -.02em; line-height: 1.06; }
+  .h2 .accent { color: #ef6a3a; }
+  .sub { color: rgba(235,238,244,.66); font-weight: 400; line-height: 1.65; }
+  .grad-text { background: linear-gradient(100deg, #fff 5%, #ffd7c4 48%, #ef6a3a 100%); -webkit-background-clip: text; color: transparent; }
+  .line { width: 0; height: 3px; background: linear-gradient(90deg, #ef6a3a, rgba(239,106,58,0)); border-radius: 2px; }
+
+  .window { position: absolute; border-radius: 16px; background: #0b0d12; border: 1px solid rgba(255,255,255,.14);
+    box-shadow: 0 50px 130px rgba(0,0,0,.72), 0 0 0 1px rgba(239,106,58,.10), 0 0 100px rgba(239,106,58,.10); overflow: hidden; }
+  .chrome { height: 32px; background: #101319; display: flex; align-items: center; gap: 7px; padding: 0 14px; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .chrome i { width: 9px; height: 9px; border-radius: 50%; background: #343a46; display: block; }
+  .chrome i:first-child { background: #ef6a3a; }
+  .chrome .addr { margin-left: 14px; height: 17px; flex: 1; max-width: 330px; border-radius: 5px; background: rgba(255,255,255,.055); display: flex; align-items: center; padding-left: 9px; font: 500 9px/1 "SF Mono", monospace; color: rgba(255,255,255,.42); letter-spacing: .04em; }
+  .viewport { position: relative; overflow: hidden; }
+  .screen { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; }
+  .screen img { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; display: block; }
+
+  .cursor { position: absolute; width: 26px; height: 26px; z-index: 30; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); transform-origin: 3px 2px; }
+  .ripple { position: absolute; z-index: 29; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 50%; border: 3px solid rgba(255,255,255,.9); box-shadow: 0 0 30px rgba(239,106,58,.85), inset 0 0 20px rgba(239,106,58,.35); pointer-events: none; }
+
+
+
+  /* Cinematic layer */
+  #bars { position: absolute; inset: 0; z-index: 70; pointer-events: none; }
+  #bars .bar { position: absolute; left: 0; right: 0; height: 46px; background: #000; box-shadow: 0 0 30px rgba(0,0,0,.8); }
+  #bars .bar.top { top: 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+  #bars .bar.bot { bottom: 0; border-top: 1px solid rgba(255,255,255,.05); }
+  #grain { position: absolute; inset: 0; z-index: 72; pointer-events: none; opacity: .07; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.9'/%3E%3C/svg%3E"); }
+  #flare { position: absolute; top: 38%; left: 0; width: 900px; height: 4px; z-index: 73; pointer-events: none; opacity: 0;
+    background: linear-gradient(90deg, transparent, rgba(239,106,58,.85) 35%, rgba(255,230,210,.95) 50%, rgba(90,140,255,.55) 65%, transparent); filter: blur(2px); mix-blend-mode: screen; }
+  #flare::after { content: ""; position: absolute; left: 42%; top: -14px; width: 180px; height: 32px; border-radius: 50%; background: radial-gradient(ellipse, rgba(255,180,140,.5), transparent 70%); filter: blur(8px); }
+
+  /* S0 opening */
+  #s0 { background: radial-gradient(900px 600px at 50% 48%, rgba(239,106,58,.10), transparent 65%); }
+  #ring0 { position: absolute; left: 50%; top: 50%; width: 1180px; height: 1180px; margin: -590px 0 0 -590px; border-radius: 50%;
+    border: 1px solid rgba(239,106,58,.18); box-shadow: 0 0 120px rgba(239,106,58,.08) inset, 0 0 80px rgba(239,106,58,.06); }
+  #ring0::before, #ring0::after { content: ""; position: absolute; border-radius: 50%; }
+  #ring0::before { inset: 90px; border: 1px dashed rgba(255,255,255,.10); }
+  #ring0::after { inset: 260px; border: 1px solid rgba(239,106,58,.22); }
+  #bgtext0 { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); font-size: 430px; font-weight: 900; letter-spacing: -.06em;
+    color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,.055); white-space: nowrap; pointer-events: none; }
+  .open-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .open-kicker { font: 700 16px/1 "SF Mono","DejaVu Sans Mono",monospace; letter-spacing: .5em; color: #ef6a3a; padding-left: .5em; }
+  .open-logo { display: flex; align-items: center; gap: 26px; margin-top: 34px; }
+  .bigmark { width: 84px; height: 84px; border-radius: 20px; flex: none; }
+  .bigmark::after { inset: 23px; border-radius: 6px; }
+  .open-title { font-size: 178px; font-weight: 900; letter-spacing: -.055em; line-height: 1; }
+  #line0 { height: 2px; width: 0; margin-top: 34px; background: linear-gradient(90deg, transparent, #ef6a3a 25%, #ffd2be 50%, #ef6a3a 75%, transparent); box-shadow: 0 0 22px rgba(239,106,58,.7); }
+  .open-tag { font-size: 38px; font-weight: 800; margin-top: 36px; letter-spacing: .015em; color: #f3f5f8; }
+  .open-tag em { font-style: normal; color: #ef6a3a; }
+  .open-sub { font-size: 19px; color: rgba(255,255,255,.5); margin-top: 18px; letter-spacing: .22em; }
+
+  /* S1 */
+  #s1 .s1-head { position: absolute; left: 64px; top: 88px; z-index: 5; }
+  #s1 .s1-head .h2 { font-size: 52px; margin-top: 8px; }
+  #s1 .s1-head .sub { font-size: 19px; margin-top: 6px; }
+  #win1 { left: 312px; top: 208px; width: 1296px; }
+  #scr1 { transform: scale(.90); }
+  #typeBox { position: absolute; left: 684px; top: 781px; width: 332px; height: 44px; background: #0b0d12; color: #f2f4f8; font-size: 13.5px; line-height: 44px; padding: 0 6px; z-index: 12; white-space: nowrap; overflow: hidden; }
+  #caret { display: inline-block; width: 2px; height: 17px; background: #ef6a3a; vertical-align: -3px; margin-left: 2px; }
+  .pills-1 { position: absolute; right: 72px; top: 92px; display: flex; gap: 10px; z-index: 16; }
+  .pill { padding: 10px 17px; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: rgba(17,20,27,.82); font-size: 15px; font-weight: 700; color: #e9ecf2; backdrop-filter: blur(8px); box-shadow: 0 8px 26px rgba(0,0,0,.35); white-space: nowrap; }
+  .pill b { color: #ef6a3a; margin-right: 6px; }
+  .hl { position: absolute; border-radius: 10px; border: 2px solid rgba(239,106,58,.95); background: rgba(239,106,58,.075); box-shadow: 0 0 0 1px rgba(239,106,58,.25), 0 0 40px rgba(239,106,58,.35); z-index: 10; }
+  .floater { position: absolute; z-index: 18; padding: 9px 14px; border-radius: 9px; background: rgba(239,106,58,.96); color: #fff; font-size: 14px; font-weight: 800; box-shadow: 0 12px 34px rgba(239,106,58,.4); white-space: nowrap; }
+
+  /* S2 */
+  #s2 .s2-head { position: absolute; left: 0; right: 0; top: 110px; text-align: center; z-index: 5; }
+  #s2 .s2-head .h2 { font-size: 68px; margin-top: 12px; }
+  #s2 .s2-head .sub { font-size: 20px; margin-top: 14px; }
+  .grid-card { position: absolute; width: 430px; height: 302px; border-radius: 14px; background: #0b0d12; border: 1px solid rgba(255,255,255,.13); overflow: hidden;
+    box-shadow: 0 30px 60px rgba(0,0,0,.55); transform-origin: 50% 60%; }
+  .grid-card img { width: 100%; height: 269px; object-fit: cover; display: block; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .grid-card .cap { height: 33px; display: flex; align-items: center; justify-content: space-between; padding: 0 13px; font-size: 16px; font-weight: 700; color: #e8ebf1; background: #0d1016; }
+  .grid-card .cap span { color: #ef6a3a; font: 700 11px/1 "SF Mono", monospace; letter-spacing: .08em; }
+  #laser { position: absolute; top: 250px; left: 0; width: 420px; height: 750px; z-index: 8; background: linear-gradient(90deg, transparent, rgba(239,106,58,.15) 40%, rgba(255,170,120,.55) 50%, rgba(239,106,58,.15) 60%, transparent);
+    transform: skewX(-12deg); filter: blur(1px); }
+
+  /* S3 */
+  #s3 .s3-copy { position: absolute; left: 96px; top: 330px; width: 470px; z-index: 6; }
+  #s3 .s3-copy .h2 { font-size: 78px; margin-top: 18px; }
+  #s3 .s3-copy .sub { font-size: 21px; margin-top: 24px; width: 420px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  .tag { padding: 9px 15px; border-radius: 8px; border: 1px solid rgba(239,106,58,.38); background: rgba(239,106,58,.09); color: #ffb597; font-size: 15px; font-weight: 700; }
+  #wrap3 { position: absolute; left: 560px; top: 195px; width: 1440px; height: 900px; transform-origin: 50% 50%; }
+  #scr3 { transform: none; }
+  #wrap3 img { border-radius: 10px; border: 1px solid rgba(255,255,255,.13); box-shadow: 0 40px 120px rgba(0,0,0,.75); }
+  .card-glow { position: absolute; left: 392px; top: 374px; width: 892px; height: 157px; border-radius: 12px; z-index: 10; border: 2px solid #ef6a3a; background: rgba(239,106,58,.06);
+    box-shadow: 0 0 0 1px rgba(239,106,58,.3), 0 0 60px rgba(239,106,58,.42), inset 0 0 40px rgba(239,106,58,.07); }
+  .approved { position: absolute; z-index: 15; padding: 12px 20px; border-radius: 12px; background: #19b378; color: #fff; font-size: 20px; font-weight: 900; box-shadow: 0 18px 50px rgba(25,179,120,.45); }
+
+  /* S4 */
+  #s4 .s4-head { position: absolute; left: 96px; top: 80px; z-index: 6; }
+  #s4 .s4-head .h2 { font-size: 64px; margin-top: 10px; }
+  #s4 .s4-head .sub { font-size: 20px; margin-top: 10px; }
+  #win4 { left: 112px; top: 248px; width: 1238px; }
+  #scr4 { transform: scale(.86); }
+  #traceLine { position: absolute; left: 395px; top: 240px; width: 3px; background: linear-gradient(180deg, rgba(239,106,58,0), #ef6a3a 12%, #ffb08c 85%, rgba(239,106,58,0)); z-index: 12; box-shadow: 0 0 18px rgba(239,106,58,.8); }
+  .hl4 { position: absolute; border-radius: 9px; border: 1.5px solid rgba(239,106,58,.8); background: rgba(239,106,58,.07); z-index: 11; }
+  #memCard { position: absolute; left: 1210px; top: 520px; width: 610px; height: 381px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,.16); background: #0b0d12;
+    box-shadow: 0 36px 90px rgba(0,0,0,.72), 0 0 60px rgba(239,106,58,.14); z-index: 18; transform-origin: 50% 50%; }
+  #memCard img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .float-tag { position: absolute; z-index: 20; padding: 11px 16px; border-radius: 10px; background: rgba(13,16,22,.9); border: 1px solid rgba(255,255,255,.16); font-size: 15px; font-weight: 700; color: #eef0f4; backdrop-filter: blur(8px); box-shadow: 0 16px 40px rgba(0,0,0,.45); }
+  .float-tag b { color: #ef6a3a; margin-right: 7px; }
+
+  /* S5 */
+  #s5 .s5-head { position: absolute; left: 0; right: 0; top: 82px; text-align: center; z-index: 6; }
+  #s5 .s5-head .h2 { font-size: 66px; margin-top: 10px; }
+  #s5 .s5-head .sub { font-size: 20px; margin-top: 10px; }
+  #win5 { left: 292px; top: 226px; width: 1325px; }
+  #scr5 { transform: scale(.92); }
+  #barsGlow { position: absolute; left: 390px; top: 290px; width: 900px; height: 160px; z-index: 10; background: linear-gradient(90deg, transparent, rgba(239,106,58,.13), transparent); transform-origin: 0 50%; }
+  .statCard { position: absolute; z-index: 16; padding: 16px 22px; border-radius: 14px; background: rgba(13,16,22,.93); border: 1px solid rgba(239,106,58,.35); box-shadow: 0 20px 60px rgba(0,0,0,.55), 0 0 40px rgba(239,106,58,.12); }
+  .statCard .k { font-size: 12px; letter-spacing: .2em; color: rgba(255,255,255,.55); font-weight: 700; }
+  .statCard .v { font: 800 44px/1.1 "SF Mono", "DejaVu Sans Mono", monospace; color: #fff; margin-top: 5px; }
+  .statCard .v em { font-style: normal; color: #ef6a3a; }
+
+  /* S6 */
+  .s6-copy { position: absolute; left: 100px; top: 330px; width: 500px; z-index: 8; }
+  .s6-copy .h2 { font-size: 82px; margin-top: 16px; }
+  .s6-copy .sub { font-size: 21px; margin-top: 22px; width: 420px; }
+  #desk6 { position: absolute; left: 660px; top: 255px; width: 880px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,.13); box-shadow: 0 40px 100px rgba(0,0,0,.72); transform-origin: 50% 50%; z-index: 10; }
+  #desk6 img { width: 100%; display: block; }
+  #phone6 { position: absolute; left: 1370px; top: 112px; width: 398px; height: 861px; border-radius: 42px; overflow: hidden; border: 1px solid rgba(255,255,255,.22); background: #0b0d12; z-index: 14;
+    box-shadow: 0 50px 120px rgba(0,0,0,.8), 0 0 0 7px rgba(15,18,24,.95), 0 0 0 8px rgba(255,255,255,.12), 0 0 90px rgba(239,106,58,.18); transform-origin: 50% 80%; }
+  #phone6 img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #linkSvg { position: absolute; inset: 0; z-index: 12; pointer-events: none; }
+
+  /* S7 */
+  .outro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .outro .logo { width: 78px; height: 78px; border-radius: 18px; background: #ef6a3a; position: relative; box-shadow: 0 0 80px rgba(239,106,58,.65); }
+  .outro .logo::after { content: ""; position: absolute; inset: 21px; background: #05070b; border-radius: 6px; }
+  .outro .big { font-size: 176px; font-weight: 900; letter-spacing: -.055em; line-height: 1; margin-top: 30px; }
+  .outro .tagline { font-size: 30px; font-weight: 700; margin-top: 26px; color: #f0f2f5; letter-spacing: .04em; }
+  .outro .tagline span { color: #ef6a3a; margin: 0 10px; }
+  .outro .subline { font-size: 21px; color: rgba(255,255,255,.56); margin-top: 16px; letter-spacing: .04em; }
+  .outro .chips { display: flex; gap: 10px; margin-top: 34px; }
+  .outro .chips div { padding: 10px 17px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.04); font-size: 15px; color: rgba(255,255,255,.8); }
+  #credit7 { margin-top: 24px; font: 600 11px/1 "SF Mono","DejaVu Sans Mono",monospace; letter-spacing: .3em; color: rgba(255,255,255,.34); }
+  .outro .repo { margin-top: 44px; font: 600 18px/1 "SF Mono", "DejaVu Sans Mono", monospace; color: #ffb597; letter-spacing: .02em; padding: 14px 24px; border-radius: 10px; border: 1px solid rgba(239,106,58,.28); background: rgba(239,106,58,.07); }
+
+
+  /* ===== v2 additions ===== */
+  /* S0 lines */
+  #openLines { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; z-index: 6; }
+  .ol { font-size: 92px; font-weight: 900; letter-spacing: -.03em; line-height: 1.15; position: absolute; opacity: 0; white-space: nowrap; }
+  .ol em { font-style: normal; color: #ef6a3a; }
+  #olEnd { position: absolute; display: flex; align-items: center; gap: 18px; font-size: 44px; font-weight: 900; letter-spacing: .22em; opacity: 0; }
+  #olEnd .mark { width: 46px; height: 46px; border-radius: 11px; }
+  #olEnd .mark::after { inset: 12px; border-radius: 3px; }
+
+  /* S6 translate */
+  #s6 .s6-head { position: absolute; left: 64px; top: 80px; z-index: 6; }
+  #s6 .s6-head .h2 { font-size: 56px; margin-top: 8px; }
+  #s6 .s6-head .sub { font-size: 19px; margin-top: 8px; }
+  #trWrap { position: absolute; left: 64px; top: 214px; width: 1792px; height: 742px; perspective: 1600px; z-index: 5; }
+  .trPanel { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+  #trSteps { position: absolute; left: 64px; bottom: 64px; display: flex; gap: 10px; z-index: 8; }
+  .tr-step { padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(13,16,22,.8); color: rgba(255,255,255,.55); font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .tr-step.on { border-color: rgba(239,106,58,.8); color: #fff; background: rgba(239,106,58,.18); box-shadow: 0 0 22px rgba(239,106,58,.25); }
+
+  .web-mock { position: absolute; left: 20px; top: 6px; width: 1040px; height: 676px; border-radius: 14px; overflow: hidden; background: #f7f5ef; color: #12151c; box-shadow: 0 40px 100px rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.35); }
+  .wm-bar { height: 42px; background: #e9e5dc; display: flex; align-items: center; gap: 7px; padding: 0 14px; border-bottom: 1px solid #d8d3c8; }
+  .wm-bar i { width: 10px; height: 10px; border-radius: 50%; background: #b9b3a7; display: block; }
+  .wm-bar i:first-child { background: #ef6a3a; }
+  .wm-addr { margin-left: 12px; flex: 0 0 420px; height: 22px; border-radius: 6px; background: #f7f5ef; display: flex; align-items: center; padding-left: 10px; font: 500 11px/1 "SF Mono", monospace; color: #8a8378; }
+  .wm-body { padding: 30px 46px; }
+  .wm-body .wm-k { font: 700 11px/1 "SF Mono", monospace; letter-spacing: .18em; color: #c14b22; }
+  .wm-body h1 { font-size: 40px; font-weight: 900; letter-spacing: -.02em; margin-top: 12px; line-height: 1.15; }
+  .wm-body .wen { font-size: 19px; line-height: 1.55; color: #3d4350; margin-top: 16px; font-family: Georgia, serif; }
+  .wm-body .wzh { font-size: 21px; font-weight: 700; line-height: 1.55; color: #12151c; margin-top: 6px; padding-left: 14px; border-left: 4px solid #ef6a3a; background: rgba(239,106,58,.07); }
+  .wm-body .wen.small { font-size: 17px; margin-top: 20px; }
+  .wm-body .wzh.small { font-size: 19px; }
+  .wm-badge { position: absolute; left: 46px; bottom: 26px; display: flex; gap: 8px; }
+  .wm-badge span { padding: 6px 12px; border-radius: 999px; background: #ebe6dc; color: #5b5448; font-size: 13px; font-weight: 700; }
+  .wm-badge span.on { background: #ef6a3a; color: #fff; }
+  .pop-shot { position: absolute; left: 1178px; top: 12px; width: 342px; height: 619px; border-radius: 18px; overflow: hidden; border: 1px solid rgba(255,255,255,.25); background: #0b0d12; box-shadow: 0 44px 110px rgba(0,0,0,.78), 0 0 0 6px rgba(15,18,24,.85), 0 0 80px rgba(239,106,58,.25); z-index: 4; }
+  .pop-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pop-ring { position: absolute; left: 1160px; top: -4px; width: 378px; height: 655px; border-radius: 26px; border: 2px solid rgba(239,106,58,.75); box-shadow: 0 0 46px rgba(239,106,58,.35), inset 0 0 40px rgba(239,106,58,.08); z-index: 3; }
+  .side-note { position: absolute; z-index: 5; padding: 12px 16px; border-radius: 11px; background: rgba(13,16,22,.92); border: 1px solid rgba(255,255,255,.16); color: #eef0f4; font-size: 15px; font-weight: 700; box-shadow: 0 16px 40px rgba(0,0,0,.5); white-space: nowrap; }
+  .side-note b { color: #ef6a3a; margin-right: 6px; }
+
+  .composer-mock { position: absolute; left: 210px; top: 130px; width: 1380px; height: 450px; border-radius: 22px; background: #0c0f15; border: 1px solid rgba(255,255,255,.16); box-shadow: 0 44px 120px rgba(0,0,0,.72), 0 0 90px rgba(239,106,58,.10); padding: 34px 40px; }
+  .cm-k { font: 700 12px/1 "SF Mono", monospace; letter-spacing: .22em; color: #ef6a3a; }
+  .cm-input { margin-top: 18px; font-size: 34px; font-weight: 700; line-height: 1.45; color: #f4f5f7; min-height: 100px; }
+  .cm-input .caret { display: inline-block; width: 3px; height: 36px; background: #ef6a3a; vertical-align: -6px; margin-left: 4px; }
+  .cm-hint { margin-top: 8px; font: 500 14px/1 "SF Mono", monospace; color: rgba(255,255,255,.42); }
+  .cm-pop { position: absolute; left: 40px; right: 40px; top: 262px; padding: 20px 24px; border-radius: 14px; background: linear-gradient(120deg, rgba(239,106,58,.20), rgba(255,255,255,.06)); border: 1px solid rgba(239,106,58,.55); box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .cm-pop .cp-k { font: 700 11px/1 "SF Mono", monospace; letter-spacing: .2em; color: #ffb597; }
+  .cm-pop .cp-t { margin-top: 10px; font-size: 24px; font-weight: 700; color: #fff; line-height: 1.5; }
+  .cm-pop .cp-btns { display: flex; gap: 10px; margin-top: 16px; }
+  .cm-pop .cp-btns span { padding: 8px 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,.22); font-size: 14px; font-weight: 700; color: rgba(255,255,255,.85); }
+  .cm-pop .cp-btns span:first-child { background: #ef6a3a; border-color: #ef6a3a; color: #fff; }
+  .keycap { display: inline-block; padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); font: 600 12px/1 "SF Mono", monospace; color: #dfe3ea; margin: 0 2px; }
+
+  .pdf-mock { position: absolute; left: 190px; top: 2px; width: 690px; height: 730px; border-radius: 12px; background: #f4f2ec; color: #161a22; box-shadow: 0 40px 100px rgba(0,0,0,.7); overflow: hidden; }
+  .pdf-top { height: 36px; background: #dedad0; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; font: 600 11px/1 "SF Mono", monospace; color: #6a6358; }
+  .pdf-page { padding: 30px 42px; }
+  .pdf-title { font-size: 26px; font-weight: 900; letter-spacing: -.01em; }
+  .pdf-scan-img { margin-top: 18px; height: 170px; border-radius: 6px; background: repeating-linear-gradient(0deg, #cfc9bc 0 12px, #bdb6a7 12px 22px); position: relative; overflow: hidden; filter: contrast(.95); }
+  .pdf-scan-img::before { content: ""; position: absolute; inset: 14px; background: repeating-linear-gradient(90deg, rgba(70,65,58,.55) 0 90px, transparent 90px 104px), linear-gradient(180deg, transparent, rgba(70,65,58,.25)); opacity: .8; }
+  .pdf-scan-img::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 70% 30%, rgba(255,255,255,.35), transparent 50%); }
+  .ocr-beam { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, transparent, #ef6a3a, #ffd2be, #ef6a3a, transparent); box-shadow: 0 0 26px rgba(239,106,58,.95); z-index: 6; }
+  .ocr-tag { position: absolute; right: 16px; top: 12px; padding: 5px 10px; border-radius: 6px; background: #ef6a3a; color: #fff; font: 700 11px/1 "SF Mono", monospace; z-index: 7; }
+  .pdf-orig { margin-top: 20px; font-family: Georgia, serif; font-size: 16px; line-height: 1.65; color: #6d665c; filter: blur(.2px); }
+  .pdf-tr-blocks { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .pdf-tr { padding: 9px 12px; border-left: 4px solid #ef6a3a; background: rgba(239,106,58,.10); color: #161a22; font-size: 17px; font-weight: 700; line-height: 1.5; border-radius: 0 6px 6px 0; }
+  .pdf-side { position: absolute; left: 960px; top: 90px; width: 760px; }
+  .pdf-side .h3 { font-size: 46px; font-weight: 900; letter-spacing: -.02em; line-height: 1.15; }
+  .pdf-side .h3 em { font-style: normal; color: #ef6a3a; }
+  .pdf-side p { font-size: 19px; color: rgba(255,255,255,.66); line-height: 1.65; margin-top: 14px; }
+  .pdf-side .chips { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+  .pdf-side .chips span { padding: 9px 14px; border-radius: 9px; border: 1px solid rgba(239,106,58,.4); background: rgba(239,106,58,.10); color: #ffb597; font-size: 15px; font-weight: 700; }
+  .pdf-progress { margin-top: 28px; width: 600px; height: 8px; border-radius: 99px; background: rgba(255,255,255,.10); overflow: hidden; }
+  .pdf-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ef6a3a, #ffb08c); box-shadow: 0 0 16px rgba(239,106,58,.7); border-radius: 99px; }
+
+  .comic-wrap { position: absolute; left: 110px; top: 0; width: 1520px; height: 710px; display: flex; gap: 26px; }
+  .comic-panel { position: relative; flex: 1; border-radius: 12px; overflow: hidden; border: 3px solid #e8e5df; box-shadow: 0 34px 90px rgba(0,0,0,.7); background: #172033; }
+  .comic-panel.p1 { background: radial-gradient(circle at 50% 42%, #ffb36b 0%, #e35d2f 28%, #27243c 62%, #101521 100%); }
+  .comic-panel.p2 { background: radial-gradient(circle at 55% 40%, #7cc0ff 0%, #3a6bd6 30%, #1d2748 65%, #0b0f1a 100%); }
+  .comic-panel::before { content: ""; position: absolute; inset: -40%; background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(0,0,0,.28) 0 3deg, transparent 3deg 11deg); opacity: .6; }
+  .comic-fig { position: absolute; left: 50%; bottom: 0; width: 300px; height: 430px; transform: translateX(-50%); }
+  .comic-fig .head { position: absolute; left: 50%; top: 40px; width: 170px; height: 170px; margin-left: -85px; border-radius: 50%; background: #0b0d12; box-shadow: inset -14px -10px 0 rgba(255,255,255,.05); }
+  .comic-fig .body { position: absolute; left: 50%; bottom: 0; width: 300px; height: 250px; margin-left: -150px; border-radius: 130px 130px 0 0; background: #0b0d12; }
+  .comic-fig .eye { position: absolute; top: 110px; width: 20px; height: 8px; border-radius: 6px; background: #ef6a3a; z-index: 2; }
+  .comic-fig .eye.l { left: 52px; } .comic-fig .eye.r { right: 52px; }
+  .bubble { position: absolute; z-index: 4; padding: 18px 24px; border-radius: 22px; background: #fff; color: #10131a; font-size: 30px; font-weight: 900; line-height: 1.3; border: 3px solid #0b0d12; box-shadow: 6px 7px 0 rgba(0,0,0,.45); max-width: 440px; }
+  .bubble::after { content: ""; position: absolute; left: 54px; bottom: -24px; width: 0; height: 0; border-left: 20px solid transparent; border-right: 12px solid transparent; border-top: 25px solid #0b0d12; }
+  .bubble::before { content: ""; position: absolute; left: 57px; bottom: -16px; width: 0; height: 0; border-left: 15px solid transparent; border-right: 9px solid transparent; border-top: 19px solid #fff; z-index: 2; }
+  .bubble.b1 { left: 42px; top: 46px; transform: rotate(-2deg); }
+  .bubble.b2 { right: 42px; top: 54px; transform: rotate(1.5deg); }
+  .bubble .orig-en { display: block; font-size: 14px; font-weight: 600; color: #8b8f98; margin-bottom: 6px; font-family: Georgia, serif; }
+  .comic-meta { position: absolute; right: 120px; top: 24px; z-index: 5; display: flex; gap: 10px; align-items: center; }
+  .comic-meta span { padding: 8px 14px; border-radius: 999px; background: rgba(10,13,19,.85); border: 1px solid rgba(255,255,255,.2); font: 700 13px/1 "SF Mono", monospace; color: #e9ecf2; }
+  .comic-copy { position: absolute; left: 110px; top: 730px; width: 1500px; text-align: center; font-size: 19px; color: rgba(255,255,255,.66); }
+
+  .meet-mock { position: absolute; left: 90px; top: 4px; width: 1180px; height: 704px; border-radius: 16px; overflow: hidden; background: #14181f; border: 1px solid rgba(255,255,255,.15); box-shadow: 0 44px 110px rgba(0,0,0,.75); }
+  .meet-top { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; background: #1c222c; border-bottom: 1px solid rgba(255,255,255,.07); font: 600 12px/1 "SF Mono", monospace; color: rgba(255,255,255,.65); }
+  .live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #26c882; margin-right: 8px; box-shadow: 0 0 14px #26c882; }
+  .meet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px; height: 540px; }
+  .ptile { border-radius: 12px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .ptile.a { background: linear-gradient(135deg, #2b3350, #151a2a); }
+  .ptile.b { background: linear-gradient(135deg, #4a3026, #1b1512); }
+  .ptile .avatar { width: 150px; height: 150px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 54px; font-weight: 900; color: #fff; background: linear-gradient(140deg, #ef6a3a, #a1371a); box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+  .ptile.b .avatar { background: linear-gradient(140deg, #5a8cff, #2a3f9e); }
+  .ptile .nm { position: absolute; left: 14px; bottom: 12px; padding: 6px 11px; border-radius: 7px; background: rgba(0,0,0,.5); font-size: 14px; font-weight: 700; }
+  .ptile .cn { position: absolute; right: 14px; bottom: 12px; padding: 6px 11px; border-radius: 7px; background: rgba(0,0,0,.5); font-size: 13px; color: rgba(255,255,255,.75); }
+  .meet-captions { position: absolute; left: 90px; right: 90px; top: 590px; padding: 14px 20px; border-radius: 12px; background: rgba(6,8,12,.82); border: 1px solid rgba(255,255,255,.14); text-align: center; backdrop-filter: blur(6px); }
+  .meet-captions .en { font-size: 17px; color: rgba(255,255,255,.6); font-family: Georgia, serif; }
+  .meet-captions .zh { margin-top: 8px; font-size: 25px; font-weight: 800; color: #fff; }
+  .meet-captions .zh em { font-style: normal; color: #ffb08c; }
+  .meet-side { position: absolute; left: 1326px; top: 40px; width: 420px; }
+  .meet-side .ms-k { font: 700 12px/1 "SF Mono", monospace; letter-spacing: .2em; color: #ef6a3a; }
+  .meet-side h3 { font-size: 42px; font-weight: 900; line-height: 1.18; margin-top: 14px; }
+  .meet-side h3 em { font-style: normal; color: #ef6a3a; }
+  .meet-side p { font-size: 18px; color: rgba(255,255,255,.65); line-height: 1.65; margin-top: 14px; }
+  .meet-side .site-list { margin-top: 22px; display: flex; flex-direction: column; gap: 9px; }
+  .meet-side .site-list span { padding: 10px 14px; border-radius: 9px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); font-size: 15px; font-weight: 700; color: #e8ebf1; }
+  .meet-side .site-list span b { color: #ef6a3a; margin-right: 8px; }
+
+  .adapters-shot { position: absolute; left: 30px; top: 40px; width: 1130px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.16); box-shadow: 0 36px 90px rgba(0,0,0,.65); background: #0b0d12; }
+  .adapters-shot img { width: 100%; display: block; }
+  .adapt-stats { position: absolute; left: 30px; top: 300px; display: flex; gap: 20px; }
+  .adapt-stat { width: 350px; padding: 22px 24px; border-radius: 16px; background: rgba(13,16,22,.92); border: 1px solid rgba(255,255,255,.13); }
+  .adapt-stat b { display: block; font: 900 56px/1 "SF Mono", monospace; color: #ef6a3a; }
+  .adapt-stat span { display: block; margin-top: 8px; font-size: 18px; font-weight: 700; color: #eef0f4; }
+  .adapt-stat small { display: block; margin-top: 3px; font-size: 13px; color: rgba(255,255,255,.5); }
+  .browser-stack { position: absolute; left: 1220px; top: 90px; width: 500px; }
+  .browser-stack .bs-k { font: 700 12px/1 "SF Mono", monospace; letter-spacing: .2em; color: #ef6a3a; }
+  .browser-stack h3 { font-size: 40px; font-weight: 900; line-height: 1.2; margin-top: 12px; }
+  .browser-card { display: flex; align-items: center; gap: 18px; padding: 18px 20px; margin-top: 16px; border-radius: 14px; background: rgba(13,16,22,.92); border: 1px solid rgba(255,255,255,.14); }
+  .browser-card .bi { width: 54px; height: 54px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 900; color: #fff; flex: none; }
+  .browser-card:nth-of-type(1) .bi { background: linear-gradient(135deg, #4285f4, #34a853, #fbbc05, #ea4335); }
+  .browser-card:nth-of-type(2) .bi { background: linear-gradient(135deg, #ff9500, #ff3b30, #7b3ff2); }
+  .browser-card:nth-of-type(3) .bi { background: linear-gradient(135deg, #40a8ff, #1e6fff); }
+  .browser-card b { font-size: 22px; display: block; }
+  .browser-card small { display: block; color: rgba(255,255,255,.55); font-size: 14px; margin-top: 3px; }
+
+  /* S7 harness */
+  #s7 .s7-head { position: absolute; left: 64px; top: 80px; z-index: 6; }
+  #s7 .s7-head .h2 { font-size: 58px; margin-top: 8px; }
+  #s7 .s7-head .sub { font-size: 19px; margin-top: 8px; }
+  #term7 { position: absolute; left: 64px; top: 246px; width: 916px; height: 650px; border-radius: 16px; overflow: hidden; background: #0a0d12; border: 1px solid rgba(255,255,255,.15); box-shadow: 0 44px 110px rgba(0,0,0,.75), 0 0 80px rgba(239,106,58,.08); z-index: 5; }
+  .term-bar { height: 38px; background: #11151c; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid rgba(255,255,255,.07); font: 500 11px/1 "SF Mono", monospace; color: rgba(255,255,255,.45); }
+  .term-bar i { width: 9px; height: 9px; border-radius: 50%; background: #343a46; display: block; }
+  .term-bar i:first-child { background: #ef6a3a; }
+  .term-body { padding: 22px 26px; font: 500 16px/1.62 "SF Mono", "DejaVu Sans Mono", monospace; color: #cfd5df; }
+  .tline { white-space: pre-wrap; opacity: 0; margin-bottom: 7px; }
+  .tline .cmd { color: #ffb597; }
+  .tline .ok { color: #2ee59d; font-weight: 700; }
+  .tline .bad { color: #ff6b6b; font-weight: 700; }
+  .tline .dim { color: rgba(255,255,255,.42); }
+  .tline .warn { color: #ffcc66; }
+  .tline .hi { color: #ef6a3a; }
+  #term7Cursor { display: inline-block; width: 9px; height: 17px; background: #ef6a3a; vertical-align: -3px; animation: none; }
+  #pipe7 { position: absolute; left: 1020px; top: 246px; width: 836px; height: 650px; border-radius: 18px; background: rgba(10,13,19,.86); border: 1px solid rgba(255,255,255,.13); box-shadow: 0 44px 110px rgba(0,0,0,.7); overflow: hidden; z-index: 5; }
+  .pipe-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 34px 34px; }
+  #pipeLine { position: absolute; left: 50%; top: 68px; width: 2px; height: 360px; margin-left: -1px; background: linear-gradient(180deg, rgba(239,106,58,.15), rgba(239,106,58,.85), rgba(239,106,58,.15)); z-index: 1; }
+  .pnode { position: absolute; left: 50%; width: 520px; margin-left: -260px; padding: 13px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.15); background: #0d1118; z-index: 2; transform-origin: 50% 50%; opacity: 0; }
+  .pnode .pt { font-size: 20px; font-weight: 800; color: #f2f4f8; display: flex; align-items: center; justify-content: space-between; }
+  .pnode .pt span { font: 700 11px/1 "SF Mono", monospace; letter-spacing: .1em; color: #ef6a3a; }
+  .pnode .ps { font: 500 12.5px/1.45 "SF Mono", monospace; color: rgba(255,255,255,.55); margin-top: 5px; }
+  .pnode.active { border-color: rgba(239,106,58,.85); box-shadow: 0 0 0 1px rgba(239,106,58,.25), 0 0 42px rgba(239,106,58,.24), inset 0 0 24px rgba(239,106,58,.06); }
+  #pToken { position: absolute; left: 50%; top: 74px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #ef6a3a; box-shadow: 0 0 22px rgba(239,106,58,.95); z-index: 4; }
+  #deny7 { position: absolute; left: 34px; top: 300px; width: 190px; padding: 10px 12px; border-radius: 9px; background: rgba(255,80,80,.10); border: 1px solid rgba(255,90,90,.55); color: #ff9d9d; font: 700 12px/1.45 "SF Mono", monospace; opacity: 0; z-index: 4; }
+  #deny7 b { display: block; color: #ff6b6b; margin-bottom: 3px; }
+  #grant7 { position: absolute; right: 28px; top: 322px; width: 190px; padding: 10px 12px; border-radius: 9px; background: rgba(46,229,157,.08); border: 1px solid rgba(46,229,157,.5); color: #8ef0c5; font: 700 12px/1.45 "SF Mono", monospace; opacity: 0; z-index: 4; }
+  #grant7 b { display: block; color: #2ee59d; margin-bottom: 3px; }
+  #hBadges { position: absolute; left: 40px; right: 40px; bottom: 26px; display: flex; gap: 10px; justify-content: center; z-index: 5; }
+  #hBadges span { padding: 9px 14px; border-radius: 9px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.04); font-size: 14px; font-weight: 700; color: #dfe3ea; white-space: nowrap; }
+  #hBadges span b { color: #ef6a3a; margin-right: 5px; }
+
+  /* S8 hardware + phone */
+  #s8 .bp-grid { position: absolute; inset: 0; opacity: .5; background-image: linear-gradient(rgba(90,140,255,.10) 1px, transparent 1px), linear-gradient(90deg, rgba(90,140,255,.10) 1px, transparent 1px); background-size: 48px 48px; mask-image: radial-gradient(circle at 60% 50%, #000, transparent 78%); }
+  #hwWrap { position: absolute; inset: 0; }
+  #hwCopy { position: absolute; left: 64px; top: 300px; width: 560px; z-index: 8; }
+  #hwCopy .h2 { font-size: 70px; margin-top: 14px; }
+  #hwCopy .sub { font-size: 20px; margin-top: 20px; width: 500px; }
+  #hwCopy .tags { margin-top: 24px; }
+  #boardStage { position: absolute; left: 740px; top: 120px; width: 1120px; height: 840px; perspective: 1500px; }
+  #boardStage .bp-ring { position: absolute; left: 50%; top: 50%; width: 760px; height: 760px; margin: -380px 0 0 -380px; border-radius: 50%; border: 1px dashed rgba(90,140,255,.28); }
+  #boardStage .bp-ring.r2 { width: 940px; height: 940px; margin: -470px 0 0 -470px; border-color: rgba(239,106,58,.22); }
+  #pcb { position: absolute; left: 50%; top: 50%; width: 720px; height: 560px; margin: -280px 0 0 -360px; transform-style: preserve-3d; transform-origin: 50% 50%; filter: drop-shadow(0 50px 70px rgba(0,0,0,.75)) drop-shadow(0 0 60px rgba(90,140,255,.18)); }
+  #pcb svg { width: 100%; height: 100%; display: block; }
+  .hw-label { position: absolute; z-index: 6; width: 225px; padding: 10px 14px; border-radius: 10px; background: rgba(10,14,23,.86); border: 1px solid rgba(120,160,255,.35); box-shadow: 0 16px 40px rgba(0,0,0,.5); opacity: 0; }
+  .hw-label b { display: block; font: 700 13px/1 "SF Mono", monospace; letter-spacing: .12em; color: #8fb4ff; }
+  .hw-label span { display: block; font-size: 17px; font-weight: 800; color: #f2f4f8; margin-top: 6px; line-height: 1.3; }
+  .hw-label small { display: block; font-size: 12.5px; color: rgba(255,255,255,.52); margin-top: 4px; }
+  .hw-label.or { border-color: rgba(239,106,58,.55); }
+  .hw-label.or b { color: #ffb597; }
+  .hw-label.r { text-align: right; }
+  #hwLabelA { left: 0; top: 40px; } #hwLabelB { left: 0; top: 190px; } #hwLabelC { left: 0; top: 360px; }
+  #hwLabelD { left: 0; top: 540px; } #hwLabelE { right: 0; top: 70px; } #hwLabelF { right: 0; top: 330px; } #hwLabelG { right: 0; top: 520px; }
+  #hwFlow { position: absolute; left: 220px; top: 736px; width: 680px; z-index: 5; opacity: 0; }
+  #hwFlow .hf { display: flex; align-items: center; gap: 10px; font: 700 12px/1 "SF Mono", monospace; color: #9fb9ff; letter-spacing: .08em; }
+  #hwFlow .hf i { flex: 1; height: 1px; background: linear-gradient(90deg, rgba(120,160,255,.6), rgba(239,106,58,.6)); }
+  #phoneWrap { position: absolute; inset: 0; opacity: 0; z-index: 9; }
+  #phoneWrap .s6-copy { position: absolute; left: 90px; top: 306px; width: 520px; z-index: 10; }
+  #phoneWrap .s6-copy .h2 { font-size: 74px; margin-top: 14px; }
+  #phoneWrap .s6-copy .sub { font-size: 20px; margin-top: 20px; width: 470px; }
+  #phoneWrap .tags { margin-top: 22px; width: 470px; }
+
+  /* S9 only in butler */
+  #s9 .s9-head { position: absolute; left: 64px; top: 78px; z-index: 6; }
+  #s9 .s9-head .h2 { font-size: 58px; margin-top: 8px; }
+  #s9 .s9-head .sub { font-size: 19px; margin-top: 8px; }
+  #onlyGrid { position: absolute; left: 64px; top: 232px; width: 1792px; height: 740px; }
+  .only-card { position: absolute; width: 568px; height: 336px; border-radius: 18px; padding: 26px 28px; overflow: hidden; background: linear-gradient(155deg, rgba(22,26,36,.96), rgba(9,12,18,.97)); border: 1px solid rgba(255,255,255,.13); box-shadow: 0 34px 80px rgba(0,0,0,.55); opacity: 0; transform-origin: 50% 60%; }
+  .only-card::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 3px; background: linear-gradient(90deg, #ef6a3a, rgba(239,106,58,0)); }
+  .only-card .oc-num { font: 700 11px/1 "SF Mono", monospace; letter-spacing: .2em; color: #ef6a3a; }
+  .only-card h3 { font-size: 33px; font-weight: 900; letter-spacing: -.015em; margin-top: 12px; line-height: 1.15; padding-right: 80px; }
+  .only-card p { font-size: 16.5px; line-height: 1.62; color: rgba(255,255,255,.64); margin-top: 12px; padding-right: 10px; }
+  .only-card .oc-tag { position: absolute; left: 28px; bottom: 22px; padding: 6px 11px; border-radius: 7px; border: 1px solid rgba(239,106,58,.35); background: rgba(239,106,58,.09); color: #ffb597; font: 700 12px/1 "SF Mono", monospace; }
+  .only-card .oc-ico { position: absolute; right: 24px; top: 24px; width: 70px; height: 70px; border-radius: 16px; background: rgba(239,106,58,.11); border: 1px solid rgba(239,106,58,.38); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 34px rgba(239,106,58,.12); }
+  .only-card .oc-ico svg { width: 38px; height: 38px; }
+
+  /* S10 proof */
+  #s10 .s10-head { position: absolute; left: 0; right: 0; top: 74px; text-align: center; z-index: 6; }
+  #s10 .s10-head .h2 { font-size: 62px; margin-top: 10px; }
+  #s10 .s10-head .sub { font-size: 19px; margin-top: 8px; }
+  #statGrid { position: absolute; left: 110px; top: 236px; width: 1700px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; z-index: 5; }
+  .pstat { padding: 22px 24px 20px; border-radius: 16px; background: rgba(12,15,21,.9); border: 1px solid rgba(255,255,255,.13); box-shadow: 0 26px 60px rgba(0,0,0,.45); opacity: 0; }
+  .pstat .ps { font: 700 11px/1 "SF Mono", monospace; letter-spacing: .18em; color: #ef6a3a; }
+  .pstat .pn { font: 900 64px/1 "SF Mono", "DejaVu Sans Mono", monospace; color: #fff; margin-top: 10px; letter-spacing: -.03em; }
+  .pstat .pn em { font-style: normal; color: #ef6a3a; }
+  .pstat .pl { margin-top: 8px; font-size: 17px; font-weight: 700; color: rgba(255,255,255,.72); }
+  #proofTerm { position: absolute; left: 110px; top: 490px; width: 1120px; height: 430px; border-radius: 16px; overflow: hidden; background: #0a0d12; border: 1px solid rgba(255,255,255,.15); box-shadow: 0 40px 100px rgba(0,0,0,.7); z-index: 5; }
+  #proofTerm .term-body { padding: 18px 26px; font-size: 15.5px; line-height: 1.5; }
+  #proofTerm .tline { margin-bottom: 5px; }
+  #proofSide { position: absolute; left: 1280px; top: 490px; width: 530px; height: 430px; border-radius: 16px; padding: 26px 28px; background: linear-gradient(155deg, rgba(24,28,38,.95), rgba(10,13,19,.97)); border: 1px solid rgba(239,106,58,.3); box-shadow: 0 40px 100px rgba(0,0,0,.65); z-index: 5; opacity: 0; }
+  #proofSide .psk { font: 700 12px/1 "SF Mono", monospace; letter-spacing: .2em; color: #ef6a3a; }
+  #proofSide .pbig { font-size: 48px; font-weight: 900; line-height: 1.08; letter-spacing: -.02em; margin-top: 12px; }
+  #proofSide ul { list-style: none; margin-top: 20px; display: flex; flex-direction: column; gap: 12px; }
+  #proofSide li { font-size: 16.5px; font-weight: 600; color: rgba(255,255,255,.76); padding-left: 22px; position: relative; }
+  #proofSide li::before { content: "✓"; position: absolute; left: 0; color: #2ee59d; font-weight: 900; }
+  #proofStamp { position: absolute; right: 24px; bottom: 22px; padding: 8px 14px; border: 2px solid rgba(46,229,157,.75); border-radius: 8px; color: #2ee59d; font: 800 15px/1 "SF Mono", monospace; letter-spacing: .18em; transform: rotate(-8deg); opacity: 0; }
+
+  /* S11 finale */
+  #recap11 { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #recap11 .rk { font: 700 14px/1 "SF Mono", monospace; letter-spacing: .42em; color: #ef6a3a; }
+  #recap11 .rbig { font-size: 78px; font-weight: 900; letter-spacing: -.03em; margin-top: 22px; line-height: 1.1; }
+  .recap-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; width: 1620px; margin-top: 42px; }
+  .recap-chips div { padding: 14px 24px; border-radius: 12px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.045); font-size: 23px; font-weight: 800; color: #eef0f4; opacity: 0; }
+
+  /* S7 pipeline node geometry */
+  .pnode { width: 460px; margin-left: -230px; }
+  #pn1 { top: 24px; } #pn2 { top: 110px; } #pn3 { top: 196px; } #pn4 { top: 282px; } #pn5 { top: 368px; }
+  #pipeLine { top: 68px; height: 356px; }
+  #deny7 { left: 14px; width: 164px; top: 304px; }
+  #grant7 { right: 14px; width: 164px; top: 318px; }
+  #pToken { top: 66px; }
+
+  #fadeBlack { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 95; }
+
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div>
+  <div id="grid"></div>
+  <div id="sweep"></div>
+  <div id="vignette"></div>
+  <div id="flare"></div>
+  <div id="grain"></div>
+  <div id="bars"><div class="bar top"></div><div class="bar bot"></div></div>
+
+  <!-- Scene 00 · Prologue -->
+  <section id="s0" class="scene">
+    <div id="bgtext0">BUTLER</div>
+    <div id="ring0"></div>
+    <div class="open-wrap" id="wrap0">
+      <div class="open-kicker" id="k0">BUTLER PICTURES PRESENTS</div>
+      <div class="open-logo" id="logo0"><div class="mark bigmark"></div><div class="open-title grad-text">BUTLER</div></div>
+      <div id="line0"></div>
+      <div class="open-tag" id="tag0">本地优先的 AI 管家 · 全栈完整版</div>
+      <div class="open-sub" id="sub0">对话 · 工作台 · 确认 · 留痕 · 翻译 · 内核 · 穿戴</div>
+    </div>
+    <div id="openLines">
+      <div class="ol" id="ol1">不是又一个<em>聊天窗口</em>。</div>
+      <div class="ol" id="ol2">是一个，<em>真正会办事</em>的 AI 管家。</div>
+      <div id="olEnd"><div class="mark"></div><span>BUTLER</span></div>
+    </div>
+  </section>
+
+  <!-- Scene 01 · Chat -->
+  <section id="s1" class="scene">
+    <div class="s1-head">
+      <div class="kicker">CHAPTER 01 · TALK TO IT</div>
+      <div class="h2"><span class="grad-text">一句话</span>，它就开始干活</div>
+      <div class="sub">把目标说清楚，它自己拆步骤、找文件、动手改。</div>
+    </div>
+    <div class="pills-1">
+      <div class="pill" id="p1a"><b>01</b>先列清单</div>
+      <div class="pill" id="p1b"><b>02</b>改前确认</div>
+      <div class="pill" id="p1c"><b>03</b>可撤回</div>
+    </div>
+    <div class="window" id="win1">
+      <div class="chrome"><i></i><i></i><i></i><div class="addr">localhost:8765 · Butler 工作台</div></div>
+      <div class="viewport" style="width:1296px;height:810px">
+        <div class="screen" id="scr1">
+          <img id="img1a" src="../preview/v3-chat-empty-dark.png">
+          <img id="img1b" src="../preview/v3-chat-live-dark.png">
+          <div id="typeBox"><span id="typed"></span><span id="caret">|</span></div>
+          <div class="hl" id="hlReply" style="left:578px;top:104px;width:466px;height:70px"></div>
+          <div class="hl" id="hlCard" style="left:578px;top:186px;width:470px;height:150px"></div>
+          <div class="hl" id="hlRollback" style="left:678px;top:283px;width:112px;height:40px;z-index:13"></div>
+          <div class="floater" id="f1a" style="left:1058px;top:100px">它先问清楚，再动手</div>
+          <div class="floater" id="f1b" style="left:1058px;top:232px">改了什么都列出来 · 可撤回</div>
+          <div class="floater" id="f1c" style="left:578px;top:354px;background:#19b378;box-shadow:0 12px 34px rgba(25,179,120,.4)">✓ 已撤回 · 文件回到改前状态 · 隔离区可还原</div>
+          <svg class="cursor" id="cur1" viewBox="0 0 26 26"><path d="M3 2 L3 21 L8.2 16.3 L11.6 23.5 L14.8 22 L11.3 15 L18.5 14.6 Z" fill="#fff" stroke="#0b0d12" stroke-width="1.8"/></svg>
+          <div class="ripple" id="rip1" style="left:1006px;top:862px"></div>
+          <div class="ripple" id="rip2" style="left:732px;top:301px"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Scene 02 · Seven screens -->
+  <section id="s2" class="scene">
+    <div class="s2-head">
+      <div class="kicker">CHAPTER 02 · ONE WORKSPACE</div>
+      <div class="h2"><span class="grad-text">七个屏幕</span>，一个入口</div>
+      <div class="sub">今日 · 对话 · 活动 · 记忆 · 账单 · 软件 · 音乐，全部收进一个终端工作台。</div>
+    </div>
+    <div id="laser"></div>
+    <div id="gridCards"></div>
+  </section>
+
+  <!-- Scene 03 · Approval -->
+  <section id="s3" class="scene">
+    <div class="s3-copy">
+      <div class="kicker">CHAPTER 03 · HUMAN IN THE LOOP</div>
+      <div class="h2"><span class="grad-text">你点头</span><br>它才动手</div>
+      <div class="sub">改文件、发东西、花钱之前，它会先停下来问你。风险说清楚，上下文摆出来，由你决定。</div>
+      <div class="tags">
+        <div class="tag">改前确认</div>
+        <div class="tag">风险分级</div>
+        <div class="tag">随时撤回</div>
+      </div>
+    </div>
+    <div id="wrap3">
+      <img src="../preview/v3-today-dark.png" style="position:absolute;left:0;top:0;width:1440px;height:900px;display:block">
+      <div class="card-glow" id="cardGlow"></div>
+      <div class="approved" id="approved3" style="left:1050px;top:360px">✓ 已允许 · 继续执行</div>
+      <svg class="cursor" id="cur3" viewBox="0 0 26 26"><path d="M3 2 L3 21 L8.2 16.3 L11.6 23.5 L14.8 22 L11.3 15 L18.5 14.6 Z" fill="#fff" stroke="#0b0d12" stroke-width="1.8"/></svg>
+      <div class="ripple" id="rip3" style="left:432px;top:499px"></div>
+    </div>
+  </section>
+
+  <!-- Scene 04 · Trace + memory -->
+  <section id="s4" class="scene">
+    <div class="s4-head">
+      <div class="kicker">CHAPTER 04 · EVERY STEP ON RECORD</div>
+      <div class="h2"><span class="grad-text">每一步</span>，都有迹可循</div>
+      <div class="sub">活动时间线、改过的文件与 diff，全都在案；记忆可查、可导出。</div>
+    </div>
+    <div class="window" id="win4">
+      <div class="chrome"><i></i><i></i><i></i><div class="addr">localhost:8765 · 活动</div></div>
+      <div class="viewport" style="width:1238px;height:774px">
+        <div class="screen" id="scr4">
+          <img src="../preview/v3-activity-dark.png">
+          <div id="traceLine" style="height:120px"></div>
+          <div class="hl4" id="hl4a" style="left:386px;top:288px;width:720px;height:112px"></div>
+          <div class="hl4" id="hl4b" style="left:386px;top:650px;width:720px;height:112px"></div>
+        </div>
+      </div>
+    </div>
+    <div id="memCard"><img src="../preview/v3-memory-dark.png"></div>
+    <div class="float-tag" id="ft4a" style="left:1225px;top:270px"><b>01</b>活动时间线 · 轮次可回看</div>
+    <div class="float-tag" id="ft4b" style="left:1360px;top:430px"><b>02</b>改过的文件 · diff 对照</div>
+    <div class="float-tag" id="ft4c" style="left:1215px;top:935px"><b>03</b>记忆可查 · 一键导出</div>
+  </section>
+
+  <!-- Scene 05 · Billing -->
+  <section id="s5" class="scene">
+    <div class="s5-head">
+      <div class="kicker">CHAPTER 05 · EVERY CENT ACCOUNTED FOR</div>
+      <div class="h2"><span class="grad-text">账单</span>，透明到每一分钱</div>
+      <div class="sub">按天、按模型、按事情拆得清清楚楚；预算设了上限，超了就自动停下。</div>
+    </div>
+    <div class="window" id="win5">
+      <div class="chrome"><i></i><i></i><i></i><div class="addr">localhost:8765 · 账单</div></div>
+      <div class="viewport" style="width:1325px;height:828px">
+        <div class="screen" id="scr5">
+          <img src="../preview/v3-billing-dark.png">
+          <div id="barsGlow"></div>
+        </div>
+      </div>
+    </div>
+    <div class="statCard" id="st5a" style="left:100px;top:360px"><div class="k">TODAY</div><div class="v">¥<em>0.420</em></div></div>
+    <div class="statCard" id="st5b" style="left:1470px;top:730px"><div class="k">THIS MONTH</div><div class="v">¥<em>6.18</em></div></div>
+  </section>
+
+  <!-- Scene 06 · Web translation v0.4 -->
+  <section id="s6" class="scene">
+    <div class="s6-head">
+      <div class="kicker">CHAPTER 06 · BUTLER TRANSLATE V0.4</div>
+      <div class="h2">把世界，<span class="grad-text">翻译成你的语言</span></div>
+      <div class="sub">像沉浸式翻译一样顺手：网页、输入框、PDF、漫画、视频字幕、会议同传，一个扩展全包了。</div>
+    </div>
+    <div id="trWrap">
+      <!-- Beat 0 · bilingual web -->
+      <div class="trPanel" id="tr0">
+        <div class="web-mock">
+          <div class="wm-bar"><i></i><i></i><i></i><div class="wm-addr">https://example.com/local-first-ai</div></div>
+          <div class="wm-body">
+            <div class="wm-k">ESSAY · 8 MIN READ</div>
+            <h1>The Future of Local AI</h1>
+            <div class="wen">A local-first butler runs on your own machine. Your files, memories and keys never have to leave your desk.</div>
+            <div class="wzh" id="wzh1">本地优先的管家运行在你自己的电脑上。文件、记忆与密钥，无需离开你的桌面。</div>
+            <div class="wen small">When an action changes something important, it stops and asks you first — and every step is written down.</div>
+            <div class="wzh small" id="wzh2">当操作会改变重要内容时，它会先停下来问你；每一步，都会被记录下来。</div>
+            <div class="wm-badge"><span class="on">双语</span><span>仅译文</span><span>悬停显示</span><span>27 种样式</span></div>
+          </div>
+        </div>
+        <div class="pop-ring" id="popRing"></div>
+        <div class="pop-shot" id="popShot"><img src="assets/ext_popup.png"></div>
+        <div class="side-note" id="sn6a" style="left:760px;top:-8px"><b>NEW</b>扩展弹窗实拍 · 一键双语 / 仅译文 / 还原</div>
+        <div class="side-note" id="sn6b" style="left:1178px;top:652px"><b>27</b>种译文样式 · 24 种语义全覆盖</div>
+      </div>
+
+      <!-- Beat 1 · input float -->
+      <div class="trPanel" id="tr1">
+        <div class="composer-mock">
+          <div class="cm-k">INPUT TRANSLATION · 输入框实时译文浮窗</div>
+          <div class="cm-input"><span id="cmTyped"></span><span class="caret" id="cmCaret"></span></div>
+          <div class="cm-hint">连按 <span class="keycap">空格</span> × 3 或 <span class="keycap">Alt + I</span> 触发 · 停顿后直接展示译文</div>
+          <div class="cm-pop" id="cmPop">
+            <div class="cp-k">实时译文 · 保留你原来的输入</div>
+            <div class="cp-t">把今天的文件汇总一下，并帮我起草一份周报。</div>
+            <div class="cp-btns"><span>替换为译文</span><span>保留双语</span><span>复制译文</span></div>
+          </div>
+        </div>
+        <div class="side-note" id="sn6c" style="left:210px;top:602px"><b>三击空格 / Alt+I</b>不离开输入框，也能把外语写对</div>
+      </div>
+
+      <!-- Beat 2 · scanned PDF OCR -->
+      <div class="trPanel" id="tr2">
+        <div class="pdf-mock">
+          <div class="pdf-top"><span>annual-report-scan.pdf</span><span id="ocrPage">PAGE 03 / 12</span></div>
+          <div class="pdf-page">
+            <div class="pdf-title">Annual Review · 2027</div>
+            <div class="pdf-scan-img"><div class="ocr-tag">OCR · 识别中</div></div>
+            <div class="pdf-orig">This scanned page contains no selectable text layer. Butler Translate detects the language, runs local OCR, and writes translations back in place.</div>
+            <div class="pdf-tr-blocks">
+              <div class="pdf-tr" id="ocrT1">本页为扫描件，没有可选中文字层。扩展会先识别语言，在本地完成 OCR。</div>
+              <div class="pdf-tr" id="ocrT2">译文按原文坐标回填，版式保持不变，阅读顺序不变。</div>
+            </div>
+          </div>
+          <div class="ocr-beam" id="ocrBeam"></div>
+        </div>
+        <div class="pdf-side">
+          <div class="kicker">SCANNED PDF · 页内双语</div>
+          <div class="h3" style="margin-top:14px">连扫描件，<br><em>也能原位翻译</em></div>
+          <p>没有文字层的 PDF 自动触发 OCR；按坐标回填译文，保留原始版式。文档还能双语导出为 PDF、EPUB、TXT、MD、HTML、SRT、VTT。</p>
+          <div class="chips"><span>扫描件 OCR</span><span>页内双语</span><span>7 种文档导出</span></div>
+          <div class="pdf-progress"><i id="ocrProg"></i></div>
+          <div class="side-note" id="sn6d" style="position:relative;display:inline-block;margin-top:24px"><b>本地 OCR</b>整页识别 → 按坐标回填译文</div>
+        </div>
+      </div>
+
+      <!-- Beat 3 · comic bubbles -->
+      <div class="trPanel" id="tr3">
+        <div class="comic-wrap">
+          <div class="comic-panel p1">
+            <div class="comic-fig"><div class="body"></div><div class="head"></div><div class="eye l"></div><div class="eye r"></div></div>
+            <div class="bubble b1" id="bub1"><span class="orig-en">Wait... did it really do that?</span>等等……它真的自己动手了？</div>
+          </div>
+          <div class="comic-panel p2">
+            <div class="comic-fig"><div class="body"></div><div class="head"></div><div class="eye l"></div><div class="eye r"></div></div>
+            <div class="bubble b2" id="bub2"><span class="orig-en">It listed the changes before touching anything.</span>动手之前，它先把改动列得清清楚楚。</div>
+          </div>
+        </div>
+        <div class="comic-meta"><span>漫画气泡级 canvas 原位重绘</span><span>15 个漫画站适配</span><span id="comicToggle">译文 ON</span></div>
+      </div>
+
+      <!-- Beat 4 · meeting + video subtitles -->
+      <div class="trPanel" id="tr4">
+        <div class="meet-mock">
+          <div class="meet-top"><span><i class="live-dot"></i>Google Meet · 会议同传中</span><span>CHROME EXTENSION · BUTLER TRANSLATE</span></div>
+          <div class="meet-grid">
+            <div class="ptile a"><div class="avatar">A</div><div class="nm">Alex · Product</div><div class="cn">英语 → 中文</div></div>
+            <div class="ptile b"><div class="avatar">L</div><div class="nm">Lin · Engineering</div><div class="cn">中文 → 英语</div></div>
+          </div>
+          <div class="meet-captions">
+            <div class="en">“Let's ship the local-first release this week — with receipts.”</div>
+            <div class="zh">“这周就发本地优先版本——<em>每一步都拿得出证据</em>。”</div>
+          </div>
+        </div>
+        <div class="meet-side">
+          <div class="ms-k">MEETING + VIDEO</div>
+          <h3 style="margin-top:14px">会议和视频，<br><em>字幕跟得上</em></h3>
+          <p>6 个会议站点实时同传，17 个视频站点双语字幕；原文在上、译文在下，学习模式还能悬停看清。</p>
+          <div class="site-list">
+            <span><b>会议</b>Google Meet · Zoom Web · Teams · 腾讯会议 · 飞书会议 · Webex</span>
+            <span><b>视频</b>YouTube · Bilibili · Netflix · Prime Video · Disney+ · TikTok · 爱奇艺 · 优酷</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Beat 5 · adapters + browsers -->
+      <div class="trPanel" id="tr5">
+        <div class="adapters-shot" id="adShot"><img src="assets/ext_adapters.png"></div>
+        <div class="adapt-stats">
+          <div class="adapt-stat" id="ad1"><b>38</b><span>个站点适配</span><small>视频 17 · 漫画 15 · 会议 6</small></div>
+          <div class="adapt-stat" id="ad2"><b>27</b><span>种译文样式</span><small>覆盖 24 种语义 · 可自定义 CSS</small></div>
+          <div class="adapt-stat" id="ad3"><b>7</b><span>种文档双语导出</span><small>PDF / EPUB / TXT / MD / HTML / SRT / VTT</small></div>
+        </div>
+        <div class="browser-stack">
+          <div class="bs-k">PACKAGED EVERYWHERE</div>
+          <h3 style="margin-top:12px">三个浏览器，<br>装完就能用</h3>
+          <div class="browser-card"><div class="bi">C</div><div><b>Chrome</b><small>Manifest V3 · 直接加载扩展目录</small></div></div>
+          <div class="browser-card"><div class="bi">F</div><div><b>Firefox</b><small>同源打包 · 站点适配共享</small></div></div>
+          <div class="browser-card"><div class="bi">S</div><div><b>Safari</b><small>Xcode 工程打包 · 本地后端直连</small></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="trSteps">
+      <div class="tr-step">01 双语网页</div>
+      <div class="tr-step">02 输入框浮窗</div>
+      <div class="tr-step">03 扫描件 PDF OCR</div>
+      <div class="tr-step">04 漫画气泡重绘</div>
+      <div class="tr-step">05 会议同传 + 字幕</div>
+      <div class="tr-step">06 38 站适配</div>
+    </div>
+  </section>
+
+  <!-- Scene 07 · Harness kernel -->
+  <section id="s7" class="scene">
+    <div class="s7-head">
+      <div class="kicker">CHAPTER 07 · BUTLER HARNESS</div>
+      <div class="h2">不是提示词，<span class="grad-text">是可验证的内核</span></div>
+      <div class="sub">Go 编写 · 零第三方依赖 · 单文件分发。权限、沙箱、钩子、审计，模型改不动。</div>
+    </div>
+    <div id="term7">
+      <div class="term-bar"><i></i><i></i><i></i><span style="margin-left:12px">butler-harness — acceptance &amp; policy demo</span></div>
+      <div class="term-body" id="term7Body">
+        <div class="tline"><span class="cmd">$ go test ./acceptance -race</span></div>
+        <div class="tline"><span class="ok">ok   butler/harness/acceptance</span>   32/32 gates PASS</div>
+        <div class="tline"><span class="cmd">$ CGO_ENABLED=0 go build -o butler-harness .</span></div>
+        <div class="tline"><span class="dim">→ 单文件可执行 · 零第三方依赖 · 无 CGO</span></div>
+        <div class="tline"><span class="cmd">$ ./butler-harness policy explain --tool write_file</span></div>
+        <div class="tline"><span class="hi">[policy]</span> deny-first → R3 需用户原话 → 会话授权不继承 → allow</div>
+        <div class="tline"><span class="cmd">$ ./butler-harness shellq 'X=/; rm -rf "$X"'</span></div>
+        <div class="tline"><span class="bad">BLOCKED</span>  shell 语法树校验命中 · 不是字符串子串匹配</div>
+        <div class="tline"><span class="hi">[sandbox]</span> bwrap: 只读根 / 工作区按模式 / 断网 / 密钥遮盖</div>
+        <div class="tline"><span class="hi">[subagent]</span> summary-only · 拿不到 approver · 独立上下文</div>
+        <div class="tline"><span class="cmd">$ ./butler-harness replay trace.golden.json</span></div>
+        <div class="tline"><span class="ok">✓ replay 一致</span>  <span class="dim">17 steps · drift 0 · 行为骨架基线</span></div>
+        <div class="tline"><span class="ok">✓ 32 / 32 acceptance gates PASS</span> <span class="dim">(race + 真实 bwrap 隔离)</span></div>
+        <div class="tline"><span id="term7Cursor"></span></div>
+      </div>
+    </div>
+    <div id="pipe7">
+      <div class="pipe-grid"></div>
+      <div id="pipeLine"></div>
+      <div class="pnode" id="pn1"><div class="pt">任务 / 对话<span>INPUT</span></div><div class="ps">自然语言目标 + 上下文</div></div>
+      <div class="pnode" id="pn2"><div class="pt">统一 Agent Loop<span>LOOP</span></div><div class="ps">事件流 · 5 层上下文压缩 · 工具契约</div></div>
+      <div class="pnode" id="pn3"><div class="pt">权限网关<span>POLICY</span></div><div class="ps">deny-first · R0–R3 分级 · 确认卡三要素</div></div>
+      <div class="pnode" id="pn4"><div class="pt">bwrap 沙箱<span>SANDBOX</span></div><div class="ps">只读根 · 工作区按模式 · 断网 · 密钥遮盖</div></div>
+      <div class="pnode" id="pn5"><div class="pt">工具 / Skills / 子 Agent<span>TOOLS</span></div><div class="ps">渐进披露 · summary-only 隔离 · shellq 校验</div></div>
+      <div id="pToken"></div>
+      <div id="deny7"><b>⛔ tool_denied</b>拒绝会回到模型上下文，而不是静默吞掉</div>
+      <div id="grant7"><b>✓ 会话授权</b>一次允许仅限当前会话，不继承给子 Agent</div>
+      <div id="hBadges">
+        <span><b>0</b>第三方依赖</span>
+        <span><b>32</b>道验收闸门</span>
+        <span><b>1.00</b>工具 recall@5</span>
+        <span>resume / fork / rewind</span>
+        <span>trace replay</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Scene 08 · m35 wearable + phone -->
+  <section id="s8" class="scene">
+    <div class="bp-grid"></div>
+    <div id="hwWrap">
+      <div id="hwCopy">
+        <div class="kicker">CHAPTER 08 · BEYOND THE SCREEN</div>
+        <div class="h2">离开屏幕，<br><span class="grad-text">它还在</span></div>
+        <div class="sub">m35 可穿戴 AI 节点，45×35mm 深度改版：点按开机，长按唤醒 AI 并命名，随时佩戴。</div>
+        <div class="tags"><div class="tag">45 × 35 mm</div><div class="tag">ESP32-S3</div><div class="tag">概念设计规格</div></div>
+      </div>
+      <div id="boardStage">
+        <div class="bp-ring" id="bpRing1"></div>
+        <div class="bp-ring r2" id="bpRing2"></div>
+        <div id="pcb">
+          <svg viewBox="0 0 720 560" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="bdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10233c"/><stop offset=".55" stop-color="#0b1729"/><stop offset="1" stop-color="#07101d"/></linearGradient>
+              <radialGradient id="lens" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#7fa8ff"/><stop offset=".28" stop-color="#243b6e"/><stop offset=".7" stop-color="#0a1120"/><stop offset="1" stop-color="#05080f"/></radialGradient>
+              <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2d28a"/><stop offset="1" stop-color="#b78631"/></linearGradient>
+            </defs>
+            <rect x="8" y="8" width="704" height="544" rx="30" fill="url(#bdg)" stroke="#2b4e80" stroke-width="2.5"/>
+            <rect x="22" y="22" width="676" height="516" rx="22" fill="none" stroke="rgba(120,160,255,.16)" stroke-width="1.2"/>
+            <!-- copper traces -->
+            <g fill="none" stroke="#c8823e" stroke-width="2.4" stroke-linecap="round" opacity=".62">
+              <path d="M315 190 C315 140, 360 140, 430 140 L520 140"/>
+              <path d="M400 275 L470 275 L470 210 L520 210"/>
+              <path d="M230 300 C180 300, 170 360, 170 390"/>
+              <path d="M315 360 C315 430, 420 430, 500 420"/>
+              <path d="M120 130 L120 220 L230 220"/>
+              <path d="M260 130 L260 100 L360 100 L360 120"/>
+              <path d="M560 180 L560 330 L620 330"/>
+              <path d="M420 480 L470 480 L470 440"/>
+            </g>
+            <g fill="#e3a85a" opacity=".85">
+              <circle cx="520" cy="140" r="4"/><circle cx="520" cy="210" r="4"/><circle cx="170" cy="390" r="4"/>
+              <circle cx="500" cy="420" r="4"/><circle cx="230" cy="220" r="4"/><circle cx="120" cy="220" r="4"/>
+              <circle cx="360" cy="120" r="4"/><circle cx="620" cy="330" r="4"/><circle cx="560" cy="330" r="4"/>
+            </g>
+            <!-- mounting holes -->
+            <g>
+              <circle cx="48" cy="48" r="12" fill="#05070b" stroke="url(#gold)" stroke-width="3"/>
+              <circle cx="672" cy="48" r="12" fill="#05070b" stroke="url(#gold)" stroke-width="3"/>
+              <circle cx="48" cy="512" r="12" fill="#05070b" stroke="url(#gold)" stroke-width="3"/>
+              <circle cx="672" cy="512" r="12" fill="#05070b" stroke="url(#gold)" stroke-width="3"/>
+            </g>
+            <!-- antenna -->
+            <path d="M290 62 L330 62 L330 78 L350 78 L350 62 L390 62 L390 78 L410 78 L410 62 L440 62" fill="none" stroke="#d7b16a" stroke-width="3" stroke-linejoin="round" opacity=".85"/>
+            <text x="450" y="68" fill="rgba(215,177,106,.8)" font-family="monospace" font-size="10" letter-spacing="2">2.4G ANT</text>
+            <!-- mic -->
+            <g>
+              <rect x="78" y="66" width="64" height="64" rx="32" fill="#0d1424" stroke="#d7b16a" stroke-width="2.5"/>
+              <g fill="#1b2b48"><circle cx="98" cy="86" r="4"/><circle cx="110" cy="86" r="4"/><circle cx="122" cy="86" r="4"/><circle cx="98" cy="98" r="4"/><circle cx="110" cy="98" r="4"/><circle cx="122" cy="98" r="4"/><circle cx="98" cy="110" r="4"/><circle cx="110" cy="110" r="4"/><circle cx="122" cy="110" r="4"/></g>
+              <text x="110" y="150" fill="rgba(143,180,255,.8)" font-family="monospace" font-size="10" text-anchor="middle" letter-spacing="2">MIC</text>
+            </g>
+            <!-- camera -->
+            <g>
+              <rect x="516" y="64" width="116" height="116" rx="16" fill="#0b101c" stroke="#3b5a8a" stroke-width="2.5"/>
+              <circle cx="574" cy="122" r="36" fill="url(#lens)" stroke="#435f8f" stroke-width="3"/>
+              <circle cx="562" cy="110" r="9" fill="rgba(255,255,255,.35)"/>
+              <text x="574" y="196" fill="rgba(143,180,255,.8)" font-family="monospace" font-size="10" text-anchor="middle" letter-spacing="2">CAMERA</text>
+            </g>
+            <!-- main chip -->
+            <g>
+              <g fill="url(#gold)">
+                <rect x="252" y="176" width="8" height="14" rx="2"/><rect x="272" y="176" width="8" height="14" rx="2"/><rect x="292" y="176" width="8" height="14" rx="2"/><rect x="312" y="176" width="8" height="14" rx="2"/><rect x="332" y="176" width="8" height="14" rx="2"/><rect x="352" y="176" width="8" height="14" rx="2"/>
+                <rect x="252" y="360" width="8" height="14" rx="2"/><rect x="272" y="360" width="8" height="14" rx="2"/><rect x="292" y="360" width="8" height="14" rx="2"/><rect x="312" y="360" width="8" height="14" rx="2"/><rect x="332" y="360" width="8" height="14" rx="2"/><rect x="352" y="360" width="8" height="14" rx="2"/>
+                <rect x="216" y="216" width="14" height="8" rx="2"/><rect x="216" y="236" width="14" height="8" rx="2"/><rect x="216" y="256" width="14" height="8" rx="2"/><rect x="216" y="276" width="14" height="8" rx="2"/><rect x="216" y="296" width="14" height="8" rx="2"/><rect x="216" y="316" width="14" height="8" rx="2"/>
+                <rect x="390" y="216" width="14" height="8" rx="2"/><rect x="390" y="236" width="14" height="8" rx="2"/><rect x="390" y="256" width="14" height="8" rx="2"/><rect x="390" y="276" width="14" height="8" rx="2"/><rect x="390" y="296" width="14" height="8" rx="2"/><rect x="390" y="316" width="14" height="8" rx="2"/>
+              </g>
+              <rect x="230" y="190" width="170" height="170" rx="14" fill="#10141d" stroke="#4a5670" stroke-width="2.5"/>
+              <rect x="244" y="204" width="142" height="142" rx="8" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+              <rect x="262" y="228" width="30" height="30" rx="6" fill="#ef6a3a"/>
+              <rect x="270" y="236" width="14" height="14" rx="2" fill="#10141d"/>
+              <text x="315" y="292" fill="#dbe5f7" font-family="monospace" font-size="17" font-weight="700" text-anchor="middle">ESP32-S3</text>
+              <text x="315" y="314" fill="rgba(155,185,235,.65)" font-family="monospace" font-size="10" text-anchor="middle" letter-spacing="1.5">WEARABLE NODE</text>
+            </g>
+            <!-- buttons -->
+            <g>
+              <circle cx="112" cy="424" r="28" fill="#121a2b" stroke="#d7b16a" stroke-width="2.5"/>
+              <circle cx="112" cy="424" r="18" fill="none" stroke="rgba(215,177,106,.45)" stroke-width="1.5"/>
+              <path d="M112 410 L112 422" stroke="#ffb08c" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="112" cy="428" r="3" fill="#ffb08c"/>
+              <rect x="164" y="400" width="94" height="48" rx="14" fill="#121a2b" stroke="#4a5670" stroke-width="2.5"/>
+              <text x="211" y="430" fill="rgba(215,225,245,.82)" font-family="monospace" font-size="11" text-anchor="middle" letter-spacing="1.5">AI</text>
+              <text x="135" y="478" fill="rgba(143,180,255,.7)" font-family="monospace" font-size="9.5" text-anchor="middle" letter-spacing="1">TAP · HOLD</text>
+            </g>
+            <!-- speaker -->
+            <g>
+              <rect x="500" y="354" width="150" height="116" rx="16" fill="#0d1320" stroke="#3b5a8a" stroke-width="2.5"/>
+              <circle cx="540" cy="398" r="9" fill="#1a2944"/><circle cx="576" cy="398" r="9" fill="#1a2944"/><circle cx="612" cy="398" r="9" fill="#1a2944"/>
+              <circle cx="540" cy="430" r="9" fill="#1a2944"/><circle cx="576" cy="430" r="9" fill="#1a2944"/><circle cx="612" cy="430" r="9" fill="#1a2944"/>
+              <text x="575" y="492" fill="rgba(143,180,255,.7)" font-family="monospace" font-size="9.5" text-anchor="middle" letter-spacing="2">SPEAKER</text>
+            </g>
+            <!-- test pads -->
+            <g fill="url(#gold)" opacity=".85">
+              <rect x="540" y="250" width="26" height="14" rx="4"/><rect x="540" y="272" width="26" height="14" rx="4"/>
+              <rect x="540" y="294" width="26" height="14" rx="4"/><rect x="540" y="316" width="26" height="14" rx="4"/>
+              <circle cx="624" cy="256" r="9"/><circle cx="624" cy="290" r="9"/><circle cx="624" cy="324" r="9"/>
+            </g>
+            <text x="575" y="354" fill="rgba(143,180,255,.55)" font-family="monospace" font-size="9" text-anchor="middle" letter-spacing="2">DEBUG UART</text>
+          </svg>
+        </div>
+        <div class="hw-label" id="hwLabelA"><b>SIZE · 约束驱动</b><span>45 × 35 mm</span><small>深度改版，不是等比放大</small></div>
+        <div class="hw-label" id="hwLabelB"><b>MOUNTING</b><span>胸口 / 衣领卡扣</span><small>统一上方卡槽位佩戴</small></div>
+        <div class="hw-label" id="hwLabelC"><b>POWER / WAKE</b><span>点按开机</span><small>长按唤醒 AI，直接命名</small></div>
+        <div class="hw-label" id="hwLabelD"><b>LINK</b><span>手机热点 → 家中主机</span><small>本地 Butler 处理 · 结果回传</small></div>
+        <div class="hw-label r" id="hwLabelE"><b>MCU</b><span>ESP32-S3</span><small>可穿戴 AI 节点主控</small></div>
+        <div class="hw-label r" id="hwLabelF"><b>SENSES</b><span>麦克风 / 扬声器 / 摄像头</span><small>采集现场，再交给 Butler</small></div>
+        <div class="hw-label r or" id="hwLabelG"><b>CONCEPT DESIGN</b><span>m35 概念设计规格</span><small>工程改版进行中 · 非量产实拍</small></div>
+        <div id="hwFlow"><div class="hf"><span>对话</span><i></i><span>本地主机</span><i></i><span>工具执行</span><i></i><span>结果回传</span></div></div>
+      </div>
+    </div>
+    <div id="phoneWrap">
+      <div class="s6-copy">
+        <div class="kicker">CHAPTER 08B · IN YOUR POCKET</div>
+        <div class="h2"><span class="grad-text">手机也在</span><br>随时开工</div>
+        <div class="sub">同一套 Butler，本地连接。无障碍来电先读屏称呼，语音确认后才接听。</div>
+        <div class="tags">
+          <div class="tag">无障碍来电</div><div class="tag">单双卡</div><div class="tag">骑行模式</div><div class="tag">自动免提</div>
+        </div>
+      </div>
+      <div id="desk6"><img src="../preview/v3-chat-live-dark.png"></div>
+      <svg id="linkSvg" width="1920" height="1080" viewBox="0 0 1920 1080">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ef6a3a" stop-opacity="0"/><stop offset=".5" stop-color="#ef6a3a" stop-opacity=".9"/><stop offset="1" stop-color="#ffb08c" stop-opacity=".2"/></linearGradient></defs>
+        <path id="linkPath" d="M 1180 620 C 1300 480, 1370 430, 1490 440" fill="none" stroke="url(#lg)" stroke-width="3" stroke-dasharray="10 12"/>
+      </svg>
+      <div id="phone6"><img src="../preview/v3-chat-mobile-dark.png"></div>
+    </div>
+  </section>
+
+  <!-- Scene 09 · Only in Butler -->
+  <section id="s9" class="scene">
+    <div class="s9-head">
+      <div class="kicker">CHAPTER 09 · ONLY IN BUTLER</div>
+      <div class="h2">别人还没做的，<span class="grad-text">Butler 先做出来</span></div>
+      <div class="sub">不是单点功能，是把「数字管家」做成一整套系统。</div>
+    </div>
+    <div id="onlyGrid">
+      <div class="only-card">
+        <div class="oc-num">01 · MUSIC KERNEL</div>
+        <div class="oc-ico"><svg viewBox="0 0 36 36" fill="none" stroke="#ef6a3a" stroke-width="2.4" stroke-linecap="round"><path d="M13 26V10l14-3v15"/><circle cx="9" cy="27" r="4"/><circle cx="23" cy="23" r="4"/></svg></div>
+        <h3>一套音乐内核<br>两个外壳</h3>
+        <p>Butler 第七屏播放器 + 桌面壳 + CLI，统一入口接网关；音频优先直出，不直出再转码。识别 KGG 等加密容器，诚实提示。</p>
+        <div class="oc-tag">MUSIC · 本地播放</div>
+      </div>
+      <div class="only-card">
+        <div class="oc-num">02 · DEEP UNINSTALL</div>
+        <div class="oc-ico"><svg viewBox="0 0 36 36" fill="none" stroke="#ef6a3a" stroke-width="2.4" stroke-linecap="round"><path d="M8 11h20M14 11V8h8v3M11 11l2 18h10l2-18M15 16v8M21 16v8"/></svg></div>
+        <h3>Geek 级<br>深度卸载</h3>
+        <p>对标 Geek Uninstaller：残留扫描、注册表删除与备份、勾选确认、隔离区可还原；面板页与 CLI 双入口。</p>
+        <div class="oc-tag">UNINSTALL · 可还原</div>
+      </div>
+      <div class="only-card">
+        <div class="oc-num">03 · ACCESSIBLE CALLS</div>
+        <div class="oc-ico"><svg viewBox="0 0 36 36" fill="none" stroke="#ef6a3a" stroke-width="2.4" stroke-linecap="round"><rect x="11" y="4" width="14" height="28" rx="4"/><path d="M4 14c2 3 2 5 0 8M32 14c-2 3-2 5 0 8"/><circle cx="18" cy="27" r="1.6" fill="#ef6a3a"/></svg></div>
+        <h3>无障碍<br>来电管家</h3>
+        <p>读屏识别联系人称呼，语音确认后才接听或挂断；支持单双卡、骑行与单手场景，自动免提和短信回复。只询问，不擅自接听。</p>
+        <div class="oc-tag">MOBILE · 说一句就行</div>
+      </div>
+      <div class="only-card">
+        <div class="oc-num">04 · DREAM ENGINE</div>
+        <div class="oc-ico"><svg viewBox="0 0 36 36" fill="none" stroke="#ef6a3a" stroke-width="2.4" stroke-linecap="round"><path d="M25 22a10 10 0 1 1-8-16 8 8 0 0 0 8 16z"/><path d="M28 26l1.5 3 3 1.5-3 1.5L28 35l-1.5-3-3-1.5 3-1.5z"/></svg></div>
+        <h3>会做梦的<br>记忆</h3>
+        <p>Dream Engine 夜间提炼当天日志，写成结构化记忆归档；本地存、可查、可导出、可审计。</p>
+        <div class="oc-tag">MEMORY · 越用越懂你</div>
+      </div>
+      <div class="only-card">
+        <div class="oc-num">05 · ZERO-POLLUTION</div>
+        <div class="oc-ico"><svg viewBox="0 0 36 36" fill="none" stroke="#ef6a3a" stroke-width="2.4" stroke-linecap="round"><path d="M18 5l12 6v14l-12 6-12-6V11z"/><path d="M6 11l12 6 12-6M18 17v14"/></svg></div>
+        <h3>便携隔离安装<br>零污染</h3>
+        <p>依赖全部收在 lib_external/，删除目录即卸载；本地优先、数据边界清楚，不上云也能跑。</p>
+        <div class="oc-tag">PORTABLE · 删目录即走</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Scene 10 · Proof -->
+  <section id="s10" class="scene">
+    <div class="s10-head">
+      <div class="kicker">CHAPTER 10 · SHIP WITH PROOF</div>
+      <div class="h2">每一条能力，<span class="grad-text">都有验收闸门</span></div>
+      <div class="sub">不是「应该能跑」，是每一次提交都拿测试、隔离与回放证明它真的能跑。</div>
+    </div>
+    <div id="statGrid">
+      <div class="pstat"><div class="ps">TESTS</div><div class="pn" data-target="1467">0</div><div class="pl">全量测试通过</div></div>
+      <div class="pstat"><div class="ps">E2E CHECKS</div><div class="pn" data-target="41">0</div><div class="pl">翻译扩展端到端自检</div></div>
+      <div class="pstat"><div class="ps">HARNESS GATES</div><div class="pn" data-target="32">0</div><div class="pl">内核验收闸门 · 含 race</div></div>
+      <div class="pstat"><div class="ps">GO DEPENDENCIES</div><div class="pn"><em>0</em></div><div class="pl">零第三方依赖 · 单文件</div></div>
+    </div>
+    <div id="proofTerm">
+      <div class="term-bar"><i></i><i></i><i></i><span style="margin-left:12px">CI · main / ci-green</span></div>
+      <div class="term-body" id="proofBody">
+        <div class="tline"><span class="cmd">$ go test ./acceptance -race</span></div>
+        <div class="tline"><span class="ok">ok   butler/harness/acceptance</span>   32 gates PASS</div>
+        <div class="tline"><span class="cmd">$ pytest tests -q --ignore=tests/e2e</span></div>
+        <div class="tline"><span class="ok">1467 passed</span>, 6 skipped</div>
+        <div class="tline"><span class="cmd">$ xvfb-run -a python3 frontend/translate/scripts/verify_e2e.py</span></div>
+        <div class="tline"><span class="ok">41 / 41 checks passed</span> · Chromium · real WS backend</div>
+        <div class="tline"><span class="cmd">$ git log --oneline -1</span></div>
+        <div class="tline"><span class="hi">cecd591</span>  Butler Translate v0.4  <span class="dim">(main / ci-green)</span></div>
+        <div class="tline"><span class="cmd">$ git status --short</span></div>
+        <div class="tline"><span class="ok">nothing to commit</span>, working tree clean</div>
+        <div class="tline"><span id="proofCursor"></span></div>
+      </div>
+    </div>
+    <div id="proofSide">
+      <div class="psk">PROOF, NOT PROMISES</div>
+      <div class="pbig">SHIP WITH<br><span class="grad-text">PROOF</span></div>
+      <ul>
+        <li>32 道验收闸门 · 含 race / 真实 bwrap 隔离</li>
+        <li>1467 tests · 41 项翻译 E2E 全过</li>
+        <li>0 第三方依赖 · 单文件可执行</li>
+        <li>commit cecd591 · 可复现构建</li>
+      </ul>
+      <div id="proofStamp">VERIFIED</div>
+    </div>
+  </section>
+
+  <!-- Scene 11 · Finale -->
+  <section id="s11" class="scene">
+    <div id="recap11">
+      <div class="rk" id="rk11">CHAPTER 11 · THE BUTLER ERA</div>
+      <div class="rbig" id="rbig11">一个 Butler，<span class="grad-text">接管你的数字世界</span></div>
+      <div class="recap-chips" id="recapChips">
+        <div>一句话办事</div><div>七屏工作台</div><div>改前确认</div><div>全链路留痕</div>
+        <div>网页翻译 v0.4</div><div>Harness 内核</div><div>m35 可穿戴</div><div>音乐与深度卸载</div>
+      </div>
+    </div>
+    <div class="outro" id="outro11">
+      <div class="logo" id="logo7"></div>
+      <div class="big grad-text" id="big7">BUTLER</div>
+      <div class="tagline" id="tag7">本地优先<span>·</span>可审计<span>·</span>可撤回<span>·</span>可验证</div>
+      <div class="subline" id="sub7">把事交给它，把时间留给自己。</div>
+      <div class="chips" id="chips7">
+        <div>一句话办事</div><div>七屏工作台</div><div>改前确认</div><div>全链路留痕</div><div>网页翻译</div><div>Harness 内核</div><div>可穿戴节点</div><div>音乐与桌面</div>
+      </div>
+      <div class="repo" id="repo7">github.com/HelloEveryboby/Butler</div>
+      <div id="credit7">A LOCAL-FIRST PRODUCTION · DIRECTED BY YOU · BUILT BY BUTLER</div>
+    </div>
+  </section>
+
+  <div id="flashOrange"></div>
+  <div id="flash"></div>
+  <div id="fadeBlack"></div>
+  <div id="hud">
+    <div class="hud-brand"><div class="mark"></div><b>BUTLER</b></div>
+    <div class="hud-right">A BUTLER PICTURES FILM</div>
+    <div class="hud-foot-l">LOCAL-FIRST AI BUTLER · SHIP WITH PROOF</div>
+    <div class="hud-foot-r"><div class="num" id="sceneNum">00</div><div class="cap">SCENE</div></div>
+  </div>
+  <div id="progress"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const clamp = (v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const seg = (t,a,b)=>clamp((t-a)/(b-a));
+const lerp = (a,b,p)=>a+(b-a)*p;
+const eOut = p=>1-Math.pow(1-p,3);
+const eOutExpo = p=>p>=1?1:1-Math.pow(2,-10*p);
+const eInOut = p=>p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
+const eIn = p=>p*p*p;
+const backOut = p=>{const c=1.70158,c3=c+1;return 1+c3*Math.pow(p-1,3)+c*Math.pow(p-1,2);};
+const fadeInOut = (t,a,b,f=.35)=>{ if(t<a||t>b) return 0; return Math.min(seg(t,a,a+f), 1-seg(t,b-f,b)); };
+const show = (el,on)=>{ el.style.visibility = on?'visible':'hidden'; };
+
+// 112 BPM, 56 bars = 120.0s
+const BAR = 4*60/112;
+const T = { s1:4*BAR, s2:11*BAR, s3:15*BAR, s4:19*BAR, s5:23*BAR, s6:26*BAR, s7:32*BAR, s8:37*BAR, s9:42*BAR, s10:46*BAR, s11:50*BAR, end:56*BAR };
+const scenes = ['s0','s1','s2','s3','s4','s5','s6','s7','s8','s9','s10','s11'].map($);
+const starts = [0, T.s1, T.s2, T.s3, T.s4, T.s5, T.s6, T.s7, T.s8, T.s9, T.s10, T.s11];
+const ends = [T.s1, T.s2, T.s3, T.s4, T.s5, T.s6, T.s7, T.s8, T.s9, T.s10, T.s11, T.end];
+
+// S2 cards
+const cardData = [
+  ['v3-today-dark.png','今日总览','01 · TODAY'],
+  ['v3-chat-live-dark.png','对话','02 · CHAT'],
+  ['v3-activity-dark.png','活动','03 · ACTIVITY'],
+  ['v3-memory-dark.png','记忆','04 · MEMORY'],
+  ['v3-billing-dark.png','账单','05 · BILLING'],
+  ['v3-software-dark.png','软件','06 · SOFTWARE'],
+  ['v3-music-dark.png','音乐','07 · MUSIC'],
+];
+const gridCards = $('gridCards');
+cardData.forEach((d,i)=>{
+  const el = document.createElement('div'); el.className = 'grid-card';
+  el.innerHTML = `<img src="../preview/${d[0]}"><div class="cap"><span>${d[2]}</span>${d[1]}</div>`;
+  const topPos = [[73,292],[521,292],[969,292],[1417,292]];
+  const bottomPos = [[297,664],[745,664],[1193,664]];
+  const pos = i<4 ? topPos[i] : bottomPos[i-4];
+  el.dataset.x = pos[0]; el.dataset.y = pos[1];
+  gridCards.appendChild(el);
+});
+const cards = [...gridCards.children];
+
+// S9 card layout
+const onlyCards = [...document.querySelectorAll('.only-card')];
+onlyCards.forEach((el,i)=>{
+  el.style.left = (i<3 ? i*612 : 306+(i-3)*612) + 'px';
+  el.style.top = (i<3 ? 0 : 376) + 'px';
+});
+
+function cursorAt(el, t, keys, clicks=[], rips=[]){
+  if(t<keys[0][0]){ el.style.opacity=0; return; }
+  let x=keys[0][1], y=keys[0][2];
+  for(let i=0;i<keys.length-1;i++){
+    const [t0,x0,y0]=keys[i], [t1,x1,y1]=keys[i+1];
+    if(t>=t0 && t<=t1){ const p=eInOut(seg(t,t0,t1)); x=lerp(x0,x1,p); y=lerp(y0,y1,p); break; }
+    if(t>t1){ x=x1; y=y1; }
+  }
+  let s=1;
+  clicks.forEach(ct=>{ if(t>=ct && t<ct+.14) s=0.8; });
+  el.style.opacity = 1;
+  el.style.transform = `translate(${x-3}px,${y-2}px) scale(${s})`;
+  rips.forEach(([rip,ct])=>{
+    if(!rip) return;
+    const p = seg(t, ct, ct+.65);
+    if(ct!==null && p>0 && p<1){
+      rip.style.opacity = 1-p;
+      rip.style.transform = `scale(${.25 + eOut(p)*1.25})`;
+    } else { rip.style.opacity = 0; }
+  });
+}
+
+function enterHead(el, lt, st=.05, d=.65, dx=0, dy=26){
+  const p = eOut(seg(lt,st,st+d));
+  el.style.opacity = p;
+  el.style.transform = `translate(${(1-p)*dx}px,${(1-p)*dy}px)`;
+}
+
+function renderPrologue(lt, dur){
+  const wrap0 = $('wrap0');
+  const wp = eOut(seg(lt,.05,.45));
+  const gone = seg(lt,3.3,3.8);
+  wrap0.style.opacity = wp * (1-gone);
+  const exit = eInOut(gone);
+  wrap0.style.transform = `scale(${1 + exit*.12})`;
+  wrap0.style.filter = `blur(${exit*7}px)`;
+  $('ring0').style.transform = `rotate(${lt*9}deg) scale(${.88 + .12*eOut(seg(lt,0,1.4))})`;
+  $('ring0').style.opacity = seg(lt,.05,.6) * (1-seg(lt,3.3,4.1));
+  $('bgtext0').style.transform = `translate(-50%,-50%) translateX(${(lt-4)*16}px) scale(${1.05 + .03*eInOut(seg(lt,0,dur))})`;
+  $('bgtext0').style.opacity = seg(lt,.1,.9) * .9 * (1-.55*seg(lt,3.4,4.2));
+  // opening brand card
+  const kp = eOut(seg(lt,.15,.65));
+  $('k0').style.opacity = kp; $('k0').style.transform = `translateY(${(1-kp)*18}px)`;
+  const lp = eOutExpo(seg(lt,.20,1.0));
+  $('logo0').style.opacity = seg(lt,.18,.45);
+  $('logo0').style.transform = `scale(${.82 + .18*backOut(seg(lt,.2,1.05))}) translateY(${(1-lp)*20}px)`;
+  const title = $('logo0').querySelector('.open-title');
+  title.style.letterSpacing = `${lerp(.18,-.055,eOutExpo(seg(lt,.2,1.15)))}em`;
+  title.style.filter = `blur(${(1-lp)*12}px)`;
+  $('logo0').querySelector('.bigmark').style.transform = `rotate(${(1-lp)*-90}deg) scale(${.4+.6*lp})`;
+  const linep = eOut(seg(lt,.72,1.35));
+  $('line0').style.width = `${linep*780}px`;
+  const tp = eOut(seg(lt,1.0,1.6));
+  $('tag0').style.opacity = tp; $('tag0').style.transform = `translateY(${(1-tp)*26}px)`;
+  const sp = eOut(seg(lt,1.42,1.95));
+  $('sub0').style.opacity = sp*.95; $('sub0').style.transform = `translateY(${(1-sp)*16}px)`;
+  // statement lines
+  const l1 = fadeInOut(lt,3.72,5.62,.34);
+  const l1in = eOut(seg(lt,3.72,4.12));
+  $('ol1').style.opacity = l1;
+  $('ol1').style.transform = `translateY(${(1-l1in)*34}px) scale(${.95 + .05*eOut(seg(lt,3.72,5.4))})`;
+  const l2 = fadeInOut(lt,5.48,7.56,.34);
+  const l2in = eOut(seg(lt,5.48,5.92));
+  $('ol2').style.opacity = l2;
+  $('ol2').style.transform = `translateY(${(1-l2in)*34}px) scale(${.95 + .05*eOut(seg(lt,5.48,7.4))})`;
+  const le = eOut(seg(lt,7.42,7.9)) * (1-seg(lt,dur-.35,dur));
+  $('olEnd').style.opacity = le;
+  $('olEnd').style.transform = `scale(${.9 + .1*backOut(seg(lt,7.42,8.0))})`;
+}
+
+function renderS1(lt, dur){
+  enterHead($('s1').querySelector('.s1-head'), lt, .05, .65);
+  const wp = eOutExpo(seg(lt,.08,.9));
+  $('win1').style.transform = `translateY(${(1-wp)*70}px) scale(${.93+.07*wp})`;
+  $('win1').style.opacity = seg(lt,.08,.45);
+  $('scr1').style.transform = `scale(${.90 + .016*eInOut(seg(lt,0,dur))})`;
+  const switched = lt >= 5.72;
+  $('img1a').style.opacity = switched ? 0 : 1;
+  $('img1b').style.opacity = switched ? 1 : 0;
+  const pop = seg(lt,5.72,6.1);
+  $('img1b').style.transform = `scale(${1.025 - .025*eOut(pop)})`;
+  $('img1b').style.filter = `brightness(${1 + (1-seg(lt,5.72,6.35))*.35})`;
+  const prompt = '把下载文件夹按月份整理，动之前先列清单';
+  const tp = seg(lt,1.2,4.8);
+  $('typed').textContent = prompt.slice(0, Math.floor(tp*prompt.length));
+  $('typeBox').style.opacity = switched ? 0 : 1;
+  $('caret').style.opacity = switched ? 0 : (Math.sin(lt*18)>-.2 ? 1 : .15);
+  const pa = eOut(seg(lt,6.1,6.6)); $('p1a').style.opacity = pa; $('p1a').style.transform = `translateY(${(1-pa)*16}px)`;
+  const pb = eOut(seg(lt,7.4,7.9)); $('p1b').style.opacity = pb; $('p1b').style.transform = `translateY(${(1-pb)*16}px)`;
+  const pc = eOut(seg(lt,8.8,9.3)); $('p1c').style.opacity = pc; $('p1c').style.transform = `translateY(${(1-pc)*16}px)`;
+  const h1 = eOut(seg(lt,6.0,6.6)); $('hlReply').style.opacity = h1; $('hlReply').style.transform = `scale(${.96+.04*h1})`;
+  const h2 = eOut(seg(lt,6.9,7.5)); $('hlCard').style.opacity = h2; $('hlCard').style.transform = `scale(${.96+.04*h2})`;
+  const f1 = eOut(seg(lt,6.45,6.95)); $('f1a').style.opacity = f1; $('f1a').style.transform = `translateX(${(1-f1)*30}px)`;
+  const f2 = eOut(seg(lt,7.75,8.25)); $('f1b').style.opacity = f2; $('f1b').style.transform = `translateX(${(1-f2)*30}px)`;
+  // rollback click beat
+  const rb = eOut(seg(lt,9.92,10.36));
+  $('hlRollback').style.opacity = rb;
+  $('hlRollback').style.borderColor = 'rgba(38,200,130,.95)';
+  $('hlRollback').style.background = 'rgba(38,200,130,.10)';
+  $('hlRollback').style.boxShadow = '0 0 0 1px rgba(38,200,130,.3), 0 0 36px rgba(38,200,130,.35)';
+  $('hlRollback').style.transform = `scale(${.96+.04*rb})`;
+  $('f1c').style.opacity = rb;
+  $('f1c').style.transform = `translateY(${(1-rb)*14}px)`;
+  // cursor path: type -> send click -> move to rollback -> click
+  const keys = [[.45,880,640],[.85,860,812],[4.6,898,805],[5.18,1006,860],[5.95,1006,860],[7.0,980,720],[8.9,860,390],[9.72,732,301]];
+  cursorAt($('cur1'), lt, keys, [5.4, 9.85], [[ $('rip1'), 5.4], [ $('rip2'), 9.85]]);
+  if(lt>11.2) $('cur1').style.opacity = 0;
+}
+
+function renderS2(lt, dur){
+  enterHead($('s2').querySelector('.s2-head'), lt, .05, .6);
+  const cam = 1 + .055*eInOut(seg(lt,0,dur));
+  gridCards.style.transform = `scale(${cam})`;
+  gridCards.style.transformOrigin = '50% 55%';
+  cards.forEach((el,i)=>{
+    const st = .22 + i*.13;
+    const p = eOutExpo(seg(lt, st, st+.75));
+    const dir = i%2===0 ? -1 : 1;
+    const x = Number(el.dataset.x), y = Number(el.dataset.y);
+    const rx = (1-p)*15*dir;
+    const tx = x + (1-p)*90*dir;
+    const ty = y + (1-p)*80;
+    el.style.opacity = seg(lt,st,st+.35);
+    el.style.transform = `perspective(1200px) translate(${tx}px,${ty}px) translateZ(${(p-1)*120}px) rotateY(${rx}deg) scale(${.9+.1*p})`;
+  });
+  const lp = seg(lt,1.0,dur-.4);
+  $('laser').style.transform = `translateX(${-450 + eInOut(lp)*2400}px) skewX(-12deg)`;
+  $('laser').style.opacity = Math.sin(Math.PI*clamp(lp))*.9;
+}
+
+function renderS3(lt, dur){
+  const cp = $('s3').querySelector('.s3-copy');
+  const p0 = eOut(seg(lt,.05,.8));
+  cp.style.opacity = p0; cp.style.transform = `translateX(${(1-p0)*-40}px)`;
+  cp.querySelectorAll('.tag').forEach((tag,i)=>{
+    const tp = eOut(seg(lt, 4.0+i*.16, 4.5+i*.16));
+    tag.style.opacity = tp; tag.style.transform = `translateY(${(1-tp)*18}px)`;
+  });
+  const sp = eOutExpo(seg(lt,.12,1.0));
+  const push = 1 + .035*eInOut(seg(lt,0,dur));
+  $('wrap3').style.transform = `translateX(${(1-sp)*160}px) scale(${push})`;
+  $('wrap3').style.opacity = seg(lt,.1,.5);
+  const gp = .72 + .28*Math.sin(lt*5);
+  const clicked = lt >= 2.45;
+  $('cardGlow').style.borderColor = clicked ? 'rgba(38,200,130,.95)' : '#ef6a3a';
+  $('cardGlow').style.boxShadow = clicked
+    ? `0 0 0 1px rgba(38,200,130,.35), 0 0 ${50+15*gp}px rgba(38,200,130,.45), inset 0 0 40px rgba(38,200,130,.08)`
+    : `0 0 0 1px rgba(239,106,58,.3), 0 0 ${50+18*gp}px rgba(239,106,58,.42), inset 0 0 40px rgba(239,106,58,.07)`;
+  $('cardGlow').style.opacity = eOut(seg(lt,.55,1.1));
+  $('cardGlow').style.transform = `scale(${1 + (1-eOut(seg(lt,.55,1.1)))*.04})`;
+  const keys = [[.5,780,780],[1.15,360,760],[1.9,452,520],[2.42,432,499]];
+  cursorAt($('cur3'), lt, keys, [2.45], [[ $('rip3'), 2.45]]);
+  const ap = eOut(seg(lt,2.5,2.95));
+  $('approved3').style.opacity = ap;
+  $('approved3').style.transform = `translateY(${(1-ap)*18}px) scale(${.85+.15*backOut(seg(lt,2.5,3.0))})`;
+  if(lt>3.9) $('cur3').style.opacity = 0;
+}
+
+function renderS4(lt, dur){
+  enterHead($('s4').querySelector('.s4-head'), lt, .05, .7);
+  const wp = eOutExpo(seg(lt,.1,.9));
+  $('win4').style.transform = `translateY(${(1-wp)*50}px)`;
+  $('win4').style.opacity = seg(lt,.1,.45);
+  const scan = seg(lt,.6,3.9);
+  $('traceLine').style.height = `${80 + eInOut(scan)*520}px`;
+  $('traceLine').style.opacity = seg(lt,.5,.8);
+  const a = eOut(seg(lt,1.0,1.55)); $('hl4a').style.opacity = a; $('hl4a').style.transform = `scale(${.97+.03*a})`;
+  const b = eOut(seg(lt,2.5,3.1)); $('hl4b').style.opacity = b; $('hl4b').style.transform = `scale(${.97+.03*b})`;
+  [['ft4a',.4],['ft4b',1.6],['ft4c',3.35]].forEach(([id,st])=>{
+    const p = eOut(seg(lt,st,st+.55));
+    const el=$(id); el.style.opacity=p; el.style.transform=`translateX(${(1-p)*40}px)`;
+  });
+  const mp = eOutExpo(seg(lt,3.05,3.95));
+  $('memCard').style.opacity = mp;
+  $('memCard').style.transform = `translate(${(1-mp)*120}px, ${(1-mp)*40}px) rotate(${lerp(8,2.5,mp)}deg) scale(${.86+.14*mp})`;
+  $('memCard').style.transform += ` translateY(${Math.sin(lt*1.8)*5}px)`;
+}
+
+function renderS5(lt, dur){
+  enterHead($('s5').querySelector('.s5-head'), lt, .05, .7);
+  const wp = eOutExpo(seg(lt,.12,1.0));
+  $('win5').style.opacity = seg(lt,.1,.5);
+  $('win5').style.transform = `perspective(1600px) translateY(${(1-wp)*60}px) rotateX(${(1-wp)*6}deg) scale(${.94+.06*wp})`;
+  const bp = seg(lt,.55,3.1);
+  $('barsGlow').style.opacity = Math.sin(Math.PI*clamp(bp))*.95;
+  $('barsGlow').style.transform = `translateX(${-260 + eInOut(bp)*260}px) scaleX(${.4+.6*Math.sin(Math.PI*clamp(bp))})`;
+  const a = eOut(seg(lt,1.05,1.6)); $('st5a').style.opacity=a; $('st5a').style.transform=`translateY(${(1-a)*30}px)`;
+  const b = eOut(seg(lt,2.0,2.6)); $('st5b').style.opacity=b; $('st5b').style.transform=`translateY(${(1-b)*30}px)`;
+  $('st5a').style.transform += ` translateY(${Math.sin(lt*1.6)*5}px)`;
+  $('st5b').style.transform += ` translateY(${Math.sin(lt*1.6+1.2)*5}px)`;
+}
+
+const TR_CUTS = [0, 2.0, 4.0, 6.15, 8.25, 10.35, T.end - T.s6];
+function renderS6(lt, dur){
+  enterHead($('s6').querySelector('.s6-head'), lt, .05, .65);
+  // panels
+  for(let i=0;i<6;i++){
+    const panel = $('tr'+i);
+    const a = TR_CUTS[i], b = TR_CUTS[i+1];
+    const op = fadeInOut(lt, a, b, .22);
+    const pin = eOutExpo(seg(lt, a, a+.5));
+    if(op > 0.001){
+      panel.style.visibility = 'visible';
+      panel.style.opacity = op;
+      panel.style.transform = `translateY(${(1-pin)*26}px) scale(${.965 + .035*pin})`;
+    } else {
+      panel.style.visibility = 'hidden';
+      panel.style.opacity = 0;
+    }
+  }
+  // step indicator
+  const steps = $('trSteps').children;
+  let active = 0;
+  for(let i=0;i<6;i++){ if(lt >= TR_CUTS[i]-.08) active = i; }
+  for(let i=0;i<6;i++) steps[i].classList.toggle('on', i===active);
+
+  // Beat 0 · bilingual web + real popup shot
+  {
+    const t = lt - TR_CUTS[0];
+    const pp = eOutExpo(seg(t,.32,1.0));
+    $('popShot').style.transform = `translate(${(1-pp)*130}px, ${(1-pp)*30}px) rotate(${(1-pp)*5 + 1.2}deg) scale(${.92+.08*pp})`;
+    $('popRing').style.opacity = eOut(seg(t,.45,.95)) * (.65 + .35*Math.sin(t*7));
+    $('popRing').style.transform = `scale(${1.01 + .012*Math.sin(t*5)})`;
+    $('wzh1').style.opacity = eOut(seg(t,.42,.78)); $('wzh1').style.transform = `translateX(${(1-eOut(seg(t,.42,.85)))*18}px)`;
+    $('wzh2').style.opacity = eOut(seg(t,.9,1.28)); $('wzh2').style.transform = `translateX(${(1-eOut(seg(t,.9,1.35)))*18}px)`;
+    const n1 = eOut(seg(t,.2,.6)); $('sn6a').style.opacity = n1; $('sn6a').style.transform = `translateY(${(1-n1)*-14}px)`;
+    const n2 = eOut(seg(t,.8,1.2)); $('sn6b').style.opacity = n2; $('sn6b').style.transform = `translateY(${(1-n2)*14}px)`;
+  }
+  // Beat 1 · input popup
+  {
+    const t = lt - TR_CUTS[1];
+    const text = "Summarize today's files and draft a weekly report";
+    const n = Math.floor(seg(t,.2,1.35)*text.length);
+    $('cmTyped').textContent = text.slice(0,n);
+    $('cmCaret').style.opacity = (Math.sin(t*16) > -.2) ? 1 : .15;
+    const cp = eOut(seg(t,.68,1.05));
+    $('cmPop').style.opacity = cp;
+    $('cmPop').style.transform = `translateY(${(1-cp)*22}px) scale(${.97+.03*cp})`;
+    const sn = eOut(seg(t,.9,1.25)); $('sn6c').style.opacity = sn; $('sn6c').style.transform = `translateY(${(1-sn)*12}px)`;
+  }
+  // Beat 2 · scanned PDF OCR
+  {
+    const t = lt - TR_CUTS[2];
+    const scan = eInOut(seg(t,.12,1.2));
+    $('ocrBeam').style.top = `${36 + scan*610}px`;
+    $('ocrBeam').style.opacity = fadeInOut(t,.08,1.5,.15) * .95;
+    $('ocrProg').style.width = `${clamp(seg(t,.12,1.05))*100}%`;
+    $('ocrT1').style.opacity = eOut(seg(t,.55,.9));
+    $('ocrT2').style.opacity = eOut(seg(t,.9,1.25));
+    $('ocrT1').style.transform = `translateY(${(1-eOut(seg(t,.55,.95)))*12}px)`;
+    $('ocrT2').style.transform = `translateY(${(1-eOut(seg(t,.9,1.3)))*12}px)`;
+    $('ocrPage').textContent = t > .9 ? 'OCR · 已识别 12 段' : 'PAGE 03 / 12';
+    const sn = eOut(seg(t,.9,1.3)); $('sn6d').style.opacity = sn; $('sn6d').style.transform = `translateY(${(1-sn)*12}px)`;
+  }
+  // Beat 3 · comic bubbles
+  {
+    const t = lt - TR_CUTS[3];
+    const b1 = eOut(seg(t,.12,.55)); const b2 = eOut(seg(t,.42,.85));
+    $('bub1').style.opacity = b1; $('bub1').style.transform = `rotate(-2deg) translateY(${(1-b1)*24}px) scale(${.82+.18*backOut(seg(t,.12,.6))})`;
+    $('bub2').style.opacity = b2; $('bub2').style.transform = `rotate(1.5deg) translateY(${(1-b2)*24}px) scale(${.82+.18*backOut(seg(t,.42,.9))})`;
+    const tg = eOut(seg(t,.95,1.25)); $('comicToggle').style.opacity = .55 + .45*tg;
+    $('comicToggle').style.background = tg>.5 ? 'rgba(239,106,58,.3)' : 'transparent';
+  }
+  // Beat 4 · meeting + subtitles
+  {
+    const t = lt - TR_CUTS[4];
+    const cp = eOut(seg(t,.15,.55));
+    const cap = $('s6').querySelector('.meet-captions');
+    cap.style.transform = `translateY(${(1-cp)*20}px)`;
+    cap.style.opacity = .35 + .65*cp;
+    const side = $('s6').querySelector('.meet-side');
+    side.style.opacity = eOut(seg(t,.3,.75));
+    side.style.transform = `translateY(${(1-eOut(seg(t,.3,.8)))*20}px)`;
+    const tiles = $('s6').querySelectorAll('.ptile');
+    tiles.forEach((el,i)=>{ const p=eOut(seg(t,.2+i*.12,.7+i*.12)); el.style.transform=`scale(${.96+.04*p})`; });
+  }
+  // Beat 5 · adapters + browsers
+  {
+    const t = lt - TR_CUTS[5];
+    const sp = eOutExpo(seg(t,.1,.8));
+    $('adShot').style.opacity = sp;
+    $('adShot').style.transform = `translate(${(1-sp)*-40}px, 0)`;
+    ['ad1','ad2','ad3'].forEach((id,i)=>{
+      const p = eOut(seg(t,.25+i*.18,.75+i*.18));
+      $(id).style.opacity = p; $(id).style.transform = `translateY(${(1-p)*24}px)`;
+    });
+    $('s6').querySelectorAll('.browser-card').forEach((el,i)=>{
+      const p = eOut(seg(t,.35+i*.16,.85+i*.16));
+      el.style.opacity = p; el.style.transform = `translateX(${(1-p)*36}px)`;
+    });
+    const bs = $('s6').querySelector('.browser-stack');
+    bs.style.opacity = eOut(seg(t,.1,.5));
+  }
+}
+
+function renderS7(lt, dur){
+  enterHead($('s7').querySelector('.s7-head'), lt, .05, .65);
+  const wp = eOutExpo(seg(lt,.1,.85));
+  $('term7').style.opacity = seg(lt,.1,.45);
+  $('term7').style.transform = `translateY(${(1-wp)*36}px)`;
+  // terminal lines
+  const lines = [...document.querySelectorAll('#term7Body .tline')];
+  lines.forEach((el,i)=>{
+    let st;
+    if(i === lines.length-1) st = .6 + 13*.64;
+    else st = .45 + i*.64;
+    const p = eOut(seg(lt,st,st+.32));
+    el.style.opacity = p;
+    el.style.transform = `translateX(${(1-p)*10}px)`;
+  });
+  // pipeline
+  const pw = eOutExpo(seg(lt,.18,.95));
+  $('pipe7').style.opacity = seg(lt,.15,.5);
+  $('pipe7').style.transform = `translate(${(1-pw)*40}px, ${(1-pw)*24}px)`;
+  for(let i=0;i<5;i++){
+    const st = .45 + i*.52;
+    const p = eOut(seg(lt,st,st+.55));
+    const el = $('pn'+(i+1));
+    el.style.opacity = seg(lt,st,st+.28);
+    el.style.transform = `translateY(${(1-p)*16}px) scale(${.95+.05*p})`;
+  }
+  // token travels through nodes
+  const tp = seg(lt,1.9,8.1);
+  const ty = 66 + eInOut(tp)*344;
+  $('pToken').style.top = `${ty}px`;
+  $('pToken').style.opacity = fadeInOut(lt,1.85,8.3,.25);
+  let activeIdx = -1;
+  if(lt >= 1.9 && lt <= 8.2){ activeIdx = clamp(Math.round((ty-66)/86), 0, 4); }
+  for(let i=0;i<5;i++) $('pn'+(i+1)).classList.toggle('active', i===activeIdx);
+  // deny / grant callouts
+  $('deny7').style.opacity = fadeInOut(lt,5.0,6.25,.22) * eOut(seg(lt,5.0,5.3));
+  $('deny7').style.transform = `translateX(${(1-eOut(seg(lt,5.0,5.4)))*-14}px)`;
+  $('grant7').style.opacity = fadeInOut(lt,6.15,8.05,.25) * eOut(seg(lt,6.15,6.45));
+  $('grant7').style.transform = `translateX(${(1-eOut(seg(lt,6.15,6.55)))*14}px)`;
+  // badges
+  [...$('hBadges').children].forEach((el,i)=>{
+    const p = eOut(seg(lt,8.1+i*.08,8.5+i*.08));
+    el.style.opacity = p; el.style.transform = `translateY(${(1-p)*14}px)`;
+  });
+}
+
+function renderS8(lt, dur){
+  // hardware phase 0 .. 5.35
+  const hwOut = seg(lt,4.85,5.38);
+  const hw = $('hwWrap');
+  hw.style.opacity = 1 - hwOut;
+  hw.style.visibility = hwOut < .999 ? 'visible' : 'hidden';
+  hw.style.transform = `scale(${1 + .04*hwOut})`;
+  $('s8').querySelector('.bp-grid').style.opacity = .5 * (1 - hwOut);
+  // hardware copy
+  const cp = $('hwCopy');
+  const cpIn = eOut(seg(lt,.08,.72));
+  cp.style.opacity = cpIn; cp.style.transform = `translateX(${(1-cpIn)*-36}px)`;
+  cp.querySelectorAll('.tag').forEach((tag,i)=>{
+    const p = eOut(seg(lt,1.7+i*.15,2.15+i*.15));
+    tag.style.opacity = p; tag.style.transform = `translateY(${(1-p)*14}px)`;
+  });
+  // PCB enter + float
+  const settle = eOutExpo(seg(lt,.18,1.3));
+  const floatY = Math.sin(lt*1.12)*8;
+  const ry = -22 + (1-settle)*-34 + Math.sin(lt*.7)*5;
+  const rx = 11 + Math.cos(lt*.55)*3 - (1-settle)*12;
+  const rz = -3 + Math.sin(lt*.42)*1.2;
+  $('pcb').style.opacity = seg(lt,.15,.5);
+  $('pcb').style.transform = `translateY(${floatY}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${.72+.12*settle})`;
+  $('bpRing1').style.transform = `rotate(${lt*10}deg) scale(${.9+.1*eOut(seg(lt,0,1.2))})`;
+  $('bpRing2').style.transform = `rotate(${-lt*7}deg) scale(${1.02 + .02*Math.sin(lt*2)})`;
+  $('bpRing1').style.opacity = seg(lt,.2,.8) * .9;
+  $('bpRing2').style.opacity = seg(lt,.3,.9) * .7;
+  // labels stagger
+  ['A','B','C','D','E','F','G'].forEach((k,i)=>{
+    const el = $('hwLabel'+k);
+    const st = .75 + i*.34;
+    const p = eOut(seg(lt,st,st+.52));
+    el.style.opacity = p;
+    el.style.transform = `translateY(${(1-p)*14}px)`;
+  });
+  const ff = eOut(seg(lt,3.1,3.6));
+  $('hwFlow').style.opacity = ff;
+  $('hwFlow').style.transform = `translateY(${(1-ff)*12}px)`;
+
+  // phone phase 4.75 .. dur
+  const ph = $('phoneWrap');
+  const pin = seg(lt,4.75,5.45);
+  ph.style.opacity = pin;
+  ph.style.visibility = pin > .001 ? 'visible' : 'hidden';
+  const t = Math.max(0, lt - 4.75);
+  const pdur = dur - 4.75;
+  const copy = ph.querySelector('.s6-copy');
+  const p0 = eOut(seg(t,.25,.95));
+  copy.style.opacity = p0; copy.style.transform = `translateX(${(1-p0)*-40}px)`;
+  copy.querySelectorAll('.tag').forEach((tag,i)=>{
+    const p = eOut(seg(t, 1.45+i*.12, 1.9+i*.12));
+    tag.style.opacity = p; tag.style.transform = `translateY(${(1-p)*16}px)`;
+  });
+  const dp = eOutExpo(seg(t,.3,1.1));
+  $('desk6').style.opacity = dp;
+  $('desk6').style.transform = `translate(${(1-dp)*-120}px, 20px) rotate(${-3.5 + (1-dp)*-3}deg) scale(${.9+.1*dp})`;
+  const pp = eOutExpo(seg(t,.55,1.45));
+  $('phone6').style.opacity = seg(t,.55,.9);
+  $('phone6').style.transform = `translateY(${(1-pp)*180}px) rotate(${lerp(8,0,pp)}deg) scale(${.86+.14*pp})`;
+  $('phone6').querySelector('img').style.transform = `scale(${1.02 + .03*eInOut(seg(t,0,pdur))})`;
+  $('linkSvg').style.opacity = seg(t,1.05,1.6);
+  $('linkPath').setAttribute('stroke-dashoffset', -t*80);
+}
+
+function renderS9(lt, dur){
+  enterHead($('s9').querySelector('.s9-head'), lt, .05, .65);
+  onlyCards.forEach((el,i)=>{
+    const st = [.28,.82,1.36,1.96,2.5][i];
+    const p = eOutExpo(seg(lt,st,st+.72));
+    const float = Math.sin(lt*1.25 + i*1.1)*3.5;
+    el.style.opacity = seg(lt,st,st+.3);
+    el.style.transform = `translateY(${(1-p)*48 + float}px) scale(${.92+.08*p}) perspective(1200px) rotateX(${(1-p)*8}deg)`;
+    const just = fadeInOut(lt, st+.1, st+1.1, .25);
+    el.style.borderColor = `rgba(239,106,58,${.15 + .55*just})`;
+    el.style.boxShadow = `0 34px 80px rgba(0,0,0,.55), 0 0 ${50*just}px rgba(239,106,58,${.28*just})`;
+  });
+  onlyGrid.style.transform = `scale(${1 + .018*eInOut(seg(lt,0,dur))})`;
+  onlyGrid.style.transformOrigin = '50% 50%';
+}
+
+function renderS10(lt, dur){
+  enterHead($('s10').querySelector('.s10-head'), lt, .05, .65);
+  const stats = [...document.querySelectorAll('.pstat')];
+  stats.forEach((el,i)=>{
+    const st = .15 + i*.12;
+    const p = eOut(seg(lt,st,st+.55));
+    el.style.opacity = p; el.style.transform = `translateY(${(1-p)*24}px)`;
+    const num = el.querySelector('.pn[data-target]');
+    if(num){
+      const target = Number(num.dataset.target);
+      const cp = seg(lt, st+.05, st+1.15);
+      num.textContent = Math.round(target*eOut(cp)).toLocaleString('en-US');
+    }
+  });
+  const wp = eOutExpo(seg(lt,.18,.95));
+  $('proofTerm').style.opacity = seg(lt,.15,.5);
+  $('proofTerm').style.transform = `translateY(${(1-wp)*40}px)`;
+  const lines = [...document.querySelectorAll('#proofBody .tline')];
+  lines.forEach((el,i)=>{
+    const st = i===lines.length-1 ? .6 + (lines.length-1)*.47 : .55 + i*.47;
+    const p = eOut(seg(lt,st,st+.3));
+    el.style.opacity = p;
+    el.style.transform = `translateX(${(1-p)*10}px)`;
+  });
+  const sp = eOutExpo(seg(lt,.8,1.55));
+  $('proofSide').style.opacity = seg(lt,.8,1.2);
+  $('proofSide').style.transform = `translateY(${(1-sp)*40}px) scale(${.96+.04*sp})`;
+  const stamp = eOut(seg(lt,5.0,5.45));
+  $('proofStamp').style.opacity = stamp;
+  $('proofStamp').style.transform = `rotate(-8deg) scale(${.6+.4*backOut(seg(lt,5.0,5.55))})`;
+  const stEls = [...$('proofSide').querySelectorAll('li')];
+  stEls.forEach((el,i)=>{ const p=eOut(seg(lt,1.2+i*.16,1.65+i*.16)); el.style.opacity=p; el.style.transform=`translateX(${(1-p)*16}px)`; });
+}
+
+function renderS11(lt, dur){
+  // recap phase
+  const recap = $('recap11');
+  const recOp = seg(lt,.05,.45)*(1-seg(lt,3.95,4.45));
+  recap.style.opacity = recOp;
+  recap.style.visibility = recOp > .001 ? 'visible' : 'hidden';
+  const ex = eInOut(seg(lt,3.95,4.5));
+  recap.style.transform = `scale(${1 + ex*.06})`;
+  recap.style.filter = `blur(${ex*6}px)`;
+  const rk = eOut(seg(lt,.12,.6)); $('rk11').style.opacity = rk; $('rk11').style.transform = `translateY(${(1-rk)*18}px)`;
+  const rb = eOutExpo(seg(lt,.22,.95)); $('rbig11').style.opacity = seg(lt,.2,.55); $('rbig11').style.transform = `translateY(${(1-rb)*40}px) scale(${.94+.06*rb})`;
+  [...$('recapChips').children].forEach((c,i)=>{
+    const p = eOut(seg(lt,.55+i*.11,1.05+i*.11));
+    c.style.opacity = p; c.style.transform = `translateY(${(1-p)*22}px) scale(${.94+.06*p})`;
+  });
+
+  // outro phase
+  const outro = $('outro11');
+  const ot = lt - 4.15;
+  const op = eOut(seg(ot,.0,.45));
+  outro.style.opacity = ot >= 0 ? op : 0;
+  outro.style.visibility = ot >= 0 ? 'visible' : 'hidden';
+  if(ot < 0) return;
+  const lp = eOutExpo(seg(ot,.08,.85));
+  $('logo7').style.transform = `scale(${.4+.6*lp}) rotate(${(1-lp)*-25}deg)`;
+  $('logo7').style.opacity = seg(ot,.05,.3);
+  const bp = eOutExpo(seg(ot,.22,1.0));
+  $('big7').style.opacity = seg(ot,.2,.55);
+  $('big7').style.transform = `translateY(${(1-bp)*70}px) scale(${.94+.06*bp})`;
+  $('big7').style.letterSpacing = `${lerp(-.12,-.055,eOut(seg(ot,.2,1.1)))}em`;
+  const tp = eOut(seg(ot,.8,1.35));
+  $('tag7').style.opacity = tp; $('tag7').style.transform = `translateY(${(1-tp)*22}px)`;
+  const sp = eOut(seg(ot,1.0,1.55));
+  $('sub7').style.opacity = sp; $('sub7').style.transform = `translateY(${(1-sp)*18}px)`;
+  [...$('chips7').children].forEach((c,i)=>{
+    const p = eOut(seg(ot,1.25+i*.09,1.75+i*.09));
+    c.style.opacity=p; c.style.transform=`translateY(${(1-p)*18}px)`;
+  });
+  const rp = eOut(seg(ot,1.85,2.45));
+  $('repo7').style.opacity = rp; $('repo7').style.transform = `translateY(${(1-rp)*18}px)`;
+  const crp = eOut(seg(ot,2.35,2.95));
+  $('credit7').style.opacity = crp; $('credit7').style.transform = `translateY(${(1-crp)*12}px)`;
+  outro.style.transform = `scale(${1 + .025*eInOut(seg(lt,0,dur))})`;
+  $('fadeBlack').style.opacity = eInOut(seg(lt,dur-.72,dur));
+}
+
+function renderAt(t){
+  $('fadeBlack').style.opacity = 0;
+  $('grid').style.transform = `translate(${(t*14)%72 - 36}px, ${(t*22)%72 - 36}px)`;
+  $('sweep').style.transform = `translateX(${(t*160)%2800}px) rotate(18deg)`;
+  $('progress').style.width = `${clamp(t/T.end)*100}%`;
+  // anamorphic flare at cuts
+  let fl = 0;
+  starts.slice(1).forEach(c=>{ const dt=t-c; if(dt>=-0.05 && dt<1.1){ fl=Math.max(fl, Math.sin(Math.PI*clamp((dt+0.05)/1.15))**2); } });
+  $('flare').style.opacity = fl*0.55;
+  $('flare').style.transform = `translateX(${-500 + ((t*420)%2400)}px) rotate(-4deg)`;
+
+  let curScene = 0;
+  let activeIdx = 0;
+  for(let i=0;i<scenes.length;i++){
+    const on = t>=starts[i]-0.001 && t<ends[i];
+    const el = scenes[i];
+    el.style.display = on ? 'block' : 'none';
+    el.style.visibility = on ? 'visible' : 'hidden';
+    if(on){
+      curScene = i; activeIdx = i;
+      const lt = t - starts[i], dur = ends[i]-starts[i];
+      const enter = eOutExpo(seg(lt,0,.55));
+      const exit = 1 - seg(lt, dur-.28, dur);
+      el.style.opacity = Math.min(enter*1.4, 1) * exit;
+      el.style.transform = `scale(${1 + (1-enter)*0.025})`;
+    }
+  }
+  $('sceneNum').textContent = String(curScene).padStart(2,'0');
+  $('hud').style.opacity = t < 0.35 ? 0 : clamp(seg(t,.35,.9));
+
+  let flash = 0;
+  starts.slice(1).forEach(c=>{ const dt=Math.abs(t-c); if(dt<.22) flash=Math.max(flash, (1-dt/.22)*.55); });
+  $('flash').style.opacity = flash;
+
+  const lt = t - starts[activeIdx];
+  const dur = ends[activeIdx] - starts[activeIdx];
+  if(activeIdx===0) renderPrologue(lt,dur);
+  else if(activeIdx===1) renderS1(lt,dur);
+  else if(activeIdx===2) renderS2(lt,dur);
+  else if(activeIdx===3) renderS3(lt,dur);
+  else if(activeIdx===4) renderS4(lt,dur);
+  else if(activeIdx===5) renderS5(lt,dur);
+  else if(activeIdx===6) renderS6(lt,dur);
+  else if(activeIdx===7) renderS7(lt,dur);
+  else if(activeIdx===8) renderS8(lt,dur);
+  else if(activeIdx===9) renderS9(lt,dur);
+  else if(activeIdx===10) renderS10(lt,dur);
+  else if(activeIdx===11) renderS11(lt,dur);
+
+  return curScene;
+}
+window.renderAt = renderAt;
+renderAt(0);
+
+</script>
+</body>
+</html>

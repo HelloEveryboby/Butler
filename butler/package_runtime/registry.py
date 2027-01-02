@@ -9,8 +9,9 @@ class PackageRegistry:
 
     def __init__(self, db_path: str = None):
         if db_path is None:
-            current_dir = Path(__file__).resolve().parent
-            self.db_path = current_dir.parent / "data" / "system_data" / "long_memory.db"
+            from butler.core.constants import MEMORY_DB
+
+            self.db_path = Path(MEMORY_DB)
         else:
             self.db_path = Path(db_path)
 
