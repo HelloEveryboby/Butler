@@ -17,6 +17,7 @@ import {
 } from "./api";
 import { clear, closeModal, h } from "./ui";
 import { renderUnified, zoneChips } from "./screens/unified";
+import { autoFocusInput } from "./screens/chat";
 
 const view = document.getElementById("view") as HTMLElement;
 const titleNode = document.getElementById("screen-title") as HTMLElement;
@@ -53,7 +54,7 @@ function jumpTo(id: string): void {
   window.setTimeout(() => zone.classList.remove("zone-flash"), 1200);
   if (id === "chat") {
     const input = zone.querySelector<HTMLTextAreaElement>("#chat-input");
-    window.setTimeout(() => input?.focus({ preventScroll: true }), 260);
+    window.setTimeout(() => autoFocusInput(input), 260);
   }
 }
 

@@ -10,6 +10,15 @@ interface Turn {
 
 const TERMINAL = new Set(["done", "failed", "stopped"]);
 
+
+/** 仅在桌面精细指针下自动聚焦输入框。触屏/窄屏不抢焦点：
+ *  手机浏览器会把可视视口顶到输入框并弹键盘，导致顶栏玻璃胶囊被推出屏幕。 */
+export function autoFocusInput(input: HTMLTextAreaElement | null): void {
+  if (!input) return;
+  if (!window.matchMedia("(min-width: 720px) and (pointer: fine)").matches) return;
+  input.focus({ preventScroll: true });
+}
+
 export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<() => void> {
   let disposed = false;
   let activeJob: string | null = null;
@@ -111,18 +120,58 @@ export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<()
   const draft = takeDraft();
   if (draft && input) input.value = draft;
 
+  // 还没开始聊时给三条可点的开场白：比一大片空白更像「有人在这儿等着」
+  const examples = (ctx.bootstrap.examples ?? []).slice(0, 3);
+  const emptyNode =
+    examples.length > 0
+      ? h(
+          "div",
+          { class: "chat-empty" },
+          h(
+            "div",
+            { class: "chat-empty-icon", "aria-hidden": "true", html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A3.5 3.5 0 0 1 7.5 4h9A3.5 3.5 0 0 1 20 7.5v6A3.5 3.5 0 0 1 16.5 17H11l-4.5 3.2V17h-.5A3.5 3.5 0 0 1 4 13.5z"/><path d="M8.5 9h7M8.5 12h4.5"/></svg>' },
+          ),
+          h("p", { class: "chat-empty-title", text: "想让它做什么？" }),
+          h("p", { class: "chat-empty-sub muted", text: "点一条填进输入框，你可以先改再发。" }),
+          h(
+            "div",
+            { class: "chat-suggestions" },
+            ...examples.map((example) =>
+              h(
+                "button",
+                {
+                  class: "chat-suggestion",
+                  type: "button",
+                  onclick: () => {
+                    if (input) {
+                      input.value = example.text;
+                      input.focus({ preventScroll: true });
+                    }
+                  },
+                },
+                h("span", { class: "cs-title", text: example.title }),
+                h("span", { class: "cs-why muted", text: example.why }),
+              ),
+            ),
+          ),
+        )
+      : null;
+
   const paintTurns = (): void => {
     clear(thread);
     if (pastNode) thread.append(pastNode);
+    if (turns.length === 0 && emptyNode) thread.append(emptyNode);
     for (const turn of turns) {
       thread.append(
         h("div", { class: "bubble user" }, h("p", { text: turn.text })),
       );
       if (turn.job) thread.append(renderJob(turn.job));
     }
-    thread.scrollTop = thread.scrollHeight;
+    // 没有对话时停在顶部让空状态标题和开场建议露出来；有对话才滚到最新一条
+    const empty = turns.length === 0;
+    thread.scrollTop = empty ? 0 : thread.scrollHeight;
     const scroller = root.querySelector<HTMLElement>(".chat-scroll");
-    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    if (scroller) scroller.scrollTop = empty ? 0 : scroller.scrollHeight;
   };
 
   const renderJob = (job: ChatJob): HTMLElement => {
@@ -296,7 +345,7 @@ export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<()
     } finally {
       state.busy = false;
       if (sendBtn) sendBtn.disabled = false;
-      input?.focus();
+      autoFocusInput(input);
     }
   };
 
@@ -319,7 +368,7 @@ export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<()
   });
 
   paintTurns();
-  input?.focus();
+  autoFocusInput(input);
 
   return () => {
     disposed = true;

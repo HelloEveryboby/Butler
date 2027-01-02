@@ -166,6 +166,15 @@ class ButlerTUI(EventHandlersMixin, CommandExecutionMixin, ViewLayoutMixin, App)
         padding: 1 3;
         background: $background;
     }
+    .welcome-card {
+        width: auto;
+        max-width: 84;
+        height: auto;
+        padding: 1 2;
+        margin: 0 0 1 0;
+        border: round $foreground 22%;
+        background: $panel;
+    }
     /* 输入区：一个圆角框，左边一个提示符，没有按钮 */
     /* 输入框：抬升面板 + 中性描边；聚焦时才亮起 systemBlue 焦点环 */
     #prompt-box {
@@ -380,7 +389,8 @@ class ButlerTUI(EventHandlersMixin, CommandExecutionMixin, ViewLayoutMixin, App)
         """开场只放一块欢迎，不预先灌一堆帮助——想看帮助的人会自己敲 /help。"""
         output = self.query_one("#chat-output", VerticalScroll)
         if output:
-            output.mount(Static(welcome_block()))
+            # 欢迎块放进一张圆角抬升卡片：和输入框、快捷键面板同一套分层材质
+            output.mount(Static(welcome_block(), classes="welcome-card"))
 
     def _render_hints(self):
         """渲染命令建议列表到 #cmd-hints 面板."""

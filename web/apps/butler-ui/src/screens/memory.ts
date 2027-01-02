@@ -1,5 +1,5 @@
 import { call, type MemoryData, type MemoryItem } from "../api";
-import { empty, h, openModal, section, toast, when } from "../ui";
+import { badge, empty, h, openModal, section, toast, when } from "../ui";
 import type { AppContext } from "./today";
 
 export async function renderMemory(root: HTMLElement, ctx: AppContext): Promise<() => void> {
@@ -113,7 +113,7 @@ function memoryCard(item: MemoryItem, repaint: () => Promise<void> | void): HTML
       "div",
       { class: "card-head" },
       h("h3", { text: item.task }),
-      h("span", { class: "pill quiet", text: item.status ?? "经验" }),
+      item.status ? badge(item.status) : h("span", { class: "pill quiet", text: "经验" }),
     ),
     h("p", { class: "memory-summary", text: item.summary }),
     h(

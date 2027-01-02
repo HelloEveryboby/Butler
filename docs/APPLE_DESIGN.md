@@ -71,10 +71,26 @@ Materials、Dark Mode、Layout、macOS / iOS 设计指南）。本文只记录**
   - 活动（7 栏，滚动上限 500px）
   - 记忆（6 栏，440px）+ 账单（6 栏，520px）
   - 软件（12 栏，520px）
-- **Supporting patterns**：每张卡片头部 = 系统蓝圆点 + 标题 + 状态副标题（原 `ctx.setSub` 写入卡片副标题）+ 定位按钮；卡片内 `ctx.navigate` 改为「滚动到目标卡片并聚焦」（去对话会聚焦输入框）。
+- **Supporting patterns**：每张卡片头部 = 独立 tint 的线性图标块 + 标题 + 状态副标题（原 `ctx.setSub` 写入卡片副标题）；卡片内 `ctx.navigate` 改为「滚动到目标卡片并聚焦」（去对话会聚焦输入框）。
 - **States**：加载中各卡独立；单卡失败只在该卡显示错误 + 重试，不影响其它卡；空状态沿用原屏幕；未连接/令牌错误沿用全局错误页。
 - **Accessibility**：语义化 `section` + `aria-labelledby`；焦点环 2px systemBlue；手机按钮 ≥ 44pt；`prefers-reduced-motion` 关闭过渡。
 - **Implementation note**：原 `renderToday/renderChat/renderActivity/renderMemory/renderBilling/renderSoftware` 不改接口直接挂载；`music.ts` 新增 `renderMusicCard()`（同一份 `/ui/music/`，仅宿主从 body 级舞台换成卡片 iframe）；同时修复 `chat.ts` 初始化 `paintTurns()` 会把「前面还有 N 件事」历史清掉的既有 bug。
+
+### 6.1 质感层 v2（材质 / 光影 / 层级）
+
+首版被评价「没有质感」后的整层改造，规则按 HIG 材质章节落到 CSS，全部追加在 `styles.css` 末尾「质感层 v2」段：
+
+- **两层材质，不混用**：导航/浮层用 Liquid Glass（`.topbar-inner` 悬浮胶囊 `blur(28px) saturate(190%)`、弹层大圆角玻璃），内容层用 Standard material（`.zone` 半透明厚材质 `rgba(255,255,255,.86)` / 深色 `rgba(28,28,30,.72)` + `blur(22px)` + 顶部 `::before` 受光高光）。
+- **环境光背景**：`html,body` 固定三层 `radial-gradient`（浅色 `#eef0f7` 冷灰蓝、深色纯黑 + 微弱蓝紫晕），让半透明材质有东西可以透。
+- **卡片头 = 图标块 + 双行标题**：7 个分区各自一套线性 SVG 图标（stroke=currentColor），放在 36px 圆角 11px 的 tint 渐变方块里（今日蓝 / 对话绿 / 音乐粉 / 活动橙 / 记忆紫 / 账单青 / 软件灰），形成可辨认的色彩锚点而正文保持克制。
+- **控件**：按钮改胶囊（`999px`），primary 用 `#3aa5ff → accent → #0072e5` 渐变 + 蓝光投影，`:active` 缩到 `.96`；图标按钮做成带内阴影的圆片；输入框圆角 16px，`:focus` 加 `0 0 0 4px accent 20%` 柔光环；徽章前置状态圆点；弹层圆角 26px + `::backdrop` 模糊；账单总计块与进度条改用 inset 材质 + 渐变条；表头统一冷色 inset 底。
+- **层次归零**：卡片内部的 `.row/.card/.notice` 去掉自己的边框与阴影（变透明分组行），由外层 `.zone` 统一承担材质；对话线程 `.zone-chat .chat` 做 20px 圆角内阴影凹槽。
+- **空状态**：对话卡无记录时展示「想让它做什么？」+ `bootstrap.examples` 前 3 条开场建议，点一条填进输入框（填后仍需用户自己按发送）。
+- **深色补丁**：`.pill.risk-write / .risk-network` 在深色下改半透明蓝底 `#74b8ff` 字，避免白底 pill 在暗卡片上刺眼。
+- **移动端**：顶栏胶囊内品牌 + 动作按钮一行、7 个芯片第二行横滑（`.topbar` 在窄屏改 `display:block`，否则内层被 flex 撑出屏幕）；`scroll-margin-top: 118px` 对齐两行顶栏高度；对话空状态在窄屏隐藏 44px 图标、收紧间距以露出完整开场建议。
+- **两个踩坑（回归防线）**：
+  1. 旧独立对话屏根容器类名就叫 `.chat`（`flex` + `height: calc(100dvh - 132px)`），整合成单屏后会误伤活动时间线里 `kind=chat` 的 `li.tl-item.chat`，把每条撑到一屏高、留出 600px 空白 → 用 `.timeline .tl-item.chat { display:block; height:auto; margin-left:6px }` 隔离。
+  2. 手机浏览器下自动 `focus()` 对话输入框会把 visualViewport 顶到输入框并弹键盘，顶栏胶囊被推出屏幕 → `autoFocusInput()` 只在 `(min-width: 720px) and (pointer: fine)` 时聚焦，且一律 `preventScroll`。
 
 ## 7. 验证方式
 

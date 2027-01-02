@@ -17,7 +17,7 @@
 
 import type { AppContext } from "./today";
 import { renderToday } from "./today";
-import { renderChat } from "./chat";
+import { autoFocusInput, renderChat } from "./chat";
 import { renderActivity } from "./activity";
 import { renderMemory } from "./memory";
 import { renderBilling } from "./billing";
@@ -45,6 +45,24 @@ export const ZONES: ZoneSpec[] = [
 
 const ZONE_TITLE: Record<string, string> = Object.fromEntries(ZONES.map((zone) => [zone.id, zone.title]));
 
+/** 每张卡一个线性图标（SF Symbols 口径：细线、圆头、单色），配独立 tint 让小色块带来层次 */
+const ZONE_ICONS: Record<string, string> = {
+  today:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.5 12H2.3M21.7 12h-2.2M5.6 5.6 7.2 7.2M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>',
+  chat:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A3.5 3.5 0 0 1 7.5 4h9A3.5 3.5 0 0 1 20 7.5v6A3.5 3.5 0 0 1 16.5 17H11l-4.5 3.2V17h-.5A3.5 3.5 0 0 1 4 13.5z"/><path d="M8.5 9h7M8.5 12h4.5"/></svg>',
+  music:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6.5l10-2v11"/><circle cx="6.8" cy="18" r="2.3"/><circle cx="16.8" cy="15.5" r="2.3"/></svg>',
+  activity:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6.5 4.5 13L16.5 12H21"/></svg>',
+  memory:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.5h12a1.5 1.5 0 0 1 1.5 1.5v12A1.5 1.5 0 0 1 18 19.5H6A1.5 1.5 0 0 1 4.5 18V6A1.5 1.5 0 0 1 6 4.5z"/><path d="M8.5 9h7M8.5 12h7M8.5 15h4"/></svg>',
+  billing:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h3"/></svg>',
+  software:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>',
+};
+
 /** 总览内跳转：不换屏，滚到对应卡片；对话卡把光标直接放进输入框 */
 function focusZone(id: string): void {
   const zone = document.getElementById(`zone-${ZONES.some((item) => item.id === id) ? id : "today"}`);
@@ -57,7 +75,7 @@ function focusZone(id: string): void {
   window.setTimeout(() => zone.classList.remove("zone-flash"), 1200);
   if (id === "chat") {
     const input = document.querySelector<HTMLTextAreaElement>("#zone-chat #chat-input");
-    window.setTimeout(() => input?.focus({ preventScroll: true }), 260);
+    window.setTimeout(() => autoFocusInput(input), 260);
   }
 }
 
@@ -69,17 +87,6 @@ export async function renderUnified(root: HTMLElement, ctx: AppContext): Promise
 
   const mountZone = async (spec: ZoneSpec): Promise<void> => {
     const sub = h("p", { class: "zone-sub muted", id: `zone-sub-${spec.id}` });
-    const jump = h(
-      "button",
-      {
-        class: "zone-jump",
-        type: "button",
-        title: `定位到 ${spec.title}`,
-        "aria-label": `定位到 ${spec.title}`,
-        onclick: () => focusZone(spec.id),
-      },
-      "◎",
-    );
     const body = h("div", { class: "zone-body" });
     const card = h(
       "section",
@@ -92,14 +99,13 @@ export async function renderUnified(root: HTMLElement, ctx: AppContext): Promise
       h(
         "header",
         { class: "zone-head" },
+        h("span", { class: "zone-icon", "aria-hidden": "true", html: ZONE_ICONS[spec.id] ?? "" }),
         h(
           "div",
           { class: "zone-heading" },
-          h("span", { class: "zone-dot", "aria-hidden": "true" }),
           h("h2", { class: "zone-title", id: `zone-title-${spec.id}`, text: spec.title }),
           sub,
         ),
-        jump,
       ),
       body,
     );
