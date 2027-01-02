@@ -2,11 +2,12 @@
 /**
  * Butler Translate · 后台 service worker
  *
- * 职责只有三件：
+ * 职责：
  *   1. 维护到本地 Butler 翻译后端（ws://127.0.0.1:8765）的 WebSocket；
- *   2. 把 content script 的 RPC（translate.batch / translate.text / translate.begin）
+ *   2. 把 content script 的长连接 RPC 与扩展页面（popup/options/PDF）的一次性 RPC
  *      转成协议消息，按 id 配对返回；
- *   3. 快捷键、右键菜单、进度角标这些小活儿。
+ *   3. 右键菜单（翻译选中文本 / 翻译图片 / PDF 双语阅读）、快捷键、进度角标；
+ *   4. 图片翻译的下载与 base64 编码（扩展权限抓图，规避内容脚本跨域限制）。
  *
  * 翻译本身（缓存、术语表、文档上下文、可信度门禁）全在后端，扩展不重复实现。
  */
@@ -148,14 +149,71 @@ chrome.runtime.onConnect.addListener((port) => {
         }
     });
 });
-// ── 进度角标 ──
-chrome.runtime.onMessage.addListener((message, sender) => {
+// ── 图片翻译：扩展后台抓图（拥有 host_permissions，不受页面 CORS 限制） ──
+function arrayBufferToBase64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    const chunk = 0x8000;
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+}
+async function translateImageUrl(rawUrl, to) {
+    const url = String(rawUrl || "").trim();
+    if (!/^(https?:|data:image\/)/i.test(url)) {
+        return { ok: false, error: "仅支持 http(s) 或 data 图片地址" };
+    }
+    try {
+        let buffer;
+        if (url.startsWith("data:")) {
+            const comma = url.indexOf(",");
+            const meta = url.slice(5, comma);
+            const body = url.slice(comma + 1);
+            if (!meta.includes(";base64"))
+                return { ok: false, error: "仅支持 base64 data 图片" };
+            const binary = atob(body);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i += 1)
+                bytes[i] = binary.charCodeAt(i);
+            buffer = bytes.buffer;
+        }
+        else {
+            const response = await fetch(url);
+            if (!response.ok)
+                return { ok: false, error: `图片下载失败（HTTP ${response.status}）` };
+            buffer = await response.arrayBuffer();
+        }
+        if (!buffer.byteLength)
+            return { ok: false, error: "图片内容为空" };
+        if (buffer.byteLength > 12 * 1024 * 1024) {
+            return { ok: false, error: "图片过大（超过 12MB），请截图后再翻译" };
+        }
+        const data = (await rpc("translate.image", { base64: arrayBufferToBase64(buffer), to: to || "zh-CN", from: "auto" }, 180000));
+        return { ok: true, text: data?.text || "", translated: data?.translated || "" };
+    }
+    catch (error) {
+        return { ok: false, error: String((error instanceof Error && error.message) || error) };
+    }
+}
+// ── 一次性 RPC（popup / options / PDF 页面用）与进度角标 ──
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!message)
-        return;
+        return undefined;
+    if (message.type === "butler-rpc") {
+        rpc(message.action || "", message.payload || {})
+            .then((data) => sendResponse({ ok: true, data }))
+            .catch((error) => sendResponse({ ok: false, error: String(error?.message || error) }));
+        return true;
+    }
+    if (message.type === "butler-image-translate-url") {
+        translateImageUrl(message.url || "", message.to || "zh-CN").then((outcome) => sendResponse(outcome));
+        return true;
+    }
     // 进度角标画在发消息的那个标签页上（content script 拿不到自己的 tabId）
     const tabId = sender?.tab?.id || message.tabId;
     if (!tabId)
-        return;
+        return undefined;
     if (message.type === "progress") {
         const done = message.done || 0;
         const total = message.total || 0;
@@ -166,8 +224,9 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     if (message.type === "clear-progress") {
         chrome.action.setBadgeText({ tabId, text: "" });
     }
+    return undefined;
 });
-// ── 快捷键：Alt+T / Alt+W / Alt+S ──
+// ── 快捷键：Alt+T / Alt+W / Alt+S / Alt+I ──
 chrome.commands.onCommand.addListener(async (command) => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab || !tab.id)
@@ -175,16 +234,28 @@ chrome.commands.onCommand.addListener(async (command) => {
     const settings = await getSettings();
     if (command === "toggle-translate") {
         const next = settings.mode === "off" ? "bilingual" : "off";
-        await chrome.storage.sync.set({ mode: next });
+        await ButlerShared.saveSettings({ mode: next });
     }
     else if (command === "toggle-display") {
         // 双语 ↔ 仅译文；关着的时候顺手打开
         const next = settings.mode === "bilingual" ? "translated" : "bilingual";
-        await chrome.storage.sync.set({ mode: next });
+        await ButlerShared.saveSettings({ mode: next });
     }
     else if (command === "toggle-hover") {
         const next = settings.displayMode === "hover" ? "always" : "hover";
-        await chrome.storage.sync.set({ displayMode: next });
+        await ButlerShared.saveSettings({ displayMode: next });
+    }
+    else if (command === "translate-input") {
+        chrome.tabs.sendMessage(tab.id, { type: "butler-translate-input" }).catch(() => {
+            /* 当前页不可注入时忽略 */
+        });
+        return;
+    }
+    else if (command === "toggle-subtitle") {
+        chrome.tabs.sendMessage(tab.id, { type: "butler-subtitle-toggle" }).catch(() => {
+            /* 没有字幕脚本的页面忽略 */
+        });
+        return;
     }
     else {
         return;
@@ -193,34 +264,67 @@ chrome.commands.onCommand.addListener(async (command) => {
         /* 当前页没注入 content script（chrome:// 等）就忽略 */
     });
 });
-// ── 右键菜单：翻译选中文本 ──
+// ── 右键菜单 ──
+function openPdfReader(url) {
+    const target = chrome.runtime.getURL("pdf.html") + (url ? `?file=${encodeURIComponent(url)}` : "");
+    chrome.tabs.create({ url: target });
+}
 chrome.runtime.onInstalled.addListener(() => {
-    chrome.contextMenus.create({
-        id: "butler-translate-selection",
-        title: "用 Butler 翻译选中文本",
-        contexts: ["selection"],
+    chrome.contextMenus.removeAll(() => {
+        chrome.contextMenus.create({
+            id: "butler-translate-selection",
+            title: "用 Butler 翻译选中文本",
+            contexts: ["selection"],
+        });
+        chrome.contextMenus.create({
+            id: "butler-translate-image",
+            title: "用 Butler 翻译图片（本地 OCR）",
+            contexts: ["image"],
+        });
+        chrome.contextMenus.create({
+            id: "butler-open-pdf",
+            title: "用 Butler PDF 双语阅读打开",
+            contexts: ["page", "link"],
+        });
     });
 });
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-    if (info.menuItemId !== "butler-translate-selection" || !tab || !tab.id)
+    if (info.menuItemId === "butler-translate-selection") {
+        if (!tab || !tab.id)
+            return;
+        const target = (await getSettings()).target;
+        try {
+            const data = (await rpc("translate.text", {
+                text: info.selectionText || "",
+                to: target,
+            }));
+            chrome.tabs.sendMessage(tab.id, {
+                type: "butler-selection-result",
+                source: info.selectionText || "",
+                translated: data?.translated || "",
+            });
+        }
+        catch (error) {
+            chrome.tabs.sendMessage(tab.id, {
+                type: "butler-selection-result",
+                source: info.selectionText || "",
+                error: String((error?.message || error)),
+            });
+        }
         return;
-    const target = (await getSettings()).target;
-    try {
-        const data = (await rpc("translate.text", {
-            text: info.selectionText || "",
-            to: target,
-        }));
-        chrome.tabs.sendMessage(tab.id, {
-            type: "butler-selection-result",
-            source: info.selectionText || "",
-            translated: data?.translated || "",
-        });
     }
-    catch (error) {
-        chrome.tabs.sendMessage(tab.id, {
-            type: "butler-selection-result",
-            source: info.selectionText || "",
-            error: String((error instanceof Error && error.message) || error),
+    if (info.menuItemId === "butler-translate-image") {
+        if (!tab || !tab.id)
+            return;
+        chrome.tabs
+            .sendMessage(tab.id, { type: "butler-image-translate", url: info.srcUrl || "" })
+            .catch(() => {
+            /* 非 http 页面没有图片脚本 */
         });
+        return;
+    }
+    if (info.menuItemId === "butler-open-pdf") {
+        const url = info.linkUrl || info.pageUrl || tab?.url || "";
+        openPdfReader(url);
     }
 });

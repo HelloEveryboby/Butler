@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Butler PDF 双语阅读</title>
+    <style>
+      :root {
+        --line: rgba(128, 128, 128, 0.28);
+        --brand: #3b6cf6;
+        --muted: #6b7280;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #e9ecf2;
+        font: 13px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+      toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        padding: 8px 14px;
+        background: #1f2430;
+        color: #f5f6f8;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+      }
+      toolbar strong {
+        font-size: 14px;
+        margin-right: 6px;
+      }
+      toolbar button,
+      toolbar select,
+      toolbar label.file-btn {
+        padding: 5px 9px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.08);
+        color: inherit;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      toolbar button:hover,
+      toolbar label.file-btn:hover {
+        background: rgba(255, 255, 255, 0.18);
+      }
+      toolbar input[type="file"] {
+        display: none;
+      }
+      toolbar .spacer {
+        flex: 1;
+      }
+      toolbar .page-info {
+        min-width: 88px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        color: #cdd3df;
+      }
+      #status {
+        padding: 6px 14px;
+        background: #f5f6f8;
+        color: #333;
+        border-bottom: 1px solid var(--line);
+      }
+      #status.error {
+        color: #b91c1c;
+        background: #fef2f2;
+      }
+      #pages {
+        flex: 1;
+        overflow: auto;
+        padding: 18px 0 48px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+      }
+      .pdf-page {
+        position: relative;
+        background: #fff;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.16);
+      }
+      .pdf-page canvas {
+        display: block;
+      }
+      .pdf-page .pdf-placeholder {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #9ca3af;
+        font-size: 13px;
+      }
+      .pdf-tr-block {
+        position: absolute;
+        z-index: 5;
+        padding: 1px 3px;
+        border-radius: 2px;
+        line-height: 1.25;
+        overflow: visible;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .pdf-tr-block .pdf-tr-orig {
+        display: block;
+        margin-bottom: 1px;
+        padding-bottom: 1px;
+        border-bottom: 1px dashed rgba(120, 120, 120, 0.45);
+        font-size: 0.72em;
+        opacity: 0.72;
+        white-space: normal;
+      }
+      .pdf-tr-block[data-light="1"] {
+        color: #111827;
+      }
+      .pdf-tr-block[data-light="0"] {
+        color: #f3f4f6;
+      }
+      .pdf-tr-loading {
+        position: absolute;
+        z-index: 6;
+        padding: 1px 4px;
+        border-radius: 3px;
+        background: rgba(59, 108, 246, 0.12);
+        color: #3b6cf6;
+        font-size: 11px;
+      }
+      #drop-hint {
+        margin: auto;
+        padding: 40px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 2;
+      }
+      #drop-hint code {
+        background: rgba(127, 127, 127, 0.15);
+        padding: 2px 6px;
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <toolbar>
+      <strong>Butler PDF 双语阅读</strong>
+      <label class="file-btn">
+        打开 PDF 文件
+        <input id="file-input" type="file" accept="application/pdf,.pdf" />
+      </label>
+      <button id="prev-page" type="button" title="上一页">◀</button>
+      <span class="page-info" id="page-info">— / —</span>
+      <button id="next-page" type="button" title="下一页">▶</button>
+      <button id="zoom-out" type="button" title="缩小">−</button>
+      <span class="page-info" id="zoom-info">100%</span>
+      <button id="zoom-in" type="button" title="放大">＋</button>
+      <select id="mode" title="译文显示方式">
+        <option value="dual">双语对照（原文 + 译文）</option>
+        <option value="translated">仅译文（覆盖原文）</option>
+      </select>
+      <span class="spacer"></span>
+      <span id="source-name"></span>
+    </toolbar>
+    <div id="status">打开一个 PDF：可在弹窗点「PDF 双语阅读」从当前标签页打开，或点左上角选择本地文件。</div>
+    <div id="pages">
+      <div id="drop-hint">
+        也可以把 <code>.pdf</code> 文件直接拖进这个窗口。<br />
+        译文由本机 Butler 翻译后端提供，首次打开记得先启动后端。
+      </div>
+    </div>
+
+    <script src="dist/shared.js"></script>
+    <script type="module" src="pdf-viewer.js"></script>
+  </body>
+</html>

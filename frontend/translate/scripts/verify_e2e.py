@@ -23,6 +23,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -111,13 +112,77 @@ PAGE_HTML = """<!doctype html>
 """
 
 
-def serve_page(port: int) -> ThreadingHTTPServer:
-    body = PAGE_HTML.encode("utf-8")
+FRAME_HTML = """<!doctype html>
+<html lang="en"><body>
+  <p id="fp1">Iframe child text should be translated by its own content script frame.</p>
+</body></html>
+"""
+
+SHADOW_HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Shadow & iframe</title></head>
+<body>
+<main style="min-height:420px">
+  <p id="sp1">Shadow host section should translate paragraphs inside open shadow roots just fine.</p>
+  <div id="host"></div>
+  <iframe id="frame" src="/frame-child.html" width="620" height="160"></iframe>
+</main>
+<script>
+  const host = document.getElementById("host");
+  const root = host.attachShadow({ mode: "open" });
+  root.innerHTML = '<p id="shadowp">Paragraph inside a shadow root also needs a bilingual translation block.</p>';
+</script>
+</body></html>
+"""
+
+VIDEO_HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>YouTube caption demo</title></head>
+<body>
+<div class="html5-video-player" style="position:relative;width:800px;height:450px;background:#111">
+  <div class="ytp-caption-window-container">
+    <span class="ytp-caption-segment">Welcome to the bilingual subtitle demo.</span>
+  </div>
+</div>
+<script>
+  setTimeout(() => {
+    document.querySelector(".ytp-caption-segment").textContent = "Second caption line appears now.";
+  }, 2200);
+</script>
+</body></html>
+"""
+
+IMAGE_HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Image translate demo</title></head>
+<body>
+  <p id="ip1">This paragraph makes the page look like a normal article with enough text for smart scope detection.</p>
+  <img id="img1" src="/sample.png" width="320" height="240" alt="sample" />
+</body></html>
+"""
+
+
+def serve_page(port: int, pdf_path: Path | None = None, png_path: Path | None = None) -> ThreadingHTTPServer:
+    page_body = PAGE_HTML.encode("utf-8")
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802
+            route = self.path.split("?", 1)[0]
+            body = page_body
+            content_type = "text/html; charset=utf-8"
+            if route == "/shadow.html":
+                body = SHADOW_HTML.encode("utf-8")
+            elif route == "/frame-child.html":
+                body = FRAME_HTML.encode("utf-8")
+            elif route == "/video.html":
+                body = VIDEO_HTML.encode("utf-8")
+            elif route == "/image.html":
+                body = IMAGE_HTML.encode("utf-8")
+            elif route == "/sample.pdf" and pdf_path and pdf_path.exists():
+                body = pdf_path.read_bytes()
+                content_type = "application/pdf"
+            elif route == "/sample.png" and png_path and png_path.exists():
+                body = png_path.read_bytes()
+                content_type = "image/png"
             self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -128,6 +193,30 @@ def serve_page(port: int) -> ThreadingHTTPServer:
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd
+
+
+def make_assets(out_dir: Path) -> tuple[Path, Path]:
+    """生成 E2E 用的最小 PDF（reportlab）与 PNG（PIL）。"""
+    from PIL import Image, ImageDraw
+    from reportlab.pdfgen import canvas
+
+    pdf_path = out_dir / "sample.pdf"
+    c = canvas.Canvas(str(pdf_path), pagesize=(595, 842))
+    c.setFont("Helvetica", 14)
+    c.drawString(72, 760, "PDF translation keeps the layout and shows bilingual text.")
+    c.drawString(72, 736, "The second line belongs to the same paragraph and should follow it.")
+    c.setFont("Helvetica-Bold", 18)
+    c.drawString(72, 690, "A Separate Heading For The Reader")
+    c.showPage()
+    c.save()
+
+    png_path = out_dir / "sample.png"
+    image = Image.new("RGB", (320, 240), (250, 250, 250))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle([20, 90, 300, 150], fill=(255, 255, 255), outline=(40, 40, 40))
+    draw.text((40, 112), "Hello from image", fill=(10, 10, 10))
+    image.save(png_path)
+    return pdf_path, png_path
 
 
 async def check_protocol(ws_url: str) -> dict:
@@ -176,6 +265,16 @@ def run_server(port: int, provider: FakeProvider, data_dir: Path):
 
     logging.getLogger("websockets").setLevel(logging.CRITICAL)
     # 独立数据目录：不读上一次的缓存，批次调用次数才是真实值
+    from types import SimpleNamespace
+
+    from package.document.translate_system import ocr as ocr_mod
+
+    class _FakeOcrEngine:
+        def recognize_base64(self, data):
+            return SimpleNamespace(text="Hello from image", confidence=0.99, words=[])
+
+    # 图片翻译的 OCR 用确定性替身：只验证扩展→后台→后端的完整链路，不赌本机语言包
+    ocr_mod.ocr_engine = _FakeOcrEngine()
     system = TranslationSystem(TranslateSystemConfig(data_dir=str(data_dir)))
     system._provider = provider  # 替换成不花 token 的假 provider
     server = TranslationBHPServer(system, host="127.0.0.1", port=port)
@@ -208,7 +307,7 @@ def find_chromium() -> str | None:
     return None
 
 
-def check_browser(ws_port: int, page_port: int, provider: FakeProvider) -> dict:
+def check_browser(ws_port: int, page_port: int, provider: FakeProvider, asset_dir: Path) -> dict:
     from playwright.sync_api import sync_playwright
 
     page_url = f"http://127.0.0.1:{page_port}/page.html"
@@ -223,6 +322,7 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider) -> dict:
                 f"--disable-extensions-except={EXT_DIR}",
                 f"--load-extension={EXT_DIR}",
                 "--no-first-run",
+                "--host-resolver-rules=MAP www.youtube.com 127.0.0.1",
             ],
         )
         try:
@@ -319,6 +419,247 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider) -> dict:
                 "() => getComputedStyle(document.querySelector('#p1 .butler-tr')).display"
             )
             result["off_mode_dom_kept"] = page.query_selector("#p1 .butler-tr") is not None
+
+            # 基础页面的批次统计到此为止（后面各场景也会触发独立批次，不计入“同屏合并”）
+            result["baseline_batches"] = sum(1 for call in provider.calls if len(call) > 1)
+            provider.calls.clear()
+
+            # ───────── 沉浸式增强项自检 ─────────
+            immersive: dict = {}
+            base = f"http://127.0.0.1:{page_port}"
+            ext_id = worker.url.split("/")[2]
+
+            def set_cfg(patch: dict) -> None:
+                worker.evaluate("(cfg) => chrome.storage.sync.set(cfg)", patch)
+
+            baseline = {
+                "mode": "bilingual",
+                "auto": True,
+                "style": "minimal",
+                "displayMode": "always",
+                "position": "below",
+                "siteRules": [],
+                "floatingBall": True,
+                "selectionAuto": True,
+                "hoverKey": True,
+                "subtitleEnabled": True,
+                "subtitleAuto": True,
+                "subtitleMode": "dual",
+                "subtitleOrder": "source-first",
+                "subtitleLearning": False,
+                "inputMode": "replace",
+                "imageEnabled": True,
+                "imageHoverButton": True,
+                "target": "zh-CN",
+                "minChars": 4,
+                "maxBatchChars": 1200,
+                "context": False,
+                "scope": "smart",
+            }
+            set_cfg(baseline)
+            time.sleep(0.6)
+
+            immersive["float_ball"] = page.query_selector(".butler-float-ball") is not None
+
+            # 新样式：高亮 & 模糊
+            set_cfg({"style": "highlight"})
+            time.sleep(0.45)
+            immersive["highlight_bg"] = page.evaluate(
+                "() => getComputedStyle(document.querySelector('#p1 .butler-tr')).backgroundImage"
+            )
+            set_cfg({"style": "blur"})
+            time.sleep(0.45)
+            immersive["blur_filter"] = page.evaluate(
+                "() => getComputedStyle(document.querySelector('#p1 .butler-tr')).filter"
+            )
+            set_cfg({"style": "minimal"})
+            time.sleep(0.35)
+
+            # 译文位置：上方 / 下方
+            set_cfg({"position": "above"})
+            time.sleep(0.5)
+            immersive["above_first"] = page.evaluate(
+                "() => document.querySelector('#p1').firstElementChild.className"
+            )
+            set_cfg({"position": "below"})
+            time.sleep(0.5)
+            immersive["below_first"] = page.evaluate(
+                "() => document.querySelector('#p1').firstElementChild.className"
+            )
+
+            # 划词即译（自动气泡）
+            page.evaluate(
+                """() => {
+                    const p = document.querySelector('#p2');
+                    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+                    let node = null;
+                    let cur = walker.nextNode();
+                    while (cur) {
+                        if (cur.textContent.includes('Read the')) { node = cur; break; }
+                        cur = walker.nextNode();
+                    }
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+                    const sel = window.getSelection();
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                    p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+                }"""
+            )
+            page.wait_for_selector(".butler-tr-bubble .butler-tr-bubble-text", timeout=8000)
+            time.sleep(0.9)
+            immersive["selection_bubble"] = page.inner_text(".butler-tr-bubble-text")
+            immersive["selection_has_tools"] = page.query_selector(".butler-tr-bubble-tools") is not None
+            page.keyboard.press("Escape")
+            time.sleep(0.3)
+            immersive["selection_closed"] = page.query_selector(".butler-tr-bubble") is None
+
+            # 输入框双语模式（保留原文 + 追加译文）
+            set_cfg({"inputMode": "bilingual"})
+            time.sleep(0.4)
+            page.click("#input")
+            page.fill("#input", "Bilingual input keeps the original sentence")
+            for _ in range(3):
+                page.keyboard.press(" ")
+                time.sleep(0.05)
+            time.sleep(1.3)
+            immersive["input_bilingual"] = page.input_value("#input")
+            set_cfg({"inputMode": "replace"})
+            time.sleep(0.3)
+
+            # 开放 Shadow DOM + iframe
+            page2 = context.new_page()
+            page2.goto(base + "/shadow.html", wait_until="load")
+            page2.wait_for_selector("#sp1 .butler-tr", timeout=20000)
+            page2.locator("#shadowp .butler-tr").first.wait_for(timeout=20000)
+            frame = page2.frame_locator("#frame")
+            frame.locator("#fp1 .butler-tr").wait_for(timeout=20000)
+            immersive["shadow_tr"] = page2.locator("#shadowp .butler-tr").first.inner_text()
+            immersive["iframe_tr"] = frame.locator("#fp1 .butler-tr").first.inner_text()
+            page2.close()
+
+            # 网站规则：永不翻译 / 总是翻译（覆盖全局 off）
+            set_cfg(
+                {
+                    "siteRules": [{"pattern": "*://127.0.0.1/*", "action": "never"}],
+                    "mode": "bilingual",
+                    "auto": True,
+                }
+            )
+            time.sleep(0.35)
+            page3 = context.new_page()
+            page3.goto(page_url, wait_until="load")
+            time.sleep(1.5)
+            immersive["never_no_tr"] = page3.query_selector("#p1 .butler-tr") is None
+            immersive["never_no_ball"] = page3.query_selector(".butler-float-ball") is None
+            page3.close()
+
+            set_cfg(
+                {
+                    "siteRules": [{"pattern": "*://127.0.0.1/*", "action": "auto"}],
+                    "mode": "off",
+                    "auto": False,
+                }
+            )
+            time.sleep(0.35)
+            page4 = context.new_page()
+            page4.goto(page_url, wait_until="load")
+            page4.wait_for_selector("#p1 .butler-tr", timeout=20000)
+            immersive["auto_rule_tr"] = page4.inner_text("#p1 .butler-tr")
+            page4.close()
+
+            # 按住 Alt 悬停：无需整页翻译也能即时出当前段译文
+            set_cfg({"siteRules": [], "mode": "off", "auto": False})
+            time.sleep(0.4)
+            page5 = context.new_page()
+            page5.goto(page_url, wait_until="load")
+            time.sleep(1.1)
+            immersive["off_no_tr"] = page5.query_selector("#p1 .butler-tr") is None
+            page5.keyboard.down("Alt")
+            page5.hover("#p1")
+            page5.wait_for_selector("#p1 .butler-tr-preview", timeout=12000)
+            immersive["hover_preview"] = page5.inner_text("#p1 .butler-tr-preview")
+            page5.keyboard.up("Alt")
+            time.sleep(0.45)
+            immersive["hover_preview_gone"] = page5.query_selector(".butler-tr-preview") is None
+            page5.close()
+
+            set_cfg(baseline)
+            time.sleep(0.4)
+
+            # 视频字幕双语（YouTube 适配：本地假播放器 + host-resolver 映射到 www.youtube.com）
+            page6 = context.new_page()
+            page6.goto(f"http://www.youtube.com:{page_port}/video.html", wait_until="load")
+            page6.wait_for_selector(".butler-subtitle-box .butler-subtitle-target", timeout=20000)
+            time.sleep(0.9)
+            immersive["subtitle_target"] = page6.inner_text(".butler-subtitle-box .butler-subtitle-target")
+            immersive["subtitle_hidden_orig"] = page6.evaluate(
+                "() => document.querySelector('.ytp-caption-window-container').classList.contains('butler-sub-orig-hidden')"
+            )
+            time.sleep(2.7)
+            immersive["subtitle_source_updated"] = page6.inner_text(".butler-subtitle-box .butler-subtitle-source")
+            page6.close()
+
+            # PDF 双语阅读（pdf.js + 本地生成的真实 PDF）
+            pdf_page = context.new_page()
+            pdf_url = f"chrome-extension://{ext_id}/pdf.html?file=" + urllib.parse.quote(
+                f"http://127.0.0.1:{page_port}/sample.pdf", safe=""
+            )
+            pdf_page.goto(pdf_url, wait_until="load")
+            pdf_page.wait_for_selector(".pdf-tr-block .pdf-tr-target", timeout=40000)
+            immersive["pdf_target"] = pdf_page.inner_text(".pdf-tr-block .pdf-tr-target")
+            immersive["pdf_dual_has_orig"] = pdf_page.query_selector(".pdf-tr-block .pdf-tr-orig") is not None
+            pdf_page.select_option("#mode", "translated")
+            time.sleep(0.45)
+            immersive["pdf_only_no_orig"] = pdf_page.query_selector(".pdf-tr-block .pdf-tr-orig") is None
+            pdf_page.close()
+
+            # 图片翻译（悬停「译图」按钮 → OCR + 翻译浮层；OCR 在服务端已替换为确定性替身）
+            page7 = context.new_page()
+            page7.goto(base + "/image.html", wait_until="load")
+            page7.wait_for_selector("#ip1 .butler-tr", timeout=20000)
+            page7.hover("#img1")
+            page7.wait_for_selector(".butler-img-btn", timeout=8000)
+            page7.click(".butler-img-btn")
+            page7.wait_for_function(
+                "() => { const n = document.querySelector('.butler-img-panel-target'); return n && n.textContent && !n.textContent.includes('识别中'); }",
+                timeout=20000,
+            )
+            immersive["image_target"] = page7.inner_text(".butler-img-panel-target")
+            immersive["image_source"] = page7.inner_text(".butler-img-panel-source")
+            page7.close()
+
+            # 设置页：翻译源/预设/术语库/网站规则/文档双语导出
+            opt = context.new_page()
+            opt.goto(f"chrome-extension://{ext_id}/options.html", wait_until="load")
+            opt.wait_for_selector('#provider option[value="google-free"]', state="attached", timeout=15000)
+            opt.wait_for_selector('#preset option[value="general"]', state="attached", timeout=15000)
+            immersive["option_styles"] = opt.eval_on_selector_all("#style option", "els => els.length")
+            opt.fill("#term-source", "ButlerE2ETerm")
+            opt.fill("#term-target", "端到端术语")
+            opt.click("#term-add")
+            opt.wait_for_function(
+                "() => document.querySelector('#term-list').textContent.includes('ButlerE2ETerm')",
+                timeout=10000,
+            )
+            immersive["glossary_added"] = True
+            opt.click("#add-rule")
+            opt.fill(".rule-row input[type=text]", "*://*.example.org/*")
+            opt.click("#save")
+            time.sleep(0.6)
+            rules = worker.evaluate(
+                "() => new Promise((r) => chrome.storage.sync.get(['siteRules'], (v) => r(v.siteRules || [])))"
+            )
+            immersive["rule_saved"] = any(r.get("pattern") == "*://*.example.org/*" for r in rules)
+            doc_file = asset_dir / "notes.txt"
+            doc_file.write_text("Butler document export should return a bilingual text file.\n", encoding="utf-8")
+            opt.set_input_files("#doc-file", str(doc_file))
+            opt.click("#doc-translate")
+            opt.wait_for_selector("#doc-download", state="visible", timeout=40000)
+            immersive["doc_download"] = opt.inner_text("#doc-download")
+            opt.close()
+
+            result["immersive"] = immersive
         finally:
             context.close()
 
@@ -331,15 +672,19 @@ def main() -> int:
     ensure_build()
     provider = FakeProvider()
     ws_port, page_port = free_port(), free_port()
-    data_dir = Path(TemporaryDirectory().name) / "translate"
+    asset_tmp = TemporaryDirectory()
+    asset_dir = Path(asset_tmp.name)
+    asset_dir.mkdir(parents=True, exist_ok=True)
+    pdf_path, png_path = make_assets(asset_dir)
+    data_dir = asset_dir / "translate"
     run_server(ws_port, provider, data_dir)
     wait_port(ws_port)
-    serve_page(page_port)
+    serve_page(page_port, pdf_path, png_path)
 
     protocol = asyncio.run(check_protocol(f"ws://127.0.0.1:{ws_port}"))
     print("协议自检通过：", json.dumps(protocol, ensure_ascii=False))
 
-    browser = check_browser(ws_port, page_port, provider)
+    browser = check_browser(ws_port, page_port, provider, asset_dir)
     print("浏览器自检：", json.dumps(browser, ensure_ascii=False, indent=2))
 
     checks = {
@@ -352,7 +697,7 @@ def main() -> int:
         "仅译文显译文": browser["only_mode_translated_display"] == "block",
         "关闭后隐藏": browser["off_mode_display"] == "none",
         "关闭不丢 DOM": browser["off_mode_dom_kept"],
-        "同屏批次已合并": browser["provider_batches"] <= 2,
+        "同屏批次已合并": browser["baseline_batches"] <= 2,
         "智能模式跳过导航": browser["nav_skipped"],
         "智能模式跳过页脚": browser["footer_skipped"],
         "默认样式无边框": browser["minimal_border"] == "0px",
@@ -361,6 +706,36 @@ def main() -> int:
         "悬停后显示": browser["hover_after"] == "block",
         "输入框三击空格翻译": "译文" in browser["input_translated"],
     }
+    imm = browser["immersive"]
+    checks.update(
+        {
+            "页面浮球存在": imm["float_ball"],
+            "高亮样式生效": "gradient" in imm["highlight_bg"],
+            "模糊学习样式生效": "blur" in imm["blur_filter"],
+            "译文可置于原文上方": "butler-tr" in imm["above_first"]
+            and "butler-tr-original" in imm["below_first"],
+            "划词即译气泡": imm["selection_bubble"].startswith("译文：")
+            and imm["selection_has_tools"]
+            and imm["selection_closed"],
+            "输入框双语保留原文": "Bilingual input keeps" in imm["input_bilingual"]
+            and "译文" in imm["input_bilingual"],
+            "Shadow DOM 内翻译": imm["shadow_tr"].startswith("译文："),
+            "iframe 内翻译": imm["iframe_tr"].startswith("译文："),
+            "永不翻译规则生效": imm["never_no_tr"] and imm["never_no_ball"],
+            "总是翻译规则覆盖全局": imm["auto_rule_tr"].startswith("译文："),
+            "Alt 悬停即时译文": imm["hover_preview"].startswith("译文：")
+            and imm["hover_preview_gone"]
+            and imm["off_no_tr"],
+            "字幕双语译文": imm["subtitle_target"].startswith("译文：") and imm["subtitle_hidden_orig"],
+            "字幕跟随更新": "Second caption" in imm["subtitle_source_updated"],
+            "PDF 页内译文": imm["pdf_target"].startswith("译文：")
+            and imm["pdf_dual_has_orig"]
+            and imm["pdf_only_no_orig"],
+            "图片翻译浮层": "译文" in imm["image_target"] and "Hello from image" in imm["image_source"],
+            "设置项与术语库": imm["option_styles"] == 18 and imm["glossary_added"] and imm["rule_saved"],
+            "文档双语导出": "notes.bilingual.txt" in imm["doc_download"],
+        }
+    )
     failed = [name for name, ok in checks.items() if not ok]
     for name, ok in checks.items():
         print(("  ✓ " if ok else "  ✗ ") + name)

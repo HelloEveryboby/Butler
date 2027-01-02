@@ -1,10 +1,12 @@
 /* Butler Translate · 对照样式
  *
- * 四种译文样式（immersive 那味儿，默认 minimal）：
+ * 18 种译文样式（对齐沉浸式翻译的常用预设，默认 minimal）：
  *   minimal   无边框，字色略淡、字号可微调 —— 最不打断阅读
  *   border    左侧细线，边界清楚
  *   underline 虚线下划线，像批注
  *   card      浅底色块，像卡片
+ *   highlight / dashed / dotted / solid-border / background / grey / weakening
+ *   italic / bold / marker / blockquote / paper / dividing / blur(学习模式)
  *
  * 译文默认隐藏，只有 html.butler-tr-on 时才显示——关掉开关不删 DOM，重新打开瞬间回来。
  * 悬停模式（.butler-tr-hover）下，只有鼠标所在段落露译文。
@@ -56,6 +58,106 @@
   background: var(--butler-tr-card, rgba(59, 108, 246, 0.07));
 }
 
+/* ── 样式：高亮（荧光底色） ── */
+.butler-style-highlight .butler-tr {
+  padding: 0 0.15em;
+  border-radius: 2px;
+  background: linear-gradient(transparent 52%, rgba(255, 214, 0, 0.48) 52%);
+}
+
+/* ── 样式：虚线下划线（批注感） ── */
+.butler-style-dashed .butler-tr {
+  opacity: 0.9;
+  text-decoration: underline dashed rgba(59, 108, 246, 0.55);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+/* ── 样式：点状下划线 ── */
+.butler-style-dotted .butler-tr {
+  opacity: 0.9;
+  text-decoration: underline dotted rgba(59, 108, 246, 0.65);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+/* ── 样式：实线边框 ── */
+.butler-style-solid-border .butler-tr {
+  margin: 0.4em 0 0.2em;
+  padding: 0.25em 0.55em;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 6px;
+}
+
+/* ── 样式：背景色块 ── */
+.butler-style-background .butler-tr {
+  margin: 0.35em 0 0.2em;
+  padding: 0.22em 0.5em;
+  border-radius: 4px;
+  background: rgba(59, 108, 246, 0.09);
+}
+
+/* ── 样式：黑灰色 ── */
+.butler-style-grey .butler-tr {
+  color: #6b7280;
+}
+
+/* ── 样式：弱化 ── */
+.butler-style-weakening .butler-tr {
+  opacity: 0.62;
+}
+
+/* ── 样式：斜体 ── */
+.butler-style-italic .butler-tr {
+  font-style: italic;
+}
+
+/* ── 样式：加粗 ── */
+.butler-style-bold .butler-tr {
+  font-weight: 600;
+}
+
+/* ── 样式：马克笔 ── */
+.butler-style-marker .butler-tr {
+  padding: 0 0.18em;
+  background: linear-gradient(120deg, rgba(255, 224, 102, 0.55), rgba(255, 224, 102, 0.18));
+}
+
+/* ── 样式：引用样式 ── */
+.butler-style-blockquote .butler-tr {
+  padding-left: 0.7em;
+  border-left: 3px solid rgba(59, 108, 246, 0.6);
+  font-style: italic;
+  opacity: 0.9;
+}
+
+/* ── 样式：白纸阴影卡片 ── */
+.butler-style-paper .butler-tr {
+  margin: 0.45em 0 0.25em;
+  padding: 0.32em 0.65em;
+  border-radius: 6px;
+  background: var(--butler-tr-paper, #ffffff);
+  color: #1f2430;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.14);
+}
+
+/* ── 样式：分割线 ── */
+.butler-style-dividing .butler-tr {
+  margin-top: 0.5em;
+  padding-top: 0.4em;
+  border-top: 1px dashed rgba(128, 128, 128, 0.5);
+}
+
+/* ── 样式：模糊效果（学习模式） ── */
+.butler-style-blur .butler-tr {
+  filter: blur(5px);
+  transition: filter 0.18s ease;
+}
+.butler-tr-on [data-butler-done]:hover > .butler-tr,
+.butler-style-blur .butler-tr:hover {
+  filter: none;
+}
+
 /* ── 仅译文模式：原文收起，译文顶上 ── */
 .butler-tr-only .butler-tr-original {
   display: none !important;
@@ -78,6 +180,31 @@
   display: block;
 }
 
+/* 按住 Alt 悬停时的即时译文（不受模式影响） */
+.butler-tr-preview {
+  display: block !important;
+  margin: 0.35em 0 0.15em;
+  padding: 0.25em 0.55em;
+  border-left: 2px solid rgba(59, 108, 246, 0.65);
+  border-radius: 0 4px 4px 0;
+  background: rgba(59, 108, 246, 0.08);
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  animation: butler-tr-fade 0.15s ease-out;
+}
+
+@keyframes butler-tr-fade {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* 批次失败 / 后端判定没真翻的段落：不刺眼的提示 */
 [data-butler-failed] {
   outline: 1px dashed rgba(255, 122, 0, 0.4);
@@ -89,42 +216,209 @@
   position: absolute;
   z-index: 2147483000;
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   max-width: min(520px, 80vw);
-  padding: 8px 10px;
-  border-radius: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
   background: #1f2430;
   color: #f5f6f8;
   font-size: 14px;
-  line-height: 1.5;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-  cursor: pointer;
+  line-height: 1.55;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  cursor: default;
+}
+
+.butler-tr-bubble.pending .butler-tr-bubble-text {
+  opacity: 0.7;
+}
+
+.butler-tr-bubble-source {
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  color: #b9c0ce;
+  font-size: 12px;
+  line-height: 1.45;
+  word-break: break-word;
 }
 
 .butler-tr-bubble-text {
   white-space: pre-wrap;
+  word-break: break-word;
 }
 
-.butler-tr-bubble-speak {
-  flex: none;
-  border: 0;
+.butler-tr-bubble-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.butler-tr-bubble-btn {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 4px 7px;
+  cursor: pointer;
+}
+
+.butler-tr-bubble-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* ── 页面浮球 ── */
+.butler-float-ball {
+  position: fixed;
+  right: 16px;
+  bottom: 96px;
+  z-index: 2147482999;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgba(59, 108, 246, 0.35);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  color: #3b6cf6;
+  font: 600 15px/38px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.butler-float-ball:hover {
+  transform: scale(1.06);
+}
+
+.butler-float-ball.active {
+  background: #3b6cf6;
+  color: #fff;
+}
+
+/* ── 视频字幕双语覆盖层 ── */
+.butler-subtitle-box {
+  position: absolute;
+  left: 50%;
+  bottom: 11%;
+  z-index: 2147482900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: min(86%, 1000px);
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: var(--butler-sub-size, 22px);
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: pre-wrap;
+}
+
+.butler-subtitle-box[data-order="translation-first"] {
+  flex-direction: column-reverse;
+}
+
+.butler-subtitle-source {
+  color: #f2f2f2;
+}
+
+.butler-subtitle-target {
+  color: #ffe08a;
+}
+
+.butler-subtitle-box[data-mode="translated"] .butler-subtitle-source {
+  display: none;
+}
+
+.butler-subtitle-box[data-learning="1"] .butler-subtitle-target {
+  filter: blur(5px);
+  transition: filter 0.15s ease;
+  pointer-events: auto;
+}
+
+.butler-subtitle-box[data-learning="1"]:hover .butler-subtitle-target,
+.butler-subtitle-box[data-learning="1"] .butler-subtitle-target:hover {
+  filter: none;
+}
+
+.butler-sub-orig-hidden {
+  opacity: 0 !important;
+}
+
+/* ── 图片翻译浮层 ── */
+.butler-img-btn {
+  position: absolute;
+  z-index: 2147483000;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(59, 108, 246, 0.4);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #3b6cf6;
+  font: 600 13px/30px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  text-align: center;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+}
+
+.butler-img-panel {
+  position: absolute;
+  z-index: 2147483001;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: min(420px, 86vw);
+  max-height: 60vh;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(24, 28, 38, 0.95);
+  color: #f5f6f8;
+  font: 13px/1.55 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.3);
+}
+
+.butler-img-panel .butler-img-panel-source {
+  color: #aeb6c4;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.butler-img-panel .butler-img-panel-target {
+  white-space: pre-wrap;
+}
+
+.butler-img-panel .butler-img-panel-close {
+  align-self: flex-end;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
   background: transparent;
   color: inherit;
-  font-size: 15px;
-  line-height: 1;
-  padding: 2px 0 0;
+  font-size: 11px;
+  padding: 3px 7px;
   cursor: pointer;
-  opacity: 0.8;
-}
-
-.butler-tr-bubble-speak:hover {
-  opacity: 1;
 }
 
 @media print {
   .butler-tr {
     display: block;
+  }
+  .butler-float-ball,
+  .butler-tr-bubble,
+  .butler-subtitle-box,
+  .butler-img-btn,
+  .butler-img-panel {
+    display: none !important;
   }
 }
 

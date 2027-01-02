@@ -4,30 +4,176 @@
     <meta charset="utf-8" />
     <title>Butler Translate · 设置</title>
     <style>
-      :root { color-scheme: light dark; --line: rgba(128,128,128,.28); --brand:#3b6cf6; }
-      body { max-width: 620px; margin: 32px auto; padding: 0 20px 40px;
-             font: 14px/1.7 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
-      h1 { font-size: 18px; margin-bottom: 4px; }
-      p.sub { color: #6b7280; margin-top: 0; font-size: 13px; }
-      fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 18px 0; }
-      legend { padding: 0 6px; font-weight: 600; }
-      label { display: block; margin: 10px 0 4px; font-size: 13px; }
-      input[type="text"], input[type="number"], select {
-        width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px;
-        background: transparent; color: inherit; font: inherit; box-sizing: border-box;
+      :root {
+        color-scheme: light dark;
+        --line: rgba(128, 128, 128, 0.28);
+        --muted: #6b7280;
+        --brand: #3b6cf6;
       }
-      .inline { display: flex; gap: 10px; align-items: center; margin: 8px 0; }
-      .inline input[type="checkbox"] { width: 16px; height: 16px; }
-      .hint { color: #6b7280; font-size: 12px; margin: 4px 0 0; }
-      button { padding: 8px 16px; border-radius: 7px; border: 1px solid var(--brand);
-               background: var(--brand); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-      #saved { margin-left: 10px; color: #22c55e; font-size: 13px; }
-      code { background: rgba(127,127,127,.14); padding: 1px 5px; border-radius: 4px; }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 760px;
+        margin: 28px auto;
+        padding: 0 20px 48px;
+        font: 14px/1.7 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      }
+      h1 {
+        font-size: 19px;
+        margin-bottom: 2px;
+      }
+      p.sub {
+        color: var(--muted);
+        margin-top: 0;
+        font-size: 13px;
+      }
+      fieldset {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin: 18px 0;
+      }
+      legend {
+        padding: 0 6px;
+        font-weight: 600;
+      }
+      label {
+        display: block;
+        margin: 10px 0 4px;
+        font-size: 13px;
+      }
+      input[type="text"],
+      input[type="number"],
+      select,
+      textarea {
+        width: 100%;
+        padding: 7px 9px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+      }
+      textarea {
+        min-height: 90px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+      }
+      .inline {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin: 8px 0;
+      }
+      .inline input[type="checkbox"] {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+      }
+      .inline label {
+        margin: 0;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px 14px;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 12px;
+        margin: 4px 0 0;
+      }
+      button {
+        padding: 7px 14px;
+        border-radius: 7px;
+        border: 1px solid var(--brand);
+        background: var(--brand);
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button.ghost {
+        background: transparent;
+        color: inherit;
+        border-color: var(--line);
+        font-weight: 400;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      #saved {
+        color: #22c55e;
+        font-size: 13px;
+      }
+      .status {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      code {
+        background: rgba(127, 127, 127, 0.14);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+      .rule-row,
+      .term-row {
+        display: grid;
+        grid-template-columns: 1fr 150px 64px;
+        gap: 6px;
+        margin: 6px 0;
+        align-items: center;
+      }
+      .term-row {
+        grid-template-columns: 1fr 1fr 64px;
+      }
+      .row-actions {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .row-actions button {
+        padding: 5px 8px;
+        font-size: 12px;
+      }
+      .term-list {
+        margin: 8px 0;
+      }
+      .term-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 0;
+        border-bottom: 1px dashed var(--line);
+        font-size: 13px;
+      }
+      .term-item span:first-child {
+        font-weight: 600;
+      }
+      .term-item button {
+        margin-left: auto;
+        padding: 3px 8px;
+        font-size: 11px;
+      }
+      #doc-download {
+        display: none;
+        color: var(--brand);
+        font-size: 13px;
+      }
     </style>
   </head>
   <body>
     <h1>Butler Translate 设置</h1>
-    <p class="sub">译文来自本机的 Butler 翻译后端：缓存、术语表、文档上下文都在后端跑，扩展只负责对照。</p>
+    <p class="sub">
+      译文来自本机的 Butler 翻译后端：缓存、术语表、文档上下文、可信度门禁都在后端跑，扩展只负责对照与交互。
+    </p>
 
     <fieldset>
       <legend>后端连接</legend>
@@ -36,65 +182,174 @@
       <p class="hint">
         启动方式：<code>python -m package.document.translate_system.cli serve --port 8765</code>
       </p>
+      <div class="two">
+        <div>
+          <label for="provider">主翻译源（切换立即生效，仅本次后端进程内）</label>
+          <select id="provider"><option value="">连接后加载…</option></select>
+        </div>
+        <div>
+          <label for="preset">AI 专家预设（领域身份）</label>
+          <select id="preset"><option value="">连接后加载…</option></select>
+        </div>
+      </div>
+      <p class="hint" id="backend-status"></p>
     </fieldset>
 
     <fieldset>
       <legend>翻译行为</legend>
-      <label for="target">目标语言</label>
-      <select id="target">
-        <option value="zh-CN">简体中文</option>
-        <option value="zh-TW">繁體中文</option>
-        <option value="en">English</option>
-        <option value="ja">日本語</option>
-        <option value="ko">한국어</option>
-        <option value="de">Deutsch</option>
-        <option value="fr">Français</option>
-        <option value="ru">Русский</option>
-      </select>
-
-      <label for="minChars">最少字符数（短于此的块不翻，避免按钮、标签被翻烂）</label>
-      <input id="minChars" type="number" min="1" max="200" step="1" />
-
-      <label for="maxBatchChars">每批最大字符数（越大越快，太大容易触发模型截断）</label>
-      <input id="maxBatchChars" type="number" min="200" max="6000" step="100" />
-
-      <label for="style">译文样式</label>
-      <select id="style">
-        <option value="minimal">简洁：无边框，字色略淡（最不打断阅读）</option>
-        <option value="border">左侧细线</option>
-        <option value="underline">虚线下划线</option>
-        <option value="card">浅底色块</option>
-      </select>
-
-      <label for="fontScale">译文字号（相对原文，0.8–1.2）</label>
-      <input id="fontScale" type="number" min="0.8" max="1.2" step="0.05" />
-
-      <label for="displayMode">显示方式</label>
-      <select id="displayMode">
-        <option value="always">常显：译文一直显示</option>
-        <option value="hover">悬停显示：鼠标所在段落才露译文（Alt+S 快切）</option>
-      </select>
-
-      <label for="scope">翻译范围</label>
-      <select id="scope">
-        <option value="smart">智能正文：优先 article/main，跳过导航与页脚</option>
-        <option value="page">整页：除代码块外全翻</option>
-      </select>
-
-      <div class="inline">
-        <input id="auto" type="checkbox" />
-        <label for="auto" style="margin: 0">打开网页时自动翻译（目标语言与页面语言相同则跳过）</label>
+      <div class="two">
+        <div>
+          <label for="target">目标语言</label>
+          <select id="target">
+            <option value="zh-CN">简体中文</option>
+            <option value="zh-TW">繁體中文</option>
+            <option value="en">English</option>
+            <option value="ja">日本語</option>
+            <option value="ko">한국어</option>
+            <option value="de">Deutsch</option>
+            <option value="fr">Français</option>
+            <option value="ru">Русский</option>
+          </select>
+        </div>
+        <div>
+          <label for="scope">翻译范围</label>
+          <select id="scope">
+            <option value="smart">智能正文：优先 article/main，跳过导航与页脚</option>
+            <option value="page">整页：除代码块外全翻</option>
+          </select>
+        </div>
+        <div>
+          <label for="minChars">最少字符数</label>
+          <input id="minChars" type="number" min="1" max="200" step="1" />
+        </div>
+        <div>
+          <label for="maxBatchChars">每批最大字符数</label>
+          <input id="maxBatchChars" type="number" min="200" max="6000" step="100" />
+        </div>
+        <div>
+          <label for="inputMode">输入框翻译方式（连按 3 次空格 / Alt+I）</label>
+          <select id="inputMode">
+            <option value="replace">替换为译文</option>
+            <option value="bilingual">保留原文，追加译文</option>
+          </select>
+        </div>
+        <div>
+          <label for="excludeSelectors">不翻译的选择器（CSS selector，逗号分隔）</label>
+          <input id="excludeSelectors" type="text" placeholder=".ad-banner, .no-translate" />
+        </div>
       </div>
 
-      <div class="inline">
-        <input id="context" type="checkbox" />
-        <label for="context" style="margin: 0">先让后端抽取本文档的术语（多一次模型调用，换全文译名一致）</label>
+      <div class="inline"><input id="auto" type="checkbox" /><label for="auto">打开网页时自动翻译（目标语言与页面语言相同则跳过）</label></div>
+      <div class="inline"><input id="context" type="checkbox" /><label for="context">先让后端抽取本文档术语（多一次模型调用，换全文译名一致）</label></div>
+      <div class="inline"><input id="selectionAuto" type="checkbox" /><label for="selectionAuto">划词即译：选中文本自动弹气泡（关掉后只能右键菜单触发）</label></div>
+      <div class="inline"><input id="hoverKey" type="checkbox" /><label for="hoverKey">按住 Alt 悬停段落 → 即时显示该段译文</label></div>
+      <div class="inline"><input id="floatingBall" type="checkbox" /><label for="floatingBall">网页右下角浮球：一键开关本页翻译</label></div>
+      <div class="inline"><input id="imageEnabled" type="checkbox" /><label for="imageEnabled">启用图片翻译（本地 OCR + 翻译浮层）</label></div>
+      <div class="inline"><input id="imageHoverButton" type="checkbox" /><label for="imageHoverButton">鼠标悬停大图显示「译图」按钮</label></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>视频字幕双语</legend>
+      <div class="inline"><input id="subtitleEnabled" type="checkbox" /><label for="subtitleEnabled">启用视频字幕翻译（YouTube / B站 / 原生 &lt;video&gt; 字幕轨）</label></div>
+      <div class="inline"><input id="subtitleAuto" type="checkbox" /><label for="subtitleAuto">进入支持站点并检测到字幕时自动开始</label></div>
+      <div class="two">
+        <div>
+          <label for="subtitleMode">字幕显示方式</label>
+          <select id="subtitleMode">
+            <option value="dual">双语字幕（原文 + 译文）</option>
+            <option value="translated">仅显示译文</option>
+          </select>
+        </div>
+        <div>
+          <label for="subtitleOrder">字幕显示顺序</label>
+          <select id="subtitleOrder">
+            <option value="source-first">原文在上</option>
+            <option value="translation-first">译文在上</option>
+          </select>
+        </div>
+        <div>
+          <label for="subtitleFontSize">字幕字号（px）</label>
+          <input id="subtitleFontSize" type="number" min="12" max="48" step="1" />
+        </div>
+        <div class="inline" style="align-self: end">
+          <input id="subtitleLearning" type="checkbox" /><label for="subtitleLearning">学习模式：译文默认模糊，悬停看清</label>
+        </div>
       </div>
     </fieldset>
 
-    <button id="save">保存</button><span id="saved"></span>
+    <fieldset>
+      <legend>译文样式与显示</legend>
+      <div class="two">
+        <div>
+          <label for="style">译文样式</label>
+          <select id="style"></select>
+        </div>
+        <div>
+          <label for="displayMode">显示方式</label>
+          <select id="displayMode">
+            <option value="always">常显：译文一直显示</option>
+            <option value="hover">悬停显示：鼠标所在段落才露译文（Alt+S 快切）</option>
+          </select>
+        </div>
+        <div>
+          <label for="position">译文位置</label>
+          <select id="position">
+            <option value="below">原文下方</option>
+            <option value="above">原文上方</option>
+          </select>
+        </div>
+        <div>
+          <label for="fontScale">译文字号（相对原文，0.8–1.5）</label>
+          <input id="fontScale" type="number" min="0.8" max="1.5" step="0.05" />
+        </div>
+      </div>
+      <label for="customCss">自定义 CSS（追加到每个网页，可写 <code>.butler-tr { … }</code>）</label>
+      <textarea id="customCss" placeholder=".butler-tr { color: #7c3aed; }"></textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>网站规则（首条命中的生效）</legend>
+      <p class="hint">
+        匹配式支持 <code>*</code> 通配，如 <code>*://*.example.com/*</code>；也可只写域名 <code>example.com</code>（自动匹配子域）。规则优先于全局开关，弹窗里也能快捷添加。
+      </p>
+      <div id="rules"></div>
+      <div class="row-actions">
+        <button id="add-rule" class="ghost" type="button">＋ 添加规则</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>术语库</legend>
+      <div class="term-list" id="term-list"><span class="status">连接后端后加载…</span></div>
+      <div class="term-row">
+        <input id="term-source" type="text" placeholder="原文术语，如 Butler" />
+        <input id="term-target" type="text" placeholder="指定译名，如 巴特勒" />
+        <button id="term-add" type="button">添加</button>
+      </div>
+      <p class="hint" id="term-status"></p>
+    </fieldset>
+
+    <fieldset id="docs">
+      <legend>文档双语导出（PDF / EPUB / TXT / Markdown / HTML / SRT / VTT）</legend>
+      <p class="hint">
+        选择本地文档 → 后端逐段翻译并生成双语文件（PDF 保留版面重排，字幕逐条双语，EPUB 生成双语版）。
+        大文件耗时较长，请保持后端运行。
+      </p>
+      <div class="bar">
+        <input id="doc-file" type="file" accept=".pdf,.epub,.html,.htm,.txt,.md,.markdown,.srt,.vtt" />
+        <button id="doc-translate" type="button">生成双语文件</button>
+        <a id="doc-download" href="#" download>下载双语文件</a>
+      </div>
+      <p class="hint" id="doc-status"></p>
+    </fieldset>
+
+    <div class="bar">
+      <button id="save" type="button">保存设置</button>
+      <button id="reset" class="ghost" type="button">恢复默认</button>
+      <span id="saved"></span>
+    </div>
 
     <script src="dist/shared.js"></script>
-  <script src="dist/options.js"></script>
+    <script src="dist/options.js"></script>
   </body>
 </html>

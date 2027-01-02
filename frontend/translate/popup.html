@@ -8,18 +8,23 @@
         color-scheme: light dark;
         --fg: #1f2430;
         --muted: #6b7280;
-        --line: rgba(0, 0, 0, 0.08);
+        --line: rgba(0, 0, 0, 0.1);
         --brand: #3b6cf6;
+        --soft: rgba(59, 108, 246, 0.08);
       }
       @media (prefers-color-scheme: dark) {
         :root {
           --fg: #e7e9ee;
           --muted: #9aa1ad;
-          --line: rgba(255, 255, 255, 0.12);
+          --line: rgba(255, 255, 255, 0.14);
+          --soft: rgba(59, 108, 246, 0.18);
         }
       }
+      * {
+        box-sizing: border-box;
+      }
       body {
-        width: 288px;
+        width: 324px;
         margin: 0;
         padding: 12px 14px 14px;
         font: 13px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -42,11 +47,17 @@
       h1 .dot.ok {
         background: #22c55e;
       }
+      h1 small {
+        margin-left: auto;
+        color: var(--muted);
+        font-weight: 400;
+        font-size: 11px;
+      }
       .modes {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         gap: 6px;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
       }
       .modes button {
         padding: 7px 0;
@@ -61,35 +72,99 @@
         border-color: var(--brand);
         color: var(--brand);
         font-weight: 600;
-        background: rgba(59, 108, 246, 0.08);
+        background: var(--soft);
       }
-      .row {
+      .stats {
+        margin: 6px 0 8px;
+        padding: 7px 9px;
+        border-radius: 8px;
+        background: rgba(127, 127, 127, 0.08);
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.55;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px 8px;
+        margin: 8px 0;
+      }
+      .grid label {
         display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        margin: 6px 0;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 11px;
+        color: var(--muted);
       }
       select {
-        padding: 4px 6px;
+        width: 100%;
+        padding: 4px 5px;
         border: 1px solid var(--line);
         border-radius: 6px;
         background: transparent;
         color: inherit;
         font: inherit;
-      }
-      .stats {
-        margin: 8px 0 10px;
-        padding: 8px 10px;
-        border-radius: 8px;
-        background: rgba(127, 127, 127, 0.08);
-        color: var(--muted);
         font-size: 12px;
-        line-height: 1.6;
+      }
+      .toggles {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px 8px;
+        margin: 6px 0 8px;
+      }
+      .toggles label {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+        color: var(--fg);
+      }
+      .toggles input {
+        margin: 0;
+      }
+      fieldset {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        margin: 8px 0;
+        padding: 6px 8px 8px;
+      }
+      legend {
+        padding: 0 4px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .rule-row {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+      }
+      .rule-row button,
+      .doc-btn {
+        flex: 1;
+        min-width: 84px;
+        padding: 5px 4px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-size: 11px;
+        cursor: pointer;
+      }
+      .rule-state {
+        margin-bottom: 5px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .doc-row {
+        display: flex;
+        gap: 6px;
+        margin: 6px 0;
       }
       .actions {
         display: flex;
         gap: 6px;
+        margin-top: 8px;
       }
       .actions button {
         flex: 1;
@@ -107,82 +182,115 @@
         color: #fff;
         font-weight: 600;
       }
+      .hint {
+        margin-top: 7px;
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.5;
+      }
       a {
         color: var(--brand);
         font-size: 12px;
         text-decoration: none;
       }
-      .hint {
-        margin-top: 8px;
-        color: var(--muted);
-        font-size: 11px;
-        line-height: 1.5;
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 6px;
       }
     </style>
   </head>
   <body>
-    <h1><span class="dot" id="dot"></span>Butler Translate</h1>
+    <h1><span class="dot" id="dot"></span>Butler Translate<small id="provider">翻译源：—</small></h1>
 
     <div class="modes">
-      <button id="mode-off" aria-pressed="false">关闭</button>
-      <button id="mode-bilingual" aria-pressed="false">双语</button>
-      <button id="mode-translated" aria-pressed="false">仅译文</button>
+      <button id="mode-off" type="button" aria-pressed="false">关闭</button>
+      <button id="mode-bilingual" type="button" aria-pressed="false">双语</button>
+      <button id="mode-translated" type="button" aria-pressed="false">仅译文</button>
     </div>
 
-    <div class="row">
-      <span>目标语言</span>
-      <select id="target">
-        <option value="zh-CN">简体中文</option>
-        <option value="zh-TW">繁體中文</option>
-        <option value="en">English</option>
-        <option value="ja">日本語</option>
-        <option value="ko">한국어</option>
-        <option value="de">Deutsch</option>
-        <option value="fr">Français</option>
-        <option value="ru">Русский</option>
-      </select>
+    <div class="stats" id="stats">读取本页状态…</div>
+
+    <div class="grid">
+      <label>目标语言
+        <select id="target">
+          <option value="zh-CN">简体中文</option>
+          <option value="zh-TW">繁體中文</option>
+          <option value="en">English</option>
+          <option value="ja">日本語</option>
+          <option value="ko">한국어</option>
+          <option value="de">Deutsch</option>
+          <option value="fr">Français</option>
+          <option value="ru">Русский</option>
+        </select>
+      </label>
+      <label>译文样式
+        <select id="style"></select>
+      </label>
+      <label>译文位置
+        <select id="position">
+          <option value="below">原文下方</option>
+          <option value="above">原文上方</option>
+        </select>
+      </label>
+      <label>显示方式
+        <select id="displayMode">
+          <option value="always">常显</option>
+          <option value="hover">悬停当前段</option>
+        </select>
+      </label>
+      <label>翻译范围
+        <select id="scope">
+          <option value="smart">智能正文</option>
+          <option value="page">整页</option>
+        </select>
+      </label>
+      <label>输入框译文
+        <select id="inputMode">
+          <option value="replace">替换原文</option>
+          <option value="bilingual">保留原文</option>
+        </select>
+      </label>
     </div>
 
-    <div class="row">
-      <span>译文样式</span>
-      <select id="style">
-        <option value="minimal">简洁（默认）</option>
-        <option value="border">左侧细线</option>
-        <option value="underline">虚线下划线</option>
-        <option value="card">浅底色块</option>
-      </select>
+    <div class="toggles">
+      <label><input id="auto" type="checkbox" />打开即自动翻译</label>
+      <label><input id="context" type="checkbox" />先抽全文术语</label>
+      <label><input id="selectionAuto" type="checkbox" />划词即译</label>
+      <label><input id="hoverKey" type="checkbox" />按住 Alt 悬停译</label>
+      <label><input id="floatingBall" type="checkbox" />页面浮球</label>
+      <label><input id="subtitleEnabled" type="checkbox" />视频字幕双语</label>
+      <label><input id="imageEnabled" type="checkbox" />图片翻译入口</label>
+      <label><input id="imageHoverButton" type="checkbox" />图片悬停按钮</label>
     </div>
 
-    <div class="row">
-      <span>显示方式</span>
-      <select id="displayMode">
-        <option value="always">常显</option>
-        <option value="hover">悬停才显示当前段</option>
-      </select>
-    </div>
+    <fieldset>
+      <legend>本站规则</legend>
+      <div class="rule-state" id="rule-state">本站规则：无（跟随全局设置）</div>
+      <div class="rule-row">
+        <button id="rule-auto" type="button">总是翻译本站</button>
+        <button id="rule-never" type="button">永不翻译本站</button>
+        <button id="rule-clear" type="button">清除规则</button>
+      </div>
+    </fieldset>
 
-    <div class="row">
-      <span>翻译范围</span>
-      <select id="scope">
-        <option value="smart">智能正文</option>
-        <option value="page">整页</option>
-      </select>
+    <div class="doc-row">
+      <button id="open-pdf" class="doc-btn" type="button">📄 PDF 双语阅读</button>
+      <button id="open-docs" class="doc-btn" type="button">📚 文档双语导出</button>
     </div>
-
-    <div class="stats" id="stats">正在读取本页状态…</div>
 
     <div class="actions">
-      <button class="primary" id="start">翻译本页</button>
-      <button id="stop">停止</button>
+      <button id="start" class="primary" type="button">翻译本页</button>
+      <button id="stop" type="button">还原</button>
     </div>
 
-    <div class="row" style="margin-top: 10px">
-      <a href="#" id="options">连接与高级设置</a>
-      <span class="hint" style="margin: 0">Alt+T 开关</span>
+    <div class="footer">
+      <span class="hint" id="hint">正在探测后端…</span>
+      <a id="options" href="#">设置</a>
     </div>
-    <div class="hint" id="hint"></div>
 
     <script src="dist/shared.js"></script>
-  <script src="dist/popup.js"></script>
+    <script src="dist/popup.js"></script>
   </body>
 </html>

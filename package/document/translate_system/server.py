@@ -19,9 +19,17 @@
   {"action": "translate.begin.result", "payload": {"id": "...", "terms": [{"source": "...", "target": "..."}]}}
 
 额外支持（用于扩展与后端术语表/历史同步）:
-  glossary.list  -> glossary.data
-  glossary.add   -> ok
-  history.list   -> history.data
+  glossary.list   -> glossary.data
+  glossary.add    -> ok
+  glossary.remove -> glossary.data（含 removed）
+  history.list    -> history.data
+
+多场景能力（扩展的 PDF / 文档 / 图片 / 服务切换）:
+  export.pdf      -> export.pdf.result（dataUrl）
+  export.document -> export.document.result（PDF/EPUB/HTML/TXT/MD/SRT/VTT 双语导出）
+  translate.image -> translate.image.result（OCR + 翻译）
+  providers.list / providers.select -> providers.data
+  preset.list / preset.select       -> preset.data
 """
 
 from __future__ import annotations
@@ -41,6 +49,18 @@ except ImportError:  # pragma: no cover
 from .engine import TranslationSystem
 
 logger = logging.getLogger("butler.translate.bhl")
+
+_MIME_BY_EXT = {
+    ".pdf": "application/pdf",
+    ".epub": "application/epub+zip",
+    ".html": "text/html",
+    ".htm": "text/html",
+    ".md": "text/markdown",
+    ".markdown": "text/markdown",
+    ".srt": "application/x-subrip",
+    ".vtt": "text/vtt",
+    ".txt": "text/plain",
+}
 
 
 class TranslationBHPServer:
@@ -74,19 +94,46 @@ class TranslationBHPServer:
                 await self._handle_translate_image(websocket, payload)
             elif action == "export.pdf":
                 await self._handle_export_pdf(websocket, payload)
+            elif action == "export.document":
+                await self._handle_export_document(websocket, payload)
+            elif action == "glossary.remove":
+                await self._handle_glossary_remove(websocket, payload)
+            elif action == "providers.list":
+                await self._send_providers(websocket, payload)
+            elif action == "providers.select":
+                await self._handle_provider_select(websocket, payload)
+            elif action == "preset.list":
+                await self._send_presets(websocket, payload)
+            elif action == "preset.select":
+                await self._handle_preset_select(websocket, payload)
             elif action == "glossary.list":
                 await websocket.send(
                     json.dumps(
                         {
                             "action": "glossary.data",
-                            "payload": {"terms": self.system.glossary.all()},
+                            "payload": {
+                                "id": payload.get("id"),
+                                "terms": self.system.glossary.all(),
+                            },
                         },
                         ensure_ascii=False,
                     )
                 )
             elif action == "glossary.add":
                 self.system.glossary.add(payload.get("source", ""), payload.get("target", ""))
-                await websocket.send(json.dumps({"action": "ok"}))
+                await websocket.send(
+                    json.dumps(
+                        {
+                            "action": "ok",
+                            "payload": {
+                                "id": payload.get("id"),
+                                "ok": True,
+                                "terms": self.system.glossary.all(),
+                            },
+                        },
+                        ensure_ascii=False,
+                    )
+                )
             elif action == "history.list":
                 entries = [
                     e.to_dict() for e in self.system.history.all(limit=payload.get("limit", 50))
@@ -95,7 +142,7 @@ class TranslationBHPServer:
                     json.dumps(
                         {
                             "action": "history.data",
-                            "payload": {"entries": entries},
+                            "payload": {"id": payload.get("id"), "entries": entries},
                         },
                         ensure_ascii=False,
                     )
@@ -326,6 +373,182 @@ class TranslationBHPServer:
                     ensure_ascii=False,
                 )
             )
+
+    async def _handle_export_document(self, websocket, payload):
+        """通用双语文档导出：PDF / EPUB / HTML / TXT / Markdown / SRT / VTT。
+
+        请求:  {"action":"export.document",
+                "payload":{"id","fileBase64"|"base64","filename","to","from"}}
+        响应:  {"action":"export.document.result",
+                "payload":{"id","dataUrl","filename","format","size"}}
+        失败:  {"action":"export.document.error","payload":{"id","error","message"}}
+        """
+        req_id = payload.get("id")
+        to_lang = payload.get("to", "zh-CN") or "zh-CN"
+        from_lang = payload.get("from", "auto") or "auto"
+        filename = str(payload.get("filename") or "document.txt")
+        raw_b64 = payload.get("fileBase64") or payload.get("base64") or ""
+        if isinstance(raw_b64, str) and raw_b64.startswith("data:") and "," in raw_b64:
+            raw_b64 = raw_b64.split(",", 1)[1]
+        ext = Path(filename).suffix.lower() or ".txt"
+        try:
+            data = base64.b64decode(raw_b64)
+            if not data:
+                raise RuntimeError("未收到文件内容")
+
+            def _export() -> bytes:
+                from .doc_export import export_bilingual
+
+                with tempfile.TemporaryDirectory() as td:
+                    in_path = Path(td) / f"input{ext}"
+                    out_path = Path(td) / f"output.bilingual{ext}"
+                    in_path.write_bytes(data)
+                    result_path = export_bilingual(
+                        str(in_path),
+                        str(out_path),
+                        to_lang,
+                        source_lang=from_lang,
+                        engine=self.system,
+                    )
+                    return Path(result_path).read_bytes()
+
+            out_bytes = await asyncio.to_thread(_export)
+            b64 = base64.b64encode(out_bytes).decode("ascii")
+            mime = _MIME_BY_EXT.get(ext, "application/octet-stream")
+            stem = Path(filename).stem or "document"
+            out_name = f"{stem}.bilingual{ext}"
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "export.document.result",
+                        "payload": {
+                            "id": req_id,
+                            "dataUrl": f"data:{mime};base64,{b64}",
+                            "filename": out_name,
+                            "format": ext.lstrip("."),
+                            "size": len(out_bytes),
+                        },
+                    },
+                    ensure_ascii=False,
+                )
+            )
+        except Exception as e:  # noqa: BLE001
+            logger.exception("export.document failed")
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "export.document.error",
+                        "payload": {"id": req_id, "error": str(e), "message": str(e)},
+                    },
+                    ensure_ascii=False,
+                )
+            )
+
+    async def _handle_glossary_remove(self, websocket, payload):
+        """删除一条术语：返回最新术语表与是否删掉。"""
+        source = str(payload.get("source") or "").strip()
+        removed = bool(self.system.remove_term(source)) if source else False
+        await websocket.send(
+            json.dumps(
+                {
+                    "action": "glossary.data",
+                    "payload": {
+                        "id": payload.get("id"),
+                        "terms": self.system.glossary.all(),
+                        "removed": removed,
+                    },
+                },
+                ensure_ascii=False,
+            )
+        )
+
+    async def _send_providers(self, websocket, payload):
+        providers = [
+            {
+                "id": p.id,
+                "name": p.name,
+                "type": p.type,
+                "model": p.model,
+                "enabled": p.enabled,
+                "active": p.id == self.system.config.active_provider_id,
+            }
+            for p in self.system.config.providers
+        ]
+        await websocket.send(
+            json.dumps(
+                {
+                    "action": "providers.data",
+                    "payload": {
+                        "id": payload.get("id"),
+                        "providers": providers,
+                        "active": self.system.config.active_provider_id,
+                        "chain": list(self.system.config.fallback_chain),
+                    },
+                },
+                ensure_ascii=False,
+            )
+        )
+
+    async def _handle_provider_select(self, websocket, payload):
+        """切换主翻译源（移到降级链首位）。不存在/不可用时如实报错。"""
+        provider_id = str(payload.get("id") or "")
+        if not provider_id or self.system.config.get_provider(provider_id) is None:
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "providers.error",
+                        "payload": {"id": payload.get("id"), "error": f"unknown provider: {provider_id}"},
+                    },
+                    ensure_ascii=False,
+                )
+            )
+            return
+        try:
+            await asyncio.to_thread(self.system.set_active_provider, provider_id)
+        except Exception as e:  # noqa: BLE001
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "providers.error",
+                        "payload": {"id": payload.get("id"), "error": str(e)},
+                    },
+                    ensure_ascii=False,
+                )
+            )
+            return
+        await self._send_providers(websocket, {"id": payload.get("id")})
+
+    async def _send_presets(self, websocket, payload):
+        presets = [
+            {"id": p.id, "name": p.name, "identity": p.identity, "builtin": p.builtin}
+            for p in self.system.list_presets().values()
+        ]
+        await websocket.send(
+            json.dumps(
+                {
+                    "action": "preset.data",
+                    "payload": {"id": payload.get("id"), "presets": presets, "active": self.system.preset_id},
+                },
+                ensure_ascii=False,
+            )
+        )
+
+    async def _handle_preset_select(self, websocket, payload):
+        preset_id = str(payload.get("id") or "")
+        presets = self.system.list_presets()
+        if not preset_id or preset_id not in presets:
+            await websocket.send(
+                json.dumps(
+                    {
+                        "action": "preset.error",
+                        "payload": {"id": payload.get("id"), "error": f"unknown preset: {preset_id}"},
+                    },
+                    ensure_ascii=False,
+                )
+            )
+            return
+        self.system.set_preset(preset_id)
+        await self._send_presets(websocket, {"id": payload.get("id")})
 
     async def serve_forever(self):
         async with websockets.serve(self._handler, self.host, self.port):

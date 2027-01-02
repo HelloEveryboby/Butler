@@ -1,0 +1,294 @@
+{
+  "source": {
+    "product": "Immersive Translate（沉浸式翻译）Chrome 扩展",
+    "version": "1.36.8",
+    "manifest_version": 3,
+    "package": "https://download.immersivetranslate.cn/latest/chrome-immersive-translate.zip",
+    "sha256": {
+      "manifest.json": "9cb939478eaced7b9800945c97aa7f59760baec524420b8d6a1e2ede59ec3932",
+      "default_config.json": "da0bcfcc80ef78cc869248aa699154d629be0ceb0346de7ac1198c28439b5813",
+      "content_main.js": "be8d992c999971d4ba9ce23facd46bf8369bc60b27a69c63f2e74d5c0cc33ead",
+      "background.js": "c9a2d3d7a9e338bc3cc71fe6a9f7f3f35333581f1092538627c75d9bd4597b92"
+    }
+  },
+  "rea_evidence": {
+    "tool": "rea-agents@7.2.0 analyze-javascript-application",
+    "sources": [
+      "manifest.json",
+      "content_main.js",
+      "background.js"
+    ],
+    "semantic_analysis": "complete",
+    "graph_nodes": 258,
+    "graph_edges": 269,
+    "semantic_nodes": 20023,
+    "semantic_edges": 0,
+    "evidence_contexts": 748,
+    "note": "47MB 完整证据 JSON 未入库；以上字段为对 /tmp/it-ext/rea-evidence-main.json 的统计，可用同命令重跑复现。",
+    "relevant_files": 80,
+    "parsed_javascript_files": 2,
+    "text_bytes_read": 6583762,
+    "visited_ast_nodes": 324088,
+    "statistics_findings": 134,
+    "route_inventory_sources": 24,
+    "route_inventory_coverage": {
+      "scope": "provided-code-sources",
+      "source_parsing": "partial",
+      "candidate_enumeration": "partial",
+      "application_routes": "unknown"
+    },
+    "evidence_file_size_bytes": 49277082
+  },
+  "feature_ground_truth": {
+    "translation_themes_locale_keys": [
+      "translationTheme.background",
+      "translationTheme.blockquote",
+      "translationTheme.bold",
+      "translationTheme.dashed",
+      "translationTheme.dashedBorder",
+      "translationTheme.dividingLine",
+      "translationTheme.dotted",
+      "translationTheme.grey",
+      "translationTheme.highlight",
+      "translationTheme.italic",
+      "translationTheme.marker",
+      "translationTheme.marker2",
+      "translationTheme.mask",
+      "translationTheme.nativeDashed",
+      "translationTheme.nativeDotted",
+      "translationTheme.nativeUnderline",
+      "translationTheme.none",
+      "translationTheme.opacity",
+      "translationTheme.paper",
+      "translationTheme.solidBorder",
+      "translationTheme.thinDashed",
+      "translationTheme.underline",
+      "translationTheme.wavy",
+      "translationTheme.weakening"
+    ],
+    "translation_themes_locale_labels": {
+      "translationTheme.background": "背景色",
+      "translationTheme.blockquote": "引用样式",
+      "translationTheme.bold": "加粗",
+      "translationTheme.dashed": "虚线下划线",
+      "translationTheme.dashedBorder": "虚线边框",
+      "translationTheme.dividingLine": "分割线",
+      "translationTheme.dotted": "点状下划线",
+      "translationTheme.grey": "黑灰色",
+      "translationTheme.highlight": "高亮",
+      "translationTheme.italic": "斜体",
+      "translationTheme.marker": "马克笔",
+      "translationTheme.marker2": "马克笔2",
+      "translationTheme.mask": "模糊效果（学习模式）",
+      "translationTheme.nativeDashed": "系统自带虚线下划线",
+      "translationTheme.nativeDotted": "系统自带点状下划线",
+      "translationTheme.nativeUnderline": "系统自带直线下划线",
+      "translationTheme.none": "无",
+      "translationTheme.opacity": "透明效果",
+      "translationTheme.paper": "白纸阴影效果",
+      "translationTheme.solidBorder": "实线边框",
+      "translationTheme.thinDashed": "细虚线下划线",
+      "translationTheme.underline": "直线下划线",
+      "translationTheme.wavy": "波浪线",
+      "translationTheme.weakening": "弱化"
+    },
+    "translation_mode": "dual",
+    "translation_theme": null,
+    "shortcut_related_keys": [
+      "shortcuts"
+    ],
+    "key_bindings": {
+      "shortcuts": {
+        "toggleTranslatePage": "Alt+A",
+        "toggleTranslateTheWholePage": "Alt+W",
+        "toggleTranslateTheMainPage": "",
+        "toggleSidePanel": "Alt+S",
+        "translateInputBox": "Alt+I",
+        "openAiWritingModal": "",
+        "toggleOnlyTransation": "",
+        "toggleTranslateToThePageEndImmediately": "",
+        "toggleTranslationMask": "",
+        "shareToDraft": "",
+        "toggleVideoSubtitlePreTranslation": "",
+        "toggleMouseHoverTranslateDirectly": ""
+      }
+    },
+    "input_trigger_keys": {
+      "inputTranslationService": "inherit",
+      "inputTranslationMode": "translation",
+      "enableInputTranslation": true,
+      "enableWebViewInputTranslationDot": false,
+      "isShowInputTranslationConsent": true,
+      "disableInputLongTextConfirm": false,
+      "enableInputTranslationWithoutTriggerKey": true,
+      "inputTranslationUrlPattern": {
+        "matches": [],
+        "excludeMatches": []
+      },
+      "inputTranslationBlockUrls": [
+        "*.larkoffice.com",
+        "*.larksuite.com",
+        "www.notion.so",
+        "www.figma.com/file/*",
+        "*.lanhuapp.com",
+        "https://*.immersivetranslate.*/text*"
+      ],
+      "inputTargetLanguage": "en",
+      "enableEnToZhInputTargetLang": true,
+      "inputStartingTriggerKey": "/",
+      "inputTrailingTriggerKey": "space",
+      "inputTrailingTriggerKeyRepeatTimes": 3,
+      "inputTrailingTriggerKeyRepeatTimes.add_v.[1.24.1]": 2,
+      "inputTrailingTriggerKeyRepeatTimes.add_v.[1.25.1]": 3,
+      "inputTrailingTriggerKeyTimeout": 200,
+      "inputTrailingTriggerKeyTimeout.add_v.[1.24.1]": 300,
+      "inputTrailingMobileTriggerKeyTimeout": 300,
+      "inputLanguageCodeAlias": {
+        "en": [
+          "英文",
+          "英语"
+        ],
+        "zh-CN": [
+          "zh",
+          "zh-Hant",
+          "中文"
+        ],
+        "zh-TW": [
+          "zht",
+          "zh-Hant",
+          "繁中"
+        ],
+        "ja": [
+          "日语",
+          "日文"
+        ],
+        "ko": [
+          "韩语",
+          "韩文"
+        ],
+        "fr": [
+          "法语",
+          "发文"
+        ],
+        "es": [
+          "西班牙语",
+          "西语"
+        ],
+        "ru": [
+          "俄语",
+          "俄文"
+        ],
+        "bo": [
+          "藏语"
+        ]
+      },
+      "inputStartingTriggerKeyAlias": {
+        "/": [
+          "、",
+          "slash"
+        ],
+        ".": [
+          "。",
+          "period"
+        ],
+        ",": [
+          "，",
+          "comma"
+        ],
+        "space": [
+          " ",
+          " ",
+          " "
+        ],
+        ";": [
+          "；",
+          "semicolon"
+        ],
+        ":": [
+          "："
+        ]
+      }
+    },
+    "site_list_sizes": {
+      "subtitleAutoAdaptPromptBlockUrls": 7,
+      "performanceBlockUrls": 94,
+      "supportedMangaSites": 238,
+      "supportedVideoSubtitleSites": 220,
+      "defaultAlwaysTranslatedUrls": 7,
+      "inputTranslationBlockUrls": 6,
+      "mutationBlockUrls": 2,
+      "blockUrls": 57,
+      "blockUrls.remove_v.[1.34.4]": 1,
+      "userBlockUrls": 0,
+      "rules": 823
+    },
+    "default_always_translate_urls": [],
+    "config_top_level_keys_sample": [
+      "translationStartMode",
+      "clientImageTranslationService",
+      "inputTranslationService",
+      "popupMode",
+      "enableSubtitleAutoAdapt",
+      "enableSubtitleAutoAdaptCheck",
+      "enableMangaAutoAdapt",
+      "enableMangaAutoAdaptCheck",
+      "subtitleAutoAdaptPromptBlockUrls",
+      "enableSelectionTranslationGuideExperiment",
+      "performanceUrlPatternGroups",
+      "performanceBlockUrls",
+      "proOpenaiModels",
+      "translationMode",
+      "inputTranslationMode",
+      "translationModeUrlPattern",
+      "translationModeLanguagePattern",
+      "donateUrl",
+      "uninstallUrl",
+      "feedbackUrl",
+      "termsBaseUrl",
+      "arxivRule",
+      "supportedMangaSites",
+      "supportedVideoSubtitleSites",
+      "enableInputTranslation",
+      "enableWebViewInputTranslationDot",
+      "isShowInputTranslationConsent",
+      "disableInputLongTextConfirm",
+      "enableInputTranslationWithoutTriggerKey",
+      "autoSelectTargetLanguageAfterInstalledAt",
+      "autoSelectAllTargetLanguageAfterInstalledAt",
+      "defaultAlwaysTranslatedUrls",
+      "enableDefaultAlwaysTranslatedUrls",
+      "isChangedAlwaysTranslatedUrls",
+      "inputTranslationUrlPattern",
+      "excludeTranslationHtmlTags",
+      "inputTranslationBlockUrls",
+      "inputTargetLanguage",
+      "enableEnToZhInputTargetLang",
+      "inputStartingTriggerKey",
+      "inputTrailingTriggerKey",
+      "inputTrailingTriggerKeyRepeatTimes",
+      "inputTrailingTriggerKeyRepeatTimes.add_v.[1.24.1]",
+      "inputTrailingTriggerKeyRepeatTimes.add_v.[1.25.1]",
+      "inputTrailingTriggerKeyTimeout",
+      "inputTrailingTriggerKeyTimeout.add_v.[1.24.1]",
+      "inputTrailingMobileTriggerKeyTimeout",
+      "mutationBlockUrls",
+      "floatBallTooltipRule",
+      "forceApplyFreeModel",
+      "enableFreeModelMode",
+      "inputLanguageCodeAlias",
+      "inputStartingTriggerKeyAlias",
+      "blockUrls",
+      "blockUrls.remove_v.[1.34.4]",
+      "userBlockUrls",
+      "loadingTheme",
+      "translationThemePatterns",
+      "sameLangTranslationTheme",
+      "shortcuts",
+      "sourceLanguageUrlPattern",
+      "selectTranslationFont",
+      "generalRule",
+      "downloadAppUrl",
+      "rules"
+    ]
+  }
+}

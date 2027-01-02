@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Butler Translate · 双语对照",
-  "version": "0.2.0",
-  "description": "用本地 Butler 翻译后端（缓存/术语表/文档上下文）做段落级双语对照，原文不丢、排版不变。",
+  "name": "Butler Translate · 沉浸式双语",
+  "version": "0.3.0",
+  "description": "用本地 Butler 翻译后端做段落级双语对照：网页 / 划词 / 输入框 / 悬停 / PDF / 视频字幕 / 图片 OCR / 文档导出，原文不丢、排版不变。",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",
@@ -39,6 +39,15 @@
         "default": "Alt+S"
       },
       "description": "在「常显」与「悬停显示」之间切换"
+    },
+    "translate-input": {
+      "suggested_key": {
+        "default": "Alt+I"
+      },
+      "description": "翻译当前聚焦的输入框"
+    },
+    "toggle-subtitle": {
+      "description": "开关当前页视频字幕双语翻译"
     }
   },
   "content_scripts": [
@@ -52,6 +61,18 @@
       ],
       "css": [
         "content.css"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "dist/shared.js",
+        "dist/subtitle.js",
+        "dist/image.js"
       ],
       "run_at": "document_idle",
       "all_frames": false
