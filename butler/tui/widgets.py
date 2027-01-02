@@ -5,8 +5,8 @@
 
     语速  ▓▓▓▓▓▓▓▓▓▓░░░░░░  1.234x
 
-- 聚焦后 ←/→ 按最小步进调（语速是 0.001，即三位小数），↑/↓（或 Shift+←/→）0.01，
-  PgUp/PgDn 0.05，Home/End 到两端；
+- 聚焦后 ←/→ 按最小步进调（语速是 0.005），↑/↓（或 Shift+←/→）0.01，
+  PgUp/PgDn 0.05，Home/End 到两端；显示保留三位小数；
 - 鼠标点进度条哪一格就跳到哪一格，按住拖动可以一路滑过去；
 - 回车进入键盘输入，直接敲出精确值（如 1.234）再回车确认，Esc 取消；
 - 值变了发 ``Changed`` 消息，由页面决定怎么保存、怎么生效。
@@ -47,9 +47,9 @@ class RateSlider(Static, can_focus=True):
     """
 
     TRACK_WIDTH = 24
-    # 大步/小步的倍数（相对最小步进 step）
-    COARSE_STEPS = 10  # ↑/↓ 或 Shift+←/→
-    PAGE_STEPS = 50  # PgUp/PgDn
+    # 大步/小步的倍数（相对最小步进 step；语速 0.005 时即 0.01 / 0.05）
+    COARSE_STEPS = 2  # ↑/↓ 或 Shift+←/→
+    PAGE_STEPS = 10  # PgUp/PgDn
 
     class Changed(Message):
         """用户改了滑块的值（键盘、鼠标或回车输入）。"""

@@ -159,7 +159,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--speed",
         type=float,
         default=None,
-        help="全局语速倍率（0.500–2.000，精度 0.001；默认读 config 的 reading.default_rate，TUI 语速条改的也是它）",
+        help="全局语速倍率（0.500–2.000，步进 0.005；默认读 config 的 reading.default_rate，TUI 语速条改的也是它）",
     )
     p_read.add_argument("-m", "--role-map", default=None, help="角色音色映射 JSON 文件")
     p_read.add_argument("-a", "--ai", action="store_true", help="用 LLM 推断角色性别（消耗 token）")

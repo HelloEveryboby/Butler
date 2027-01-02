@@ -1,6 +1,6 @@
 """朗读语速：范围、步进量化，以及写回 config.yaml 的默认语速。
 
-TUI 进度条滑块、朗读服务和脚本解析共用这一套口径：0.500x–2.000x，精度 0.001x（三位小数）。
+TUI 进度条滑块、朗读服务和脚本解析共用这一套口径：0.500x–2.000x，步进 0.005x（三位小数）。
 
 写回配置只改 ``reading.default_rate`` 那一行，保留 config.yaml 里的注释、空行
 和 ``${ENV:-default}`` 占位符。不能直接 ``config_loader.set(..., persist=True)``：
@@ -20,7 +20,7 @@ logger = logging.getLogger("ReadingRate")
 
 MIN_RATE = 0.5
 MAX_RATE = 2.0
-RATE_STEP = 0.001
+RATE_STEP = 0.005
 RATE_DECIMALS = 3
 
 _READING_BLOCK = re.compile(r"^reading\s*:\s*(?:#.*)?$")
@@ -28,7 +28,7 @@ _RATE_LINE = re.compile(r"^(?P<indent>[ \t]+)default_rate\s*:\s*[^#\n]*?(?P<comm
 
 
 def snap_rate(value: Any, default: float = 1.0) -> float:
-    """把任意输入收成合法语速：夹在 [0.5, 2.0]，对齐 0.001 精度（三位小数）。"""
+    """把任意输入收成合法语速：夹在 [0.5, 2.0]，对齐 0.005 步进（三位小数）。"""
     try:
         number = float(value)
     except (TypeError, ValueError):

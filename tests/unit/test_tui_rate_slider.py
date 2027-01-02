@@ -50,7 +50,7 @@ def test_settings_voice_tab_mounts_progress_bar_slider_and_tabs_are_separate(mon
             slider = app.query_one("#settings-rate", RateSlider)
             assert isinstance(slider, RateSlider)
             assert slider.value == load_default_rate()
-            assert slider.step == 0.001 and slider.decimals == 3
+            assert slider.step == 0.005 and slider.decimals == 3
             assert app.focused is slider
 
             plain = slider.render().plain
@@ -94,20 +94,20 @@ def test_slider_arrows_click_drag_and_persist(monkeypatch):
             slider.set_value(1.0, notify=False)
             await pilot.pause()
 
-            # ←/→ 调 0.001（三位小数），↑/↓ 跨 0.01，PgUp/PgDn 跨 0.05
+            # ←/→ 调 0.005，↑/↓ 跨 0.01，PgUp/PgDn 跨 0.05
             await pilot.press("right")
             await pilot.pause()
-            assert slider.value == 1.001
-            assert saved[-1] == 1.001
-            assert "1.001" in app.status_message
+            assert slider.value == 1.005
+            assert saved[-1] == 1.005
+            assert "1.005" in app.status_message
 
             await pilot.press("up")
             await pilot.pause()
-            assert slider.value == 1.011
+            assert slider.value == 1.015
 
             await pilot.press("pageup")
             await pilot.pause()
-            assert slider.value == 1.061
+            assert slider.value == 1.065
 
             await pilot.press("pagedown")
             await pilot.press("down")
@@ -188,9 +188,9 @@ def test_slider_enter_edits_exact_three_decimal_value(monkeypatch):
             await pilot.press("enter")
             await pilot.pause()
             assert not slider.editing
-            assert slider.value == 1.234
-            assert saved[-1] == 1.234
-            assert slider.render().plain.endswith("1.234x")
+            assert slider.value == 1.235  # 按 0.005 步进吸附
+            assert saved[-1] == 1.235
+            assert slider.render().plain.endswith("1.235x")
 
             # Esc 只退出输入、不冒到全局把视图切回对话
             await pilot.press("enter")
@@ -199,7 +199,7 @@ def test_slider_enter_edits_exact_three_decimal_value(monkeypatch):
             await pilot.press("escape")
             await pilot.pause()
             assert not slider.editing
-            assert slider.value == 1.234
+            assert slider.value == 1.235
             assert app.current_view == "settings"
 
             # 超出范围的值按边界收口；空输入回车保持原值
@@ -267,10 +267,10 @@ def test_reader_slider_syncs_with_settings_and_live_service(monkeypatch):
             panel._service = fake
             await pilot.press("left")
             await pilot.pause()
-            assert reader_slider.value == 1.299
-            assert fake.calls[-1] == (1.299, False)
-            assert settings_slider.value == 1.299
-            assert saved[-1] == 1.299
+            assert reader_slider.value == 1.295
+            assert fake.calls[-1] == (1.295, False)
+            assert settings_slider.value == 1.295
+            assert saved[-1] == 1.295
 
             # esc 回对话后焦点还给输入框，打字有反应
             await pilot.press("escape")
