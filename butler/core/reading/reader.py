@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from butler.core.constants import DATA_DIR
+from butler.core.reading.rate import load_default_rate, save_default_rate, snap_rate
 from butler.core.reading.script_parser import Segment, parse
 from butler.core.reading.tts_edge import EdgeTTSEngine
 from butler.core.reading.voices import (
@@ -58,6 +59,7 @@ class ReadingService:
         self._pause = threading.Event()
         self._thread = None
         self._native_engine = None
+        self.default_rate = load_default_rate()
 
     # ── 初始化 ──────────────────────────────────────────────
 
@@ -109,9 +111,8 @@ class ReadingService:
         default_rate: float | None = None,
         ai: bool = False,
     ) -> dict[str, Any]:
-        rate = float(
-            default_rate if default_rate is not None else self._cfg("reading.default_rate", 1.0)
-        )
+        rate = snap_rate(default_rate) if default_rate is not None else load_default_rate()
+        self.default_rate = rate
         segments = parse(text, default_rate=rate)
 
         characters: list[str] = []
@@ -155,6 +156,7 @@ class ReadingService:
             "segments": segments,
             "voices": voices,
             "characters": characters,
+            "base_rate": rate,
         }
         self._index = 0
         return {
@@ -228,6 +230,29 @@ class ReadingService:
         except Exception as exc:
             logger.debug("停止朗读音频失败: %s", exc)
 
+    def set_rate(self, rate: float, persist: bool = True) -> float:
+        """改朗读语速（0.5–2.0，步进 0.05）：正在读的下一段就按新语速合成。
+
+        只重算每个片段的 rate（保留角色、停顿、片段对象本身）——播放循环手里
+        拿着的是同一批 Segment，改对象上的 rate 才能对正在进行的朗读立即生效。
+        ``persist=True`` 时同时写回 config.yaml 的 reading.default_rate。
+        """
+        value = snap_rate(rate)
+        self.default_rate = value
+        if self.book:
+            refreshed = parse(self.book["text"], default_rate=value)
+            segments: list[Segment] = self.book["segments"]
+            if len(refreshed) == len(segments):
+                for old, new in zip(segments, refreshed, strict=True):
+                    old.rate = new.rate
+            else:
+                # 正常情况下解析结果条数不变；真有出入就整表替换
+                segments[:] = refreshed
+            self.book["base_rate"] = value
+        if persist:
+            save_default_rate(value)
+        return value
+
     def play_blocking(
         self,
         start: int | None = None,
@@ -275,7 +300,7 @@ class ReadingService:
                 if audio:
                     self._play_bytes(audio)
                 else:
-                    self._native_speak(segment.text)
+                    self._native_speak(segment.text, segment.rate)
                 played += 1
 
             self._save_progress(segment.index + 1)
@@ -336,13 +361,13 @@ class ReadingService:
             if path and os.path.exists(path):
                 os.unlink(path)
 
-    def _native_speak(self, text: str) -> None:
+    def _native_speak(self, text: str, rate: float = 1.0) -> None:
         try:
             from butler.core.voice_service import _get_native_tts_engine, _native_tts_speak
 
             if self._native_engine is None:
                 self._native_engine = _get_native_tts_engine()
-            _native_tts_speak(self._native_engine, text)
+            _native_tts_speak(self._native_engine, text, rate=rate)
         except Exception as exc:
             logger.warning("原生语音兜底失败: %s", exc)
 
@@ -378,4 +403,5 @@ class ReadingService:
             "paused": running and self._pause.is_set(),
             "characters": self.book["characters"],
             "voices": self.book["voices"],
+            "rate": float(self.book.get("base_rate", self.default_rate)),
         }

@@ -39,6 +39,7 @@ from butler.tui.design import (
     strip_emoji,
     theme_markup,
 )
+from butler.tui.widgets import RateSlider
 
 
 class ViewLayoutMixin:
@@ -239,6 +240,15 @@ class ViewLayoutMixin:
                     else:
                         li.remove_class("active")
         self._refresh_hint_line(view_key)
+        # 切视图时把焦点交给能用键盘操作的主控件：输入框在别的视图里是隐藏的，
+        # 焦点要不悬空，回到对话时也得还给输入框，否则打字没反应。
+        with contextlib.suppress(Exception):
+            if view_key == "settings":
+                self.query_one("#view-settings Tabs", Tabs).focus()
+            elif view_key == "reader":
+                self.query_one("#reader-rate").focus()
+            elif view_key == "chat":
+                self.query_one("#chat-input", Input).focus()
 
     def _append_chat(self, text: str, tag: str = "normal"):
         """一条消息 = 一个前缀符号 + 正文；工具输出的续行缩进两列。
@@ -479,7 +489,28 @@ class ViewLayoutMixin:
             tree_user.root.add(f"(技能加载失败: {e})")
             tree_agent.root.add(f"(技能加载失败: {e})")
 
-    def _build_settings_html(self) -> str:
+    # ------------------------ Settings tabs ------------------------ #
+
+    SETTINGS_TABS = ("tab-theme", "tab-api", "tab-voice", "tab-storage")
+
+    def _settings_tab_id(self) -> str:
+        """当前激活的设置页签；拿不到就当第一个。"""
+        try:
+            active = self.query_one("#view-settings Tabs", Tabs).active
+            if active in self.SETTINGS_TABS:
+                return active
+        except Exception:
+            pass
+        return "tab-theme"
+
+    def _build_theme_settings_lines(self) -> list[str]:
+        return [
+            "[bold] 主题[/bold]",
+            "当前: 默认深色（butler-claude）",
+            "可选: dark, light, google, apple",
+        ]
+
+    def _build_api_settings_lines(self) -> list[str]:
         # 动态读取当前 AI 提供商配置
         try:
             import os as _os
@@ -493,38 +524,105 @@ class ViewLayoutMixin:
             _kv = _os.getenv(_key_env, "") or ""
             _key_status = f"{_kv[:4]}***（已配置）" if _kv and "YOUR_" not in _kv else "未配置"
             _name = _defaults["display_name"] + (f"（{_label}）" if _label else "")
-            _api_lines = [
+            return [
                 "[bold] API 配置[/bold]",
                 f"当前提供商: {_provider} ({_name})",
                 f"密钥状态: {_key_env} = {_key_status}",
                 "配置文件: config/config.yaml",
                 "环境变量: .env",
                 "  [提示] 在终端运行 [bold]butler config[/bold] 可交互式切换服务商/填写密钥",
-                "运行 [bold]butler config show[/bold] 查看当前配置\n",
+                "运行 [bold]butler config show[/bold] 查看当前配置",
             ]
         except Exception:
-            _api_lines = [
+            return [
                 "[bold] API 配置[/bold]",
                 "配置文件: config/config.yaml",
                 "环境变量: .env",
-                "  [提示] 在终端运行 [bold]butler config[/bold] 配置 AI 服务商\n",
+                "  [提示] 在终端运行 [bold]butler config[/bold] 配置 AI 服务商",
             ]
 
-        lines = [
-            "[bold] Butler 设置[/bold]\n",
-            "[bold] 主题[/bold]",
-            "当前: 默认深色",
-            "可选: dark, light, google, apple\n",
+    def _build_voice_settings_lines(self) -> list[str]:
+        try:
+            from package.core_utils.config_loader import config_loader
+
+            mode = config_loader.get("voice.mode", "auto")
+            backend = config_loader.get("reading.backend", "edge")
+            narrator = config_loader.get("reading.narrator_voice", "zh-CN-XiaoxiaoNeural")
+        except Exception:
+            mode, backend, narrator = "auto", "edge", "zh-CN-XiaoxiaoNeural"
+        return [
+            "[bold] 语音[/bold]",
+            f"语音引擎模式: {mode}",
+            f"朗读后端: {backend} · 旁白音色: {narrator}",
+            "语速（0.50x–2.00x，步进 0.05）：",
         ]
-        lines.extend(_api_lines)
-        lines.extend(
-            [
-                "[bold] 语音[/bold]",
-                "模式: offline",
-                "可选: offline, local, online\n",
-                "[bold]存储[/bold]",
-                "记忆后端: SQLite",
-                "数据目录: data/butler_memory/\n",
-            ]
-        )
+
+    def _build_storage_settings_lines(self) -> list[str]:
+        return [
+            "[bold] 存储[/bold]",
+            "记忆后端: SQLite",
+            "数据目录: data/butler_memory/",
+        ]
+
+    def _build_settings_html(self) -> str:
+        """四个页签的纯文本合集（兼容旧调用方；界面按页签分开挂载）。"""
+        lines = ["[bold] Butler 设置[/bold]\n"]
+        lines.extend("\n".join(self._build_theme_settings_lines()).split("\n") + [""])
+        lines.extend("\n".join(self._build_api_settings_lines()).split("\n") + [""])
+        lines.extend("\n".join(self._build_voice_settings_lines()).split("\n") + [""])
+        lines.extend("\n".join(self._build_storage_settings_lines()).split("\n") + [""])
         return "\n".join(lines)
+
+    def _render_settings_tab(self, tab_id: str | None = None) -> None:
+        """把设置页切到指定页签：清空内容区，只挂这一页的东西。
+
+        语音页多挂一个进度条式语速滑块（#settings-rate）；其余页签是只读说明。
+        """
+        tab_id = tab_id if tab_id in self.SETTINGS_TABS else self._settings_tab_id()
+        try:
+            content = self.query_one("#settings-content", VerticalScroll)
+        except Exception:
+            return
+        for child in list(content.children):
+            child.remove()
+
+        if tab_id == "tab-voice":
+            from butler.core.reading.rate import load_default_rate
+
+            content.mount(Label("\n".join(self._build_voice_settings_lines())))
+            content.mount(RateSlider(load_default_rate(), id="settings-rate"))
+            content.mount(
+                Static(
+                    "←/→ 微调 0.05 · PgUp/PgDn 跨 0.25 · Home/End 两端 · 点进度条直接定位",
+                    id="settings-rate-hint",
+                )
+            )
+            content.mount(
+                Static(
+                    "改完立即生效并写回 config/config.yaml 的 reading.default_rate（只改这一行，注释保留）",
+                    id="settings-rate-note",
+                )
+            )
+            # 刚 mount 的控件要等这一帧刷新完才查得到，焦点稍后再给
+            self.call_after_refresh(self._focus_speech_slider)
+            return
+
+        builders = {
+            "tab-theme": self._build_theme_settings_lines,
+            "tab-api": self._build_api_settings_lines,
+            "tab-storage": self._build_storage_settings_lines,
+        }
+        builder = builders.get(tab_id, self._build_theme_settings_lines)
+        content.mount(Label("\n".join(builder())))
+
+    def _focus_speech_slider(self) -> None:
+        """把键盘焦点交给当前屏上的语速条（设置页优先于朗读面板）。"""
+        for selector in ("#settings-rate", "#reader-rate"):
+            try:
+                slider = self.query_one(selector, RateSlider)
+            except Exception:
+                continue
+            with contextlib.suppress(Exception):
+                if slider.display and slider.visible:
+                    slider.focus()
+                    return

@@ -154,7 +154,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_read.add_argument("-c", "--clipboard", action="store_true", help="朗读剪贴板内容")
     p_read.add_argument("-r", "--resume", action="store_true", help="从上次位置继续")
     p_read.add_argument("-n", "--start", type=int, default=None, help="从第 N 段开始（0 基）")
-    p_read.add_argument("-s", "--speed", type=float, default=None, help="全局语速倍率，默认 1.0")
+    p_read.add_argument(
+        "-s",
+        "--speed",
+        type=float,
+        default=None,
+        help="全局语速倍率（0.5–2.0，步进 0.05；默认读 config 的 reading.default_rate，TUI 语速条改的也是它）",
+    )
     p_read.add_argument("-m", "--role-map", default=None, help="角色音色映射 JSON 文件")
     p_read.add_argument("-a", "--ai", action="store_true", help="用 LLM 推断角色性别（消耗 token）")
     p_read.add_argument("-p", "--play", action="store_true", help="立即播放（默认只解析）")

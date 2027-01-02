@@ -12,12 +12,16 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 
 from textual import on
 from textual.widgets import Button, DataTable, Input, Label, ListView, Tabs, Tree
 
+from butler.core.reading.rate import save_default_rate
+from butler.tui.content_panels import ReaderPanel
 from butler.tui.mixins._wiring import install_textual_handlers
+from butler.tui.widgets import RateSlider
 
 
 class EventHandlersMixin:
@@ -538,8 +542,24 @@ class EventHandlersMixin:
 
     @on(Tabs.TabActivated, "#view-settings Tabs")
     def _on_settings_tab_changed(self, event):
-        # Tab 只是切分类，不是「系统状态」；写进状态行会盖掉真正有意义的信息
-        _ = event  # 保留处理器是为了将来按分类懒加载，不做无意义的全局状态广播
+        tab_id = getattr(getattr(event, "tab", None), "id", None)
+        if tab_id:
+            self._render_settings_tab(str(tab_id))
+
+    @on(RateSlider.Changed)
+    def _on_speech_rate_changed(self, event):
+        """语速条变了：写回配置 + 同步另一处滑块 + 让正在朗读的书下一段就换速。"""
+        value = save_default_rate(event.value)
+        for selector in ("#settings-rate", "#reader-rate"):
+            with contextlib.suppress(Exception):
+                slider = self.query_one(selector, RateSlider)
+                if slider is not event.slider:
+                    slider.set_value(value, notify=False)
+        with contextlib.suppress(Exception):
+            panel = self.query_one("#view-reader", ReaderPanel)
+            panel.apply_rate(value, notify=False)
+        with contextlib.suppress(Exception):
+            self._update_status(f"语速 {value:.2f}x")
 
 
 install_textual_handlers(EventHandlersMixin)

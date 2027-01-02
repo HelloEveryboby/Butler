@@ -6,11 +6,15 @@
 
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 
 from textual import on
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Button, Input, Label, Select, Static
+
+from butler.core.reading.rate import load_default_rate, snap_rate
+from butler.tui.widgets import RateSlider
 
 
 class ReaderPanel(Vertical):
@@ -30,8 +34,24 @@ class ReaderPanel(Vertical):
             yield Button("播放", id="reader-play", variant="success")
             yield Button("暂停", id="reader-pause")
             yield Button("停止", id="reader-stop", variant="error")
+        with Horizontal(id="reader-rate-row"):
+            yield RateSlider(load_default_rate(), id="reader-rate")
+        yield Static(
+            "语速条：←/→ 微调 0.05 · PgUp/PgDn 跨 0.25 · Home/End 两端 · 点进度条直接定位",
+            id="reader-rate-hint",
+        )
         with VerticalScroll(id="reader-scroll"):
             yield Static("尚未加载文本", id="reader-body")
+
+    def apply_rate(self, rate: float, *, notify: bool = True) -> float:
+        """把语速同步到滑块和朗读服务（正在读也从下一段起生效）。"""
+        value = snap_rate(rate)
+        with contextlib.suppress(Exception):
+            self.query_one("#reader-rate", RateSlider).set_value(value, notify=notify)
+        if self._service is not None:
+            with contextlib.suppress(Exception):
+                self._service.set_rate(value, persist=False)
+        return value
 
     def on_mount(self) -> None:
         self.set_interval(0.6, self._tick)
@@ -58,7 +78,7 @@ class ReaderPanel(Vertical):
             return
         self._segments = self._service.book["segments"]
         self._last_index = -1
-        self._render()
+        self._render_segments()
 
     @on(Button.Pressed, "#reader-play")
     def _play(self) -> None:
@@ -94,9 +114,10 @@ class ReaderPanel(Vertical):
         index = int(status.get("index", -1))
         if index != self._last_index:
             self._last_index = index
-            self._render()
+            self._render_segments()
 
-    def _render(self) -> None:
+    def _render_segments(self) -> None:
+        """重画朗读正文高亮。名字不能叫 _render——那是 Textual Widget 的内部渲染钩子。"""
         from rich.text import Text
 
         if not self._segments:

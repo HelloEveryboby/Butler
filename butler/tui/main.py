@@ -1217,11 +1217,8 @@ class ButlerTUI(EventHandlersMixin, CommandExecutionMixin, ViewLayoutMixin, App)
     # ------------------------ Settings View ------------------------ #
 
     def _init_settings_view(self):
-        content = self.query_one("#settings-content", VerticalScroll)
-        if not content:
-            return
-        settings_html = self._build_settings_html()
-        content.mount(Label(settings_html))
+        # 按当前页签挂载内容（语音页是进度条式语速滑块，其余页是只读说明）
+        self._render_settings_tab()
 
     # ------------------------ Tools (CLI commands) ------------------------ #
 

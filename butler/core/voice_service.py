@@ -266,10 +266,15 @@ def _get_native_tts_engine():
         return None
 
 
-def _native_tts_speak(engine, text: str) -> None:
-    """用原生 TTS 引擎直接播放语音。"""
+def _native_tts_speak(engine, text: str, rate: float = 1.0) -> None:
+    """用原生 TTS 引擎直接播放语音；rate 为倍率（1.0 = 引擎默认 180 词/分）。"""
     if engine:
         try:
+            try:
+                speed = max(0.5, min(2.0, float(rate or 1.0)))
+                engine.setProperty("rate", int(round(180 * speed)))
+            except Exception as exc:
+                logger.debug(f"原生 TTS 设置语速失败，沿用引擎当前语速: {exc}")
             engine.say(text)
             engine.runAndWait()
         except Exception as e:
