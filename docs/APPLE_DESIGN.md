@@ -141,4 +141,4 @@ Materials、Dark Mode、Layout、macOS / iOS 设计指南）。本文只记录**
 - **CSS 分层**：v3 规则全部加 `html body .app …` / `html body dialog.modal.modal …` / `html body dialog.drawer.drawer …` 前缀追加在 `styles.css` 末尾，靠优先级压过 v2 层与 `theme.mjs` 镜像出的 `html[data-theme=…]` 层；不改 v2 规则，回滚只需删末尾块。
 - **壳层适配**：弹窗/抽屉改成方角面板；`drawer` 从右侧整高滑出、`modal` 居中；所有 `.brand-orb` / `.avatar` 统一成橙色方角图标（去渐变光晕）；`.btn.primary` 在弹层内不再走蓝色渐变；通知条目从卡片堆改成带分隔线的列表；搜索框灰描边；骨架屏换成侧栏+页头已就位时主区的三条骨架线。
 - **手机（≤860px）**：侧栏折成顶部横条（图标 + 名称横向滚动，隐藏状态脚注/搜索标签/⌘K 提示），主区占满；抽屉全宽。
-- **验证**：`tsc -p apps/butler-ui/tsconfig.json`、`bun run scripts/build.mjs`（CSP 校验通过，panel 产物 `index.html/styles.css/app.js`）；`python3 -m pytest tests/unit tests/test_ui_api.py tests/test_ui_api_shell.py -q` → 1155 passed / 3 skipped。截图脚本 `web/scripts/preview_v3.py`（内置 mock 网关，输出到 `preview/v3-*.png`）。
+- **验证**：`tsc -p apps/butler-ui/tsconfig.json`、`bun run scripts/build.mjs`（CSP 校验通过，panel 产物 `index.html/styles.css/app.js`）；`python3 -m pytest tests/unit tests/test_ui_api.py tests/test_ui_api_shell.py -q` → 1155 passed / 3 skipped。截图脚本 `web/scripts/preview_v3.py`（内置 mock 网关，输出到 `preview/v3-*.png`）；24 张成品截图已入库 `docs/preview/`（清单见 `docs/preview/README.md`）。
