@@ -3,10 +3,12 @@
 语速这类「在一段范围里连续取值」的设置，用输入框敲数字不好调，也看不出当前位置。
 这里做成终端里的进度条滑块：
 
-    语速  ▓▓▓▓▓▓▓▓▓▓░░░░░░  1.15x
+    语速  ▓▓▓▓▓▓▓▓▓▓░░░░░░  1.234x
 
-- 聚焦后 ←/→ 按步进调（语速是 0.05），PgUp/PgDn 跨五步，Home/End 到两端；
-- 鼠标点进度条哪一格就跳到哪一格；
+- 聚焦后 ←/→ 按最小步进调（语速是 0.001，即三位小数），↑/↓（或 Shift+←/→）0.01，
+  PgUp/PgDn 0.05，Home/End 到两端；
+- 鼠标点进度条哪一格就跳到哪一格，按住拖动可以一路滑过去；
+- 回车进入键盘输入，直接敲出精确值（如 1.234）再回车确认，Esc 取消；
 - 值变了发 ``Changed`` 消息，由页面决定怎么保存、怎么生效。
 """
 
@@ -21,7 +23,9 @@ from textual.message import Message
 from textual.widgets import Static
 
 from butler.core.reading.rate import (
+    MAX_RATE,
     MIN_RATE,
+    RATE_DECIMALS,
     RATE_STEP,
     rate_from_ratio,
     rate_ratio,
@@ -30,7 +34,7 @@ from butler.tui.design import MIST_DARK
 
 
 class RateSlider(Static, can_focus=True):
-    """进度条式语速滑块：``语速  ▓▓▓▓▓░░░░░░░  1.00x``。"""
+    """进度条式语速滑块：``语速  ▓▓▓▓▓░░░░░░░  1.000x``。"""
 
     DEFAULT_CSS = """
     RateSlider {
@@ -42,10 +46,13 @@ class RateSlider(Static, can_focus=True):
     }
     """
 
-    TRACK_WIDTH = 16
+    TRACK_WIDTH = 24
+    # 大步/小步的倍数（相对最小步进 step）
+    COARSE_STEPS = 10  # ↑/↓ 或 Shift+←/→
+    PAGE_STEPS = 50  # PgUp/PgDn
 
     class Changed(Message):
-        """用户改了滑块的值（键盘或鼠标）。"""
+        """用户改了滑块的值（键盘、鼠标或回车输入）。"""
 
         ALLOW_SELECTOR_MATCH = {"slider"}
 
@@ -65,8 +72,9 @@ class RateSlider(Static, can_focus=True):
         label: str = "语速",
         unit: str = "x",
         minimum: float = MIN_RATE,
-        maximum: float = 2.0,
+        maximum: float = MAX_RATE,
         step: float = RATE_STEP,
+        decimals: int = RATE_DECIMALS,
         track_width: int = TRACK_WIDTH,
         id: str | None = None,
     ) -> None:
@@ -76,14 +84,24 @@ class RateSlider(Static, can_focus=True):
         self.minimum = float(minimum)
         self.maximum = float(maximum)
         self.step = float(step)
+        self.decimals = int(decimals)
         self.track_width = max(2, int(track_width))
         self._value = self._snap(value)
+        self._dragging = False
+        self._edit_buffer: str | None = None
+        # 刚按回车时预填的是当前值，直接敲数字就整段替换（不用先删干净）
+        self._edit_fresh = False
 
     # ── 取值 ────────────────────────────────────────────────
 
     @property
     def value(self) -> float:
         return self._value
+
+    @property
+    def editing(self) -> bool:
+        """是否正在回车输入状态。"""
+        return self._edit_buffer is not None
 
     @property
     def track_start(self) -> int:
@@ -99,21 +117,22 @@ class RateSlider(Static, can_focus=True):
         steps = round((number - self.minimum) / self.step)
         snapped = self.minimum + steps * self.step
         snapped = max(self.minimum, min(self.maximum, snapped))
-        return round(snapped, 2)
+        return round(snapped, self.decimals)
 
     def _ratio(self) -> float:
         span = self.maximum - self.minimum
         if span <= 0:
             return 0.0
         # 语速用共享的 rate_ratio（与朗读/配置同一口径）；其它范围按同式换算
-        if self.minimum == MIN_RATE and self.maximum == 2.0:
+        if self.minimum == MIN_RATE and self.maximum == MAX_RATE and self.step == RATE_STEP:
             return rate_ratio(self._value)
         return max(0.0, min(1.0, (self._value - self.minimum) / span))
 
     def _from_ratio(self, ratio: float) -> float:
-        if self.minimum == MIN_RATE and self.maximum == 2.0:
+        if self.minimum == MIN_RATE and self.maximum == MAX_RATE and self.step == RATE_STEP:
             return rate_from_ratio(ratio)
-        return self._snap(self.minimum + max(0.0, min(1.0, ratio)) * (self.maximum - self.minimum))
+        span = self.maximum - self.minimum
+        return self._snap(self.minimum + max(0.0, min(1.0, ratio)) * span)
 
     def set_value(self, value: float, *, notify: bool = True) -> float:
         """设置值并重绘；值真的变了且 notify=True 时发 Changed。"""
@@ -127,8 +146,74 @@ class RateSlider(Static, can_focus=True):
         return self._value
 
     def bump(self, steps: int) -> float:
-        """按步进增减（正数变快、负数变慢）。"""
+        """按最小步进的倍数增减（正数变快、负数变慢）。"""
         return self.set_value(self._value + steps * self.step)
+
+    # ── 回车直接输入 ────────────────────────────────────────
+
+    def begin_edit(self) -> bool:
+        """进入键盘输入状态，预填当前值（三位小数）。"""
+        if self._edit_buffer is not None:
+            return False
+        self._edit_buffer = f"{self._value:.{self.decimals}f}"
+        self._edit_fresh = True
+        self.refresh()
+        return True
+
+    def cancel_edit(self) -> None:
+        if self._edit_buffer is None:
+            return
+        self._edit_buffer = None
+        self._edit_fresh = False
+        self.refresh()
+
+    def commit_edit(self) -> float:
+        """把输入的数字收成合法语速；输错了就保持原值。"""
+        if self._edit_buffer is None:
+            return self._value
+        buffer = self._edit_buffer.strip()
+        self._edit_buffer = None
+        self._edit_fresh = False
+        try:
+            typed = float(buffer)
+        except ValueError:
+            self.refresh()
+            return self._value
+        self.set_value(typed)
+        self.refresh()
+        return self._value
+
+    def _on_edit_key(self, event: events.Key) -> None:
+        if self._edit_fresh and event.character and (event.character.isdigit() or event.character == "."):
+            # 预填值整段选中：第一下敲数字/小数点直接替换掉它
+            self._edit_buffer = ""
+            self._edit_fresh = False
+        buffer = self._edit_buffer or ""
+        if event.key == "escape":
+            self.cancel_edit()
+        elif event.key == "enter":
+            self.commit_edit()
+        elif event.key == "backspace":
+            self._edit_fresh = False
+            self._edit_buffer = buffer[:-1]
+            self.refresh()
+        else:
+            char = event.character
+            if char and (char.isdigit() or char == "."):
+                if len(buffer) < 6:
+                    if char == ".":
+                        if "." not in buffer:
+                            self._edit_buffer = (buffer or "0") + "."
+                    elif "." in buffer:
+                        if len(buffer.split(".", 1)[1]) < self.decimals:
+                            self._edit_buffer = buffer + char
+                    else:
+                        # 整数部分最多 3 位（上限 2.000 够用）
+                        self._edit_buffer = (buffer + char)[:3]
+                self.refresh()
+            # 编辑状态下所有按键都吞掉，别漏给全局快捷键
+        event.stop()
+        event.prevent_default()
 
     # ── 渲染 ────────────────────────────────────────────────
 
@@ -151,24 +236,37 @@ class RateSlider(Static, can_focus=True):
             style=f"bold {colors['primary']}" if focused else colors["primary"],
         )
         text.append("░" * (self.track_width - used), style=colors["dim"])
+        if self._edit_buffer is not None:
+            text.append(f"  [{self._edit_buffer}▏]", style=f"bold {colors['primary']}")
+            text.append("  ⏎确认·Esc取消", style=colors["muted"])
+            return text
         text.append(
-            f"  {self._value:.2f}{self.unit}",
+            f"  {self._value:.{self.decimals}f}{self.unit}",
             style=f"bold {colors['foreground']}" if focused else colors["foreground"],
         )
         return text
 
-    # ── 交互 ────────────────────────────────────────────────
+    # ── 键盘交互 ────────────────────────────────────────────
 
     def on_key(self, event: events.Key) -> None:
+        if self._edit_buffer is not None:
+            self._on_edit_key(event)
+            return
         key = event.key
-        if key == "left":
+        if key == "enter":
+            self.begin_edit()
+        elif key == "left":
             self.bump(-1)
         elif key == "right":
             self.bump(1)
+        elif key in ("up", "shift+right"):
+            self.bump(self.COARSE_STEPS)
+        elif key in ("down", "shift+left"):
+            self.bump(-self.COARSE_STEPS)
         elif key == "pageup":
-            self.bump(5)
+            self.bump(self.PAGE_STEPS)
         elif key == "pagedown":
-            self.bump(-5)
+            self.bump(-self.PAGE_STEPS)
         elif key == "home":
             self.set_value(self.minimum)
         elif key == "end":
@@ -178,10 +276,51 @@ class RateSlider(Static, can_focus=True):
         event.stop()
         event.prevent_default()
 
+    # ── 鼠标：点击定位 + 按住拖动 ────────────────────────────
+
+    def _rate_from_x(self, x: float, *, clamp: bool) -> float | None:
+        cell = int(x) - self.track_start
+        if cell < 0 or cell >= self.track_width:
+            if not clamp:
+                return None
+            cell = max(0, min(self.track_width - 1, cell))
+        ratio = cell / (self.track_width - 1)
+        return self._from_ratio(ratio)
+
+    def on_mouse_down(self, event: events.MouseDown) -> None:
+        if event.button != 1:
+            return
+        rate = self._rate_from_x(event.x, clamp=False)
+        if rate is None:
+            return
+        self.cancel_edit()
+        self.focus()
+        self._dragging = True
+        self.capture_mouse()
+        self.set_value(rate)
+        event.stop()
+
+    def on_mouse_move(self, event: events.MouseMove) -> None:
+        if not self._dragging:
+            return
+        rate = self._rate_from_x(event.x, clamp=True)
+        if rate is not None:
+            self.set_value(rate)
+        event.stop()
+
+    def on_mouse_up(self, event: events.MouseUp) -> None:
+        if not self._dragging:
+            return
+        rate = self._rate_from_x(event.x, clamp=True)
+        if rate is not None:
+            self.set_value(rate)
+        self._dragging = False
+        self.release_mouse()
+        event.stop()
+
     def on_click(self, event: events.Click) -> None:
         self.focus()
-        cell = int(event.x) - self.track_start
-        if 0 <= cell < self.track_width:
-            ratio = cell / (self.track_width - 1)
-            self.set_value(self._from_ratio(ratio))
+        rate = self._rate_from_x(event.x, clamp=False)
+        if rate is not None:
+            self.set_value(rate)
         event.stop()

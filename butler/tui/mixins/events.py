@@ -559,7 +559,7 @@ class EventHandlersMixin:
             panel = self.query_one("#view-reader", ReaderPanel)
             panel.apply_rate(value, notify=False)
         with contextlib.suppress(Exception):
-            self._update_status(f"语速 {value:.2f}x")
+            self._update_status(f"语速 {value:.3f}x")
 
 
 install_textual_handlers(EventHandlersMixin)

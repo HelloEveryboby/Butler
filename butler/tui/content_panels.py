@@ -37,7 +37,7 @@ class ReaderPanel(Vertical):
         with Horizontal(id="reader-rate-row"):
             yield RateSlider(load_default_rate(), id="reader-rate")
         yield Static(
-            "语速条：←/→ 微调 0.05 · PgUp/PgDn 跨 0.25 · Home/End 两端 · 点进度条直接定位",
+            "语速条：←/→ 0.001（三位小数）· ↑/↓ 0.01 · PgUp/PgDn 0.05 · Home/End 两端 · 点/拖进度条定位 · 回车直接输入",
             id="reader-rate-hint",
         )
         with VerticalScroll(id="reader-scroll"):

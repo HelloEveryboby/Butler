@@ -112,21 +112,21 @@
 | `butler/tui/command_catalog.py` | 命令目录（名称、别名、分类、示例），TUI 与 CLI 共用 |
 | `butler/tui/os_command_adapter.py` | 跨平台系统命令 |
 | `butler/tui/content_panels.py` | 朗读 / 扫描面板（朗读页含语速条 `#reader-rate`） |
-| `butler/tui/widgets.py` | 可交互控件：`RateSlider` 进度条式语速滑块（←/→ 调 0.05、PgUp/PgDn 跨 0.25、Home/End 到两端、点击进度条定位） |
-| `butler/core/reading/rate.py` | 朗读语速口径（0.50x–2.00x，步进 0.05）+ 写回 `reading.default_rate`（只改一行，保留注释） |
+| `butler/tui/widgets.py` | 可交互控件：`RateSlider` 进度条式语速滑块（←/→ 调 0.001、↑/↓ 0.01、PgUp/PgDn 0.05、Home/End 到两端、点/拖进度条定位、回车直接输入三位小数） |
+| `butler/core/reading/rate.py` | 朗读语速口径（0.500x–2.000x，精度 0.001）+ 写回 `reading.default_rate`（只改一行，保留注释） |
 
 ## 7.1 语速调节：进度条式的滑块
 
 语速不做成输入框敲数字，做成一条能看能点能按的进度条：
 
 ```
-语速  ▓▓▓▓▓▓▓▓▓▓░░░░░░  1.25x
+语速  ▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░  1.234x
 ```
 
 - 位置：**设置 → 语音** 页签（`#settings-rate`）和 **朗读** 面板（`#reader-rate`）各一条，共享同一个值；
-- 操作：聚焦后 `←`/`→` 调一步（0.05x），`PgUp`/`PgDn` 跨五步（0.25x），`Home`/`End` 到 0.50x / 2.00x；鼠标点进度条哪一格就跳到哪一格；
+- 操作：聚焦后 `←`/`→` 调一个最小步进（0.001x，即三位小数），`↑`/`↓`（或 `Shift+←/→`）跨 0.01x，`PgUp`/`PgDn` 跨 0.05x，`Home`/`End` 到 0.500x / 2.000x；鼠标点进度条哪一格就跳到哪一格，按住拖动可连续滑过去；`回车` 进入输入状态直接敲精确值（如 `1.234`）再回车确认，`Esc` 取消；
 - 生效：改动立即写回 `config/config.yaml` 的 `reading.default_rate`（只替换这一行，注释与 `${ENV}` 占位符原样保留），朗读服务对已打开的文本原地刷新每个片段的 `rate`，正在读也是下一段就换速；原生 TTS 兜底同样按倍率调 `rate`；
-- 边界：范围 0.50x–2.00x，对齐 0.05 步进（`butler/core/reading/rate.py` 一套口径，滑块、朗读解析、配置共用）。
+- 边界：范围 0.500x–2.000x，分辨率 0.001（`butler/core/reading/rate.py` 一套口径，滑块、朗读解析、配置共用）。
 
 实现注意：`ReaderPanel` 里重画正文的方法叫 `_render_segments`，**不能叫 `_render`**——那会覆盖
 Textual `Widget._render`，一显示朗读视图就报 `NoneType has no attribute render_strips`。

@@ -17,18 +17,21 @@ from butler.core.reading.rate import (
 
 
 def test_release_constants():
-    assert (MIN_RATE, MAX_RATE, RATE_STEP) == (0.5, 2.0, 0.05)
+    assert (MIN_RATE, MAX_RATE, RATE_STEP) == (0.5, 2.0, 0.001)
 
 
-def test_snap_rate_clamps_and_quantizes():
+def test_snap_rate_clamps_and_quantizes_to_three_decimals():
     assert snap_rate(0.1) == MIN_RATE
     assert snap_rate(9) == MAX_RATE
-    assert snap_rate(1.03) == 1.05
-    assert snap_rate(1.02) == 1.0
+    assert snap_rate(1.0344) == 1.034
+    assert snap_rate(1.0346) == 1.035
+    assert snap_rate(1.234) == 1.234
     assert snap_rate(1.25) == 1.25
-    assert snap_rate("1.2") == 1.2
+    assert snap_rate("1.234") == 1.234
     assert snap_rate(None) == 1.0
     assert snap_rate("不是数字") == 1.0
+    # 任意取值都落在三位小数网格上
+    assert snap_rate(1.23456) == round(snap_rate(1.23456), 3)
 
 
 def test_rate_ratio_roundtrip():
@@ -37,13 +40,14 @@ def test_rate_ratio_roundtrip():
     assert rate_ratio(1.25) == 0.5
     assert rate_from_ratio(0.0) == MIN_RATE
     assert rate_from_ratio(1.0) == MAX_RATE
-    for value in (0.5, 0.75, 1.0, 1.15, 1.5, 2.0):
+    for value in (0.5, 0.75, 1.0, 1.001, 1.15, 1.234, 1.5, 2.0):
         assert rate_from_ratio(rate_ratio(value)) == value
 
 
 def test_format_rate():
     assert format_rate(1.0) == "1.0"
     assert format_rate(1.05) == "1.05"
+    assert format_rate(1.234) == "1.234"
     assert format_rate(1.5) == "1.5"
     assert format_rate(2.0) == "2.0"
 
@@ -69,16 +73,16 @@ def test_save_default_rate_only_touches_rate_line(tmp_path):
     cfg = tmp_path / "config.yaml"
     cfg.write_text(SAMPLE_CONFIG, encoding="utf-8")
 
-    value = save_default_rate(1.35, path=cfg)
+    value = save_default_rate(1.234, path=cfg)
 
-    assert value == 1.35
+    assert value == 1.234
     text = cfg.read_text(encoding="utf-8")
     # 注释、占位符、其它段都原样保留
     assert "# 语速倍率" in text
     assert 'provider: "${AI_PROVIDER:-deepseek}"' in text
-    assert "default_rate: 1.35   # 语速倍率" in text
+    assert "default_rate: 1.234   # 语速倍率" in text
     data = yaml.safe_load(text)
-    assert data["reading"]["default_rate"] == 1.35
+    assert data["reading"]["default_rate"] == 1.234
     assert data["reading"]["backend"] == "edge"
     assert data["scanner"]["default_mode"] == "color"
     # 没有留下临时文件

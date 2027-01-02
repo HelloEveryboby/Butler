@@ -231,7 +231,7 @@ class ReadingService:
             logger.debug("停止朗读音频失败: %s", exc)
 
     def set_rate(self, rate: float, persist: bool = True) -> float:
-        """改朗读语速（0.5–2.0，步进 0.05）：正在读的下一段就按新语速合成。
+        """改朗读语速（0.500–2.000，精度 0.001）：正在读的下一段就按新语速合成。
 
         只重算每个片段的 rate（保留角色、停顿、片段对象本身）——播放循环手里
         拿着的是同一批 Segment，改对象上的 rate 才能对正在进行的朗读立即生效。

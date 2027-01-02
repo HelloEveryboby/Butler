@@ -554,7 +554,7 @@ class ViewLayoutMixin:
             "[bold] 语音[/bold]",
             f"语音引擎模式: {mode}",
             f"朗读后端: {backend} · 旁白音色: {narrator}",
-            "语速（0.50x–2.00x，步进 0.05）：",
+            "语速（0.500x–2.000x，精度 0.001）：",
         ]
 
     def _build_storage_settings_lines(self) -> list[str]:
@@ -593,7 +593,7 @@ class ViewLayoutMixin:
             content.mount(RateSlider(load_default_rate(), id="settings-rate"))
             content.mount(
                 Static(
-                    "←/→ 微调 0.05 · PgUp/PgDn 跨 0.25 · Home/End 两端 · 点进度条直接定位",
+                    "←/→ 0.001（三位小数）· ↑/↓ 0.01 · PgUp/PgDn 0.05 · Home/End 两端 · 点/拖进度条定位 · 回车直接输入",
                     id="settings-rate-hint",
                 )
             )
