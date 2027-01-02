@@ -1253,6 +1253,8 @@ export function openLegal(kind: "privacy" | "terms"): void {
 // ── 首次引导 & 版本更新提示 ─────────────────────────────────────────
 
 function onboardingAction(action: string): void {
+  // 用户已经从清单里挑了一件事去做，说明引导看过了：记下来，后面刷新不再重复弹「上手清单」
+  setPref("guided", true);
   closeModal();
   if (action === "fill_llm") {
     host.openLlm();
