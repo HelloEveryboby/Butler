@@ -1,3 +1,10 @@
+/**
+ * Butler 面板主入口 —— 单屏总览版。
+ *
+ * 原来的 7 个独立屏幕由 `screens/unified.ts` 整合进一个 Apple HIG 风格的面板：
+ * 顶栏是毛玻璃材质 + 分区芯片（点一下滚到对应卡片），下面是 12 栏 bento 网格。
+ */
+
 import {
   adoptTokenFromHash,
   ApiError,
@@ -9,99 +16,100 @@ import {
   type Bootstrap,
 } from "./api";
 import { clear, closeModal, h } from "./ui";
-import { renderToday, type AppContext } from "./screens/today";
-import { renderChat } from "./screens/chat";
-import { renderActivity } from "./screens/activity";
-import { renderMemory } from "./screens/memory";
-import { renderBilling } from "./screens/billing";
-import { renderSoftware } from "./screens/software";
-import { renderMusic } from "./screens/music";
-
-interface Screen {
-  id: string;
-  title: string;
-  render: (root: HTMLElement, ctx: AppContext) => Promise<() => void>;
-}
-
-const SCREENS: Screen[] = [
-  { id: "today", title: "今日", render: renderToday },
-  { id: "chat", title: "对话", render: renderChat },
-  { id: "activity", title: "活动", render: renderActivity },
-  { id: "memory", title: "记忆", render: renderMemory },
-  { id: "billing", title: "账单", render: renderBilling },
-  { id: "software", title: "软件", render: renderSoftware },
-  { id: "music", title: "音乐", render: renderMusic },
-];
+import { renderUnified, zoneChips } from "./screens/unified";
 
 const view = document.getElementById("view") as HTMLElement;
 const titleNode = document.getElementById("screen-title") as HTMLElement;
 const subNode = document.getElementById("screen-sub") as HTMLElement;
 const rail = document.getElementById("rail") as HTMLElement;
-const tabbar = document.getElementById("tabbar") as HTMLElement;
 
 let bootstrap: Bootstrap | null = null;
 let cleanup: (() => void) | null = null;
-let current: string = "today";
 let mountSeq = 0;
-/** 用户是不是已经自己点过导航了——启动慢的时候别把他选的那屏再顶掉 */
-let navigated = false;
 
-function navigate(id: string): void {
-  if (!SCREENS.some((screen) => screen.id === id)) return;
-  navigated = true;
-  if (window.location.hash === `#/${id}`) {
-    void mount(id);
-    return;
+const zones = zoneChips();
+
+function paintChips(): void {
+  clear(rail);
+  for (const zone of zones) {
+    rail.append(
+      h("button", {
+        class: "chip",
+        type: "button",
+        dataset: { zone: zone.id },
+        onclick: () => jumpTo(zone.id),
+      }, zone.title),
+    );
   }
-  window.location.hash = `#/${id}`;
+}
+
+function jumpTo(id: string): void {
+  const zone = document.getElementById(`zone-${id}`);
+  if (!zone) return;
+  zone.scrollIntoView({ behavior: "smooth", block: "start" });
+  zone.classList.remove("zone-flash");
+  void (zone as HTMLElement).offsetWidth;
+  zone.classList.add("zone-flash");
+  window.setTimeout(() => zone.classList.remove("zone-flash"), 1200);
+  if (id === "chat") {
+    const input = zone.querySelector<HTMLTextAreaElement>("#chat-input");
+    window.setTimeout(() => input?.focus({ preventScroll: true }), 260);
+  }
+}
+
+/** 滚动时把当前最靠上的卡片同步到顶栏标题与芯片高亮 */
+function watchScroll(): void {
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (!visible) return;
+      const id = (visible.target as HTMLElement).dataset.zone ?? "today";
+      for (const chip of Array.from(rail.querySelectorAll<HTMLElement>(".chip"))) {
+        chip.classList.toggle("active", chip.dataset.zone === id);
+      }
+      if (window.history.replaceState) {
+        // 只记录分区锚点，不触发 hashchange 重新挂载
+        window.history.replaceState(null, "", `#${id}`);
+      }
+    },
+    { rootMargin: "-96px 0px -55% 0px", threshold: [0.05, 0.25, 0.5] },
+  );
+  for (const zone of Array.from(document.querySelectorAll<HTMLElement>(".zone"))) {
+    observer.observe(zone);
+  }
 }
 
 function setSub(text: string): void {
   subNode.textContent = text;
 }
 
-function navItem(screen: Screen, style: "rail" | "tab"): HTMLElement {
-  const active = screen.id === current;
-  return h(
-    "button",
-    {
-      class: `${style === "rail" ? "rail-item" : "tab-item"}${active ? " active" : ""}`,
-      type: "button",
-      "aria-current": active ? "page" : undefined,
-      onclick: () => navigate(screen.id),
-    },
-    h("span", { class: "nav-label", text: screen.title }),
-  );
-}
-
-function paintNav(): void {
-  clear(rail);
-  clear(tabbar);
-  rail.append(...SCREENS.map((screen) => navItem(screen, "rail")));
-  tabbar.append(...SCREENS.map((screen) => navItem(screen, "tab")));
-}
-
-async function mount(id: string): Promise<void> {
-  const screen = SCREENS.find((item) => item.id === id) ?? SCREENS[0];
+async function mount(): Promise<void> {
   const seq = ++mountSeq;
-  current = screen.id;
   if (cleanup) cleanup();
   cleanup = null;
-  titleNode.textContent = screen.title;
-  setSub("");
-  paintNav();
-  window.scrollTo({ top: 0 });
-  // 每次挂载换一个宿主节点：上一屏还在等接口时晚到的渲染，不会把内容塞进这一屏
+  titleNode.textContent = "Butler";
+  paintChips();
+  // 每次挂载换一个宿主节点：上一轮还在等接口时晚到的渲染，不会撞进新一轮
   const host = document.createElement("div");
-  host.className = "screen";
+  host.className = "screen unified";
   view.replaceChildren(host);
   try {
-    const dispose = await screen.render(host, ctx);
+    const dispose = await renderUnified(host, ctx);
     if (seq !== mountSeq) {
       dispose?.();
       return;
     }
     cleanup = dispose;
+    watchScroll();
+    // 对话卡挂载时会把光标放进输入框，浏览器可能顺手把页面滚下去；默认回顶部
+    const hash = window.location.hash.replace(/^#\/?/, "");
+    if (hash && zones.some((zone) => zone.id === hash)) {
+      window.setTimeout(() => jumpTo(hash), 60);
+    } else {
+      window.scrollTo({ top: 0 });
+    }
   } catch (error) {
     if (seq !== mountSeq) return;
     renderError(error as Error);
@@ -177,11 +185,11 @@ function openSettings(): void {
   if (dialog && !dialog.open) dialog.showModal();
 }
 
-const ctx: AppContext = {
-  get bootstrap() {
+const ctx = {
+  get bootstrap(): Bootstrap {
     return bootstrap ?? ({} as Bootstrap);
   },
-  navigate,
+  navigate: (id: string) => jumpTo(id),
   setSub,
   reloadBootstrap: async () => {
     bootstrap = await call<Bootstrap>("bootstrap");
@@ -190,28 +198,23 @@ const ctx: AppContext = {
 
 async function boot(): Promise<void> {
   adoptTokenFromHash();
+  titleNode.textContent = "Butler";
   try {
     bootstrap = await call<Bootstrap>("bootstrap");
   } catch (error) {
     renderError(error as Error);
     return;
   }
-  // bootstrap 慢的时候用户可能已经点了别的屏，别用默认屏把他顶回去
-  if (navigated) return;
-  const hash = window.location.hash.replace(/^#\/?/, "");
-  await mount(SCREENS.some((screen) => screen.id === hash) ? hash : "today");
+  setSub(`单屏总览 · ${zones.length} 个分区 · ${bootstrap.version}`);
+  await mount();
 }
 
-document.getElementById("btn-refresh")?.addEventListener("click", () => void mount(current));
+document.getElementById("btn-refresh")?.addEventListener("click", () => void mount());
 document.getElementById("btn-key")?.addEventListener("click", openSettings);
 document.getElementById("modal-close")?.addEventListener("click", closeModal);
 document.getElementById("modal")?.addEventListener("click", (event) => {
   const dialog = event.currentTarget as HTMLDialogElement;
   if (event.target === dialog) dialog.close();
-});
-window.addEventListener("hashchange", () => {
-  const hash = window.location.hash.replace(/^#\/?/, "");
-  if (hash && hash !== current) void mount(hash);
 });
 
 void boot();

@@ -77,6 +77,9 @@ export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<()
     );
   }
 
+  // 历史摘要要一直留在输入框上面：paintTurns 会清空 thread 重画当前对话，
+  // 不把它单独记下来的话，初始化那一次 paintTurns 就会把历史冲掉。
+  let pastNode: HTMLElement | null = null;
   try {
     const history = await call<{ jobs: ChatJob[] }>("chat/history", { limit: 8 });
     if (history.jobs.length > 0) {
@@ -99,7 +102,7 @@ export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<()
           ),
         ),
       );
-      thread.append(past);
+      pastNode = past;
     }
   } catch {
     /* 历史读不到不影响发新任务 */
@@ -110,6 +113,7 @@ export async function renderChat(root: HTMLElement, ctx: AppContext): Promise<()
 
   const paintTurns = (): void => {
     clear(thread);
+    if (pastNode) thread.append(pastNode);
     for (const turn of turns) {
       thread.append(
         h("div", { class: "bubble user" }, h("p", { text: turn.text })),

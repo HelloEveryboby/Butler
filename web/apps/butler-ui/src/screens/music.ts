@@ -66,7 +66,7 @@ function watchResize(): void {
  * 播放器地址：路径由后端给（`status.ui_path`），前端只负责补令牌。
  * 两边各拼一份 URL 的话，改挂载点就会漏一处。
  */
-async function resolveUiUrl(): Promise<string> {
+export async function resolveUiUrl(): Promise<string> {
   const base = getBase();
   let path = UI_FALLBACK;
   try {
@@ -102,5 +102,30 @@ export async function renderMusic(root: HTMLElement, ctx: AppContext): Promise<(
   return () => {
     // 只藏不拆：iframe 一旦离开文档，播放就没了
     if (box) box.style.display = "none";
+  };
+}
+
+
+/**
+ * 单屏总览里的音乐卡片：iframe 直接嵌在卡片内部（不是 body 级固定舞台）。
+ * 播放器本身仍是同一份 `/ui/music/`，只是宿主从整屏舞台换成了卡片槽位。
+ */
+export async function renderMusicCard(root: HTMLElement, ctx: AppContext): Promise<() => void> {
+  ctx.setSub("本地曲库 · mp3 / flac / m4a / wav");
+  const slot = h("div", { class: "music-inline" });
+  const frame = h("iframe", {
+    class: "music-frame inline",
+    title: "Butler 音乐",
+    allow: "autoplay",
+  }) as HTMLIFrameElement;
+  slot.append(frame);
+  root.replaceChildren(slot);
+  try {
+    frame.src = await resolveUiUrl();
+  } catch {
+    frame.src = `${getBase()}${UI_FALLBACK}`;
+  }
+  return () => {
+    /* 卡片卸载时浏览器会一起收走 iframe，不需要手动清理 */
   };
 }

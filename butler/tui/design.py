@@ -1,14 +1,19 @@
 """TUI 的视觉层：主题、品牌条、状态行、快捷键面板、消息前缀。
 
-为什么单独一层：``main.py`` 是 3000 多行的业务，颜色和字体细节散在里面就会被
-各视图各写一套（亮青 ``#00ffff`` 配荧光绿那种）。这里只回答两个问题：
+设计口径来自 Apple Human Interface Guidelines（apple-design-skill / references）：
 
-1. 一套颜色怎么定义（深色为默认，浅色给浅底终端）；
-2. 一行状态/一条消息怎么画——纯函数，能单测，不依赖终端。
+- **Clarity（清晰）**：大标题 + 次级说明 + 分组列表，信息按「现在要做什么」排，不堆装饰；
+- **Deference（退让）**：界面用中性深色材质（systemBackground / secondarySystemBackground /
+  tertiarySystemBackground）托住内容，只有可操作项与当前焦点用 systemBlue；
+- **Depth（层次）**：顶栏、内容、状态行用 1px 分隔线（separator）分层，不用高饱和色块；
+- **Color**：语义色直接取 HIG《Color》表的深色/浅色系统色（Blue/Green/Red/Yellow/Orange/
+  Indigo/Cyan + systemGray 系列），正文对比度按 HIG《Dark Mode》≥ 4.5:1 校验；
+- **Typography**：沿用 SF Pro 的文字层级——Large Title（粗体主标题）/ Headline（小标题粗体）/
+  Body（正文）/ Subheadline（次要说明）/ Caption（等宽小字），终端里用字重与灰度模拟层级；
+- **Materials**：终端没有毛玻璃，用 two-tone 面板（panel 底 + surface 抬升）与圆角边框近似
+  Standard materials 的「层次」语义；Liquid Glass 只留给浮层（快捷键面板、弹层）。
 
-口径是 Claude Code 那一系：**单色强调 + 中性灰正文**，橙色只用在品牌标记
-（``✻``）、提示符（``>``）、助手消息圆点（``⏺``）和焦点上；工具输出用 ``⎿``
-缩进两列。没有第二套饱和色，没有 emoji 堆状态。
+深色为默认（black 底 + #1c1c1e 面板），浅色给浅底终端；两个模式都提供对应系统色。
 """
 
 from __future__ import annotations
@@ -39,36 +44,41 @@ PREFIX = {
     "ok": "●",
 }
 
-# 深色（默认）：近黑暖底 + 陶土橙强调，正文是中性灰
+# 深色（默认）：HIG《Color》深色系统色。background 是 base（纯黑），panel/surface 是
+# secondary/tertiarySystemBackground 的抬升层；primary 是 systemBlue，语义色各归其位。
 CLAUDE_DARK = {
-    "background": "#0b0a09",
-    "panel": "#14120f",
-    "surface": "#1b1815",
-    "primary": "#d97757",
-    "secondary": "#a8644c",
-    "accent": "#e8926f",
-    "foreground": "#e8e4de",
-    "muted": "#9a948b",
-    "dim": "#6b665f",
-    "success": "#7fae72",
-    "warning": "#d9b36a",
-    "error": "#d9695f",
+    "background": "#000000",
+    "panel": "#1c1c1e",
+    "surface": "#2c2c2e",
+    "primary": "#0091ff",  # systemBlue (dark)
+    "secondary": "#6d7cff",  # systemIndigo (dark)
+    "accent": "#3cd3fe",  # systemCyan (dark)
+    "foreground": "#ffffff",  # label
+    "muted": "#8e8e93",  # secondaryLabel / systemGray (dark)
+    "dim": "#636366",  # tertiaryLabel / systemGray2 (dark)
+    "success": "#30d158",  # systemGreen (dark)
+    "warning": "#ffd600",  # systemYellow (dark)
+    "error": "#ff4245",  # systemRed (dark)
+    "separator": "#38383a",  # separator (dark)
+    "fill": "#2c2c2e",  # tertiarySystemFill (dark)
 }
 
-# 浅色：给浅底终端用（查不到就仍走深色，宁可深也不刺眼）
+# 浅色：HIG《Color》浅色系统色。次要文字/语义色在浅底上用高对比档，保证 ≥ 4.5:1
 CLAUDE_LIGHT = {
-    "background": "#faf8f5",
-    "panel": "#f2eee8",
-    "surface": "#eae4dc",
-    "primary": "#b4553a",
-    "secondary": "#8e442f",
-    "accent": "#a34c33",
-    "foreground": "#2a2622",
-    "muted": "#6b6459",
-    "dim": "#8f887c",
-    "success": "#3e7a45",
-    "warning": "#8a6620",
-    "error": "#a8413a",
+    "background": "#ffffff",
+    "panel": "#f2f2f7",  # systemGray6 (light)
+    "surface": "#e5e5ea",  # systemGray5 (light)
+    "primary": "#0088ff",  # systemBlue (light)
+    "secondary": "#6155f5",  # systemIndigo (light)
+    "accent": "#00c3d0",  # systemTeal (light)
+    "foreground": "#1c1c1e",  # label
+    "muted": "#6e6e73",  # secondaryLabel
+    "dim": "#8e8e93",  # systemGray (light)
+    "success": "#34c759",  # systemGreen (light)
+    "warning": "#c55300",  # accessible orange (light)
+    "error": "#e9152d",  # accessible red (light)
+    "separator": "#c6c6c8",
+    "fill": "#d1d1d6",
 }
 
 # 兼容旧名字：main.py 与测试都按 MIST_* 引用
@@ -118,6 +128,9 @@ def theme_markup(markup: str) -> str:
     """
     c = CLAUDE_DARK["primary"]
     ok = CLAUDE_DARK["success"]
+    warn = CLAUDE_DARK["warning"]
+    err = CLAUDE_DARK["error"]
+    accent = CLAUDE_DARK["accent"]
     out = markup
     for old, new in (
         ("[bold cyan]", f"[bold {c}]"),
@@ -129,6 +142,20 @@ def theme_markup(markup: str) -> str:
         ("#00ffff", c),
         ("[bold green]", f"[bold {ok}]"),
         ("[/bold green]", f"[/bold {ok}]"),
+        ("[green]", f"[{ok}]"),
+        ("[/green]", f"[/{ok}]"),
+        ("[bold yellow]", f"[bold {warn}]"),
+        ("[/bold yellow]", f"[/bold {warn}]"),
+        ("[yellow]", f"[{warn}]"),
+        ("[/yellow]", f"[/{warn}]"),
+        ("[bold red]", f"[bold {err}]"),
+        ("[/bold red]", f"[/bold {err}]"),
+        ("[red]", f"[{err}]"),
+        ("[/red]", f"[/{err}]"),
+        ("[bold magenta]", f"[bold {accent}]"),
+        ("[/bold magenta]", f"[/bold {accent}]"),
+        ("[magenta]", f"[{accent}]"),
+        ("[/magenta]", f"[/{accent}]"),
     ):
         out = out.replace(old, new)
     return out
@@ -157,6 +184,8 @@ def build_theme(name: str = THEME_NAME, dark: bool = True) -> Theme:
         variables={
             "muted": colors["muted"],
             "dim": colors["dim"],
+            "separator": colors["separator"],
+            "fill": colors["fill"],
             "block-cursor-background": colors["primary"],
             "input-cursor-background": colors["primary"],
         },
@@ -268,22 +297,23 @@ def welcome_block() -> Text:
     """对话为空时的开场：三行信息 + 三条真能用上的入口。"""
     colors = palette()
     text = Text()
-    text.append("✻ ", style=f"bold {colors['primary']}")
-    text.append("欢迎使用 Butler", style=f"bold {colors['foreground']}")
-    text.append(f"  {VERSION}", style=colors["dim"])
-    text.append("\n\n")
-    text.append(f"  {TAGLINE}\n", style=colors["muted"])
-    text.append("  终端里直接干活：命令、技能、系统工具，都不过模型\n", style=colors["dim"])
+    text.append("  ● ", style=f"bold {colors['primary']}")
+    text.append("Butler", style=f"bold {colors['foreground']}")
+    text.append(f"   {VERSION}", style=colors["dim"])
     text.append("\n")
+    text.append(f"  {TAGLINE}\n", style=f"bold {colors['foreground']}")
+    text.append("  终端里直接干活：命令、技能、系统工具，都不过模型\n", style=colors["muted"])
+    text.append("\n")
+    text.append("  常用操作\n", style=f"bold {colors['muted']}")
     for key, desc in (
         ("/help", "命令总览"),
         ("/view", "切换视图"),
         ("/howto", "一句话找命令"),
         ("?", "快捷键"),
     ):
-        text.append(f"  {key}", style=colors["primary"])
-        text.append(f"  {desc}", style=colors["dim"])
-        text.append("\n")
+        text.append("    ", style="")
+        text.append(f"{key:<8}", style=colors["primary"])
+        text.append(f"  {desc}\n", style=colors["foreground"])
     text.append("\n")
     text.append("  cwd  ", style=colors["dim"])
     text.append(_short_path(shorten_home(os.getcwd())), style=colors["muted"])
@@ -360,10 +390,10 @@ class BrandBar(Static):
         width = self.size.width or (self.app.size.width if self.app else 0) or 100
 
         text = Text(no_wrap=True, overflow="ellipsis")
-        text.append("✻ ", style=f"bold {colors['primary']}")
+        text.append("● ", style=f"bold {colors['primary']}")
         text.append(BRAND, style=f"bold {colors['foreground']}")
         text.append(f"  {VERSION}", style=colors["dim"])
-        pad = width - 4 - cell_len(right) - cell_len("✻ Butler  v2.0")
+        pad = width - 4 - cell_len(right) - cell_len("● Butler  v2.0")
         text.append(" " * max(pad, 1), style="")
         if pad > 8:
             text.append(right, style=colors["dim"])
@@ -401,7 +431,7 @@ class StatusLine(Static):
         colors = CLAUDE_DARK
         busy = self.stats.status not in ("就绪", "")
         text = Text(no_wrap=True, overflow="ellipsis")
-        text.append("✻ " if busy else "· ", style=colors["primary"] if busy else colors["dim"])
+        text.append("● " if busy else "· ", style=colors["primary"] if busy else colors["dim"])
         text.append(self.stats.status, style=colors["foreground"] if busy else colors["muted"])
 
         text.append("  ·  ", style=colors["dim"])
@@ -526,6 +556,6 @@ class ShortcutsScreen(ModalScreen):
 def _title(text: str) -> Text:
     colors = CLAUDE_DARK
     line = Text()
-    line.append("✻ ", style=f"bold {colors['primary']}")
+    line.append("● ", style=f"bold {colors['primary']}")
     line.append(text, style=f"bold {colors['foreground']}")
     return line

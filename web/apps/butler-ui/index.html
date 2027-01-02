@@ -3,31 +3,28 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="color-scheme" content="light" />
+  <meta name="color-scheme" content="light dark" />
   <title>Butler</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div id="app" class="app">
-    <header class="topbar">
+    <header class="topbar glass">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"></span>
         <div class="brand-text">
-          <h1 id="screen-title">今日</h1>
+          <h1 id="screen-title">Butler</h1>
           <p id="screen-sub" class="muted"></p>
         </div>
       </div>
+      <nav id="rail" class="rail chips" aria-label="分区"></nav>
       <div class="topbar-actions">
         <button id="btn-refresh" class="icon-btn" type="button" title="刷新" aria-label="刷新">↻</button>
         <button id="btn-key" class="icon-btn" type="button" title="连接设置" aria-label="连接设置">⌘</button>
       </div>
     </header>
 
-    <nav id="rail" class="rail" aria-label="主导航"></nav>
-
     <main id="view" class="view" tabindex="-1"></main>
-
-    <nav id="tabbar" class="tabbar" aria-label="主导航"></nav>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>

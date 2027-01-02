@@ -52,18 +52,72 @@ logger = logging.getLogger("ButlerTUI")
 class ButlerTUI(EventHandlersMixin, CommandExecutionMixin, ViewLayoutMixin, App):
     """Butler 完整终端用户界面."""
 
+    # Apple HIG 口径：base 背景 + 抬升面板 + 1px 分隔线；只有可操作/焦点项用 systemBlue
     CSS = """
     Screen {
-        background: $panel;
+        background: $background;
         color: $text;
+    }
+    Button {
+        height: 1;
+        min-width: 8;
+        padding: 0 1;
+        border: none;
+        background: $surface;
+        color: $text;
+    }
+    Button:hover {
+        background: $foreground 12%;
+    }
+    Button.-primary {
+        background: $primary;
+        color: #ffffff;
+        text-style: bold;
+    }
+    Button.-success {
+        background: $success;
+        color: #000000;
+        text-style: bold;
+    }
+    Input {
+        border: round $foreground 20%;
+        background: $surface;
+        color: $text;
+        padding: 0 1;
+    }
+    Input:focus {
+        border: round $primary;
+    }
+    Tabs {
+        background: $panel;
+        border-bottom: solid $foreground 16%;
+    }
+    Tab {
+        padding: 0 2;
+        color: $text-muted;
+        background: $panel;
+    }
+    Tab:hover {
+        color: $text;
+    }
+    Tab.-active {
+        color: $text;
+        text-style: bold;
+        background: $surface;
+    }
+    DataTable {
+        background: $panel;
+    }
+    Tree {
+        background: $panel;
     }
     .hidden {
         display: none;
     }
     #sidebar {
         width: 24;
-        background: $surface;
-        border-right: solid $primary 50%;
+        background: $panel;
+        border-right: solid $foreground 16%;
         padding: 1 0;
     }
     #sidebar-hint {
@@ -75,7 +129,7 @@ class ButlerTUI(EventHandlersMixin, CommandExecutionMixin, ViewLayoutMixin, App)
     #sidebar-label {
         height: 2;
         padding: 0 1;
-        color: $accent;
+        color: $text;
         text-style: bold;
     }
     #nav-list {
@@ -90,7 +144,7 @@ class ButlerTUI(EventHandlersMixin, CommandExecutionMixin, ViewLayoutMixin, App)
     }
     #nav-list > ListItem.--highlight {
         color: $text;
-        background: $primary 22%;
+        background: $primary 25%;
     }
     #main-area {
         width: 1fr;
@@ -100,11 +154,11 @@ class ButlerTUI(EventHandlersMixin, CommandExecutionMixin, ViewLayoutMixin, App)
         display: none;
     }
     Scrollbar {
-        background: $surface;
-        color: $primary 30%;
+        background: $background;
+        color: $foreground 20%;
     }
     Scrollbar:hover {
-        color: $primary 55%;
+        color: $foreground 35%;
     }
     #chat-output {
         scrollbar-size-vertical: 1;
@@ -113,11 +167,15 @@ class ButlerTUI(EventHandlersMixin, CommandExecutionMixin, ViewLayoutMixin, App)
         background: $background;
     }
     /* 输入区：一个圆角框，左边一个提示符，没有按钮 */
+    /* 输入框：抬升面板 + 中性描边；聚焦时才亮起 systemBlue 焦点环 */
     #prompt-box {
         height: 3;
         margin: 0 3;
-        border: round $primary 45%;
+        border: round $foreground 20%;
         background: $panel;
+    }
+    #prompt-box:focus-within {
+        border: round $primary;
     }
     #prompt-row {
         height: 1;
@@ -144,7 +202,7 @@ class ButlerTUI(EventHandlersMixin, CommandExecutionMixin, ViewLayoutMixin, App)
     #hint-line {
         height: 1;
         padding: 0 3;
-        color: $text-disabled;
+        color: $text-muted;
     }
     /* 各功能视图统一留白：标题不该顶着顶栏 */
     #view-dashboard,
@@ -165,8 +223,8 @@ class ButlerTUI(EventHandlersMixin, CommandExecutionMixin, ViewLayoutMixin, App)
         height: auto;
         max-height: 10;
         padding: 0 1;
-        background: $surface-darken-2;
-        border-top: solid $accent 40%;
+        background: $panel;
+        border-top: solid $foreground 16%;
         display: none;
     }
     .hint-line {
@@ -174,7 +232,7 @@ class ButlerTUI(EventHandlersMixin, CommandExecutionMixin, ViewLayoutMixin, App)
         padding: 0 1;
     }
     .hint-name {
-        color: $accent;
+        color: $primary;
         text-style: bold;
     }
     .hint-desc {
@@ -184,14 +242,14 @@ class ButlerTUI(EventHandlersMixin, CommandExecutionMixin, ViewLayoutMixin, App)
         color: $success;
     }
     .hint-line.hint-selected {
-        background: $accent 30%;
+        background: $primary 22%;
         text-style: bold;
     }
     #status-bar {
         height: auto;
         padding: 0 1;
-        background: $surface-darken-1;
-        border-top: solid $primary 40%;
+        background: $panel;
+        border-top: solid $foreground 16%;
     }
     .nav-item {
         padding: 0 2;
@@ -204,9 +262,14 @@ class ButlerTUI(EventHandlersMixin, CommandExecutionMixin, ViewLayoutMixin, App)
         padding: 1;
     }
     .tool-section-title {
-        color: $accent;
+        color: $text;
         text-style: bold;
         padding: 0 1;
+    }
+    .card-title {
+        color: $text;
+        text-style: bold;
+        padding: 0 0 1 0;
     }
     .tool-row {
         height: auto;
