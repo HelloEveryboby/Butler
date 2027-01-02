@@ -39,6 +39,7 @@
     "maxBatchChars",
     "subtitleFontSize",
     "fontScale",
+    "meetingFontSize",
   ];
   const BOOL_KEYS: Array<keyof Settings> = [
     "auto",
@@ -46,8 +47,15 @@
     "selectionAuto",
     "hoverKey",
     "floatingBall",
+    "inputFloat",
+    "pdfOcr",
     "imageEnabled",
     "imageHoverButton",
+    "imageOverlay",
+    "mangaAuto",
+    "meetingEnabled",
+    "meetingAuto",
+    "meetingShowSource",
     "subtitleEnabled",
     "subtitleAuto",
     "subtitleLearning",
@@ -64,6 +72,19 @@
       option.textContent = ButlerShared.STYLE_LABELS[name] || name;
       select.appendChild(option);
     }
+  }
+
+  function fillAdapters(): void {
+    const video = ButlerShared.siteAdaptersByKind("video");
+    const manga = ButlerShared.siteAdaptersByKind("manga");
+    const meeting = ButlerShared.siteAdaptersByKind("meeting");
+    el("adapters-summary").textContent =
+      `已内置 ${ButlerShared.SITE_ADAPTERS.length} 个站点适配：` +
+      `视频字幕 ${video.length} 个、漫画 ${manga.length} 个、会议同传 ${meeting.length} 个。`;
+    el("adapters-list").textContent =
+      `视频：${video.map((item) => item.name).join("、")}；` +
+      `漫画：${manga.map((item) => item.name).join("、")}；` +
+      `会议：${meeting.map((item) => item.name).join("、")}`;
   }
 
   function renderRules(): void {
@@ -323,6 +344,7 @@
 
   document.addEventListener("DOMContentLoaded", async () => {
     fillStyleOptions();
+    fillAdapters();
     const settings = await ButlerShared.loadSettings();
     fillForm(settings);
 

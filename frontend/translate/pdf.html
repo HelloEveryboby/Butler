@@ -59,6 +59,15 @@
       toolbar input[type="file"] {
         display: none;
       }
+      toolbar label.ocr-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 8px;
+      }
+      toolbar label.ocr-toggle input {
+        margin: 0;
+      }
       toolbar .spacer {
         flex: 1;
       }
@@ -170,6 +179,9 @@
         <option value="dual">双语对照（原文 + 译文）</option>
         <option value="translated">仅译文（覆盖原文）</option>
       </select>
+      <label class="ocr-toggle" title="页面没有文字层（扫描件）时自动走本地 OCR 识别并翻译">
+        <input id="ocr-toggle" type="checkbox" checked /> 扫描件 OCR
+      </label>
       <span class="spacer"></span>
       <span id="source-name"></span>
     </toolbar>

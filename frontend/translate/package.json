@@ -1,8 +1,8 @@
 {
   "name": "butler-translate",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "Butler 沉浸式翻译扩展（TypeScript 源码，tsc 直出 classic scripts，无需打包器；PDF 阅读页 vendored pdf.js）",
+  "description": "Butler 沉浸式翻译扩展（TypeScript 源码，tsc 直出 classic scripts，无需打包器；PDF 阅读页 vendored pdf.js；含漫画气泡重绘、扫描件 OCR、会议同传与多浏览器打包脚本）",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "watch": "tsc -p tsconfig.json --watch",

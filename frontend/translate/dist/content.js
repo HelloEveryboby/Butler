@@ -112,6 +112,8 @@
         syncCustomCss();
         syncFloatingBall();
         applyPosition();
+        if (changes.inputFloat && !settings.inputFloat)
+            closeInputFloat();
         const scopeChanged = Boolean(changes.scope) && changes.scope.newValue !== changes.scope.oldValue;
         if (effectiveMode() === "off") {
             stop();
@@ -925,10 +927,17 @@
         if (bubble && !(event.target instanceof Element && event.target.closest(".butler-tr-bubble"))) {
             hideBubble();
         }
+        if (inputFloatPanel &&
+            !(event.target instanceof Element && event.target.closest(".butler-input-float")) &&
+            event.target !== inputFloatEl) {
+            closeInputFloat();
+        }
     });
     document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape")
+        if (event.key === "Escape") {
             hideBubble();
+            closeInputFloat();
+        }
     });
     // 划词即译：选中就自动弹气泡（设置 selectionAuto 可关）
     let selectionTimer = 0;
@@ -976,8 +985,12 @@
             });
         }, 180);
     });
-    // ── 输入框翻译：连按 3 次空格 ──
+    // ── 输入框翻译：连按 3 次空格 / Alt+I 直接替换；停顿实时浮窗 ──
     let spaceStreak = { count: 0, at: 0 };
+    let inputFloatPanel = null;
+    let inputFloatEl = null;
+    let inputFloatTimer = 0;
+    let inputFloatSeq = 0;
     function isEditable(el) {
         if (!(el instanceof HTMLElement))
             return false;
@@ -991,12 +1004,152 @@
         }
         return false;
     }
+    function readEditable(el) {
+        const raw = el.isContentEditable ? el.innerText : el.value;
+        return String(raw || "");
+    }
+    function writeEditable(el, value) {
+        if (el.isContentEditable) {
+            el.innerText = value;
+        }
+        else {
+            // 走原生 setter，页面框架（React/Vue）才认这次赋值
+            const input = el;
+            const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set;
+            if (setter)
+                setter.call(input, value);
+            else
+                input.value = value;
+        }
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    function closeInputFloat() {
+        clearTimeout(inputFloatTimer);
+        inputFloatTimer = 0;
+        inputFloatSeq += 1;
+        if (inputFloatPanel)
+            inputFloatPanel.remove();
+        inputFloatPanel = null;
+        inputFloatEl = null;
+    }
+    function positionInputFloat(el) {
+        if (!inputFloatPanel)
+            return;
+        const rect = el.getBoundingClientRect();
+        const viewW = window.innerWidth || document.documentElement.clientWidth;
+        const viewH = window.innerHeight || document.documentElement.clientHeight;
+        const width = Math.min(Math.max(rect.width, 280), viewW - 16);
+        inputFloatPanel.style.width = `${width}px`;
+        const height = inputFloatPanel.offsetHeight || 120;
+        let left = Math.max(8, Math.min(rect.left, viewW - width - 8));
+        let top = rect.bottom + 6;
+        if (top + height > viewH - 8)
+            top = Math.max(8, rect.top - height - 6);
+        inputFloatPanel.style.left = `${left}px`;
+        inputFloatPanel.style.top = `${top}px`;
+    }
+    function showInputFloat(el, original, translated) {
+        closeInputFloat();
+        const node = document.createElement("div");
+        node.className = "butler-input-float";
+        node.setAttribute("role", "dialog");
+        node.setAttribute("aria-label", "Butler 输入框译文");
+        node.dataset.source = original.slice(0, 80);
+        const target = document.createElement("div");
+        target.className = "butler-input-float-target";
+        target.textContent = translated;
+        node.appendChild(target);
+        const tools = document.createElement("div");
+        tools.className = "butler-input-float-tools";
+        const addButton = (label, className, onClick) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = className;
+            btn.textContent = label;
+            btn.addEventListener("mousedown", (event) => event.preventDefault());
+            btn.addEventListener("click", (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onClick();
+            });
+            tools.appendChild(btn);
+        };
+        addButton("替换原文", "butler-input-float-replace", () => {
+            writeEditable(el, translated);
+            closeInputFloat();
+        });
+        addButton("保留双语", "butler-input-float-bilingual", () => {
+            writeEditable(el, translated === original ? original : `${original}\n\n${translated}`);
+            closeInputFloat();
+        });
+        addButton("复制", "butler-input-float-copy", () => {
+            void copyText(translated);
+        });
+        addButton("关闭", "butler-input-float-close", closeInputFloat);
+        node.appendChild(tools);
+        node.addEventListener("mousedown", (event) => event.stopPropagation());
+        document.documentElement.appendChild(node);
+        inputFloatPanel = node;
+        inputFloatEl = el;
+        positionInputFloat(el);
+    }
+    function scheduleInputFloat(el) {
+        clearTimeout(inputFloatTimer);
+        if (!settings.inputFloat) {
+            closeInputFloat();
+            return;
+        }
+        const original = readEditable(el).trim();
+        if (!original || original.length < Math.max(3, settings.minChars)) {
+            if (inputFloatPanel)
+                closeInputFloat();
+            return;
+        }
+        if (ButlerShared.looksLikeTargetLang(original, settings.target)) {
+            if (inputFloatPanel)
+                closeInputFloat();
+            return;
+        }
+        const myEl = el;
+        inputFloatTimer = window.setTimeout(() => {
+            inputFloatTimer = 0;
+            if (!settings.inputFloat || !myEl.isConnected)
+                return;
+            if (inputFloatPanel && inputFloatEl === myEl && inputFloatPanel.dataset.source === original.slice(0, 80)) {
+                return;
+            }
+            const mySeq = ++inputFloatSeq;
+            if (inputFloatPanel && inputFloatEl === myEl) {
+                const target = inputFloatPanel.querySelector(".butler-input-float-target");
+                if (target)
+                    target.textContent = "翻译中…";
+            }
+            rpc("translate.text", {
+                text: original,
+                to: settings.target,
+                from: "auto",
+            })
+                .then((data) => {
+                if (mySeq !== inputFloatSeq || !settings.inputFloat || !myEl.isConnected)
+                    return;
+                const translated = String(data?.translated || "").trim();
+                if (!translated)
+                    return;
+                showInputFloat(myEl, original, translated);
+            })
+                .catch((error) => {
+                if (mySeq !== inputFloatSeq)
+                    return;
+                const reason = error instanceof Error ? error.message : String(error);
+                showInputFloat(myEl, original, `翻译失败：${reason}`);
+            });
+        }, 650);
+    }
     async function translateInput(el) {
-        const editable = el.isContentEditable;
-        const raw = editable ? el.innerText : el.value;
-        const original = String(raw || "").trim();
+        const original = readEditable(el).trim();
         if (!original)
             return;
+        closeInputFloat();
         try {
             const payload = { text: original, to: settings.target, from: "auto" };
             const data = await rpc("translate.text", payload);
@@ -1006,39 +1159,68 @@
             const finalText = settings.inputMode === "bilingual" && translated !== original
                 ? `${original}\n\n${translated}`
                 : translated;
-            if (editable) {
-                el.innerText = finalText;
-            }
-            else {
-                // 走原生 setter，页面框架（React/Vue）才认这次赋值
-                const input = el;
-                const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set;
-                if (setter)
-                    setter.call(input, finalText);
-                else
-                    input.value = finalText;
-            }
-            el.dispatchEvent(new Event("input", { bubbles: true }));
+            writeEditable(el, finalText);
         }
         catch (error) {
             console.warn("[butler-translate] 输入框翻译失败：", error);
         }
     }
+    document.addEventListener("input", (event) => {
+        const target = event.target;
+        if (!isEditable(target))
+            return;
+        if (!settings.inputFloat || isDisabledSite()) {
+            closeInputFloat();
+            return;
+        }
+        if (inputFloatEl && inputFloatEl !== target)
+            closeInputFloat();
+        scheduleInputFloat(target);
+    }, true);
+    document.addEventListener("focusin", (event) => {
+        if (!inputFloatPanel)
+            return;
+        const target = event.target;
+        if (target === inputFloatEl)
+            return;
+        if (target instanceof Node && inputFloatPanel.contains(target))
+            return;
+        closeInputFloat();
+    });
     document.addEventListener("keydown", (event) => {
-        if (event.key !== " " || event.isComposing)
+        if (event.key === " " && !event.isComposing) {
+            if (!isEditable(event.target)) {
+                /* 非输入框不参与三击空格 */
+            }
+            else {
+                const now = Date.now();
+                spaceStreak =
+                    now - spaceStreak.at < 700
+                        ? { count: spaceStreak.count + 1, at: now }
+                        : { count: 1, at: now };
+                if (spaceStreak.count >= 3) {
+                    spaceStreak = { count: 0, at: 0 };
+                    event.preventDefault();
+                    void translateInput(event.target);
+                }
+            }
             return;
-        if (!isEditable(event.target))
-            return;
-        const now = Date.now();
-        spaceStreak =
-            now - spaceStreak.at < 700
-                ? { count: spaceStreak.count + 1, at: now }
-                : { count: 1, at: now };
-        if (spaceStreak.count < 3)
-            return;
-        spaceStreak = { count: 0, at: 0 };
-        event.preventDefault();
-        void translateInput(event.target);
+        }
+        if (event.key === "Space" && !event.isComposing) {
+            /* 兼容部分浏览器 key 值差异：走同样逻辑 */
+            if (!isEditable(event.target))
+                return;
+            const now = Date.now();
+            spaceStreak =
+                now - spaceStreak.at < 700
+                    ? { count: spaceStreak.count + 1, at: now }
+                    : { count: 1, at: now };
+            if (spaceStreak.count >= 3) {
+                spaceStreak = { count: 0, at: 0 };
+                event.preventDefault();
+                void translateInput(event.target);
+            }
+        }
     }, true);
     // ── 浮球：一键开关本页翻译 ──
     function syncFloatingBall() {

@@ -11,7 +11,11 @@
  * 翻译本身（缓存、术语表、文档上下文、可信度门禁）全在后端，扩展不重复实现。
  */
 
-importScripts("shared.js");
+// Chrome MV3 service worker 用 importScripts；Firefox 的 MV3 事件页由 manifest 按顺序加载两个脚本，
+// 此时 importScripts 不存在，不能直接调用。
+if (typeof importScripts === "function") {
+  importScripts("shared.js");
+}
 
 type ButlerSettings = ButlerShared.Settings;
 
@@ -177,6 +181,9 @@ interface ImageOutcome {
   ok: boolean;
   text?: string;
   translated?: string;
+  regions?: ButlerShared.ImageRegion[];
+  width?: number;
+  height?: number;
   error?: string;
 }
 
@@ -209,8 +216,15 @@ async function translateImageUrl(rawUrl: string, to: string): Promise<ImageOutco
       "translate.image",
       { base64: arrayBufferToBase64(buffer), to: to || "zh-CN", from: "auto" },
       180000
-    )) as { text?: string; translated?: string };
-    return { ok: true, text: data?.text || "", translated: data?.translated || "" };
+    )) as ButlerShared.ImageTranslateResult;
+    return {
+      ok: true,
+      text: data?.text || "",
+      translated: data?.translated || "",
+      regions: data?.regions || [],
+      width: data?.width || 0,
+      height: data?.height || 0,
+    };
   } catch (error) {
     return { ok: false, error: String((error instanceof Error && error.message) || error) };
   }
@@ -292,6 +306,17 @@ chrome.commands.onCommand.addListener(async (command: string) => {
     chrome.tabs.sendMessage(tab.id, { type: "butler-subtitle-toggle" }).catch(() => {
       /* 没有字幕脚本的页面忽略 */
     });
+    return;
+  } else if (command === "toggle-meeting") {
+    chrome.tabs
+      .sendMessage(tab.id, { type: "butler-meeting-toggle" })
+      .then((response: unknown) => {
+        // 会议同传只注入支持站点；其它页面给出提示角标
+        if (!response) chrome.action.setBadgeText({ tabId: tab.id, text: "" }).catch(() => {});
+      })
+      .catch(() => {
+        chrome.action.setBadgeText({ tabId: tab.id, text: "" }).catch(() => {});
+      });
     return;
   } else {
     return;

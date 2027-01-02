@@ -276,30 +276,105 @@ class TranslationBHPServer:
             )
 
     async def _handle_translate_image(self, websocket, payload):
-        """图片翻译：本地 OCR + 翻译，供扩展的截图翻译调用。
+        """图片翻译：本地 OCR + 逐行/整段翻译，供扩展的图片翻译、漫画气泡重绘与扫描件 PDF 使用。
 
         请求:  {"action":"translate.image", "payload":{"id","base64","from","to"}}
-        响应:  {"action":"translate.image.result", "payload":{"id","text","translated"}}
+        响应:  {"action":"translate.image.result",
+                "payload":{"id","text","translated","regions":[...],"width","height"}}
+
+        regions: [{"source","translated","bbox":{"x0","y0","x1","y1"},"confidence"}]
+        bbox 坐标是 OCR 输入图片的像素坐标；扩展按显示尺寸缩放后原位覆盖/回填。
         """
         req_id = payload.get("id")
-        from_lang = payload.get("from", "auto")
-        to_lang = payload.get("to", "zh-CN")
+        from_lang = payload.get("from", "auto") or "auto"
+        to_lang = payload.get("to", "zh-CN") or "zh-CN"
+        raw_b64 = (
+            payload.get("base64")
+            or payload.get("imageBase64")
+            or payload.get("fileBase64")
+            or ""
+        )
+        if isinstance(raw_b64, str) and raw_b64.strip().startswith("data:") and "," in raw_b64:
+            raw_b64 = raw_b64.split(",", 1)[1]
         try:
+            if not raw_b64:
+                raise RuntimeError("未收到图片内容")
             from .ocr import ocr_engine
 
-            result = await asyncio.to_thread(ocr_engine.recognize_base64, payload.get("base64", ""))
-            text = (result.text or "").strip()
-            if not text:
+            result = await asyncio.to_thread(ocr_engine.recognize_base64, raw_b64)
+            text = str(getattr(result, "text", "") or "").strip()
+            width = int(getattr(result, "width", 0) or 0)
+            height = int(getattr(result, "height", 0) or 0)
+
+            regions: list[dict] = []
+            for word in list(getattr(result, "words", None) or []):
+                if isinstance(word, dict):
+                    w_text = word.get("text", "")
+                    bbox = word.get("bbox") or {}
+                    conf = word.get("confidence", 0.0)
+                else:
+                    w_text = getattr(word, "text", "")
+                    bbox = getattr(word, "bbox", None) or {}
+                    conf = getattr(word, "confidence", 0.0)
+                w_text = str(w_text or "").strip()
+                if not w_text or not isinstance(bbox, dict):
+                    continue
+                try:
+                    x0 = float(bbox.get("x0", 0.0))
+                    y0 = float(bbox.get("y0", 0.0))
+                    x1 = float(bbox.get("x1", 0.0))
+                    y1 = float(bbox.get("y1", 0.0))
+                    confidence = float(conf or 0.0)
+                except (TypeError, ValueError):
+                    continue
+                if x1 <= x0 or y1 <= y0:
+                    continue
+                regions.append(
+                    {
+                        "source": w_text,
+                        "translated": "",
+                        "bbox": {"x0": x0, "y0": y0, "x1": x1, "y1": y1},
+                        "confidence": confidence,
+                    }
+                )
+
+            if not text and regions:
+                text = "\n".join(region["source"] for region in regions)
+            if not text and not regions:
                 raise RuntimeError("OCR 未识别到文字")
 
-            translated = await asyncio.to_thread(
-                self.system.translate, text, to=to_lang, from_lang=from_lang
-            )
+            translated = ""
+            if regions:
+                translations = await asyncio.to_thread(
+                    self.system.translate_batch,
+                    [region["source"] for region in regions],
+                    to=to_lang,
+                    from_lang=from_lang,
+                )
+                translated_parts: list[str] = []
+                for region, value in zip(regions, translations or []):
+                    item = str(value or "").strip()
+                    region["translated"] = item
+                    if item:
+                        translated_parts.append(item)
+                translated = "\n".join(translated_parts)
+            if not translated and text:
+                translated = await asyncio.to_thread(
+                    self.system.translate, text, to=to_lang, from_lang=from_lang
+                )
+
             await websocket.send(
                 json.dumps(
                     {
                         "action": "translate.image.result",
-                        "payload": {"id": req_id, "text": text, "translated": translated},
+                        "payload": {
+                            "id": req_id,
+                            "text": text,
+                            "translated": translated,
+                            "regions": regions,
+                            "width": width,
+                            "height": height,
+                        },
                     },
                     ensure_ascii=False,
                 )

@@ -244,8 +244,35 @@
       <div class="inline"><input id="selectionAuto" type="checkbox" /><label for="selectionAuto">划词即译：选中文本自动弹气泡（关掉后只能右键菜单触发）</label></div>
       <div class="inline"><input id="hoverKey" type="checkbox" /><label for="hoverKey">按住 Alt 悬停段落 → 即时显示该段译文</label></div>
       <div class="inline"><input id="floatingBall" type="checkbox" /><label for="floatingBall">网页右下角浮球：一键开关本页翻译</label></div>
-      <div class="inline"><input id="imageEnabled" type="checkbox" /><label for="imageEnabled">启用图片翻译（本地 OCR + 翻译浮层）</label></div>
+      <div class="inline"><input id="inputFloat" type="checkbox" /><label for="inputFloat">输入框实时译文浮窗：停顿后展示译文，点「替换原文 / 保留双语」才修改内容</label></div>
+      <div class="inline"><input id="pdfOcr" type="checkbox" /><label for="pdfOcr">扫描件 PDF 自动 OCR：页面没有文字层时整页识别并按坐标回填译文</label></div>
+      <div class="inline"><input id="imageEnabled" type="checkbox" /><label for="imageEnabled">启用图片 / 漫画翻译（本地 OCR + 翻译）</label></div>
       <div class="inline"><input id="imageHoverButton" type="checkbox" /><label for="imageHoverButton">鼠标悬停大图显示「译图」按钮</label></div>
+      <div class="inline"><input id="imageOverlay" type="checkbox" /><label for="imageOverlay">漫画气泡级原位重绘：用气泡底色擦除原文，按原位置/原色写入译文</label></div>
+      <div class="inline"><input id="mangaAuto" type="checkbox" /><label for="mangaAuto">进入漫画适配站点（WEBTOON / Pixiv / MangaDex 等）自动译本页图片</label></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>会议同传（网页会议实时字幕）</legend>
+      <p class="hint">
+        支持 Google Meet / Zoom Web / Microsoft Teams / 腾讯会议 / 飞书会议 / Webex 等带实时字幕（CC）的网页会议：
+        读取会议自带字幕并在页面底部显示双语浮层，翻译全部在本机后端完成，不上传会议音频。
+      </p>
+      <div class="inline"><input id="meetingEnabled" type="checkbox" /><label for="meetingEnabled">启用会议同传字幕翻译（Alt+M 可随时开关）</label></div>
+      <div class="inline"><input id="meetingAuto" type="checkbox" /><label for="meetingAuto">进入会议页面自动开始同传</label></div>
+      <div class="inline"><input id="meetingShowSource" type="checkbox" /><label for="meetingShowSource">浮层同时显示原文（关闭后只显示译文）</label></div>
+      <div class="two">
+        <div>
+          <label for="meetingFontSize">同传译文大小（px）</label>
+          <input id="meetingFontSize" type="number" min="12" max="40" step="1" />
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>内置站点适配表</legend>
+      <p class="hint" id="adapters-summary">加载中…</p>
+      <p class="hint" id="adapters-list"></p>
     </fieldset>
 
     <fieldset>
@@ -350,6 +377,7 @@
     </div>
 
     <script src="dist/shared.js"></script>
+    <script src="dist/adapters.js"></script>
     <script src="dist/options.js"></script>
   </body>
 </html>

@@ -6,7 +6,10 @@
   3. 都没有 → 抛出 OCRUnavailable，由上层给用户明确提示
 
 设计为【可选依赖】：不安装任何 OCR 也能用文本/PDF 翻译，
-只有 translate.image / 截图翻译需要它。
+只有 translate.image / 截图翻译 / 漫画重绘 / 扫描件 PDF 需要它。
+
+识别结果除了整段文本，还会给出按「行」聚合的 words（bbox + 置信度）与图片尺寸，
+供扩展做漫画气泡原位重绘、扫描件 PDF 按坐标回填。
 """
 
 from __future__ import annotations
@@ -35,6 +38,76 @@ class OCRResult:
     text: str
     confidence: float = 0.0
     words: list[OCRWord] = field(default_factory=list)
+    width: int = 0
+    height: int = 0
+
+
+def _bbox_from_points(xs: list[float], ys: list[float]) -> dict:
+    return {
+        "x0": float(min(xs)),
+        "y0": float(min(ys)),
+        "x1": float(max(xs)),
+        "y1": float(max(ys)),
+    }
+
+
+def _group_tesseract_lines(data: dict) -> list[OCRWord]:
+    """把 tesseract 的逐词结果按 (block, par, line) 聚成行。
+
+    逐词翻译会把一句话拆碎；漫画气泡/扫描件 PDF 需要按行（或段落）给出
+    一个完整译文与一个合并后的 bbox。
+    """
+    groups: dict[tuple, list[tuple[int, str, float, dict]]] = {}
+    count = len(data.get("text", []))
+    for i in range(count):
+        text = (data.get("text", [])[i] or "").strip()
+        if not text:
+            continue
+        try:
+            conf = float(data["conf"][i])
+        except (KeyError, TypeError, ValueError):
+            conf = -1.0
+        left = int(data["left"][i])
+        top = int(data["top"][i])
+        width = int(data["width"][i])
+        height = int(data["height"][i])
+        key = (
+            data.get("block_num", [0] * count)[i],
+            data.get("par_num", [0] * count)[i],
+            data.get("line_num", [0] * count)[i],
+        )
+        groups.setdefault(key, []).append(
+            (left, text, conf, {"left": left, "top": top, "width": width, "height": height})
+        )
+
+    lines: list[OCRWord] = []
+    for key in sorted(groups.keys()):
+        items = sorted(groups[key], key=lambda item: item[0])
+        texts = [item[1] for item in items]
+        # 中文行内 tesseract 也会插空格，按相邻 token 是否 CJK 决定连接符
+        joined = ""
+        for token in texts:
+            if not joined:
+                joined = token
+                continue
+            if joined[-1].isascii() or token[0].isascii():
+                joined += " " + token
+            else:
+                joined += token
+        confs = [max(0.0, item[2]) for item in items]
+        boxes = [item[3] for item in items]
+        x0 = min(box["left"] for box in boxes)
+        y0 = min(box["top"] for box in boxes)
+        x1 = max(box["left"] + box["width"] for box in boxes)
+        y1 = max(box["top"] + box["height"] for box in boxes)
+        lines.append(
+            OCRWord(
+                text=joined.strip(),
+                bbox={"x0": float(x0), "y0": float(y0), "x1": float(x1), "y1": float(y1)},
+                confidence=(sum(confs) / len(confs)) if confs else 0.0,
+            )
+        )
+    return lines
 
 
 class OcrEngine:
@@ -113,6 +186,7 @@ class OcrEngine:
         from PIL import Image  # type: ignore
 
         img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        width, height = img.size
         result = self._engine.ocr(np.array(img), cls=True)
 
         words: list[OCRWord] = []
@@ -136,7 +210,7 @@ class OcrEngine:
                 words.append(
                     OCRWord(
                         text=text,
-                        bbox={"x0": min(xs), "y0": min(ys), "x1": max(xs), "y1": max(ys)},
+                        bbox=_bbox_from_points(xs, ys),
                         confidence=float(conf or 0.0),
                     )
                 )
@@ -145,6 +219,8 @@ class OcrEngine:
             text="\n".join(lines),
             confidence=(sum(confs) / len(confs)) if confs else 0.0,
             words=words,
+            width=width,
+            height=height,
         )
 
     def _run_pytesseract(self, image_bytes: bytes) -> OCRResult:
@@ -152,41 +228,26 @@ class OcrEngine:
         from PIL import Image  # type: ignore
 
         img = Image.open(io.BytesIO(image_bytes))
-        data = pytesseract.image_to_data(
-            img, lang="chi_sim+eng", output_type=pytesseract.Output.DICT
-        )
-
-        words: list[OCRWord] = []
-        lines: list[str] = []
-        confs: list[float] = []
-
-        for i, text in enumerate(data.get("text", [])):
-            text = (text or "").strip()
-            if not text:
-                continue
-            try:
-                conf = float(data["conf"][i])
-            except (KeyError, TypeError, ValueError):
-                conf = -1.0
-            lines.append(text)
-            confs.append(max(conf, 0.0))
-            words.append(
-                OCRWord(
-                    text=text,
-                    bbox={
-                        "x0": data["left"][i],
-                        "y0": data["top"][i],
-                        "x1": data["left"][i] + data["width"][i],
-                        "y1": data["top"][i] + data["height"][i],
-                    },
-                    confidence=max(conf, 0.0),
-                )
+        width, height = img.size
+        try:
+            data = pytesseract.image_to_data(
+                img, lang="chi_sim+eng", output_type=pytesseract.Output.DICT
+            )
+        except Exception as exc:  # noqa: BLE001
+            # 系统没装中文语言包时退回英文，至少别整条链路失败
+            logger.debug("pytesseract chi_sim+eng 失败，退回 eng：%s", exc)
+            data = pytesseract.image_to_data(
+                img, lang="eng", output_type=pytesseract.Output.DICT
             )
 
+        words = _group_tesseract_lines(data)
+        confs = [word.confidence for word in words]
         return OCRResult(
-            text=" ".join(lines),
+            text="\n".join(word.text for word in words),
             confidence=(sum(confs) / len(confs)) if confs else 0.0,
             words=words,
+            width=width,
+            height=height,
         )
 
 

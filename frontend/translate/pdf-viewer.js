@@ -21,6 +21,7 @@ const modeSelect = document.getElementById("mode");
 const pageInfo = document.getElementById("page-info");
 const zoomInfo = document.getElementById("zoom-info");
 const sourceName = document.getElementById("source-name");
+const ocrToggle = document.getElementById("ocr-toggle");
 
 const CMAP_URL = chrome.runtime.getURL("vendor/pdfjs/cmaps/");
 const FONTS_URL = chrome.runtime.getURL("vendor/pdfjs/standard_fonts/");
@@ -32,6 +33,7 @@ let records = [];
 let observer = null;
 let currentPage = 1;
 let activeRenderToken = 0;
+let ocrEnabled = true;
 
 setStatus("打开一个 PDF：可在弹窗点「PDF 双语阅读」从当前标签页打开，或点左上角选择本地文件。");
 
@@ -307,6 +309,80 @@ async function translateBlocks(rec, token) {
   loading.remove();
 }
 
+// ── 扫描件 OCR：页面没有文字层时，把整页渲染图交给后端 translate.image ──
+async function ocrPage(rec, token) {
+  if (!ocrEnabled || !rec.canvas) return [];
+  const canvas = rec.canvas;
+  const maxDim = 1600;
+  const factor = Math.min(1, maxDim / Math.max(canvas.width, canvas.height));
+  let sourceCanvas = canvas;
+  let scaledW = canvas.width;
+  let scaledH = canvas.height;
+  if (factor < 1) {
+    const tmp = document.createElement("canvas");
+    tmp.width = Math.max(1, Math.round(canvas.width * factor));
+    tmp.height = Math.max(1, Math.round(canvas.height * factor));
+    const tctx = tmp.getContext("2d");
+    tctx.drawImage(canvas, 0, 0, tmp.width, tmp.height);
+    sourceCanvas = tmp;
+    scaledW = tmp.width;
+    scaledH = tmp.height;
+  }
+  const dataUrl = sourceCanvas.toDataURL("image/jpeg", 0.86);
+  let data;
+  try {
+    data = await ButlerShared.rpcCall("translate.image", {
+      base64: dataUrl,
+      to: settings.target,
+      from: "auto",
+    });
+  } catch (error) {
+    setStatus(
+      `第 ${rec.num} 页：扫描件 OCR 失败：${String((error && error.message) || error)}`,
+      true
+    );
+    return [];
+  }
+  if (token !== activeRenderToken) return [];
+  const regions = Array.isArray(data && data.regions) ? data.regions : [];
+  const ocrWidth = Number(data && data.width) || scaledW;
+  const ocrHeight = Number(data && data.height) || scaledH;
+  const fx = (rec.cssWidth || scaledW) / Math.max(1, ocrWidth);
+  const fy = (rec.cssHeight || scaledH) / Math.max(1, ocrHeight);
+  const blocks = [];
+  for (const region of regions) {
+    const source = String((region && region.source) || "").trim();
+    const translated = String((region && region.translated) || "").trim();
+    if (!source || !translated) continue;
+    if (ButlerShared.looksLikeTargetLang(source, settings.target)) continue;
+    const letters = (source.match(/[A-Za-z\u00c0-\u024f\u0400-\u04ff\u4e00-\u9fff]/g) || []).length;
+    if (letters < 2) continue;
+    const bbox = region.bbox || {};
+    const x0 = Number(bbox.x0) || 0;
+    const y0 = Number(bbox.y0) || 0;
+    const x1 = Number(bbox.x1) || 0;
+    const y1 = Number(bbox.y1) || 0;
+    if (x1 <= x0 || y1 <= y0) continue;
+    const left = Math.max(0, x0 * fx);
+    const top = Math.max(0, y0 * fy);
+    const width = Math.max(4, (x1 - x0) * fx);
+    const height = Math.max(4, (y1 - y0) * fy);
+    blocks.push({
+      text: source,
+      left,
+      top,
+      width,
+      height,
+      fontSize: Math.min(28, Math.max(7, height * 0.78)),
+      translated,
+      requested: true,
+      skip: false,
+      ocr: true,
+    });
+  }
+  return blocks;
+}
+
 // ── 渲染一页 ──
 const renderingPages = new Set();
 
@@ -333,6 +409,8 @@ async function renderPage(rec, token) {
     rec.canvas = canvas;
     rec.ctx = ctx;
     rec.dpr = dpr;
+    rec.cssWidth = viewport.width;
+    rec.cssHeight = viewport.height;
     const placeholder = rec.el.querySelector(".pdf-placeholder");
     if (placeholder) placeholder.remove();
     rec.el.appendChild(canvas);
@@ -342,6 +420,21 @@ async function renderPage(rec, token) {
     const textViewport = page.getViewport({ scale });
     const textContent = await page.getTextContent();
     rec.blocks = buildBlocks(textContent.items, textViewport, scale);
+    if ((!rec.blocks || !rec.blocks.length) && ocrEnabled) {
+      // 纯图片页（扫描件）：没有文字层 → 整页 OCR + 按坐标回填译文
+      setStatus(`第 ${rec.num} 页没有文字层，正在做扫描件 OCR…`);
+      const ocrBlocks = await ocrPage(rec, token);
+      if (token !== activeRenderToken) return;
+      rec.blocks = ocrBlocks;
+      if (ocrBlocks.length) {
+        rec.ocrUsed = true;
+        setStatus(`第 ${rec.num} 页：扫描件 OCR 识别到 ${ocrBlocks.length} 段，已完成翻译`);
+      } else {
+        setStatus(`第 ${rec.num} 页：没有文字层，OCR 未识别到可翻译文字（请确认后端已安装 OCR 引擎）`);
+      }
+      drawOverlays(rec);
+      return;
+    }
     await translateBlocks(rec, token);
     drawOverlays(rec);
   } catch (error) {
@@ -522,9 +615,16 @@ modeSelect.addEventListener("change", () => {
   }
 });
 
+ocrToggle.addEventListener("change", () => {
+  ocrEnabled = ocrToggle.checked;
+  void ButlerShared.saveSettings({ pdfOcr: ocrEnabled });
+});
+
 // ── 启动：加载设置；若 URL 带 ?file= 直接打开 ──
 ButlerShared.loadSettings().then((loaded) => {
   settings = loaded;
+  ocrEnabled = settings.pdfOcr !== false;
+  ocrToggle.checked = ocrEnabled;
   const params = new URLSearchParams(location.search);
   const file = params.get("file");
   if (file) {

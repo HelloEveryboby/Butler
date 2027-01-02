@@ -158,8 +158,37 @@ IMAGE_HTML = """<!doctype html>
 </body></html>
 """
 
+MEET_HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Meet caption demo</title></head>
+<body>
+<div id="meet-root" style="height:600px;background:#111;color:#fff;padding:20px">
+  <div jsname="tgaKEf" class="caption-line" style="font-size:24px">Good morning everyone, let us start the meeting now.</div>
+</div>
+<script>
+setTimeout(() => {
+  document.querySelector("[jsname='tgaKEf']").textContent = "Second meeting caption appears for translation.";
+}, 2200);
+</script>
+</body></html>
+"""
 
-def serve_page(port: int, pdf_path: Path | None = None, png_path: Path | None = None) -> ThreadingHTTPServer:
+COMIC_HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Comic adapter demo</title></head>
+<body>
+<main style="min-height:420px">
+  <p id="cp1">Comic adaptation page with a large comic panel image for bubble translation testing.</p>
+  <img id="content_image_0" class="viewer_img" src="/sample.png" width="320" height="240" alt="comic" />
+</main>
+</body></html>
+"""
+
+
+def serve_page(
+    port: int,
+    pdf_path: Path | None = None,
+    png_path: Path | None = None,
+    scanned_path: Path | None = None,
+) -> ThreadingHTTPServer:
     page_body = PAGE_HTML.encode("utf-8")
 
     class Handler(BaseHTTPRequestHandler):
@@ -175,8 +204,15 @@ def serve_page(port: int, pdf_path: Path | None = None, png_path: Path | None = 
                 body = VIDEO_HTML.encode("utf-8")
             elif route == "/image.html":
                 body = IMAGE_HTML.encode("utf-8")
+            elif route == "/meet.html":
+                body = MEET_HTML.encode("utf-8")
+            elif route == "/comic.html":
+                body = COMIC_HTML.encode("utf-8")
             elif route == "/sample.pdf" and pdf_path and pdf_path.exists():
                 body = pdf_path.read_bytes()
+                content_type = "application/pdf"
+            elif route == "/scanned.pdf" and scanned_path and scanned_path.exists():
+                body = scanned_path.read_bytes()
                 content_type = "application/pdf"
             elif route == "/sample.png" and png_path and png_path.exists():
                 body = png_path.read_bytes()
@@ -195,9 +231,10 @@ def serve_page(port: int, pdf_path: Path | None = None, png_path: Path | None = 
     return httpd
 
 
-def make_assets(out_dir: Path) -> tuple[Path, Path]:
-    """生成 E2E 用的最小 PDF（reportlab）与 PNG（PIL）。"""
+def make_assets(out_dir: Path) -> tuple[Path, Path, Path]:
+    """生成 E2E 用的最小 PDF（reportlab）、PNG（PIL）与扫描件 PDF（无文字层）。"""
     from PIL import Image, ImageDraw
+    from reportlab.lib.utils import ImageReader
     from reportlab.pdfgen import canvas
 
     pdf_path = out_dir / "sample.pdf"
@@ -216,7 +253,19 @@ def make_assets(out_dir: Path) -> tuple[Path, Path]:
     draw.rectangle([20, 90, 300, 150], fill=(255, 255, 255), outline=(40, 40, 40))
     draw.text((40, 112), "Hello from image", fill=(10, 10, 10))
     image.save(png_path)
-    return pdf_path, png_path
+
+    # 扫描件 PDF：整页只有图片、没有文字层，用来验证 pdf.js 无文本时走 OCR 回填
+    scan_png = out_dir / "scan_page.png"
+    scan = Image.new("RGB", (800, 1100), (255, 255, 255))
+    sdraw = ImageDraw.Draw(scan)
+    sdraw.text((70, 120), "Scanned page only image text should go through OCR.", fill=(0, 0, 0))
+    scan.save(scan_png)
+    scanned_path = out_dir / "scanned.pdf"
+    sc = canvas.Canvas(str(scanned_path), pagesize=(595, 842))
+    sc.drawImage(ImageReader(str(scan_png)), 0, 0, 595, 842)
+    sc.showPage()
+    sc.save()
+    return pdf_path, png_path, scanned_path
 
 
 async def check_protocol(ws_url: str) -> dict:
@@ -271,7 +320,19 @@ def run_server(port: int, provider: FakeProvider, data_dir: Path):
 
     class _FakeOcrEngine:
         def recognize_base64(self, data):
-            return SimpleNamespace(text="Hello from image", confidence=0.99, words=[])
+            return ocr_mod.OCRResult(
+                text="Hello from image",
+                confidence=0.99,
+                width=320,
+                height=240,
+                words=[
+                    ocr_mod.OCRWord(
+                        text="Hello from image",
+                        bbox={"x0": 40, "y0": 100, "x1": 280, "y1": 140},
+                        confidence=0.99,
+                    )
+                ],
+            )
 
     # 图片翻译的 OCR 用确定性替身：只验证扩展→后台→后端的完整链路，不赌本机语言包
     ocr_mod.ocr_engine = _FakeOcrEngine()
@@ -322,7 +383,7 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider, asset_di
                 f"--disable-extensions-except={EXT_DIR}",
                 f"--load-extension={EXT_DIR}",
                 "--no-first-run",
-                "--host-resolver-rules=MAP www.youtube.com 127.0.0.1",
+                "--host-resolver-rules=MAP www.youtube.com 127.0.0.1, MAP meet.google.com 127.0.0.1, MAP www.webtoons.com 127.0.0.1",
             ],
         )
         try:
@@ -344,6 +405,7 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider, asset_di
                     "style": "minimal",
                     "displayMode": "always",
                     "scope": "smart",
+                    "inputFloat": False,
                 },
             )
 
@@ -442,6 +504,7 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider, asset_di
                 "floatingBall": True,
                 "selectionAuto": True,
                 "hoverKey": True,
+                "inputFloat": False,
                 "subtitleEnabled": True,
                 "subtitleAuto": True,
                 "subtitleMode": "dual",
@@ -450,6 +513,13 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider, asset_di
                 "inputMode": "replace",
                 "imageEnabled": True,
                 "imageHoverButton": True,
+                "imageOverlay": True,
+                "mangaAuto": False,
+                "meetingEnabled": True,
+                "meetingAuto": True,
+                "meetingShowSource": True,
+                "meetingFontSize": 20,
+                "pdfOcr": True,
                 "target": "zh-CN",
                 "minChars": 4,
                 "maxBatchChars": 1200,
@@ -471,6 +541,16 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider, asset_di
             time.sleep(0.45)
             immersive["blur_filter"] = page.evaluate(
                 "() => getComputedStyle(document.querySelector('#p1 .butler-tr')).filter"
+            )
+            set_cfg({"style": "dashed-border"})
+            time.sleep(0.45)
+            immersive["dashed_border_style"] = page.evaluate(
+                "() => getComputedStyle(document.querySelector('#p1 .butler-tr')).borderTopStyle"
+            )
+            set_cfg({"style": "wavy"})
+            time.sleep(0.45)
+            immersive["wavy_line_style"] = page.evaluate(
+                "() => getComputedStyle(document.querySelector('#p1 .butler-tr')).textDecorationStyle"
             )
             set_cfg({"style": "minimal"})
             time.sleep(0.35)
@@ -525,6 +605,22 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider, asset_di
             time.sleep(1.3)
             immersive["input_bilingual"] = page.input_value("#input")
             set_cfg({"inputMode": "replace"})
+            time.sleep(0.3)
+
+            # 输入框实时译文浮窗：停顿后出现，点「替换原文」才修改输入框
+            set_cfg({"inputFloat": True})
+            time.sleep(0.35)
+            page.click("#input")
+            page.fill("#input", "Live input float shows translation before replacing the field")
+            page.wait_for_selector(".butler-input-float .butler-input-float-target", timeout=12000)
+            time.sleep(0.4)
+            immersive["input_float_target"] = page.inner_text(".butler-input-float-target")
+            immersive["input_float_before_replace"] = page.input_value("#input")
+            page.click(".butler-input-float-replace")
+            time.sleep(0.4)
+            immersive["input_float_replaced"] = page.input_value("#input")
+            immersive["input_float_closed"] = page.query_selector(".butler-input-float") is None
+            set_cfg({"inputFloat": False})
             time.sleep(0.3)
 
             # 开放 Shadow DOM + iframe
@@ -627,7 +723,81 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider, asset_di
             )
             immersive["image_target"] = page7.inner_text(".butler-img-panel-target")
             immersive["image_source"] = page7.inner_text(".butler-img-panel-source")
+            page7.wait_for_selector(".butler-img-overlay canvas", timeout=12000)
+            immersive["image_overlay"] = page7.evaluate(
+                """() => {
+                    const c = document.querySelector('.butler-img-overlay canvas');
+                    const ctx = c.getContext('2d');
+                    const data = ctx.getImageData(0, 0, c.width, c.height).data;
+                    let alpha = 0;
+                    for (let i = 3; i < data.length; i += 4) if (data[i] > 0) alpha += 1;
+                    const overlay = document.querySelector('.butler-img-overlay');
+                    return { width: c.width, height: c.height, alpha, regions: overlay.dataset.regions || '' };
+                }"""
+            )
+            page7.click(".butler-img-overlay-toggle")
+            time.sleep(0.25)
+            immersive["image_overlay_original"] = page7.evaluate(
+                "() => document.querySelector('.butler-img-overlay').classList.contains('show-original')"
+            )
+            page7.click(".butler-img-overlay-toggle")
+            time.sleep(0.2)
             page7.close()
+
+            # 站点适配表 + 漫画气泡重绘：WEBTOON 适配器（host-resolver 映射到本地测试页）
+            page8 = context.new_page()
+            page8.goto(f"http://www.webtoons.com:{page_port}/comic.html", wait_until="load")
+            page8.wait_for_selector(".butler-manga-bar .butler-manga-translate", timeout=15000)
+            immersive["adapter_manga_id"] = page8.eval_on_selector(
+                ".butler-manga-bar", "el => el.dataset.adapter || ''"
+            )
+            page8.click(".butler-manga-translate")
+            page8.wait_for_selector(".butler-img-overlay canvas", timeout=15000)
+            immersive["manga_overlay_drawn"] = bool(
+                page8.eval_on_selector(
+                    ".butler-img-overlay", "el => Number(el.dataset.regions || '0')"
+                )
+            )
+            page8.close()
+
+            # 会议同传：Google Meet 适配器读取实时字幕并翻译（host-resolver 映射到本地测试页）
+            page9 = context.new_page()
+            page9.goto(f"http://meet.google.com:{page_port}/meet.html", wait_until="load")
+            page9.wait_for_selector(".butler-meeting-panel .butler-meeting-target", timeout=15000)
+            page9.wait_for_function(
+                """() => {
+                    const n = document.querySelector('.butler-meeting-target');
+                    return n && n.textContent.trim().startsWith('译文');
+                }""",
+                timeout=15000,
+            )
+            immersive["meeting_target"] = page9.inner_text(".butler-meeting-target")
+            immersive["meeting_source"] = page9.inner_text(".butler-meeting-source")
+            immersive["meeting_adapter"] = page9.eval_on_selector(
+                ".butler-meeting-panel", "el => el.dataset.adapter || ''"
+            )
+            time.sleep(2.9)
+            page9.wait_for_function(
+                """() => {
+                    const s = document.querySelector('.butler-meeting-source');
+                    const t = document.querySelector('.butler-meeting-target');
+                    return s && s.textContent.includes('Second meeting') && t && t.textContent.trim().startsWith('译文');
+                }""",
+                timeout=15000,
+            )
+            immersive["meeting_updated"] = page9.inner_text(".butler-meeting-source")
+            page9.close()
+
+            # 扫描件 PDF OCR：无文字层页面走 translate.image → 按坐标回填译文
+            scanned_page = context.new_page()
+            scanned_url = f"chrome-extension://{ext_id}/pdf.html?file=" + urllib.parse.quote(
+                f"http://127.0.0.1:{page_port}/scanned.pdf", safe=""
+            )
+            scanned_page.goto(scanned_url, wait_until="load")
+            scanned_page.wait_for_selector(".pdf-tr-block .pdf-tr-target", timeout=40000)
+            immersive["pdf_ocr_target"] = scanned_page.inner_text(".pdf-tr-block .pdf-tr-target")
+            immersive["pdf_ocr_status"] = scanned_page.inner_text("#status")
+            scanned_page.close()
 
             # 设置页：翻译源/预设/术语库/网站规则/文档双语导出
             opt = context.new_page()
@@ -635,6 +805,7 @@ def check_browser(ws_port: int, page_port: int, provider: FakeProvider, asset_di
             opt.wait_for_selector('#provider option[value="google-free"]', state="attached", timeout=15000)
             opt.wait_for_selector('#preset option[value="general"]', state="attached", timeout=15000)
             immersive["option_styles"] = opt.eval_on_selector_all("#style option", "els => els.length")
+            immersive["adapters_summary"] = opt.inner_text("#adapters-summary")
             opt.fill("#term-source", "ButlerE2ETerm")
             opt.fill("#term-target", "端到端术语")
             opt.click("#term-add")
@@ -675,11 +846,11 @@ def main() -> int:
     asset_tmp = TemporaryDirectory()
     asset_dir = Path(asset_tmp.name)
     asset_dir.mkdir(parents=True, exist_ok=True)
-    pdf_path, png_path = make_assets(asset_dir)
+    pdf_path, png_path, scanned_path = make_assets(asset_dir)
     data_dir = asset_dir / "translate"
     run_server(ws_port, provider, data_dir)
     wait_port(ws_port)
-    serve_page(page_port, pdf_path, png_path)
+    serve_page(page_port, pdf_path, png_path, scanned_path)
 
     protocol = asyncio.run(check_protocol(f"ws://127.0.0.1:{ws_port}"))
     print("协议自检通过：", json.dumps(protocol, ensure_ascii=False))
@@ -712,6 +883,8 @@ def main() -> int:
             "页面浮球存在": imm["float_ball"],
             "高亮样式生效": "gradient" in imm["highlight_bg"],
             "模糊学习样式生效": "blur" in imm["blur_filter"],
+            "虚线边框样式生效": imm["dashed_border_style"] == "dashed",
+            "波浪线样式生效": imm["wavy_line_style"] == "wavy",
             "译文可置于原文上方": "butler-tr" in imm["above_first"]
             and "butler-tr-original" in imm["below_first"],
             "划词即译气泡": imm["selection_bubble"].startswith("译文：")
@@ -719,6 +892,11 @@ def main() -> int:
             and imm["selection_closed"],
             "输入框双语保留原文": "Bilingual input keeps" in imm["input_bilingual"]
             and "译文" in imm["input_bilingual"],
+            "输入框实时译文浮窗": imm["input_float_target"].startswith("译文：")
+            and imm["input_float_before_replace"]
+            == "Live input float shows translation before replacing the field"
+            and imm["input_float_replaced"].startswith("译文：")
+            and imm["input_float_closed"],
             "Shadow DOM 内翻译": imm["shadow_tr"].startswith("译文："),
             "iframe 内翻译": imm["iframe_tr"].startswith("译文："),
             "永不翻译规则生效": imm["never_no_tr"] and imm["never_no_ball"],
@@ -731,8 +909,25 @@ def main() -> int:
             "PDF 页内译文": imm["pdf_target"].startswith("译文：")
             and imm["pdf_dual_has_orig"]
             and imm["pdf_only_no_orig"],
+            "扫描件 PDF OCR 回填": imm["pdf_ocr_target"].startswith("译文：")
+            and "OCR" in imm["pdf_ocr_status"],
             "图片翻译浮层": "译文" in imm["image_target"] and "Hello from image" in imm["image_source"],
-            "设置项与术语库": imm["option_styles"] == 18 and imm["glossary_added"] and imm["rule_saved"],
+            "漫画气泡原位重绘": imm["image_overlay"]["width"] == 320
+            and imm["image_overlay"]["height"] == 240
+            and imm["image_overlay"]["alpha"] > 0
+            and imm["image_overlay"]["regions"] == "1"
+            and imm["image_overlay_original"],
+            "站点适配表漫画站": imm["adapter_manga_id"] == "webtoons" and imm["manga_overlay_drawn"],
+            "会议同传字幕翻译": imm["meeting_adapter"] == "google-meet"
+            and imm["meeting_target"].startswith("译文：")
+            and "Good morning" in imm["meeting_source"]
+            and "Second meeting" in imm["meeting_updated"],
+            "设置项与站点适配表": imm["option_styles"] >= 24
+            and "视频字幕" in imm["adapters_summary"]
+            and "漫画" in imm["adapters_summary"]
+            and "会议同传" in imm["adapters_summary"]
+            and imm["glossary_added"]
+            and imm["rule_saved"],
             "文档双语导出": "notes.bilingual.txt" in imm["doc_download"],
         }
     )

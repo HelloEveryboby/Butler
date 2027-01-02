@@ -1,7 +1,7 @@
-# Butler Translate · 沉浸式双语扩展（v0.3）
+# Butler Translate · 沉浸式双语扩展（v0.4）
 
-把本机 Butler 的翻译后端接到浏览器上：**网页段落双语、划词即译、输入框翻译、Alt 悬停即时译、
-PDF 页内双语、视频字幕双语、图片 OCR 翻译、文档双语导出**——翻译能力（缓存、术语表、翻译记忆、
+把本机 Butler 的翻译后端接到浏览器上：**网页段落双语、划词即译、输入框翻译与实时浮窗、Alt 悬停即时译、
+PDF 页内双语（含扫描件 OCR）、视频字幕双语、漫画气泡原位重绘、会议实时字幕同传、文档双语导出**——翻译能力（缓存、术语表、翻译记忆、
 文档上下文、可信度门禁）全在后端，扩展只负责「在页面上摆好」，全程不连云端。
 
 对照基准是 Immersive Translate 1.36.8（真实扩展包经 REA 分析 + 配置核对），完整对照矩阵与逆向证据见
@@ -16,7 +16,7 @@ PDF 页内双语、视频字幕双语、图片 OCR 翻译、文档双语导出**
 | 保留段内链接 / 行内代码 / 图片 | ✅ | `⟦n⟧` 占位还原；占位被模型吃掉则退化为纯文本，不破坏 DOM |
 | 双语 / 仅译文 / 关闭 / 悬停段 | ✅ | `html` 上 class 驱动，切换不重翻；`Alt+T` / `Alt+W` / `Alt+S` |
 | 译文位置 | ✅ | 原文下方（默认）/ 原文上方 |
-| 译文样式（18 种） | ✅ | 简洁、左侧细线、虚线下划线、浅底色块、高亮、虚线、点状下划线、实线边框、背景色块、黑灰、弱化、斜体、加粗、马克笔、引用、白纸阴影、分割线、模糊学习模式；字号 0.8–1.5 可调 |
+| 译文样式（27 种） | ✅ | 覆盖沉浸式 24 种语义：简洁、无样式、不透明度、虚线边框、细虚线、波浪线、原生下划线/虚线/点线、高亮、马克笔 2、模糊学习、边框、底色、引用、加粗、斜体、分割线、弱化、白纸阴影等；字号 0.8–1.5 可调 |
 | 自定义 CSS / 不翻译选择器 | ✅ | 设置页填写，所有网页生效 |
 | 智能正文识别 | ✅ | 优先 `article/main`，跳过 `nav/aside/footer/form`；可切「整页」 |
 | 已是目标语言的段落 | ✅ | 按字符构成判断，不送翻（中文页不重复翻） |
@@ -25,6 +25,7 @@ PDF 页内双语、视频字幕双语、图片 OCR 翻译、文档双语导出**
 | 网站规则 | ✅ | URL 通配（`*`）→ 总是自动翻译 / 从不翻译 / 进入即双语 / 进入即仅译文；首条命中生效；弹窗一键加 |
 | 划词即译 | ✅ | 选中文本自动弹气泡（可关），或右键菜单；气泡含原文、译文、🔊 朗读、复制、15s 自动收起、Esc 关闭 |
 | 输入框翻译 | ✅ | 连按 3 次空格或 `Alt+I`；替换原文 / 保留原文追加译文 |
+| 输入框实时译文浮窗 | ✅ | 输入停顿 650ms 自动出浮窗：替换原文 / 保留双语 / 复制 / 关闭，不打断输入 |
 | 按住 Alt 悬停即时译 | ✅ | 不开启整页翻译也能看当前段译文，松开即收 |
 | 仅译文下悬停看原文 | ✅ | 悬停译文时原文以删除线露出来，1.5s 自动收回 |
 | 页面浮球 | ✅ | 右下角「译」一键开关本页翻译 |
@@ -32,10 +33,13 @@ PDF 页内双语、视频字幕双语、图片 OCR 翻译、文档双语导出**
 | 术语库管理 | ✅ | 设置页增删术语（`glossary.list/add/remove`） |
 | 翻译源 / AI 专家预设切换 | ✅ | 设置页列出并切换主翻译源（`providers.*`）与预设（`preset.*`） |
 | PDF 页内双语 | ✅ | 内置 pdf.js 阅读页：逐页懒渲染、段落聚块、原位同色覆盖；双语/仅译文、缩放、翻页、本地文件/拖拽/URL |
-| 视频字幕双语 | ✅ | YouTube / Bilibili DOM 字幕 + 原生 `<video><track>`；顺序、仅译文、学习模式（译文模糊，悬停看清） |
-| 图片 / 漫画翻译入口 | ✅（基础） | 悬停大图显示「译图」按钮或右键菜单 → 本地 OCR `translate.image` → 译文浮层；漫画气泡重绘未做 |
+| 扫描件 PDF OCR | ✅ | 纯图片页无文字层时自动逐页 OCR（canvas → `translate.image` → 按 bbox 回填译文），工具栏可关 |
+| 视频字幕双语 | ✅（17 站适配） | YouTube / Bilibili DOM 字幕 + 内置视频站适配表 + 原生 `<video><track>`；顺序、仅译文、学习模式（译文模糊，悬停看清） |
+| 图片 / 漫画翻译 | ✅ | 悬停「译图」/右键 → 本地 OCR + 气泡级原位重绘（按 OCR bbox 采样底色/字色、圆角覆盖、自动字号换行居中），工具栏切换原文/译文；15 个漫画站自动出「译本页漫画」并支持自动译 |
+| 会议实时字幕同传 | ✅（6 站适配） | Google Meet / Zoom Web / Teams / 腾讯会议 / 飞书会议 / Webex：轮询会议自带字幕，底部浮层显示原文+译文，可收起，设置页可调字号 |
+| 内置站点适配表 | ✅ | 38 个站点：视频字幕 17、漫画 15、会议同传 6；弹窗显示当前站适配类型，设置页列出清单 |
+| 多浏览器打包 | ✅ | `scripts/package_browsers.py` 一键产出 Chrome / Firefox / Safari 三个 zip（Firefox 用 `background.scripts` 双脚本） |
 | 文档双语导出 | ✅ | 设置页上传 PDF/EPUB/TXT/MD/HTML/SRT/VTT → 后端 `export.document` → 下载双语文件 |
-| 会议同传 / 扫描件 PDF OCR / Firefox | ❌ | 见 `docs/TRANSLATE_PARITY.md` §5 |
 
 ## 技术栈与源码结构
 
@@ -44,10 +48,12 @@ PDF 页内双语、视频字幕双语、图片 OCR 翻译、文档双语导出**
 
 ```
 src/
-  shared.ts        # 设置默认值、样式/规则、协议与消息类型（全局命名空间 ButlerShared）
-  content.ts       # 注入主逻辑：扫描、批次、渲染、样式、位置、悬停、划词、输入框、浮球、Shadow DOM
-  subtitle.ts      # 视频字幕双语覆盖层（YouTube / Bilibili / 原生 textTracks）
-  image.ts         # 图片翻译入口（悬停按钮 / 右键菜单转发 / 结果浮层）
+  shared.ts        # 设置默认值、27 种样式/规则、协议与消息类型（全局命名空间 ButlerShared）
+  adapters.ts      # 内置站点适配表：视频字幕 17 / 漫画 15 / 会议同传 6
+  content.ts       # 注入主逻辑：扫描、批次、渲染、样式、位置、悬停、划词、输入框与实时浮窗、浮球、Shadow DOM
+  subtitle.ts      # 视频字幕双语覆盖层（YouTube / Bilibili / 站点适配器 / 原生 textTracks）
+  image.ts         # 图片翻译：悬停按钮 / 右键 / 文本浮层 / 漫画气泡级 canvas 原位重绘
+  meeting.ts       # 会议实时字幕同传浮层（会议站适配器）
   background.ts    # service worker：WebSocket、RPC 配对、快捷键、右键菜单、图片抓取、角标
   popup.ts         # 弹窗
   options.ts       # 设置页（连接/翻译源/术语库/规则/样式/文档导出）
@@ -55,7 +61,7 @@ dist/              # tsc 产物，随仓库提交（克隆后可直接「加载�
 pdf.html           # PDF 双语阅读页
 pdf-viewer.js      # PDF 渲染 + 文本聚块 + 译文覆盖层（ES module，引用 vendor/pdfjs）
 vendor/pdfjs/      # pdfjs-dist 4.10.38（pdf.min.mjs / worker / standard_fonts / cmaps / LICENSE）
-content.css        # 18 种译文样式 + 气泡 + 浮球 + 字幕 + 图片浮层
+content.css        # 27 种译文样式 + 气泡 + 浮球 + 字幕 + 图片/漫画覆盖层 + 输入框浮窗 + 会议面板
 ```
 
 `shared.js` 由 `manifest.content_scripts` 先加载、`importScripts("shared.js")` 在 worker 里引入、
@@ -80,6 +86,9 @@ npm run typecheck    # 不出产物，只查类型
 
 2. Chrome / Edge 打开 `chrome://extensions` → 打开「开发者模式」→「加载已解压的扩展程序」→ 选本目录
    `frontend/translate`（`dist/` 已随仓库提交；改了 `src/*.ts` 记得 `npm run build`）。
+   需要其他浏览器包时运行 `python3 frontend/translate/scripts/package_browsers.py --out build/translate`，
+   会生成 `butler-translate-0.4.0-chrome.zip` / `-firefox.zip` / `-safari.zip`；Safari 包需在 macOS 上用
+   `xcrun safari-web-extension-converter` 转换签名，Firefox 包用 `about:debugging` 加载临时扩展。
 
 3. 打开任意英文网页，`Alt+T` 或点扩展图标 → 「双语」。
 
@@ -88,14 +97,15 @@ npm run typecheck    # 不出产物，只查类型
 - **Alt+T**：在本页开关（关闭 ↔ 双语）。
 - **Alt+W**：双语 ↔ 仅译文。
 - **Alt+S**：常显 ↔ 悬停显示当前段译文。
-- **Alt+I**：翻译当前聚焦的输入框（也可在输入框连按 3 次空格）。
+- **Alt+I**：翻译当前聚焦的输入框（也可在输入框连按 3 次空格；停顿 650ms 还会弹出实时译文浮窗）。
+- **会议同传**：进入支持的会议站后自动显示底部同传浮层，可在弹窗或设置页开关/收起。
 - **按住 Alt 悬停段落**：「偷看」这一段译文（无需整页开启）。
 - **划词**：选中即弹气泡；或右键「用 Butler 翻译选中文本」。
-- **图片**：鼠标悬停大图 → 右上角「译图」；或右键「用 Butler 翻译图片（本地 OCR）」。
-- **PDF**：弹窗点「📄 PDF 双语阅读」（带当前标签页 URL 打开）；在阅读页里可选本地文件、拖拽，或从设置页进。
+- **图片**：鼠标悬停大图 → 右上角「译图」；或右键「用 Butler 翻译图片（本地 OCR）」。漫画站会直接出现「译本页漫画」工具条，译文原位重绘在气泡上，可一键切回原文。
+- **PDF**：弹窗点「📄 PDF 双语阅读」（带当前标签页 URL 打开）；在阅读页里可选本地文件、拖拽，或从设置页进；纯图片扫描页自动 OCR。
 - **字幕**：YouTube / B 站有字幕时自动显示双语覆盖层（可在设置页/弹窗关掉）。
 - **文档**：设置页 →「文档双语导出」→ 选文件 → 生成并下载。
-- **弹窗**：三态、目标语言、18 种样式、位置、显示方式、范围、输入框方式、8 个开关、
+- **弹窗**：三态、目标语言、27 种样式、位置、显示方式、范围、输入框方式、11 个开关、站点适配提示、
   本站规则（总是 / 永不 / 清除）、后端红绿点与翻译源。
 - **进度**：扩展图标上的百分比角标 = 已译段落 / 已发现段落。
 
@@ -109,7 +119,7 @@ npm run typecheck    # 不出产物，只查类型
 | 每批最大字符数 | 1200 | 越大越快，过大容易撞模型输出上限 |
 | 打开网页时自动翻译 | 关 | 目标语言与页面语言相同时自动跳过 |
 | 先抽文档术语 | 开 | 多一次模型调用，换全文译名一致 |
-| 译文样式 / 字号 | 简洁 / 1.0 | 18 种样式，字号 0.8–1.5 |
+| 译文样式 / 字号 | 简洁 / 1.0 | 27 种样式，字号 0.8–1.5 |
 | 译文位置 | 原文下方 | 下方 / 上方 |
 | 显示方式 | 常显 | 常显 / 悬停当前段 |
 | 翻译范围 | 智能正文 | 智能正文 / 整页 |
@@ -117,6 +127,11 @@ npm run typecheck    # 不出产物，只查类型
 | 按住 Alt 悬停译 | 开 | Alt + 悬停即时译文 |
 | 页面浮球 | 开 | 右下角「译」开关 |
 | 输入框译文 | 替换原文 | 替换 / 保留原文追加译文 |
+| 输入框实时浮窗 | 开 | 停顿 650ms 弹浮窗，可替换原文 / 保留双语 |
+| 图片气泡重绘 | 开 | OCR 有分块坐标时原位重绘图片/漫画气泡 |
+| 漫画自动译 | 关 | 进入漫画站自动出「译本页漫画」 |
+| 扫描件 PDF OCR | 开 | PDF 无文字层时逐页 OCR 回填 |
+| 会议同传 | 开（自动） | 会议站自动同传、显示原文、字号 20 |
 | 视频字幕双语 | 开（自动） | 字幕开关、自动开始、显示方式、顺序、字号、学习模式 |
 | 图片翻译入口 | 开 | 图片总开关与悬停按钮 |
 | 自定义 CSS / 不翻译选择器 | 空 | 追加到所有网页 / CSS 选择器排除区域 |
@@ -149,7 +164,7 @@ xvfb-run -a python3 frontend/translate/scripts/check_article.py --url <url> --en
 xvfb-run -a python3 frontend/translate/scripts/verify_e2e.py
 ```
 
-脚本会先检查并自动编译 `src → dist`（`dist` 比源码旧就重编），**34 项断言**全过才算绿：
+脚本会先检查并自动编译 `src → dist`（`dist` 比源码旧就重编），**41 项断言**全过才算绿：
 
 - 原有 17 项：批量协议顺序与空串直通、译文注入位置、`<pre>` 与 `translate=no` 不被碰、段内链接保留、
   `li` 内联注入、三态切换 computed style、关闭后 DOM 不丢、同屏批次合并、智能模式跳过导航/页脚、
@@ -162,5 +177,10 @@ xvfb-run -a python3 frontend/translate/scripts/verify_e2e.py
 
 截图（可选）：`SHOT_DIR=/tmp/shots xvfb-run -a python3 frontend/translate/scripts/verify_e2e.py`
 
-后端协议/导出单测：`python3 -m pytest tests/translate_system -q`（新增 `test_server_scenes.py` 覆盖
-`export.document` / `glossary.remove` / `providers.*` / `preset.*`）。
+v0.4 新增 7 项断言：虚线边框、波浪线样式、输入框实时译文浮窗、漫画覆盖层 canvas 像素与切换原文、
+WEBTOON 站点适配、Google Meet 同传与字幕更新、扫描件 PDF OCR 回填、设置页 24+ 样式与适配表摘要。
+
+后端协议/导出单测：`python3 -m pytest tests/translate_system -q` → **97 passed, 3 skipped**
+（新增 `test_ocr_regions.py` 覆盖 OCR 行聚合与 `translate.image` 的 `regions/width/height`，
+`test_browser_packages.py` 覆盖三浏览器 zip 与 Firefox manifest 守卫）。全量：
+`python3 -m pytest tests -q --ignore=tests/e2e` → **1467 passed, 6 skipped**。

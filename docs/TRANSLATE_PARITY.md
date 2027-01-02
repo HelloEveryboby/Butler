@@ -55,21 +55,24 @@ npx -y rea-agents@7.2.0 analyze-javascript-application ./ext \
 | 网页段落双语、保留内联标签 | ✅ | ✅ | ✅ 保持，另加「已是目标语言段落跳过」 |
 | 显示模式 | 双语 / 仅译文 / 学习模式等 | 双语 / 仅译文 / 关闭 / 悬停段 | ✅ 相同 + 模糊学习样式 |
 | 译文位置 | 可调 | 仅原文下方 | ✅ 下方 / 上方（DOM 实际换位） |
-| 译文样式 | 24 种主题 | 4 种 | ✅ 18 种（含高亮、马克笔、引用、白纸阴影、分割线、模糊学习等） |
+| 译文样式 | 24 种主题 | 4 种 | ✅ v0.3 18 种 → v0.4 扩到 27 种（覆盖 24 种语义，含无样式/不透明度/虚线边框/细虚线/波浪线/原生下划线·虚线·点线/马克笔 2） |
 | 译文样式细节 | 字号/颜色/边距/自定义 CSS | 仅字号 | ✅ 字号 + 自定义 CSS + 不翻译选择器 |
 | 网站规则 | 823 条内置规则 + 用户规则（总译/不译/按站点） | ❌ | ✅ URL 通配规则（自动/从不/双语/仅译文），弹窗一键加、设置页管理 |
 | 划词翻译 | 选中即弹气泡、朗读、复制、AI 解释 | 仅右键菜单 + 朗读 | ✅ 选中即译（可关）+ 右键菜单；气泡含原文/译文/朗读/复制/15s 自动收起 |
-| 输入框翻译 | 三击空格、替换/保留原文 | 三击空格替换 | ✅ 三击空格 + `Alt+I`，支持替换 / 保留原文双语 |
+| 输入框翻译 | 三击空格、替换/保留原文、实时浮窗 | 三击空格替换 | ✅ 三击空格 + `Alt+I`；v0.4 加输入停顿 650ms 的实时浮窗（替换 / 保留双语 / 复制 / 关闭） |
 | 悬停翻译 | 按住快捷键悬停段落即译 | ❌（只有悬停显示已译段） | ✅ 按住 `Alt` 悬停任意段即时译（无需整页开启） |
 | 悬停看原文 | 仅译文下悬停显示原文 | ✅ | ✅ 保持（1.5s 自动收回，防布局抖动误触） |
 | 页面浮球 | ✅ | ❌ | ✅ 右下角「译」浮球一键开关 |
 | iframe / 开放 Shadow DOM | ✅ | ❌ | ✅ 所有 frame 注入 + 递归 ShadowRoot 扫描与 MutationObserver |
 | 全文术语一致 | ✅ 术语库 / AI 术语 | ✅ 后端抽取 + 手动术语表 | ✅ 保持；设置页可增删术语（`glossary.list/add/remove`） |
 | 多翻译源切换 | ✅ 10+ 引擎 | 仅 CLI 配置 | ✅ 设置页列出并切换主翻译源（`providers.list/select`）+ AI 专家预设（`preset.list/select`） |
-| PDF 页内双语 | ✅ 内置 PDF 阅读器 | ❌（只有后端导出） | ✅ 扩展页 `pdf.html`（随包 vendored pdf.js）：逐页懒渲染、段落聚块、原位同色覆盖层、双语/仅译文切换、缩放/翻页、本地文件/拖拽/URL |
-| 视频字幕双语 | ✅ 220 个站点 | ❌ | ✅ YouTube / Bilibili / 原生 `<video><track>`：双语覆盖层、顺序、仅译文、学习模式、跟随更新 |
-| 图片/漫画翻译 | ✅ OCR + 背景修复 + 叠加，238 个漫画站 | ❌ | ◐ 图片 OCR + 翻译浮层（悬停「译图」按钮 / 右键菜单，走本地 `translate.image`）；漫画气泡级重绘未做 |
+| PDF 页内双语 | ✅ 内置 PDF 阅读器（含扫描件 OCR） | ❌（只有后端导出） | ✅ 扩展页 `pdf.html`（随包 vendored pdf.js）：逐页懒渲染、段落聚块、原位同色覆盖层、双语/仅译文、缩放/翻页；v0.4 无文字层时逐页 OCR 回填 |
+| 视频字幕双语 | ✅ 220 个站点 | ❌ | ✅ YouTube / Bilibili / 原生 `<video><track>` + v0.4 内置 17 个视频站适配表：双语覆盖层、顺序、仅译文、学习模式、跟随更新 |
+| 图片/漫画翻译 | ✅ OCR + 背景修复 + 叠加，238 个漫画站 | ❌ | ✅ v0.4：OCR 按行聚合返回 `regions[].bbox`，canvas 采样底色/字色后气泡级原位重绘、自动字号换行居中，工具栏切原文/译文；15 个漫画站适配表 + 「译本页漫画」批量重绘 |
 | 文档双语导出 | PDF/EPUB/TXT/HTML/字幕等 | 仅 CLI / PWA | ✅ 扩展设置页上传 → 后端 `export.document` → 下载双语文件（PDF/EPUB/TXT/MD/HTML/SRT/VTT） |
+| 会议同传 | ✅ Meet/Zoom/Teams 等 | ❌ | ✅ v0.4：读取会议站自带实时字幕并翻译，底部浮层显示原文+译文、可收起、字号可调；内置 6 个会议站适配 |
+| 站点适配表 | 视频 220 / 漫画 238 / 规则 823 | ❌ | ◐ v0.4 内置 38 个：视频字幕 17、漫画 15、会议 6（精选常用站，非全量搬运） |
+| 多浏览器打包 | Chrome/Firefox/Safari/Edge | 仅 Chromium | ✅ v0.4：`package_browsers.py` 产出 Chrome/Firefox/Safari 三个 zip；Firefox 换 `background.scripts` |
 | 会议同传 / 输入框浮窗 / 移动端 | ✅ | ❌ | ❌ 不在本次范围（见 §5） |
 | 隐私 | 云端可选 | 全本地 | ✅ 全本地（扩展只与本机 WebSocket 后端通信） |
 
@@ -130,18 +133,63 @@ npx -y rea-agents@7.2.0 analyze-javascript-application ./ext \
     字幕双语与跟随更新、PDF 页内译文（双语→仅译文）、图片翻译浮层（OCR 服务端替身）、
     设置页 18 种样式/术语库增删/规则保存、文档双语导出下载。
 
-## 5. 已知边界与后续可做
+## 5. v0.4 补全（本次）
 
-本次没有追求 1:1 复刻全部 24 种主题与 220+ 站点适配表，以下为明确未做：
+针对 v0.3 明确列出的 6 项缺口逐项落地：
 
-- **漫画气泡级重绘**：当前图片翻译是 OCR 全文 + 译文浮层，不做气泡擦除/原位回填；
-  可复用后端 OCR 返回的 `words[].bbox` 做 canvas 级覆盖（`translate.image` 已返回 `words` 字段）。
-- **扫描件 PDF OCR**：pdf.js 文字层取不到文字（纯图片页）不会触发 OCR；可接 `translate.image` 逐页 OCR。
-- **会议同传**（Zoom/Meet/Teams）与 **输入框翻译浮窗**（行内展示译文而非替换/追加）。
-- **站点专属适配表**：目前用通用规则 + 智能正文识别；若需要可把 groundtruth 里
-  `supportedVideoSubtitleSites` / `supportedMangaSites` 转成站点规则预设（数据在扩展包里，注意许可与体积）。
+1. **漫画/图片气泡级原位重绘**
+   - 后端 `ocr.py`：`OCRResult` 增加 `width/height`；pytesseract 结果按 `(block_num, par_num, line_num)`
+     聚成「行」并合并 bbox（中文行内不加空格，`chi_sim+eng` 失败回退 `eng`）；PaddleOCR 记录图片尺寸。
+   - 后端 `server.py::_handle_translate_image`：支持 `data:image...`；返回新增
+     `regions: [{source, translated, bbox:{x0,y0,x1,y1}, confidence}]`、`width`、`height`，
+     逐行走 `system.translate_batch`；无分块时保持旧整段回退。响应仍是 `translate.image.result`。
+   - 前端 `image.ts`：按 `regions[].bbox` 在 canvas 上采样底色/文字色，圆角覆盖原文并按 bbox 自动
+     字号换行居中重绘译文；覆盖层工具栏可切换原文/译文、关闭，滚动缩放跟随定位；保留文本浮层
+     （固定在图片下方不遮挡覆盖层按钮）。15 个漫画站出现「译本页漫画」工具条，`mangaAuto` 可自动触发。
+2. **扫描件 PDF OCR**：`pdf.html` 工具栏新增「扫描件 OCR」开关（`settings.pdfOcr` 默认开）；
+   `pdf-viewer.js` 在文字层 `buildBlocks` 为空时把页面 canvas 缩到最长边 1600 转 JPEG →
+   `translate.image` → 用返回 `width/height` 把 OCR bbox 映射为 CSS 坐标生成译文块；状态栏提示
+   「第 N 页：扫描件 OCR 识别到 X 段，已完成翻译」或失败原因。
+3. **会议实时字幕同传**：新增 `src/meeting.ts` + 6 个会议站适配；350ms 轮询会议自带字幕容器
+   （LRU 300 缓存）→ `translate.text` → 底部浮层（原文/译文/收起/字号/显示原文开关），站点规则 `never`
+   可阻断；弹窗/设置页/命令（`toggle-meeting`）可开关。
+4. **输入框实时译文浮窗**：`content.ts` 输入停顿 650ms 调 `translate.text`，浮窗提供替换原文 /
+   保留双语 / 复制 / 关闭；复用原生 setter 写入，Esc/外部点击/失焦清理，与三击空格/`Alt+I` 共存。
+5. **内置站点适配表**：新增 `src/adapters.ts`（`ButlerShared.SITE_ADAPTERS`）38 站：视频字幕 17
+   （YouTube/Bilibili/Netflix/Prime/Disney+/Vimeo/Twitch/TikTok/爱奇艺/优酷/腾讯视频/芒果/TED/Coursera/Khan/Udemy/niconico）、
+   漫画 15、会议 6；字幕与会议脚本优先读取适配器的 `captionSelector/captionItemSelector`；弹窗显示当前站适配，设置页列出清单。
+6. **24 种译文样式语义**：`StyleName` 扩到 27 项且兼容旧名，新增 `none/opacity/dashed-border/thin-dashed/wavy/
+   native-underline/native-dashed/native-dotted/marker2`；`content.css` 补齐样式与打印隐藏。
+7. **多浏览器打包**：新增 `scripts/package_browsers.py`，按运行时白名单打 Chrome/Firefox/Safari 三个 zip；
+   Firefox manifest 改 `background.scripts=["dist/shared.js","dist/background.js"]`、去 `minimum_chrome_version`、
+   加 `browser_specific_settings.gecko`；Safari 去 `minimum_chrome_version`，文档注明需 macOS 转换签名。
+   `background.ts` 的 `importScripts` 加 `typeof importScripts === "function"` 守卫。
+
+> 修复的启动问题：`manifest.commands` 的 `suggested_key` 超过 4 个会导致 Chrome 拒载整个扩展
+> （报错 `Too many shortcuts specified for 'commands': The maximum is 4`，Playwright 表现为启动 180s 超时）。
+> v0.4 只保留 `toggle-translate/toggle-display/toggle-hover/translate-input` 四个快捷键，
+> `toggle-meeting` 仍可从弹窗/设置页/命令菜单触发。
+
+### v0.4 验证
+
+- 类型检查/编译：`cd frontend/translate && ./node_modules/.bin/tsc -p tsconfig.json` → 通过（9 个 dist JS）。
+- 后端单测：`python3 -m pytest tests/translate_system -q` → **97 passed, 3 skipped**
+  （新增 `tests/translate_system/test_ocr_regions.py`、`tests/translate_system/test_browser_packages.py`）。
+- 浏览器 E2E：`xvfb-run -a python3 frontend/translate/scripts/verify_e2e.py` → **41 项全部通过**，
+  新增：虚线边框/波浪线样式、输入框实时译文浮窗、漫画气泡原位重绘（canvas 非空像素 + 切回原文）、
+  WEBTOON 站点适配 + 译本页漫画、Google Meet 同传目标与字幕更新、扫描件 PDF OCR 回填与状态、
+  设置页 24+ 样式与适配表摘要（38 站：视频 17 / 漫画 15 / 会议 6）。
+- 全量单测：`python3 -m pytest tests -q --ignore=tests/e2e` → **1467 passed, 6 skipped**。
+
+## 6. 已知边界与后续可做
+
+- **会议同传依赖会议自带字幕**：不接入系统/标签页音频做本地语音识别，因此会议未开字幕时无内容可译。
+- **站点适配表为精选 38 站**：不是沉浸式 220+/238 全量数据（许可与体积原因），可按 `adapters.ts` 结构继续追加。
+- **漫画重绘为 OCR 行级覆盖**：不做生成式去字/背景修复，复杂艺术字气泡可能残留原文字形；旋转/曲面文字不矫正。
+- **扫描件 PDF OCR 精度取决于本地 OCR 引擎与语言包**：目前逐页整页识别，手写/低清晰度扫描件效果有限。
+- **Firefox/Safari 运行时未在 Linux 实测**：已完成 manifest 适配与打包校验，Firefox 用 `about:debugging`、
+  Safari 需 macOS `safari-web-extension-converter` 实机验证。
 - **跨设备同步 / 云端翻译源**：Butler 定位本地优先，保持只用本机后端。
-- **Firefox / Safari**：manifest 只按 Chromium MV3 验证。
 
 验证复现命令：
 

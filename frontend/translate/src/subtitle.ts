@@ -50,8 +50,18 @@ interface Window {
     return /(^|\.)bilibili\.com$/.test(location.hostname);
   }
 
+  function currentAdapter(): ButlerShared.SiteAdapter | null {
+    return ButlerShared.matchSiteAdapter(location.href);
+  }
+
   function supported(): boolean {
-    return isYoutube() || isBilibili() || Boolean(document.querySelector("video"));
+    const adapter = currentAdapter();
+    return (
+      isYoutube() ||
+      isBilibili() ||
+      Boolean(adapter && adapter.kind === "video") ||
+      Boolean(document.querySelector("video"))
+    );
   }
 
   function enabled(): boolean {
@@ -260,6 +270,39 @@ interface Window {
     return null;
   }
 
+  /** 内置站点适配表驱动：Netflix / Prime Video / Disney+ / Vimeo 等读取站点字幕容器。 */
+  function adapterCaption(): CaptionSnapshot | null {
+    const adapter = currentAdapter();
+    if (!adapter || adapter.kind !== "video" || !adapter.captionSelector) return null;
+    let container: HTMLElement | null = null;
+    try {
+      container = document.querySelector<HTMLElement>(adapter.captionSelector);
+    } catch {
+      container = null;
+    }
+    if (!container) return null;
+    let text = "";
+    if (adapter.captionItemSelector) {
+      try {
+        const items = [...container.querySelectorAll(adapter.captionItemSelector)]
+          .map((el) => (el.textContent || "").replace(/\s+/g, " ").trim())
+          .filter(Boolean);
+        text = items.join(" ").trim();
+      } catch {
+        text = "";
+      }
+    } else {
+      text = (container.textContent || "").replace(/\s+/g, " ").trim();
+    }
+    const host =
+      container.closest<HTMLElement>(
+        ".html5-video-player, [class*='player'], [class*='Player'], video"
+      ) ||
+      container.parentElement ||
+      container;
+    return { host, text, orig: container };
+  }
+
   function tick(): void {
     if (!enabled()) {
       if (box || currentlyHiddenOrig) hideBox();
@@ -269,6 +312,7 @@ interface Window {
     try {
       if (isYoutube()) snap = youtubeCaption();
       else if (isBilibili()) snap = bilibiliCaption();
+      if (!snap) snap = adapterCaption();
       if (!snap) snap = genericCaption();
     } catch {
       snap = null;

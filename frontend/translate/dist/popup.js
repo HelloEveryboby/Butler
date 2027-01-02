@@ -91,6 +91,9 @@
         "subtitleEnabled",
         "imageEnabled",
         "imageHoverButton",
+        "imageOverlay",
+        "inputFloat",
+        "meetingEnabled",
     ];
     async function refreshProvider() {
         try {
@@ -136,6 +139,15 @@
         el("rule-state").textContent = rule
             ? `本站规则：${ButlerShared.SITE_RULE_LABELS[rule.action]}（${rule.pattern}）`
             : "本站规则：无（跟随全局设置）";
+        const adapter = ButlerShared.matchSiteAdapter(url || "about:blank");
+        const kindLabels = {
+            video: "视频字幕",
+            manga: "漫画气泡重绘",
+            meeting: "会议同传",
+        };
+        el("adapter-state").textContent = adapter
+            ? `站点适配：${adapter.name} · ${kindLabels[adapter.kind]}${adapter.note ? `（${adapter.note}）` : ""}`
+            : "站点适配：通用正文 / 字幕 / 图片识别";
         const probe = await probeBackend(settings.wsUrl);
         el("dot").classList.toggle("ok", probe.ok);
         el("hint").textContent = probe.ok

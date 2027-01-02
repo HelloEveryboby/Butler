@@ -211,6 +211,7 @@
     </div>
 
     <div class="stats" id="stats">读取本页状态…</div>
+    <div class="rule-state" id="adapter-state">站点适配：检测中…</div>
 
     <div class="grid">
       <label>目标语言
@@ -263,6 +264,9 @@
       <label><input id="subtitleEnabled" type="checkbox" />视频字幕双语</label>
       <label><input id="imageEnabled" type="checkbox" />图片翻译入口</label>
       <label><input id="imageHoverButton" type="checkbox" />图片悬停按钮</label>
+      <label><input id="imageOverlay" type="checkbox" />漫画气泡原位重绘</label>
+      <label><input id="inputFloat" type="checkbox" />输入框译文浮窗</label>
+      <label><input id="meetingEnabled" type="checkbox" />会议同传字幕</label>
     </div>
 
     <fieldset>
@@ -291,6 +295,7 @@
     </div>
 
     <script src="dist/shared.js"></script>
+    <script src="dist/adapters.js"></script>
     <script src="dist/popup.js"></script>
   </body>
 </html>

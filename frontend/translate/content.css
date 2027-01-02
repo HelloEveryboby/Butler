@@ -42,12 +42,64 @@
   border-left: 2px solid var(--butler-tr-accent, rgba(59, 108, 246, 0.5));
 }
 
-/* ── 样式：虚线下划线 ── */
+/* ── 样式：直线下划线 ── */
 .butler-style-underline .butler-tr {
-  opacity: 0.88;
+  opacity: 0.9;
+  text-decoration: underline solid rgba(59, 108, 246, 0.72);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+/* ── 样式：细虚线下划线 ── */
+.butler-style-thin-dashed .butler-tr {
   text-decoration: underline dashed rgba(59, 108, 246, 0.42);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
+}
+
+/* ── 样式：波浪线 ── */
+.butler-style-wavy .butler-tr {
+  text-decoration: underline wavy rgba(59, 108, 246, 0.7);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+/* ── 样式：系统自带三种下划线（跟随文字颜色，像原生批注） ── */
+.butler-style-native-underline .butler-tr {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.butler-style-native-dashed .butler-tr {
+  text-decoration: underline dashed;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.butler-style-native-dotted .butler-tr {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+/* ── 样式：无（不附加任何效果） ── */
+.butler-style-none .butler-tr {
+  opacity: 1;
+  margin: 0.3em 0 0.1em;
+}
+
+/* ── 样式：虚线边框 ── */
+.butler-style-dashed-border .butler-tr {
+  margin: 0.4em 0 0.2em;
+  padding: 0.25em 0.55em;
+  border: 1px dashed rgba(128, 128, 128, 0.55);
+  border-radius: 6px;
+}
+
+/* ── 样式：透明效果 ── */
+.butler-style-opacity .butler-tr {
+  opacity: 0.55;
 }
 
 /* ── 样式：浅底色卡片 ── */
@@ -121,6 +173,20 @@
 .butler-style-marker .butler-tr {
   padding: 0 0.18em;
   background: linear-gradient(120deg, rgba(255, 224, 102, 0.55), rgba(255, 224, 102, 0.18));
+}
+
+/* ── 样式：马克笔 2（更宽的荧光笔触） ── */
+.butler-style-marker2 .butler-tr {
+  padding: 0 0.2em;
+  background: linear-gradient(
+    100deg,
+    transparent 1%,
+    rgba(255, 176, 32, 0.5) 3%,
+    rgba(255, 214, 64, 0.32) 96%,
+    transparent 99%
+  );
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 /* ── 样式：引用样式 ── */
@@ -409,6 +475,221 @@
   cursor: pointer;
 }
 
+/* ── 漫画气泡级原位重绘覆盖层 ── */
+.butler-img-overlay {
+  position: absolute;
+  z-index: 2147482998;
+  pointer-events: none;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.butler-img-overlay canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.12s ease;
+}
+
+.butler-img-overlay.show-original canvas {
+  opacity: 0;
+}
+
+.butler-img-overlay-tools {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.butler-img-overlay-tools button {
+  padding: 3px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  background: rgba(24, 28, 38, 0.82);
+  color: #f5f6f8;
+  font: 12px/1.3 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  cursor: pointer;
+}
+
+.butler-img-overlay-tools button:hover {
+  background: rgba(24, 28, 38, 0.96);
+}
+
+/* ── 漫画站点：本页批量译本页工具条 ── */
+.butler-manga-bar {
+  position: fixed;
+  left: 16px;
+  bottom: 24px;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(24, 28, 38, 0.94);
+  color: #f5f6f8;
+  font: 12px/1.4 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+
+.butler-manga-bar .butler-manga-translate {
+  padding: 5px 10px;
+  border: 1px solid rgba(59, 108, 246, 0.65);
+  border-radius: 7px;
+  background: #3b6cf6;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.butler-manga-bar .butler-manga-translate:hover {
+  background: #2f5ce0;
+}
+
+/* ── 输入框实时译文浮窗 ── */
+.butler-input-float {
+  position: fixed;
+  z-index: 2147483002;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(24, 28, 38, 0.96);
+  color: #f5f6f8;
+  font: 13px/1.55 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.32);
+}
+
+.butler-input-float-target {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.butler-input-float-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.butler-input-float-tools button {
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.butler-input-float-tools button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.butler-input-float-tools .butler-input-float-replace {
+  border-color: rgba(59, 108, 246, 0.7);
+  background: #3b6cf6;
+  color: #fff;
+}
+
+/* ── 会议同传浮层 ── */
+.butler-meeting-panel {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  z-index: 2147483003;
+  width: min(880px, calc(100vw - 32px));
+  padding: 8px 14px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: rgba(16, 20, 28, 0.92);
+  color: #f5f6f8;
+  font: 13px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.38);
+  transform: translateX(-50%);
+  backdrop-filter: blur(6px);
+}
+
+.butler-meeting-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+
+.butler-meeting-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.75);
+}
+
+.butler-meeting-title {
+  font-weight: 600;
+}
+
+.butler-meeting-site {
+  color: #9ca8bc;
+  font-size: 12px;
+}
+
+.butler-meeting-collapse {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.butler-meeting-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.butler-meeting-source {
+  color: #c3cad8;
+  font-size: calc(var(--butler-meeting-size, 20px) * 0.72);
+  line-height: 1.4;
+}
+
+.butler-meeting-panel[data-show-source="0"] .butler-meeting-source {
+  display: none;
+}
+
+.butler-meeting-target {
+  color: #ffe08a;
+  font-size: var(--butler-meeting-size, 20px);
+  font-weight: 500;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.butler-meeting-panel.collapsed .butler-meeting-body,
+.butler-meeting-panel.collapsed .butler-meeting-foot {
+  display: none;
+}
+
+.butler-meeting-foot {
+  margin-top: 6px;
+  color: #7f8a9d;
+  font-size: 11px;
+}
+
 @media print {
   .butler-tr {
     display: block;
@@ -417,7 +698,11 @@
   .butler-tr-bubble,
   .butler-subtitle-box,
   .butler-img-btn,
-  .butler-img-panel {
+  .butler-img-panel,
+  .butler-img-overlay,
+  .butler-manga-bar,
+  .butler-input-float,
+  .butler-meeting-panel {
     display: none !important;
   }
 }

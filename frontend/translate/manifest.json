@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Butler Translate · 沉浸式双语",
-  "version": "0.3.0",
-  "description": "用本地 Butler 翻译后端做段落级双语对照：网页 / 划词 / 输入框 / 悬停 / PDF / 视频字幕 / 图片 OCR / 文档导出，原文不丢、排版不变。",
+  "version": "0.4.0",
+  "description": "用本地 Butler 翻译后端做段落级双语对照：网页 / 划词 / 输入框浮窗 / 悬停 / PDF（含扫描件 OCR）/ 视频字幕 / 漫画气泡重绘 / 会议同传 / 文档导出，原文不丢、排版不变。",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",
@@ -48,6 +48,9 @@
     },
     "toggle-subtitle": {
       "description": "开关当前页视频字幕双语翻译"
+    },
+    "toggle-meeting": {
+      "description": "开关当前页会议实时字幕同传"
     }
   },
   "content_scripts": [
@@ -57,6 +60,7 @@
       ],
       "js": [
         "dist/shared.js",
+        "dist/adapters.js",
         "dist/content.js"
       ],
       "css": [
@@ -71,8 +75,21 @@
       ],
       "js": [
         "dist/shared.js",
+        "dist/adapters.js",
         "dist/subtitle.js",
         "dist/image.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "dist/shared.js",
+        "dist/adapters.js",
+        "dist/meeting.js"
       ],
       "run_at": "document_idle",
       "all_frames": false
