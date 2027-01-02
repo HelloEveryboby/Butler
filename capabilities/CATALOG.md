@@ -3,7 +3,7 @@
 > 自动生成，供 Agent 与开发者快速定位能力，避免重复扫描源码（省 token）。
 > 重新生成：`python -m butler.core.feature_catalog`
 
-- 技能（Skills）：17 个
+- 技能（Skills）：21 个
 - 混合语言模块（Hybrid）：21 个
 - 本次新增核心模块：6 个
 
@@ -22,15 +22,19 @@
 
 | 技能 | 用途 | provides |
 | --- | --- | --- |
+| `ai-model-playbooks` | 六家 AI 模型的分工手册：按场景判断该交给谁做（前端/后端生图/文案/杂活/办公/备用），并给出各自的做法与验收判据。纯指令集，不含可调用入口。 | - |
 | `ai_memory` |  | - |
 | `butler_expert` |  | - |
 | `calculator` | 全能科学计算器与单位换算器。支持四则运算、幂运算、三角函数、对数、常量，以及长度/重量/温度/数据存储等单位换算。 | `math.calculate`, `math.convert` |
 | `code_formatter` | 代码与数据格式化工具。支持 JSON、YAML、XML 的美化排版、压缩、校验，并可自动检测格式。 | `dev.format`, `dev.validate` |
+| `quick_launcher` | 快捷指令与快速启动核心插件。支持注册和启动各种高频快捷命令与关联应用，支持通过 EventBus 拦截事件。 | `system.launcher.run` |
+| `system_monitor` | 系统资源监控核心插件。读取系统 CPU、内存、磁盘以及电池信息，写入黑板并在界面上输出精美的可视化进度条。 | `system.status.card` |
 | `daily_fashion_stylist` | 视觉风格管家。综合分析用户的个人风格偏好、实时天气信息（温度、天气状况、风力等），提供当日穿搭建议，包括色彩搭配、单品组合和风格指导。适用于用户询问“今天穿什么”、“帮我搭配一套衣服”等场景。 | - |
 | `文档协同创作工作流` | 引导用户通过结构化工作流进行文档协同创作。适用于编写文档、提案、技术规范、决策文档等。 | - |
 | `dream` |  | - |
 | `expense_tracker` | 个人记账与消费统计工具。记录收支、按类别/月份汇总、生成消费报告，数据本地 JSON 存储。 | `finance.expense.track`, `finance.expense.report` |
 | `habit_tracker` | 习惯打卡与连续天数追踪工具。创建习惯、每日打卡、统计连续天数与完成率，本地 JSON 存储。 | `productivity.habit.track` |
+| `note_scan` | 拍照/图片笔记识别：本地 OCR 优先，低置信度或不可用时切换多模态模型兜底，输出结构化 Markdown。 | `note.scan`, `note.transcribe` |
 | `office-suite-expert` | 微软 Office 官方套件全能助手。精通 Word 文档排版、Excel 数据分析与公式、PowerPoint 演示设计、Outlook 邮件管理及 OneNote 笔记整理。当用户需要创建文档、处理表格、制作幻灯片、管理邮件或整理笔记时，应启用此技能。 | - |
 | `password_generator` | 安全密码与口令生成器。基于密码学安全随机数生成高熵密码、易记口令短语、PIN 码，并支持强度评估。 | `security.password.generate` |
 | `photoshop-expert` | Adobe Photoshop 图像处理专家。精通图层与蒙版、选区与抠图、调色与校色、修图与美化、文字特效、滤镜应用及基础设计。当用户需要编辑图像、合成照片、设计图形或优化图片时，应启用此技能。 | - |

@@ -7,8 +7,8 @@ import json
 import os
 from typing import Any
 
-from skills.ai_memory.data_model import MemoryDocument
-from skills.ai_memory.memory_service import MemoryService
+from skills.builtin.ai_memory.data_model import MemoryDocument
+from skills.builtin.ai_memory.memory_service import MemoryService
 
 
 class AIMemorySkill:

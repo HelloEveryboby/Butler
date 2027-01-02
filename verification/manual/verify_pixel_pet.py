@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 def verify_pet_page(page):
     current_dir = os.getcwd()
-    pet_html = f"file://{current_dir}/skills/pixel_pet/ui/index.html"
+    pet_html = f"file://{current_dir}/skills/builtin/pixel_pet/ui/index.html"
     print(f"Opening Pixel Pet: {pet_html}")
     page.goto(pet_html)
     page.wait_for_timeout(1000)

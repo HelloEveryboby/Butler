@@ -55,18 +55,19 @@ def _scan_skills() -> list[dict[str, Any]]:
     skills = []
     if not SKILLS_DIR.is_dir():
         return skills
-    for md in sorted(SKILLS_DIR.glob("*/SKILL.md")):
+    for md in sorted(SKILLS_DIR.glob("**/SKILL.md")):
         try:
             meta = _parse_frontmatter(md.read_text(encoding="utf-8"))
         except Exception:
             meta = {}
+        rel_dir = md.parent.relative_to(PROJECT_ROOT)
         skills.append(
             {
                 "id": meta.get("name") or md.parent.name,
                 "description": meta.get("description", ""),
                 "provides": meta.get("provides", []),
                 "risk": meta.get("risk", ""),
-                "path": f"skills/{md.parent.name}/",
+                "path": f"{rel_dir.as_posix()}/",
             }
         )
     return skills

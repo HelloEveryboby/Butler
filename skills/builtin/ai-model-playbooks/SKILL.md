@@ -48,6 +48,6 @@ user-invocable: false
 
 ## 四、维护
 
-六份手册的逐条细节都在 `references/` 下，改行为就改对应那篇；改完同步 `docs/AI_MODEL_PLAYBOOKS.md`（对外读本）与豆包侧同名副本 `workspace/.skills/ai-model-playbooks/`。
+六份手册的逐条细节都在 `references/` 下，改行为就改对应那篇；改完同步 `docs/AI_MODEL_PLAYBOOKS.md`（对外读本）与豆包侧同名副本 `workspace/.skills/builtin/ai-model-playbooks/`。
 
 上下文成本提示：本技能默认对模型可见。若只需查阅、不想进系统提示词，加一行 `disable-model-invocation: true`。

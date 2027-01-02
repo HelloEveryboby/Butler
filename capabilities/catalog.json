@@ -1,24 +1,31 @@
 {
-  "generated_at": "2026-12-10T23:49:40+0800",
+  "generated_at": "2027-01-02T12:22:28+0800",
   "summary": {
-    "skills": 17,
+    "skills": 21,
     "hybrid_modules": 21,
     "core_upgrades": 6
   },
   "skills": [
     {
+      "id": "ai-model-playbooks",
+      "description": "六家 AI 模型的分工手册：按场景判断该交给谁做（前端/后端生图/文案/杂活/办公/备用），并给出各自的做法与验收判据。纯指令集，不含可调用入口。",
+      "provides": [],
+      "risk": "low",
+      "path": "skills/builtin/ai-model-playbooks/"
+    },
+    {
       "id": "ai_memory",
       "description": "",
       "provides": [],
       "risk": "",
-      "path": "skills/ai_memory/"
+      "path": "skills/builtin/ai_memory/"
     },
     {
       "id": "butler_expert",
       "description": "",
       "provides": [],
       "risk": "",
-      "path": "skills/butler_expert/"
+      "path": "skills/builtin/butler_expert/"
     },
     {
       "id": "calculator",
@@ -28,7 +35,7 @@
         "math.convert"
       ],
       "risk": "low",
-      "path": "skills/calculator/"
+      "path": "skills/builtin/calculator/"
     },
     {
       "id": "code_formatter",
@@ -38,28 +45,46 @@
         "dev.validate"
       ],
       "risk": "low",
-      "path": "skills/code_formatter/"
+      "path": "skills/builtin/code_formatter/"
+    },
+    {
+      "id": "quick_launcher",
+      "description": "快捷指令与快速启动核心插件。支持注册和启动各种高频快捷命令与关联应用，支持通过 EventBus 拦截事件。",
+      "provides": [
+        "system.launcher.run"
+      ],
+      "risk": "low",
+      "path": "skills/builtin/core_plugins/quick_launcher/"
+    },
+    {
+      "id": "system_monitor",
+      "description": "系统资源监控核心插件。读取系统 CPU、内存、磁盘以及电池信息，写入黑板并在界面上输出精美的可视化进度条。",
+      "provides": [
+        "system.status.card"
+      ],
+      "risk": "low",
+      "path": "skills/builtin/core_plugins/system_monitor/"
     },
     {
       "id": "daily_fashion_stylist",
       "description": "视觉风格管家。综合分析用户的个人风格偏好、实时天气信息（温度、天气状况、风力等），提供当日穿搭建议，包括色彩搭配、单品组合和风格指导。适用于用户询问“今天穿什么”、“帮我搭配一套衣服”等场景。",
       "provides": [],
       "risk": "",
-      "path": "skills/daily_fashion_stylist/"
+      "path": "skills/builtin/daily_fashion_stylist/"
     },
     {
       "id": "文档协同创作工作流",
       "description": "引导用户通过结构化工作流进行文档协同创作。适用于编写文档、提案、技术规范、决策文档等。",
       "provides": [],
       "risk": "",
-      "path": "skills/doc_coauthoring/"
+      "path": "skills/builtin/doc_coauthoring/"
     },
     {
       "id": "dream",
       "description": "",
       "provides": [],
       "risk": "",
-      "path": "skills/dream/"
+      "path": "skills/builtin/dream/"
     },
     {
       "id": "expense_tracker",
@@ -69,7 +94,7 @@
         "finance.expense.report"
       ],
       "risk": "low",
-      "path": "skills/expense_tracker/"
+      "path": "skills/builtin/expense_tracker/"
     },
     {
       "id": "habit_tracker",
@@ -78,14 +103,24 @@
         "productivity.habit.track"
       ],
       "risk": "low",
-      "path": "skills/habit_tracker/"
+      "path": "skills/builtin/habit_tracker/"
+    },
+    {
+      "id": "note_scan",
+      "description": "拍照/图片笔记识别：本地 OCR 优先，低置信度或不可用时切换多模态模型兜底，输出结构化 Markdown。",
+      "provides": [
+        "note.scan",
+        "note.transcribe"
+      ],
+      "risk": "low",
+      "path": "skills/builtin/note_scan/"
     },
     {
       "id": "office-suite-expert",
       "description": "微软 Office 官方套件全能助手。精通 Word 文档排版、Excel 数据分析与公式、PowerPoint 演示设计、Outlook 邮件管理及 OneNote 笔记整理。当用户需要创建文档、处理表格、制作幻灯片、管理邮件或整理笔记时，应启用此技能。",
       "provides": [],
       "risk": "",
-      "path": "skills/office-suite-expert/"
+      "path": "skills/builtin/office-suite-expert/"
     },
     {
       "id": "password_generator",
@@ -94,21 +129,21 @@
         "security.password.generate"
       ],
       "risk": "low",
-      "path": "skills/password_generator/"
+      "path": "skills/builtin/password_generator/"
     },
     {
       "id": "photoshop-expert",
       "description": "Adobe Photoshop 图像处理专家。精通图层与蒙版、选区与抠图、调色与校色、修图与美化、文字特效、滤镜应用及基础设计。当用户需要编辑图像、合成照片、设计图形或优化图片时，应启用此技能。",
       "provides": [],
       "risk": "",
-      "path": "skills/photoshop-expert/"
+      "path": "skills/builtin/photoshop-expert/"
     },
     {
       "id": "Pixel Pet",
       "description": "极致优雅、伴随启动、基于 PyWebview 独立透明置顶微型窗口的 Butler 像素电子宠物。",
       "provides": [],
       "risk": "",
-      "path": "skills/pixel_pet/"
+      "path": "skills/builtin/pixel_pet/"
     },
     {
       "id": "ClipMagic",
@@ -118,7 +153,7 @@
         "clipboard.type"
       ],
       "risk": "low",
-      "path": "skills/skill_clip_magic/"
+      "path": "skills/builtin/skill_clip_magic/"
     },
     {
       "id": "text_analyzer",
@@ -128,21 +163,21 @@
         "text.keywords"
       ],
       "risk": "low",
-      "path": "skills/text_analyzer/"
+      "path": "skills/builtin/text_analyzer/"
     },
     {
       "id": "wps-office-expert",
       "description": "WPS Office 官方套件全能助手。精通 WPS 文字排版与审校、WPS 表格数据处理与函数、WPS 演示设计、WPS PDF 编辑与转换，以及 WPS AI 智能办公辅助。当用户需要处理 WPS 相关文档、表格、演示或 PDF 时，应启用此技能。",
       "provides": [],
       "risk": "",
-      "path": "skills/wps-office-expert/"
+      "path": "skills/builtin/wps-office-expert/"
     },
     {
       "id": "灵动对话者",
       "description": "让 AI 化身为“小米”——一个温暖、幽默、会吐槽但永远不刻薄的人类朋友。",
       "provides": [],
       "risk": "",
-      "path": "skills/xiaomi/"
+      "path": "skills/third_party/xiaomi/"
     }
   ],
   "hybrid_modules": [

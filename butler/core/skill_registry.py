@@ -42,6 +42,39 @@ def _dsh_home() -> Path:
     return Path(os.environ.get("DSH_HOME") or Path.home() / ".dsh")
 
 
+# 技能只有两类，统一放在 skills/ 下：
+#   builtin/      Butler 内置技能（含 core_plugins 核心插件）
+#   third_party/  别人写的技能（社区 / 外部来源安装）
+BUILTIN_SKILLS_SUBDIR = "builtin"
+THIRD_PARTY_SKILLS_SUBDIR = "third_party"
+BUILTIN_SOURCE = "builtin"
+THIRD_PARTY_SOURCE = "third_party"
+
+
+def get_builtin_skills_dir(project_root: Path = None) -> Path:
+    return (
+        (Path(project_root) if project_root else find_project_root())
+        / "skills"
+        / BUILTIN_SKILLS_SUBDIR
+    )
+
+
+def get_third_party_skills_dir(project_root: Path = None) -> Path:
+    return (
+        (Path(project_root) if project_root else find_project_root())
+        / "skills"
+        / THIRD_PARTY_SKILLS_SUBDIR
+    )
+
+
+def skill_category(source: str) -> str:
+    """把各种来源（builtin / third_party / plugin:xxx / project-agents ...）归并为两类。"""
+    src = str(source or "")
+    if src == BUILTIN_SOURCE:
+        return BUILTIN_SOURCE
+    return THIRD_PARTY_SOURCE
+
+
 def _add_root(
     roots: list[dict[str, Any]],
     path: Path,
@@ -69,32 +102,40 @@ def resolve_skill_roots(
     project_root: Path = None, include_user: bool = True, include_plugins: bool = True
 ) -> list[dict[str, Any]]:
     """
-    按 DeepSeek Harness (dsh) 的发现优先级解析技能根目录。
+    解析技能根目录：只有两类，统一位于 <项目>/skills/ 下。
 
-    顺序: Butler 原生 skills/ > 插件包 > 项目 .dsh/.agents/.claude > 用户级目录。
+    - ``skills/builtin/``      Butler 内置（rank 0）
+    - ``skills/third_party/``  别人写的技能（rank 10）
+
     同名技能由先出现的根目录接管（first-wins）。
+    ``include_user`` 为旧版兼容参数，已不再扫描项目/用户级 .dsh/.agents/.claude 目录。
+    ``include_plugins`` 保留插件包资产导入（来源归入「别人写的」一类）。
     """
     project_root = Path(project_root) if project_root else find_project_root()
     roots: list[dict[str, Any]] = []
 
-    # Butler 原生目录：保留历史行为，支持分类子目录（深度 2）
-    _add_root(roots, project_root / "skills", 0, "butler", recursive=True)
+    # Butler 内置：支持分类子目录（深度 2，如 builtin/core_plugins/quick_launcher）
+    _add_root(
+        roots,
+        project_root / "skills" / BUILTIN_SKILLS_SUBDIR,
+        0,
+        BUILTIN_SOURCE,
+        recursive=True,
+    )
+    # 别人写的：支持目录 bundle 与扁平 .md
+    _add_root(
+        roots,
+        project_root / "skills" / THIRD_PARTY_SKILLS_SUBDIR,
+        10,
+        THIRD_PARTY_SOURCE,
+        recursive=True,
+    )
 
-    # dsh / Claude 插件包中的声明式技能资产
+    # 插件包（dsh / Claude 声明式资产）：仍属「别人写的」，单列来源便于追溯
     if include_plugins:
         from butler.core.plugin_bundle import discover_plugin_roots
 
         roots.extend(discover_plugin_roots(project_root / "plugins"))
-
-    # dsh 标准项目级技能根（只发现直接子项）
-    _add_root(roots, project_root / ".dsh" / "skills", 100, "project-dsh")
-    _add_root(roots, project_root / ".agents" / "skills", 200, "project-agents")
-    _add_root(roots, project_root / ".claude" / "skills", 210, "project-claude")
-
-    if include_user:
-        _add_root(roots, _dsh_home() / "skills", 400, "user-dsh")
-        _add_root(roots, _agents_home() / "skills", 500, "user-agents")
-        _add_root(roots, Path.home() / ".claude" / "skills", 510, "user-claude")
 
     roots.sort(key=lambda r: (r["rank"], str(r["path"])))
     return roots
@@ -183,7 +224,7 @@ def discover_skill_entries(skills_dir: Path = None) -> list[tuple[str, Path, dic
             {
                 "path": Path(skills_dir),
                 "rank": 0,
-                "source": "butler",
+                "source": BUILTIN_SOURCE,
                 "kind": "skills",
                 "recursive": True,
                 "prefix": None,
@@ -438,6 +479,7 @@ def load_skill_metadata(skill_id: str, skill_path: Path) -> dict[str, Any]:
 
     root = identify_skill_source(skill_path)
     meta["source"] = root.get("source", "unknown")
+    meta["category"] = skill_category(meta["source"])
     meta["root"] = str(root.get("path") or "")
     meta["rank"] = root.get("rank", 999)
     meta["kind"] = root.get("kind", "skills")

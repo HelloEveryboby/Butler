@@ -12,7 +12,7 @@ import time
 from typing import Any
 
 from package.core_utils.embedding_utils import get_embedding
-from skills.ai_memory.data_model import (
+from skills.builtin.ai_memory.data_model import (
     CREATE_FTS_TRIGGERS,
     CREATE_MEMORIES_FTS_TABLE,
     CREATE_MEMORIES_TABLE,

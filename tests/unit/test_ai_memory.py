@@ -10,10 +10,10 @@ import tempfile
 
 import pytest
 
-from skills.ai_memory import handle_request
-from skills.ai_memory.data_model import MemoryDocument
-from skills.ai_memory.mcp_server import MCPMemoryServer
-from skills.ai_memory.memory_service import MemoryService
+from skills.builtin.ai_memory import handle_request
+from skills.builtin.ai_memory.data_model import MemoryDocument
+from skills.builtin.ai_memory.mcp_server import MCPMemoryServer
+from skills.builtin.ai_memory.memory_service import MemoryService
 
 
 @pytest.fixture

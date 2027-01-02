@@ -18,21 +18,24 @@ from pathlib import Path
 logger = logging.getLogger("SkillCreator")
 
 
+def _project_root() -> Path:
+    """项目根目录：向上查找包含 pyproject.toml 的目录。"""
+    skill_root = Path(__file__).parent.resolve()
+    for candidate in [skill_root, *skill_root.parents]:
+        if (candidate / "pyproject.toml").exists():
+            return candidate
+    return skill_root
+
+
 def create_skill(skill_id, name=None, description=None):
     """
-    创建一个新的 Butler 技能模板。
+    创建一个新的 Butler 技能模板（默认落到 skills/builtin/<skill_id>）。
     """
     if not skill_id:
         return "错误：必须提供 skill_id。"
 
-    # 项目根目录：向上查找包含 pyproject.toml 的目录
-    skill_root = Path(__file__).parent.resolve()
-    project_root = skill_root
-    for candidate in [skill_root, *skill_root.parents]:
-        if (candidate / "pyproject.toml").exists():
-            project_root = candidate
-            break
-    skills_dir = project_root / "skills"
+    project_root = _project_root()
+    skills_dir = project_root / "skills" / "builtin"
     skill_path = skills_dir / skill_id
 
     if skill_path.exists():

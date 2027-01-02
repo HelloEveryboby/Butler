@@ -23,18 +23,21 @@ Butler 采用 **"One Folder = One Skill"** 架构：
 
 ```
 skills/
-├── butler_expert/          # 一个技能 = 一个文件夹
-│   ├── SKILL.md            # 技能指令 (AI 读取)
-│   ├── manifest.json       # 元数据清单
-│   ├── __init__.py         # Python 入口 (可选)
-│   └── config.yaml         # 配置文件
-├── calculator/
-│   ├── SKILL.md
-│   └── main.py
-└── ...
+├── builtin/                # 内置技能（Butler 自带）
+│   ├── butler_expert/      # 一个技能 = 一个文件夹
+│   │   ├── SKILL.md        # 技能指令 (AI 读取)
+│   │   ├── manifest.json   # 元数据清单
+│   │   ├── __init__.py     # Python 入口 (可选)
+│   │   └── config.yaml     # 配置文件
+│   ├── calculator/
+│   │   ├── SKILL.md
+│   │   └── main.py
+│   └── core_plugins/       # 核心插件（常驻加载）
+└── third_party/            # 别人写的技能（外部安装 / 社区贡献）
+    └── xiaomi/
 ```
 
-每个技能文件夹会被自动发现，无需手动注册。系统支持递归扫描（深度 2 层）。
+技能只分「内置」与「别人写的」两类，统一放在 `skills/` 下。每个技能文件夹会被自动发现，无需手动注册。系统支持递归扫描（深度 2 层）。
 
 ---
 
@@ -162,7 +165,7 @@ python butler_cli.py skill run <技能ID> [action] [options] [--key value...]
 
 | 参数 | 说明 |
 |------|------|
-| `技能ID` | skills/ 下的文件夹名 (必填) |
+| `技能ID` | skills/builtin 或 skills/third_party 下的文件夹名 (必填) |
 | `action` | 技能动作 (默认 `run`) |
 | `--key value` | 自定义参数 (传递给技能) |
 
@@ -324,10 +327,10 @@ python butler_cli.py skill --help
 
 ### 创建一个可调用技能
 
-在 `skills/` 下创建文件夹，包含 Python 入口：
+在 `skills/builtin/`（内置）或 `skills/third_party/`（别人写的）下创建文件夹，包含 Python 入口：
 
 ```
-skills/my_skill/
+skills/builtin/my_skill/
 ├── SKILL.md              # AI 指令 (可选)
 ├── manifest.json         # 元数据
 └── main.py               # Python 入口
@@ -364,7 +367,7 @@ def handle_request(action: str, **kwargs):
 ### 创建一个 Agent 技能 (纯 AI)
 
 ```
-skills/my_agent/
+skills/builtin/my_agent/
 ├── SKILL.md              # AI 读取的完整指令
 └── manifest.json
 ```
@@ -398,7 +401,7 @@ keywords: ["agent", "example"]
 只需在技能目录中添加 `main.py` 或 `__init__.py`，定义 `handle_request` 函数：
 
 ```bash
-cd skills/my_agent
+cd skills/builtin/my_agent
 # 添加 Python 入口后，技能自动转为 USER 类型
 python butler_cli.py skill list  # 会出现在 USER 分类下
 ```

@@ -1021,7 +1021,7 @@ class CommandExecutionMixin:
                     self._append_chat(f"云盘操作: {action} (详细操作请使用 CLI)", "system")
 
             elif tool_name == "skill_clip_magic":
-                from skills.skill_clip_magic.clip_analyzer import handle_request
+                from skills.builtin.skill_clip_magic.clip_analyzer import handle_request
 
                 result = handle_request("run")
                 self._append_chat(f" {result}", "ok")
@@ -1076,7 +1076,7 @@ class CommandExecutionMixin:
                 self._append_chat(f"⏹ 停止技能: {skill_name}", "system")
                 try:
                     if skill_name in ("clip_magic", "clipmagic"):
-                        from skills.skill_clip_magic.clip_analyzer import (
+                        from skills.builtin.skill_clip_magic.clip_analyzer import (
                             handle_request as clip_handler,
                         )
 
@@ -1099,7 +1099,7 @@ class CommandExecutionMixin:
                     # 列出所有后台技能状态
                     lines = ["后台技能状态:"]
                     try:
-                        from skills.skill_clip_magic.clip_analyzer import (
+                        from skills.builtin.skill_clip_magic.clip_analyzer import (
                             handle_request as clip_handler,
                         )
 
@@ -1112,7 +1112,7 @@ class CommandExecutionMixin:
                 else:
                     try:
                         if skill_name in ("clip_magic", "clipmagic"):
-                            from skills.skill_clip_magic.clip_analyzer import (
+                            from skills.builtin.skill_clip_magic.clip_analyzer import (
                                 handle_request as clip_handler,
                             )
 
@@ -1124,7 +1124,9 @@ class CommandExecutionMixin:
                         self._append_chat(f"❌ 查询失败: {e}", "error")
 
             elif tool_name == "skill_clip_history":
-                from skills.skill_clip_magic.clip_analyzer import handle_request as clip_handler
+                from skills.builtin.skill_clip_magic.clip_analyzer import (
+                    handle_request as clip_handler,
+                )
 
                 result = clip_handler("history")
                 self._append_chat(str(result), "ai")

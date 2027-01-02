@@ -23,7 +23,7 @@
 ## MCP 服务器启动
 
 ```bash
-python -m skills.ai_memory.mcp_server
+python -m skills.builtin.ai_memory.mcp_server
 ```
 
 在 Claude Code / Cursor `mcpServers` 配置：
@@ -33,7 +33,7 @@ python -m skills.ai_memory.mcp_server
   "mcpServers": {
     "butler-ai-memory": {
       "command": "python3",
-      "args": ["-m", "skills.ai_memory.mcp_server"]
+      "args": ["-m", "skills.builtin.ai_memory.mcp_server"]
     }
   }
 }

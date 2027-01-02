@@ -17,7 +17,8 @@ from butler.core.skill_registry import (
 def project():
     tmp = Path(tempfile.mkdtemp(prefix="test_skill_compat_"))
     (tmp / ".git").mkdir()
-    (tmp / "skills").mkdir()
+    (tmp / "skills" / "builtin").mkdir(parents=True)
+    (tmp / "skills" / "third_party").mkdir(parents=True)
     yield tmp
     shutil.rmtree(tmp, ignore_errors=True)
 
@@ -30,23 +31,22 @@ def _write_skill(path: Path, name: str, frontmatter: str = ""):
     )
 
 
-def test_resolve_roots_includes_standard_agent_dirs(project):
-    _write_skill(project / "skills" / "native", "native")
-    _write_skill(project / ".agents" / "skills" / "shared", "shared")
-    _write_skill(project / ".dsh" / "skills" / "dsh_skill", "dsh_skill")
+def test_resolve_roots_are_two_categories(project):
+    _write_skill(project / "skills" / "builtin" / "native", "native")
+    _write_skill(project / "skills" / "third_party" / "community", "community")
 
     roots = resolve_skill_roots(project, include_user=False, include_plugins=False)
     sources = [r["source"] for r in roots]
-    assert sources == ["butler", "project-dsh", "project-agents"]
-    assert roots[0]["rank"] == 0
-    assert roots[1]["rank"] == 100
-    assert roots[2]["rank"] == 200
+    assert sources == ["builtin", "third_party"]
+    assert [r["rank"] for r in roots] == [0, 10]
+    assert roots[0]["path"] == project / "skills" / "builtin"
+    assert roots[1]["path"] == project / "skills" / "third_party"
 
 
 def test_discovery_first_wins_and_flat_md(project):
-    _write_skill(project / "skills" / "dup", "dup")
-    _write_skill(project / ".agents" / "skills" / "dup", "dup")
-    flat = project / ".agents" / "skills" / "flat_cmd.md"
+    _write_skill(project / "skills" / "builtin" / "dup", "dup")
+    _write_skill(project / "skills" / "third_party" / "dup", "dup")
+    flat = project / "skills" / "third_party" / "flat_cmd.md"
     flat.write_text("---\nname: flat_cmd\ndescription: flat\n---\n", encoding="utf-8")
     catalog = project / "skills" / "CATALOG.md"
     catalog.write_text("# catalog\n", encoding="utf-8")
@@ -62,8 +62,8 @@ def test_discovery_first_wins_and_flat_md(project):
             entries.append((skill_id, skill_path, root["source"]))
 
     by_id = {sid: (path, src) for sid, path, src in entries}
-    assert by_id["dup"][1] == "butler"
-    assert by_id["flat_cmd"][1] == "project-agents"
+    assert by_id["dup"][1] == "builtin"
+    assert by_id["flat_cmd"][1] == "third_party"
     assert by_id["flat_cmd"][0].suffix == ".md"
     assert "CATALOG" not in by_id
 
@@ -76,10 +76,10 @@ def test_invocation_policy_parsing():
     assert parse_invocation_policy({"disableModelInvocation": True})[2] is False
 
 
-def test_skill_manager_loads_external_root_and_filters_model_visibility(project):
-    _write_skill(project / "skills" / "native", "native")
+def test_skill_manager_loads_two_categories_and_filters_model_visibility(project):
+    _write_skill(project / "skills" / "builtin" / "native", "native")
     _write_skill(
-        project / ".agents" / "skills" / "hidden",
+        project / "skills" / "third_party" / "hidden",
         "hidden",
         "disable-model-invocation: true\n",
     )
@@ -89,8 +89,10 @@ def test_skill_manager_loads_external_root_and_filters_model_visibility(project)
     sm.include_external_roots = True
     sm.load_skills()
 
-    assert sm.manifests["native"]["source"] == "butler"
-    assert sm.manifests["hidden"]["source"] == "project-agents"
+    assert sm.manifests["native"]["source"] == "builtin"
+    assert sm.manifests["native"]["category"] == "builtin"
+    assert sm.manifests["hidden"]["source"] == "third_party"
+    assert sm.manifests["hidden"]["category"] == "third_party"
     assert sm.manifests["hidden"]["model_invocable"] is False
 
     tool_names = [t["function"]["name"] for t in sm.export_openai_tools()]
@@ -120,5 +122,6 @@ def test_skill_manager_loads_plugin_assets(project):
     sm.load_skills()
 
     assert sm.manifests["demo-skill"]["source"] == "plugin:acme-demo"
+    assert sm.manifests["demo-skill"]["category"] == "third_party"
     assert sm.manifests["acme-demo-hello"]["kind"] == "commands"
     assert sm.manifests["acme-demo-hello"]["source"] == "plugin:acme-demo"

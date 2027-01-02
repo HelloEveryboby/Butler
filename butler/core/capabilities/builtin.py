@@ -640,7 +640,7 @@ _SPECS: tuple[CapabilitySpec, ...] = (
         ),
         actions={
             "find": "按关键词搜索技能",
-            "create": "创建技能模板",
+            "create": "创建技能模板（写入 skills/builtin/<skill_id>）",
             "sync": "查看局域网同步状态",
         },
         handler=handle_skills_admin,

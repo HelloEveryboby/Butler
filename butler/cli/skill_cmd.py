@@ -78,7 +78,11 @@ def cmd_list(args) -> int:
                     "version": meta.get("version", ""),
                     "description": meta.get("description", ""),
                     "access_level": meta.get("access_level", "agent"),
-                    "source": meta.get("source", "butler"),
+                    "category": meta.get(
+                        "category",
+                        "third_party" if meta.get("source", "builtin") != "builtin" else "builtin",
+                    ),
+                    "source": meta.get("source", "builtin"),
                     "model_invocable": meta.get("model_invocable", True),
                     "user_invocable": meta.get("user_invocable", True),
                     "path": str(path),
@@ -190,7 +194,13 @@ def _list_long(user_skills, agent_skills) -> int:
             ("描述", m.get("description", "")),
             ("动作", ", ".join(m.get("actions", []))),
             ("入口", m.get("entry_file", "")),
-            ("来源", m.get("source", "butler")),
+            (
+                "分类",
+                {"builtin": "内置", "third_party": "别人写的"}.get(
+                    m.get("category", "third_party"), m.get("category", "")
+                ),
+            ),
+            ("来源", m.get("source", "builtin")),
             ("路径", m.get("path", "")),
         ],
     )
@@ -204,7 +214,13 @@ def _list_long(user_skills, agent_skills) -> int:
             ("描述", m.get("description", "")),
             ("关键词", ", ".join(m.get("keywords", []))),
             ("格式", m.get("format", "")),
-            ("来源", m.get("source", "butler")),
+            (
+                "分类",
+                {"builtin": "内置", "third_party": "别人写的"}.get(
+                    m.get("category", "third_party"), m.get("category", "")
+                ),
+            ),
+            ("来源", m.get("source", "builtin")),
             ("路径", m.get("path", "")),
         ],
     )
@@ -334,6 +350,7 @@ def cmd_info(args) -> int:
     skill_path = skills[skill_id]
     meta = load_skill_metadata(skill_id, skill_path)
     access_level = meta.get("access_level", "agent")
+    source = meta.get("source", "builtin")
 
     contents = read_skill_contents(skill_path)
 
@@ -344,8 +361,9 @@ def cmd_info(args) -> int:
             "version": meta.get("version", "N/A"),
             "author": meta.get("author", "N/A"),
             "access_level": access_level,
+            "category": meta.get("category", "builtin" if source == "builtin" else "third_party"),
             "description": meta.get("description", "无描述"),
-            "source": meta.get("source", "butler"),
+            "source": source,
             "model_invocable": meta.get("model_invocable", True),
             "user_invocable": meta.get("user_invocable", True),
             "path": str(skill_path),
@@ -372,12 +390,17 @@ def cmd_info(args) -> int:
     tag_label = "🐍 可调用 (USER)" if access_level == "user" else "📖 Agent (AGENT)"
     print(f"│  {_c('类型', C.DIM)}: {_c(tag_label, tag_color, C.BOLD)}")
 
+    category_label = {"builtin": "内置", "third_party": "别人写的"}.get(
+        meta.get("category") or ("builtin" if source == "builtin" else "third_party"),
+        meta.get("category", ""),
+    )
     rows = [
         ("名称", meta.get("name", skill_id)),
         ("版本", meta.get("version", "N/A")),
         ("作者", meta.get("author", "N/A")),
         ("格式", meta.get("format", "unknown")),
-        ("来源", meta.get("source", "butler")),
+        ("分类", f"{category_label} ({meta.get('category', 'third_party')})"),
+        ("来源", source),
         ("描述", meta.get("description", "无描述")),
         ("路径", str(skill_path)),
         (
@@ -454,10 +477,11 @@ def cmd_uninstall(args) -> int:
 
     skill_path = skills[skill_id]
     meta = load_skill_metadata(skill_id, skill_path)
-    if meta.get("source", "butler") != "butler":
+    source = meta.get("source", "builtin")
+    if source not in ("builtin", "third_party"):
         print(
             _c(
-                f"❌ 技能 '{skill_id}' 来自外部/插件源 ({meta.get('source')})，不能在此卸载。",
+                f"❌ 技能 '{skill_id}' 来自插件/外部源 ({source})，不能在此卸载。",
                 C.RED,
             ),
             file=sys.stderr,
@@ -469,7 +493,7 @@ def cmd_uninstall(args) -> int:
         return 1
 
     if not skill_path.is_dir():
-        print(_c(f"❌ 仅支持卸载目录形式的原生技能: {skill_path}", C.RED), file=sys.stderr)
+        print(_c(f"❌ 仅支持卸载目录形式的技能: {skill_path}", C.RED), file=sys.stderr)
         return 1
 
     import shutil
@@ -542,7 +566,8 @@ def cmd_install(args) -> int:
         )
         return 1
 
-    skills_dir = get_skills_dir()
+    # 别人写的技能统一落到 skills/third_party/
+    skills_dir = get_skills_dir() / "third_party"
     skills_dir.mkdir(parents=True, exist_ok=True)
 
     # ═══════════════════════════════════════════════════════
@@ -851,8 +876,11 @@ def _print_man_page():
         "     python butler_cli.py skill <command> [options] [args...]",
         "",
         _c("DESCRIPTION", C.BOLD),
-        '     Butler 采用 "One Folder = One Skill" 架构。每个技能存放在 skills/ 目录下的',
-        "     独立文件夹中，支持两种类型:",
+        '     Butler 采用 "One Folder = One Skill" 架构。所有技能统一放在 skills/ 下，',
+        "     按来源只分两类:",
+        "       skills/builtin/      内置技能 (Butler 自带，含 core_plugins 核心插件)",
+        "       skills/third_party/  别人写的技能 (外部安装 / 社区贡献)",
+        "     技能按调用方式分为两种类型:",
         "",
         _c("     🐍 USER 技能", C.GREEN) + "  有 Python 入口 (main.py/__init__.py)，用户可直接调用",
         _c("     📖 AGENT 技能", C.BLUE) + "  纯 SKILL.md 指令集，仅供 AI 大模型使用",
@@ -876,10 +904,10 @@ def _print_man_page():
         "           从本地目录安装技能",
         "",
         _c("     uninstall", C.CYAN, C.BOLD) + " <skill-id>",
-        "           卸载 skills/ 中的原生技能 (外部/插件技能请用 plugin remove)",
+        "           卸载 skills/ 下的技能 (插件技能请用 plugin remove)",
         "",
         _c("     roots", C.CYAN, C.BOLD) + " [-j|--json]",
-        "           列出技能发现根目录及优先级 (原生 / .dsh / .agents / .claude / 插件)",
+        "           列出技能发现根目录及优先级 (内置 builtin / 别人写的 third_party)",
         "",
         _c("OPTIONS", C.BOLD),
         _c("     -t, --type <type>", C.CYAN) + "    过滤技能类型: user 或 agent",
