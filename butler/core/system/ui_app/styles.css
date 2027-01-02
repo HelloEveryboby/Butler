@@ -6064,6 +6064,198 @@ html body dialog.drawer.drawer .notice-row {
 html body dialog.drawer.drawer .notice-row.unread { border-left: 0; }
 html body dialog.drawer.drawer .notice-row:hover { background: var(--t-hover); }
 html body dialog.drawer.drawer .segmented-item.active { background: var(--t-line); color: var(--t-text); }
+/* ── 计划模式：选项卡 + 选项 + 自定义输入 ──────────── */
+.plan {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+  background: var(--paper);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.plan-title {
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.plan-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.plan-tab {
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.plan-tab.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper-2);
+}
+
+.plan-tab.settled:not(.active) {
+  color: var(--muted);
+}
+
+.plan-tab-count {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.plan-question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.plan-question-text {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.plan-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.plan-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--paper-2);
+  cursor: pointer;
+}
+
+.plan-option.checked {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.plan-option input {
+  grid-row: 1 / span 2;
+  accent-color: var(--accent);
+}
+
+.plan-option-label {
+  font-size: 13.5px;
+}
+
+.plan-option-detail {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.plan-custom {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.plan-custom textarea {
+  flex: 1;
+  resize: vertical;
+}
+
+.plan-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 2px 0;
+}
+
+.plan-strip-btn {
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.plan-strip-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ── 计划模式（远端 main 新增）在 v3 终端工作台下的观感 ─────────── */
+html body .app .plan {
+  border: 1px solid var(--t-line-2);
+  border-left: 2px solid var(--t-accent);
+  border-radius: 6px;
+  background: var(--t-panel);
+  padding: 12px 14px;
+  gap: 10px;
+}
+html body .app .plan-title { font-size: 13.5px; font-weight: 600; }
+html body .app .plan-tabs { gap: 4px; }
+html body .app .plan-tab {
+  border: 1px solid var(--t-line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--t-text-soft);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  padding: 4px 9px;
+}
+html body .app .plan-tab.active { border-color: var(--t-accent); background: var(--t-accent-soft); color: var(--t-accent); }
+html body .app .plan-question-text { font-size: 13.5px; font-weight: 600; }
+html body .app .plan-option {
+  border: 1px solid var(--t-line);
+  border-radius: 6px;
+  background: var(--t-panel-2);
+  padding: 8px 10px;
+}
+html body .app .plan-option:hover { border-color: var(--t-line-2); background: var(--t-hover); }
+html body .app .plan-option.checked { border-color: var(--t-accent); background: var(--t-accent-soft); }
+html body .app .plan-option-label { font-size: 12.5px; }
+html body .app .plan-option-detail { font-size: 11.5px; color: var(--t-muted); }
+html body .app .plan-custom textarea {
+  border: 1px solid var(--t-line-2);
+  border-radius: 6px;
+  background: var(--t-bg);
+  color: var(--t-text);
+  font-size: 12.5px;
+  padding: 8px 10px;
+}
+html body .app .plan-strip-btn {
+  border: 1px dashed var(--t-line-2);
+  border-radius: 5px;
+  color: var(--t-muted);
+  font-size: 11.5px;
+  padding: 3px 9px;
+}
+html body .app .plan-strip-btn:hover { border-color: var(--t-accent); color: var(--t-accent); }
 
 /* ==== 以下两层由 scripts/theme.mjs 在构建时生成，不要手改源文件之外的副本 ==== */
 /* 强制深色（系统为浅色时生效） */
@@ -11907,5 +12099,192 @@ background: var(--t-hover);
 }
 html[data-theme="light"] body dialog.drawer.drawer .segmented-item.active {
 background: var(--t-line); color: var(--t-text);
+}
+html[data-theme="light"] .plan {
+border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+  background: var(--paper);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+html[data-theme="light"] .plan-head {
+display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+html[data-theme="light"] .plan-title {
+font-size: 14px;
+  font-weight: 550;
+}
+html[data-theme="light"] .plan-tabs {
+display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+html[data-theme="light"] .plan-tab {
+flex: none;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+html[data-theme="light"] .plan-tab.active {
+border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper-2);
+}
+html[data-theme="light"] .plan-tab.settled:not(.active) {
+color: var(--muted);
+}
+html[data-theme="light"] .plan-tab-count {
+font-size: 11px;
+  opacity: 0.75;
+}
+html[data-theme="light"] .plan-question {
+display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+html[data-theme="light"] .plan-question-text {
+font-size: 14px;
+  font-weight: 500;
+}
+html[data-theme="light"] .plan-options {
+display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+html[data-theme="light"] .plan-option {
+display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--paper-2);
+  cursor: pointer;
+}
+html[data-theme="light"] .plan-option.checked {
+border-color: var(--accent);
+  background: var(--accent-soft);
+}
+html[data-theme="light"] .plan-option input {
+grid-row: 1 / span 2;
+  accent-color: var(--accent);
+}
+html[data-theme="light"] .plan-option-label {
+font-size: 13.5px;
+}
+html[data-theme="light"] .plan-option-detail {
+font-size: 12px;
+  color: var(--muted);
+}
+html[data-theme="light"] .plan-custom {
+display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+html[data-theme="light"] .plan-custom textarea {
+flex: 1;
+  resize: vertical;
+}
+html[data-theme="light"] .plan-strip {
+display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 2px 0;
+}
+html[data-theme="light"] .plan-strip-btn {
+border: 1px dashed var(--line-strong);
+  background: transparent;
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+html[data-theme="light"] .plan-strip-btn:hover {
+border-color: var(--accent);
+  color: var(--accent);
+}
+html[data-theme="light"] body .app .plan {
+border: 1px solid var(--t-line-2);
+  border-left: 2px solid var(--t-accent);
+  border-radius: 6px;
+  background: var(--t-panel);
+  padding: 12px 14px;
+  gap: 10px;
+}
+html[data-theme="light"] body .app .plan-title {
+font-size: 13.5px; font-weight: 600;
+}
+html[data-theme="light"] body .app .plan-tabs {
+gap: 4px;
+}
+html[data-theme="light"] body .app .plan-tab {
+border: 1px solid var(--t-line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--t-text-soft);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  padding: 4px 9px;
+}
+html[data-theme="light"] body .app .plan-tab.active {
+border-color: var(--t-accent); background: var(--t-accent-soft); color: var(--t-accent);
+}
+html[data-theme="light"] body .app .plan-question-text {
+font-size: 13.5px; font-weight: 600;
+}
+html[data-theme="light"] body .app .plan-option {
+border: 1px solid var(--t-line);
+  border-radius: 6px;
+  background: var(--t-panel-2);
+  padding: 8px 10px;
+}
+html[data-theme="light"] body .app .plan-option:hover {
+border-color: var(--t-line-2); background: var(--t-hover);
+}
+html[data-theme="light"] body .app .plan-option.checked {
+border-color: var(--t-accent); background: var(--t-accent-soft);
+}
+html[data-theme="light"] body .app .plan-option-label {
+font-size: 12.5px;
+}
+html[data-theme="light"] body .app .plan-option-detail {
+font-size: 11.5px; color: var(--t-muted);
+}
+html[data-theme="light"] body .app .plan-custom textarea {
+border: 1px solid var(--t-line-2);
+  border-radius: 6px;
+  background: var(--t-bg);
+  color: var(--t-text);
+  font-size: 12.5px;
+  padding: 8px 10px;
+}
+html[data-theme="light"] body .app .plan-strip-btn {
+border: 1px dashed var(--t-line-2);
+  border-radius: 5px;
+  color: var(--t-muted);
+  font-size: 11.5px;
+  padding: 3px 9px;
+}
+html[data-theme="light"] body .app .plan-strip-btn:hover {
+border-color: var(--t-accent); color: var(--t-accent);
 }
 html[data-theme="light"] { color-scheme: light; }

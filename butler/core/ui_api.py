@@ -620,6 +620,66 @@ def _approvals_respond(payload: dict[str, Any]) -> dict[str, Any]:
     return _ok(action=result.get("action"))
 
 
+# ── 计划模式 ────────────────────────────────────────────────────────
+
+
+def _plan_call(payload: dict[str, Any], fn: Any) -> dict[str, Any]:
+    """计划模式动作的统一外壳：校验 job_id、透传错误码、带回最新面板。"""
+    job_id = str(payload.get("job_id") or "").strip()
+    if not job_id:
+        return _fail("bad_request", "缺少 job_id")
+    result = fn(job_id, payload)
+    if not result.get("success"):
+        return result
+    return _ok(plan=result.get("panel"), state=result.get("state"), prompt=result.get("prompt"))
+
+
+def _plan_choose(payload: dict[str, Any]) -> dict[str, Any]:
+    from butler.core import plan_gate
+
+    return _plan_call(
+        payload,
+        lambda job_id, p: plan_gate.choose(
+            job_id,
+            str(p.get("item_id") or ""),
+            [str(option) for option in p.get("options") or []],
+            p.get("custom"),
+        ),
+    )
+
+
+def _plan_focus(payload: dict[str, Any]) -> dict[str, Any]:
+    from butler.core import plan_gate
+
+    return _plan_call(payload, lambda job_id, p: plan_gate.focus(job_id, str(p.get("item_id") or "")))
+
+
+def _plan_skip(payload: dict[str, Any]) -> dict[str, Any]:
+    from butler.core import plan_gate
+
+    return _plan_call(payload, lambda job_id, p: plan_gate.skip(job_id, str(p.get("item_id") or "")))
+
+
+def _plan_rollback(payload: dict[str, Any]) -> dict[str, Any]:
+    from butler.core import plan_gate
+
+    return _plan_call(
+        payload, lambda job_id, p: plan_gate.rollback(job_id, str(p.get("item_id") or ""))
+    )
+
+
+def _plan_start(payload: dict[str, Any]) -> dict[str, Any]:
+    from butler.core import plan_gate
+
+    return _plan_call(payload, lambda job_id, _p: plan_gate.start(job_id))
+
+
+def _plan_back(payload: dict[str, Any]) -> dict[str, Any]:
+    from butler.core import plan_gate
+
+    return _plan_call(payload, lambda job_id, _p: plan_gate.back(job_id))
+
+
 # ── 首屏 ────────────────────────────────────────────────────────────
 
 
@@ -1116,6 +1176,12 @@ def handle_ui_feature(action: str, payload: dict[str, Any] | None = None) -> dic
         "chat/history": _chat_history,
         "approvals/list": _approvals,
         "approvals/respond": _approvals_respond,
+        "plan/choose": _plan_choose,
+        "plan/focus": _plan_focus,
+        "plan/skip": _plan_skip,
+        "plan/start": _plan_start,
+        "plan/back": _plan_back,
+        "plan/rollback": _plan_rollback,
         "software/list": _software_list,
         "software/plan": _software_plan,
         "software/apply": _software_apply,

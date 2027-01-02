@@ -1,0 +1,24 @@
+{
+  "name": "motrix-engine-ts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Motrix 内核复刻的 TypeScript 协议层：MDXP 服务端 + CLI，任务交给 Go 引擎",
+  "license": "MIT",
+  "engines": { "node": ">=22.5" },
+  "bin": { "dl-ts": "./dist/cli.js" },
+  "files": ["dist", "src", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --no-warnings --test \"dist/tests/*.test.js\"",
+    "start": "node --no-warnings dist/src/cli.js"
+  },
+  "dependencies": {
+    "@motrix/mdxp": "^0.10.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "5.9"
+  }
+}

@@ -434,7 +434,7 @@ def features_api(
     return _dispatch_feature(module, action, payload)
 
 
-def _handle_git_feature(action: str, payload: dict) -> dict:
+def _handle_git_feature_legacy(action: str, payload: dict) -> dict:
     import os
 
     from butler.core.git_tools import git_tools
@@ -474,6 +474,27 @@ def _handle_git_feature(action: str, payload: dict) -> dict:
         return {"success": success}
     else:
         return {"success": False, "error": f"未知 Git 操作: {action}"}
+
+
+# --- git faces: 主内/主外（由 butler-git/integration/apply.py 写入）---
+def _handle_git_feature(action: str, payload: dict) -> dict:
+    """Git 功能唯一入口：交给主内 / 主外的路由，不再在这里分叉。
+
+    主内 = Butler 自己目录（vault/记忆/配置）的库级历史，用逆向内核，不需要系统 git；
+    主外 = 用户项目与远程（push/PR/worktree），用第一版 git_tools，必须装 git。
+    归属看路径：落在 BUTLER_INNER_VAULT（默认 DATA_DIR/vault）之下归主内，其余归主外。
+    """
+    try:
+        from butler.core.git_faces import route
+    except ImportError as exc:  # 主内没装好时不要连带把面板弄崩
+        return {
+            "success": False,
+            "face": "none",
+            "error": f"git_faces 未安装：{exc}（跑 butler-git/integration/apply.py）",
+        }
+    payload = dict(payload or {})
+    payload.setdefault("path", os.getcwd())
+    return route(action, payload)
 
 
 def _handle_session_feature(action: str, payload: dict) -> dict:

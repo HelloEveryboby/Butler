@@ -1,5 +1,5 @@
 import { StyleSheet, Text as RNText, type TextProps } from 'react-native';
-import { colors, fonts } from '../theme/tokens';
+import { colors, fonts, type } from '../theme/tokens';
 
 export type TextVariant =
   | 'display'
@@ -22,6 +22,10 @@ interface Props extends TextProps {
   align?: 'left' | 'center' | 'right';
 }
 
+/**
+ * 字号严格取 HIG 的 Large Title / Title 1–3 / Headline / Body / Subhead / Footnote / Caption。
+ * 不再使用自定义衬线字体：系统字体才能跟随动态字体与语言切换。
+ */
 export function Text({ variant = 'body', color = colors.ink, align, style, ...rest }: Props) {
   return <RNText {...rest} style={[styles.base, styles[variant], { color, textAlign: align }, style]} />;
 }
@@ -31,82 +35,39 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sans,
     includeFontPadding: false,
   },
-  display: {
-    fontFamily: fonts.serif,
-    fontSize: 34,
-    lineHeight: 44,
-    letterSpacing: -0.4,
-    fontWeight: '600',
-  },
-  title: {
-    fontFamily: fonts.serif,
-    fontSize: 27,
-    lineHeight: 36,
-    letterSpacing: -0.2,
-    fontWeight: '600',
-  },
-  heading: {
-    fontFamily: fonts.serif,
-    fontSize: 21,
-    lineHeight: 29,
-    fontWeight: '600',
-  },
-  subheading: {
-    fontFamily: fonts.serif,
-    fontSize: 17,
-    lineHeight: 24,
-    fontWeight: '600',
-  },
-  body: {
-    fontSize: 15,
-    lineHeight: 23,
-  },
-  bodyStrong: {
-    fontSize: 15,
-    lineHeight: 23,
-    fontWeight: '600',
-  },
-  small: {
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  micro: {
-    fontSize: 11,
-    lineHeight: 16,
-    letterSpacing: 0.2,
-  },
+  display: type.largeTitle,
+  title: type.title1,
+  heading: type.title2,
+  subheading: type.title3,
+  body: type.body,
+  bodyStrong: type.headline,
+  small: type.subhead,
+  micro: type.caption1,
   label: {
-    fontSize: 12,
-    lineHeight: 16,
+    ...type.footnote,
     fontWeight: '600',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   mono: {
     fontFamily: fonts.mono,
-    fontSize: 13,
-    lineHeight: 20,
+    ...type.subhead,
     fontVariant: ['tabular-nums'],
   },
   monoSmall: {
     fontFamily: fonts.mono,
-    fontSize: 11,
-    lineHeight: 17,
+    ...type.caption1,
     fontVariant: ['tabular-nums'],
   },
   monoLarge: {
     fontFamily: fonts.mono,
-    fontSize: 34,
-    lineHeight: 42,
-    fontWeight: '500',
+    ...type.largeTitle,
+    fontWeight: '600',
     letterSpacing: -1,
     fontVariant: ['tabular-nums'],
   },
   number: {
     fontFamily: fonts.mono,
-    fontSize: 17,
-    lineHeight: 24,
-    fontWeight: '600',
+    ...type.title1,
     fontVariant: ['tabular-nums'],
   },
 });

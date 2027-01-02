@@ -141,7 +141,7 @@ export default function TodayScreen() {
             <Button
               label="去启动环境"
               size="sm"
-              variant="secondary"
+              variant="ghost"
               onPress={() => router.push('/environment')}
             />
           }
@@ -153,7 +153,7 @@ export default function TodayScreen() {
       {error ? (
         <Notice
           tone="danger"
-          action={<Button label="重试" size="sm" variant="secondary" onPress={() => void load()} />}
+          action={<Button label="重试" size="sm" variant="ghost" onPress={() => void load()} />}
         >
           {error}
         </Notice>
@@ -166,7 +166,7 @@ export default function TodayScreen() {
             <Button
               label="去下载"
               size="sm"
-              variant="secondary"
+              variant="ghost"
               onPress={() => router.push('/runtimes')}
             />
           }
@@ -350,7 +350,7 @@ function WaitingRow({
           <Button
             label="拒绝"
             size="sm"
-            variant="secondary"
+            variant="ghost"
             disabled={Boolean(busy)}
             onPress={() => onDecide(item.ref as string, false)}
           />

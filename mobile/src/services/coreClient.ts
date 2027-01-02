@@ -60,11 +60,7 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 2000
     if (error instanceof Error && error.name === 'AbortError') {
       throw new CoreClientError('连接内核超时', undefined, 'timeout');
     }
-    throw new CoreClientError(
-      error instanceof Error ? error.message : '无法连接本机内核',
-      undefined,
-      'network',
-    );
+    throw new CoreClientError('连不上本机内核，确认它已经启动后再试。', undefined, 'network');
   } finally {
     clearTimeout(timer);
   }
@@ -299,4 +295,202 @@ export async function saveLlm(payload: {
     method: 'POST',
     body: JSON.stringify(payload),
   });
+}
+
+// ── 活动 / 记忆 / 账单：对应内核 ui_api 的同名动作 ──────────────────
+
+export interface ActivityItem {
+  kind: 'run' | 'chat' | 'approval' | 'edit' | string;
+  ref?: string | null;
+  title: string;
+  at: number;
+  at_local?: string | null;
+  status?: string | null;
+  detail?: string | null;
+  evidence?: string[];
+  tool?: string | null;
+  risk?: string | null;
+  risk_label?: string | null;
+  why?: string | null;
+  paths?: string[];
+}
+
+export interface ActivityPayload {
+  success?: boolean;
+  error?: string;
+  items: ActivityItem[];
+  turns: ActivityItem[];
+  turn_count: number;
+  window_days: number;
+  empty: boolean;
+}
+
+export interface MemoryItem {
+  id: number;
+  task?: string;
+  summary?: string;
+  status?: string;
+  tools?: string[];
+  created_at?: number;
+}
+
+export interface MemoryPayload {
+  success?: boolean;
+  error?: string;
+  items: MemoryItem[];
+  markdown_excerpt?: string;
+  memory_dir?: string;
+  empty: boolean;
+}
+
+export interface MoneyBucket {
+  currency: string;
+  total: number;
+}
+
+export interface PeriodStats {
+  calls: number;
+  tokens: number;
+  cost: MoneyBucket[];
+  unpriced_calls?: number;
+}
+
+export interface BillingRow {
+  calls?: number;
+  tokens?: number;
+  model?: string;
+  task?: string;
+  day?: string;
+  cost?: MoneyBucket[];
+}
+
+export interface BillingPayload {
+  success?: boolean;
+  error?: string;
+  today: PeriodStats;
+  month: PeriodStats;
+  by_model: BillingRow[];
+  by_task: BillingRow[];
+  by_day: BillingRow[];
+  recent: unknown[];
+  budget?: { max_cost: number; max_tokens: number; model: string };
+  hint?: string;
+  empty?: boolean;
+}
+
+export async function getActivity(limit = 40, days = 7): Promise<ActivityPayload> {
+  return request<ActivityPayload>('/api/features/ui/activity', {
+    method: 'POST',
+    body: JSON.stringify({ limit, days }),
+  });
+}
+
+export async function getMemory(query = ''): Promise<MemoryPayload> {
+  return request<MemoryPayload>('/api/features/ui/memory/list', {
+    method: 'POST',
+    body: JSON.stringify({ query }),
+  });
+}
+
+export async function deleteMemory(id: number): Promise<{ success: boolean; error?: string }> {
+  return request('/api/features/ui/memory/delete', {
+    method: 'POST',
+    body: JSON.stringify({ id }),
+  });
+}
+
+export async function getBilling(days = 14): Promise<BillingPayload> {
+  return request<BillingPayload>('/api/features/ui/billing', {
+    method: 'POST',
+    body: JSON.stringify({ days }),
+  });
+}
+
+// ── 软件与隔离区：对应 software/* ──────────────────────────────────
+
+export interface SoftwareItem {
+  name: string;
+  size?: number;
+  version?: string;
+  install_location?: string;
+}
+
+export interface SoftwarePlan {
+  status?: string;
+  message?: string;
+  name?: string;
+  files?: string[];
+  registry?: string[];
+  size?: number;
+}
+
+export interface QuarantineItem {
+  id: string;
+  name?: string;
+  at?: string;
+  size?: number;
+  path?: string;
+}
+
+interface SoftwareResponse<T> {
+  success?: boolean;
+  error?: string;
+  count?: number;
+  items?: T[];
+  plan?: SoftwarePlan;
+  result?: Record<string, unknown>;
+}
+
+export async function listSoftware(query = ''): Promise<{ items: SoftwareItem[]; error?: string }> {
+  const body = await request<SoftwareResponse<SoftwareItem>>('/api/features/ui/software/list', {
+    method: 'POST',
+    body: JSON.stringify({ query }),
+  });
+  return { items: body.items ?? [], error: body.success === false ? body.error : undefined };
+}
+
+export async function planSoftware(name: string): Promise<{ plan?: SoftwarePlan; error?: string }> {
+  const body = await request<SoftwareResponse<SoftwareItem>>('/api/features/ui/software/plan', {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  });
+  return { plan: body.plan, error: body.success === false ? body.error : undefined };
+}
+
+export async function applySoftware(payload: {
+  name: string;
+  files?: string[];
+  registry?: string[];
+  dry_run?: boolean;
+  run_uninstaller?: boolean;
+}): Promise<{ result?: Record<string, unknown>; error?: string }> {
+  const body = await request<SoftwareResponse<SoftwareItem>>('/api/features/ui/software/apply', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return { result: body.result, error: body.success === false ? body.error : undefined };
+}
+
+export async function listQuarantine(limit = 20): Promise<{ items: QuarantineItem[]; error?: string }> {
+  const body = await request<SoftwareResponse<QuarantineItem>>(
+    '/api/features/ui/software/quarantine',
+    { method: 'POST', body: JSON.stringify({ limit }) },
+  );
+  return { items: body.items ?? [], error: body.success === false ? body.error : undefined };
+}
+
+export async function restoreQuarantine(id: string): Promise<{ error?: string }> {
+  const body = await request<SoftwareResponse<QuarantineItem>>(
+    '/api/features/ui/software/restore',
+    { method: 'POST', body: JSON.stringify({ id }) },
+  );
+  return { error: body.success === false ? body.error : undefined };
+}
+
+export async function purgeQuarantine(id: string): Promise<{ error?: string }> {
+  const body = await request<SoftwareResponse<QuarantineItem>>(
+    '/api/features/ui/software/purge',
+    { method: 'POST', body: JSON.stringify({ id }) },
+  );
+  return { error: body.success === false ? body.error : undefined };
 }
