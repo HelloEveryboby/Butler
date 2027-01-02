@@ -3,7 +3,7 @@ import socket
 import time
 import unittest
 
-from skills.pixel_pet.main import EventThrottler
+from skills.builtin.pixel_pet.main import EventThrottler
 
 
 class TestEventThrottler(unittest.TestCase):
@@ -12,10 +12,10 @@ class TestEventThrottler(unittest.TestCase):
         throttler = EventThrottler(interval=0.1)  # 100ms
 
         sent_payloads = []
-        import skills.pixel_pet.main
+        import skills.builtin.pixel_pet.main
 
-        original_send = skills.pixel_pet.main.send_udp_event
-        skills.pixel_pet.main.send_udp_event = lambda p: sent_payloads.append(p)
+        original_send = skills.builtin.pixel_pet.main.send_udp_event
+        skills.builtin.pixel_pet.main.send_udp_event = lambda p: sent_payloads.append(p)
 
         try:
             # 1. Non-streaming events should be immediate
@@ -42,7 +42,7 @@ class TestEventThrottler(unittest.TestCase):
             self.assertEqual(sent_payloads[-1]["message"], "token3")
 
         finally:
-            skills.pixel_pet.main.send_udp_event = original_send
+            skills.builtin.pixel_pet.main.send_udp_event = original_send
 
 
 class TestPetIPCCommunication(unittest.TestCase):

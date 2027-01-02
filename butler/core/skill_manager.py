@@ -146,14 +146,22 @@ class SkillManager:
         if str(self.project_root) not in sys.path:
             sys.path.insert(0, str(self.project_root))
 
+    @property
+    def builtin_dir(self) -> Path:
+        return self.skills_dir / "builtin"
+
+    @property
+    def third_party_dir(self) -> Path:
+        return self.skills_dir / "third_party"
+
     def resolve_roots(self) -> list[dict[str, Any]]:
-        """解析当前应扫描的技能根目录（原生 + 外部/插件）。"""
+        """解析当前应扫描的技能根目录（内置 + 别人写的 + 插件）。"""
         if not self.include_external_roots:
             roots = [
                 {
                     "path": self.skills_dir,
                     "rank": 0,
-                    "source": "butler",
+                    "source": "builtin",
                     "kind": "skills",
                     "recursive": True,
                     "prefix": None,
@@ -232,11 +240,12 @@ class SkillManager:
         import zipfile
 
         skill_name = zip_path.stem
-        target_dir = self.skills_dir / skill_name
+        target_dir = self.third_party_dir / skill_name
 
         if not target_dir.exists():
             logger.info(f"📦 Detecting and extracting zip skill: {zip_path.name}")
             try:
+                target_dir.parent.mkdir(parents=True, exist_ok=True)
                 with zipfile.ZipFile(zip_path, "r") as zip_ref:
                     zip_ref.extractall(target_dir)
                 zip_path.unlink()
@@ -388,11 +397,11 @@ class SkillManager:
         self.skill_status.pop(skill_id, None)
 
         # 从 sys.modules 中彻底移除技能及其所有子模块
-        module_prefix = f"skills.{skill_id}"
+        prefixes = self._skill_module_prefixes(skill_id, self.manifests.get(skill_id, {}))
         to_remove = [
             mod_name
             for mod_name in list(sys.modules.keys())
-            if mod_name == module_prefix or mod_name.startswith(f"{module_prefix}.")
+            if any(mod_name == p or mod_name.startswith(f"{p}.") for p in prefixes)
         ]
         for mod_name in to_remove:
             sys.modules.pop(mod_name, None)
@@ -548,9 +557,12 @@ class SkillManager:
                 manifests[skill_id]["is_core"] = True
             else:
                 manifests[skill_id]["is_core"] = False
-            # 记录来源（原生 / 外部根 / 插件包）
+            # 记录来源（内置 / 别人写的 / 插件包）
             if root_info:
-                manifests[skill_id]["source"] = root_info.get("source", "butler")
+                from butler.core.skill_registry import skill_category
+
+                manifests[skill_id]["source"] = root_info.get("source", "builtin")
+                manifests[skill_id]["category"] = skill_category(manifests[skill_id]["source"])
                 manifests[skill_id]["kind"] = root_info.get("kind", "skills")
                 manifests[skill_id]["rank"] = root_info.get("rank", 0)
             # 确保关键字段存在 (LDST & Risk)
@@ -798,7 +810,7 @@ class SkillManager:
         self._ensure_dependencies(skill_id)
 
         try:
-            module_name = f"skills.{skill_id}"
+            module_name = self._canonical_module_name(skill_id, entry_file)
             spec = importlib.util.spec_from_file_location(module_name, entry_file)
             if spec and spec.loader:
                 module = importlib.util.module_from_spec(spec)
@@ -831,6 +843,30 @@ class SkillManager:
             self.skill_status[skill_id] = "DISABLED"
 
         return False
+
+    def _canonical_module_name(self, skill_id: str, entry_file: str) -> str:
+        """按项目相对路径生成规范模块名，如 skills.builtin.ai_memory(.main)。"""
+        try:
+            rel = Path(entry_file).resolve().relative_to(self.project_root.resolve())
+            parts = list(rel.with_suffix("").parts)
+            if parts and parts[-1] == "__init__":
+                parts = parts[:-1]
+            if parts:
+                return ".".join(parts)
+        except Exception:
+            pass
+        return f"skills.{skill_id}"
+
+    def _skill_module_prefixes(self, skill_id: str, manifest: dict) -> list[str]:
+        """技能在 sys.modules 中可能出现的模块前缀（新布局 + 旧名兜底）。"""
+        prefixes = {f"skills.{skill_id}"}
+        entry_file = manifest.get("entry_file")
+        if entry_file:
+            name = self._canonical_module_name(skill_id, entry_file)
+            if name.endswith(".main") or name.endswith(".__init__"):
+                name = name.rsplit(".", 1)[0]
+            prefixes.add(name)
+        return [p for p in prefixes if p]
 
     def _check_risk_escalation(self, execution_chain: list[str]) -> str:
         """
@@ -1028,9 +1064,10 @@ class SkillManager:
                 import zipfile
 
                 suggested_name = skill_name or Path(local_path).stem
-                target_path = self.skills_dir / suggested_name
+                target_path = self.third_party_dir / suggested_name
 
                 try:
+                    target_path.parent.mkdir(parents=True, exist_ok=True)
                     if os.path.isdir(local_path):
                         shutil.copytree(local_path, target_path)
                     elif local_path.endswith(".zip"):
@@ -1052,11 +1089,12 @@ class SkillManager:
             parsed_url = urlparse(url.rstrip("/"))
             suggested_name = skill_name or os.path.basename(parsed_url.path).replace(".git", "")
 
-            target_path = self.skills_dir / suggested_name
+            target_path = self.third_party_dir / suggested_name
             if target_path.exists():
                 return f"错误：技能 '{suggested_name}' 已存在。"
 
             try:
+                target_path.parent.mkdir(parents=True, exist_ok=True)
                 subprocess.run(["git", "clone", "--depth", "1", url, str(target_path)], check=True)
                 # 重新扫描
                 self.load_skills()
@@ -1075,7 +1113,9 @@ class SkillManager:
             if meta and meta.get("is_core"):
                 return f"错误：技能 '{skill_name}' 是核心插件 (Core Plugin)，禁止热卸载！"
 
-            target_path = self.skills_dir / skill_name
+            target_path = Path(meta.get("path")) if meta and meta.get("path") else None
+            if target_path is None or not target_path.exists():
+                target_path = self.third_party_dir / skill_name
             if not target_path.exists():
                 return f"错误：技能 '{skill_name}' 未安装。"
 

@@ -1,6 +1,6 @@
 # Butler 核心插件开发指南 (Core Plugins Developer Guide)
 
-核心插件（Core Plugins）是 Butler 系统的“原生内脏”，位于 `skills/core_plugins/` 目录下。与限制在沙箱运行的标准技能（Standard Skills）不同，核心插件在系统启动时强行自动加载，常驻内存，享有特权级的系统访问权限（Privileged Access）。
+核心插件（Core Plugins）是 Butler 系统的“原生内脏”，位于 `skills/builtin/core_plugins/` 目录下。与限制在沙箱运行的标准技能（Standard Skills）不同，核心插件在系统启动时强行自动加载，常驻内存，享有特权级的系统访问权限（Privileged Access）。
 
 ---
 
@@ -8,7 +8,7 @@
 
 | 维度 | 核心插件 (Core Plugins) | 标准技能 (Standard Skills) |
 | --- | --- | --- |
-| **存放路径** | `skills/core_plugins/<plugin_id>/` | `skills/<skill_id>/` |
+| **存放路径** | `skills/builtin/core_plugins/<plugin_id>/` | `skills/<skill_id>/` |
 | **加载时机** | 系统初始化（SetUp）时强行自动加载 | 按需延迟加载 (Lazy Loading) |
 | **常驻状态** | 持续常驻内存，禁止热卸载 (Locked) | 可随时热插拔、热卸载 |
 | **运行容器** | 主进程中直接运行 | 独立子进程或 Sandbox 运行 (Isolation) |
@@ -21,7 +21,7 @@
 每个核心插件均采用 **“One Folder = One Skill”** 的高内聚设计哲学。其标准文件结构如下：
 
 ```
-skills/core_plugins/my_core_plugin/
+skills/builtin/core_plugins/my_core_plugin/
 ├── SKILL.md          # 插件元数据（YAML Frontmatter）与描述
 ├── main.py           # 插件核心逻辑入口（handle_request + initialize_core）
 └── requirements.txt  # 依赖声明（若有）
@@ -56,7 +56,7 @@ skills/core_plugins/my_core_plugin/
 ## 4. 示例：开发一个自定义核心插件
 
 ### 步骤 1：创建目录和元数据 `SKILL.md`
-在 `skills/core_plugins/hello_core/` 创建 `SKILL.md`：
+在 `skills/builtin/core_plugins/hello_core/` 创建 `SKILL.md`：
 
 ```yaml
 ---
@@ -74,7 +74,7 @@ risk: low
 ```
 
 ### 步骤 2：实现 main.py
-创建 `skills/core_plugins/hello_core/main.py`：
+创建 `skills/builtin/core_plugins/hello_core/main.py`：
 
 ```python
 import logging

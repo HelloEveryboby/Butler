@@ -165,10 +165,10 @@
 
 ## 四、技能包位置
 
-六份手册合在**一个**内置技能里：`skills/ai-model-playbooks/`（纯指令集，无 `main.py`，`user-invocable: false`），`butler skill list` 中显示为 📖 Agent 技能。
+六份手册合在**一个**内置技能里：`skills/builtin/ai-model-playbooks/`（纯指令集，无 `main.py`，`user-invocable: false`），`butler skill list` 中显示为 📖 Agent 技能。
 
 ```
-skills/ai-model-playbooks/
+skills/builtin/ai-model-playbooks/
 ├── SKILL.md                      # 路由表 + 各家一句话要点
 └── references/
     ├── claude-frontend-delivery.md
@@ -190,4 +190,4 @@ skills/ai-model-playbooks/
 | §2.5 | `references/doubao-zero-friction-office.md` |
 | §2.6 | `references/grok-access-fallback.md` |
 
-维护方式：**先改 `skills/ai-model-playbooks/references/<篇>.md`（仓库版是分发源），再同步本页与豆包侧副本 `workspace/.skills/ai-model-playbooks/`**。只改本页不会改变任何行为。
+维护方式：**先改 `skills/builtin/ai-model-playbooks/references/<篇>.md`（仓库版是分发源），再同步本页与豆包侧副本 `workspace/.skills/builtin/ai-model-playbooks/`**。只改本页不会改变任何行为。

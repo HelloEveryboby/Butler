@@ -32,7 +32,7 @@ def create_skill(skill_id, name=None, description=None):
         if (candidate / "pyproject.toml").exists():
             project_root = candidate
             break
-    skills_dir = project_root / "skills"
+    skills_dir = project_root / "skills" / "builtin"
     skill_path = skills_dir / skill_id
 
     if skill_path.exists():

@@ -7,7 +7,7 @@ logger = logging.getLogger("quick_launcher")
 _context = None
 
 DEFAULT_MAPPINGS = {
-    "system": "python3 -c \"from skills.core_plugins.system_monitor.main import handle_request; print(handle_request('run'))\"",
+    "system": "python3 -c \"from skills.builtin.core_plugins.system_monitor.main import handle_request; print(handle_request('run'))\"",
     # 原来指向已删除的 `list-memos`，改成现存的记忆检索命令
     "memos": "python3 butler_cli.py ai_memory recent",
     "ping": "ping -c 3 google.com" if os.name != "nt" else "ping -n 3 google.com",

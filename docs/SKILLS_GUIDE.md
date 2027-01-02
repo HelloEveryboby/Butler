@@ -12,8 +12,9 @@ Butler 支持强大的“即插即用”技能扩展系统。你可以轻松地�
 
 ### 1. 手动投放 (最简单)
 如果你得到了一个技能文件夹或 `.zip` 压缩包：
-- 将该文件夹或 `.zip` 文件直接放入项目根目录下的 `skills/` 文件夹中。
+- 将该文件夹或 `.zip` 文件放入 `skills/third_party/`（别人写的技能目录）。
 - Butler 会自动检测、解压 (如果是 zip) 并加载该技能。
+- 自己为 Butler 开发的内置技能放 `skills/builtin/`。
 
 ### 2. 通过对话命令安装
 你可以直接对 Butler 说：
@@ -35,20 +36,15 @@ python butler_cli.py manage_skills install --url <git_url>
 
 ## 技能发现根目录与优先级
 
-Butler 兼容 DeepSeek Harness (dsh) 与 Claude Code 的标准 Agent Skills 布局。启动时按以下顺序发现技能，**同名技能由先出现的根目录接管** (first-wins)：
+Butler 的技能只分**两类**，统一放在 `<项目>/skills/` 下，启动时按以下顺序发现，**同名技能由先出现的目录接管** (first-wins)：
 
-| 优先级 | 来源 | 路径 | 发现规则 |
+| 优先级 | 分类 | 路径 | 说明 |
 | --- | --- | --- | --- |
-| 0 | Butler 原生 | `<项目>/skills/` | 支持分类子目录 (深度 2) 与扁平 `.md` |
-| 50-52 | 插件包 | `<项目>/plugins/<plugin>/` | `skills/`、`commands/`、`agents/` |
-| 100 | dsh 项目级 | `<项目>/.dsh/skills/` | 仅直接子项 |
-| 200 | Agents 项目级 | `<项目>/.agents/skills/` | 仅直接子项 |
-| 210 | Claude 项目级 | `<项目>/.claude/skills/` | 仅直接子项 |
-| 400 | dsh 用户级 | `~/.dsh/skills/`（可用 `DSH_HOME` 覆盖） | 仅直接子项 |
-| 500 | Agents 用户级 | `~/.agents/skills/`（可用 `DSH_AGENTS_HOME` 覆盖） | 仅直接子项 |
-| 510 | Claude 用户级 | `~/.claude/skills/` | 仅直接子项 |
+| 0 | 内置 | `<项目>/skills/builtin/` | Butler 自带技能；支持分类子目录（深度 2，如 `builtin/core_plugins/quick_launcher/`）与扁平 `.md` |
+| 10 | 别人写的 | `<项目>/skills/third_party/` | 外部安装 / 社区贡献的技能；支持目录 bundle 与扁平 `<name>.md` |
+| 50-52 | 别人写的（插件包） | `<项目>/plugins/<plugin>/` | dsh / Claude 插件包导入的 `skills/`、`commands/`、`agents/`，来源记为 `plugin:<name>`，归类仍属「别人写的」 |
 
-外部根支持两种形态：目录 bundle (`<name>/SKILL.md`) 与扁平文件 (`<name>.md`)。查看当前生效的根目录：
+两类目录都支持两种形态：目录 bundle (`<name>/SKILL.md`) 与扁平文件 (`<name>.md`)。旧的 `.dsh/`、`.agents/`、`.claude/` 与用户目录不再扫描。查看当前生效的根目录：
 
 ```bash
 python butler_cli.py skill roots

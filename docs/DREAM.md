@@ -109,7 +109,7 @@ butler_adapter.save_policy(report.best_policy, settings)
   （K1/W/K2/M/β1/β2/beta/betas/lambda_parallel/objective/max_workers/dream_every）。
 - 做梦引擎集成：`DreamEngine.dream()` 在记忆整合后自动执行 RSI 做梦阶段，
   并写回 `data/dream/policy.json`。
-- 技能入口：`skills/dream/dream_admin.py`（状态 / 手动做梦 / beta 扫描 /
+- 技能入口：`skills/builtin/dream/dream_admin.py`（状态 / 手动做梦 / beta 扫描 /
   网格预览 / 策略参数管理）。
 
 ## 5. 设计红线（论文实证结论）

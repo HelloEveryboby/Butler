@@ -8,8 +8,8 @@ import logging
 import sys
 from typing import Any
 
-from skills.ai_memory.data_model import MemoryDocument
-from skills.ai_memory.memory_service import MemoryService
+from skills.builtin.ai_memory.data_model import MemoryDocument
+from skills.builtin.ai_memory.memory_service import MemoryService
 
 logging.basicConfig(
     level=logging.INFO, stream=sys.stderr, format="%(asctime)s [%(levelname)s] %(message)s"

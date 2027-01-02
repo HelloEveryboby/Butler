@@ -13,8 +13,9 @@ PACKAGE_DIR = PROJECT_ROOT / "package"
 SKILLS_DIR = PROJECT_ROOT / "skills"
 PLUGIN_DIR = SKILLS_DIR  # legacy alias
 
-# Subdirectories for skills
-CORE_PLUGINS_DIR = SKILLS_DIR / "core_plugins"
+# Subdirectories for skills: 统一在 skills/ 下分内置与别人写的两类
+BUILTIN_SKILLS_DIR = SKILLS_DIR / "builtin"
+CORE_PLUGINS_DIR = BUILTIN_SKILLS_DIR / "core_plugins"
 THIRD_PARTY_DIR = SKILLS_DIR / "third_party"
 
 DATA_DIR = PROJECT_ROOT / "data"
@@ -47,6 +48,7 @@ for _dir in [
     LOGS_DIR,
     AUDIT_LOGS_DIR,
     SKILLS_DIR,
+    BUILTIN_SKILLS_DIR,
     CORE_PLUGINS_DIR,
     THIRD_PARTY_DIR,
 ]:
